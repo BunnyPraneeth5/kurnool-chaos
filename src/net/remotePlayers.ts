@@ -36,6 +36,8 @@ interface View {
   tag: HTMLDivElement;
   nick: HTMLSpanElement;
   bubble: HTMLSpanElement;
+  /** their police stars (Phase S): ★ over the name */
+  stars: HTMLSpanElement;
   bubbleUntil: number;
   blocked: boolean;
   police: boolean;
@@ -112,6 +114,14 @@ export class RemotePlayers {
     if (!v || v.blocked) return;
     v.bubble.textContent = text;
     v.bubbleUntil = nowMs + BUBBLE_MS;
+  }
+
+  /** A friend's police stars over their name (task S.5). */
+  setStars(id: string, n: number): void {
+    const v = this.views.get(id);
+    if (!v) return;
+    v.stars.textContent = '★'.repeat(Math.max(0, Math.min(3, n)));
+    v.stars.hidden = n <= 0;
   }
 
   /** Game rounds: police light bar on their car and a police name tag. */
@@ -269,16 +279,19 @@ export class RemotePlayers {
     const bubble = document.createElement('span');
     bubble.className = 'bubble';
     bubble.hidden = true;
+    const stars = document.createElement('span');
+    stars.className = 'stars';
+    stars.hidden = true;
     const nick = document.createElement('span');
     nick.className = 'nick';
     nick.textContent = p.nick;
     nick.style.borderLeft = `4px solid ${cssColour(playerColour(p.slot))}`;
-    tag.append(bubble, nick);
+    tag.append(bubble, stars, nick);
     tag.hidden = true;
     document.body.append(tag);
     const buf = this.early.get(p.id) ?? new SnapshotBuffer();
     this.early.delete(p.id);
-    return { info: p, buf, figure, car: null, carIndex: -1, carType: null, tag, nick, bubble, bubbleUntil: 0, blocked: false, police: false, last: null, seated: null, firing: false };
+    return { info: p, buf, figure, car: null, carIndex: -1, carType: null, tag, nick, bubble, stars, bubbleUntil: 0, blocked: false, police: false, last: null, seated: null, firing: false };
   }
 
   /** Switch which parked car (if any) this friend is driving. */

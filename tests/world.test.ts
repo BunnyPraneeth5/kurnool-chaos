@@ -30,6 +30,13 @@ describe('shared world on the wire (task S.3)', () => {
     expect(c).toMatchObject({ type: 'car', cop: true, block: true, wreck: true, blown: true, hp: 0 });
   });
 
+  it('cops on foot and stars come through (task S.5)', () => {
+    const f = roundTrip({ offs: [{ id: 77, x: 5.55, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true }], heat: 3 });
+    expect(f.offs).toEqual([{ id: 77, x: 5.6, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true }]);
+    expect(f.heat).toBe(3);
+    expect(roundTrip({ heat: 0 }).heat).toBeUndefined();
+  });
+
   it('reports and throws come through', () => {
     const f = roundTrip({
       rep: [{ k: 'shove', id: 3, dx: 1.24, dz: -0.5 }, { k: 'damage', id: 4, n: 9 }, { k: 'knock', id: 5, x: 100, z: -5 }, { k: 'officer', id: 6, n: 30 }],

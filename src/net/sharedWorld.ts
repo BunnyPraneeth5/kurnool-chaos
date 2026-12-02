@@ -7,7 +7,9 @@ import { vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import { setPoliceLook } from '../modes/visuals';
 import { SEND_RANGE_M, anyFriendNear, type Member } from './owners';
-import type { Report, WireCar, WirePed, WorldFields } from './worldWire';
+import type { Report, WireCar, WireOfficer, WirePed, WorldFields } from './worldWire';
+import { OnFootPlayer } from '../player/onFoot';
+import { NO_ACTS } from './acts';
 import type { DrawnPed, Ped } from '../ai/pedestrians';
 import { Track } from './track';
 
@@ -122,6 +124,44 @@ export class GhostPed implements DrawnPed {
   }
 }
 
+const KHAKI = 0xc8a165;
+
+/** A cop on foot from a friend's chase, as drawn here (task S.5). */
+export class GhostOfficer {
+  readonly track = new Track();
+  readonly fig: OnFootPlayer;
+  seen = 0;
+  info!: WireOfficer;
+  private firing = false;
+
+  constructor(
+    readonly nid: number,
+    public from: string,
+    scene: THREE.Scene,
+  ) {
+    this.fig = new OnFootPlayer(0, 0, 0, KHAKI);
+    this.fig.setWeapon('pistol');
+    scene.add(this.fig.figure);
+  }
+
+  /** Place and animate; true when it just fired (draw a tracer). */
+  place(dt: number, senderNow: number | null, delayMs: number): boolean {
+    const s = senderNow === null ? null : this.track.sample(senderNow - delayMs);
+    if (!s) return false;
+    const f = this.fig;
+    f.x = s.x;
+    f.z = s.z;
+    f.y = s.y;
+    f.a = s.h;
+    f.setActs({ ...NO_ACTS, weapon: 'pistol', down: this.info.down, fire: this.info.fire });
+    f.animate(dt, this.info.down ? 0 : s.v);
+    f.sync();
+    const shot = this.info.fire && !this.firing;
+    this.firing = this.info.fire;
+    return shot;
+  }
+}
+
 export interface WorldHooks {
   /** Everyone in the room as this phone sees them (us included). */
   members: () => Member[];
@@ -136,6 +176,14 @@ export class SharedWorld {
   private readonly peds = new Map<number, GhostPed>();
   /** Friends' people drawn this frame (task S.4). */
   readonly pedList: GhostPed[] = [];
+  private readonly offs = new Map<number, GhostOfficer>();
+  /** Friends' cops on foot drawn this frame (task S.5). */
+  readonly officerList: GhostOfficer[] = [];
+  /** A friend's police stars changed (their name tag shows them). */
+  onHeat: (from: string, stars: number) => void = () => {};
+  /** A friend's officer fired (draw the tracer). */
+  onOfficerShot: (x: number, y: number, z: number, a: number) => void = () => {};
+  private readonly heat = new Map<string, number>();
   private readonly reports: Report[] = [];
   /** Copies drawn this frame that our vehicle bumps into and traffic stops for. */
   readonly carBumpers: GhostCar[] = [];
@@ -179,6 +227,8 @@ export class SharedWorld {
     if (consume) this.reports.splice(0, queued.length);
     rep.push(...queued);
     if (rep.length) out.rep = rep;
+    // Our stars go to everyone (their name tag for us), near or not.
+    if (this.game.life.cops.heat > 0) out.heat = this.game.life.cops.heat;
     const members = this.hooks.members();
     if (!anyFriendNear(members, this.myId)) return out;
     const friends = members.filter((m) => m.id !== this.myId);
@@ -186,6 +236,15 @@ export class SharedWorld {
     const cars: WireCar[] = [];
     for (const c of this.game.life.traffic.cars) if (seen(c.x, c.z)) cars.push(wireCar(c, false, false));
     if (cars.length) out.cars = cars;
+    // Our cops, roadblocks and officers (task S.5): friends near the chase see it.
+    for (const c of this.game.life.cops.cops) if (seen(c.x, c.z) && c.nid >= 0) cars.push(wireCar(c, true, c.block));
+    if (cars.length) out.cars = cars;
+    const offs: WireOfficer[] = [];
+    for (const o of this.game.combat.officers.list) {
+      const f = o.fig;
+      if (o.nid >= 0 && seen(f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire });
+    }
+    if (offs.length) out.offs = offs;
     const peds: WirePed[] = [];
     const inRoad = new Set(this.game.life.peds.inRoadPeds);
     for (const p of this.game.life.peds.peds) if (seen(p.x, p.z)) peds.push(wirePed(p, inRoad.has(p)));
@@ -242,6 +301,28 @@ export class SharedWorld {
       g.seen = recvMs;
     }
     for (const [id, g] of this.peds) if (g.from === from && !herePeds.has(id)) this.peds.delete(id);
+    const hereOffs = new Set<number>();
+    for (const o of world?.offs ?? []) {
+      if (this.game.combat.officers.list.some((q) => q.nid === o.id)) continue;
+      hereOffs.add(o.id);
+      let g = this.offs.get(o.id);
+      if (!g) {
+        g = new GhostOfficer(o.id, from, this.scene);
+        this.offs.set(o.id, g);
+      } else if (g.from !== from) {
+        g.from = from;
+        g.track.clear();
+      }
+      g.info = o;
+      g.track.push({ t, x: o.x, z: o.z, y: o.y, h: o.a, v: o.v });
+      g.seen = recvMs;
+    }
+    for (const [id, g] of this.offs) if (g.from === from && !hereOffs.has(id)) this.dropOfficer(id);
+    const stars = world?.heat ?? 0;
+    if ((this.heat.get(from) ?? 0) !== stars) {
+      this.heat.set(from, stars);
+      this.onHeat(from, stars);
+    }
     if (world?.rep) for (const r of world.rep) this.apply(r);
   }
 
@@ -249,6 +330,8 @@ export class SharedWorld {
   forget(from: string): void {
     for (const [id, g] of this.cars) if (g.from === from) this.dropCar(id);
     for (const [id, g] of this.peds) if (g.from === from) this.peds.delete(id);
+    for (const [id, g] of this.offs) if (g.from === from) this.dropOfficer(id);
+    this.heat.delete(from);
   }
 
   // --- drawing ------------------------------------------------------------------------------
@@ -278,6 +361,21 @@ export class SharedWorld {
       if (g.info.road || g.down) inRoad.push({ x: g.x, z: g.z, a: g.a, type: 'bike' });
     }
     this.game.life.peds.extra = this.pedList;
+    this.officerList.length = 0;
+    for (const [id, g] of this.offs) {
+      if (nowMs - g.seen > GHOST_STALE_MS) {
+        this.dropOfficer(id);
+        continue;
+      }
+      const f = g.fig;
+      if (g.place(dt, this.hooks.senderTime(g.from, nowMs), delay)) this.onOfficerShot(f.x, f.y, f.z, f.a);
+      this.officerList.push(g);
+    }
+  }
+
+  /** Friends' cop cars drawn here (sirens, minimap). */
+  copCars(): GhostCar[] {
+    return this.carBumpers.filter((c) => c.info.cop);
   }
 
   /** We knocked a friend's person over: they lie down here at once, their phone does the rest. */
@@ -301,6 +399,7 @@ export class SharedWorld {
     for (const id of [...this.cars.keys()]) this.dropCar(id);
     this.peds.clear();
     this.pedList.length = 0;
+    for (const id of [...this.offs.keys()]) this.dropOfficer(id);
     this.game.life.peds.extra = [];
   }
 
@@ -325,6 +424,9 @@ export class SharedWorld {
     } else if (r.k === 'knock') {
       const p = life.peds.peds.find((q) => q.nid === r.id);
       if (p) life.peds.knock(p, r.x, r.z);
+    } else if (r.k === 'officer') {
+      const o = this.game.combat.officers.list.find((q) => q.nid === r.id);
+      if (o && !o.hp.isDown) this.game.combat.officers.hit(o, r.n);
     }
   }
 
@@ -352,6 +454,13 @@ export class SharedWorld {
     }
     if (old.hp !== c.hp || old.blown !== c.blown) setDamageLook(g.mesh, c.hp, c.blown);
     g.info = c;
+  }
+
+  private dropOfficer(id: number): void {
+    const g = this.offs.get(id);
+    if (!g) return;
+    this.scene.remove(g.fig.figure);
+    this.offs.delete(id);
   }
 
   private dropCar(id: number): void {

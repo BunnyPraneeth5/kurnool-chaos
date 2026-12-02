@@ -51,6 +51,8 @@ export class Game {
   /** The parked vehicles that exist on every screen, by the same number. */
   readonly shared: readonly Vehicle[];
   car: Vehicle | null = null;
+  /** Friends' cop cars (Phase S, set by the room code): sirens and the minimap. */
+  extraCops: () => readonly { x: number; z: number }[] = () => [];
   /** Friends' cars (set by the room code each frame): solid, cannot be pushed. */
   extraCars: readonly Bumper[] = [];
   /** Held still (game-round countdown): no driving, getting in or out, or unstuck. */
@@ -396,6 +398,7 @@ export class Game {
     const me = c ?? this.player;
     let near = Infinity;
     for (const cop of this.life.cops.cops) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
+    for (const cop of this.extraCops()) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     sound.siren(near);
     document.body.classList.toggle('driving', !!c);
   }
@@ -435,7 +438,10 @@ export class Game {
         this.vehicles.splice(i, 1);
       }
     }
-    if (settings().minimap) this.minimap.draw(me.x, me.z, this.life.cops.cops);
+    if (settings().minimap) {
+      const friends = this.extraCops();
+      this.minimap.draw(me.x, me.z, friends.length ? [...this.life.cops.cops, ...friends] : this.life.cops.cops);
+    }
     this.minimap.setVisible(settings().minimap);
   }
 

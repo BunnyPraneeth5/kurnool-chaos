@@ -77,6 +77,11 @@ export function startRoomSession(
   game.combat.report = (rep) => world.report(rep);
   game.combat.ghostPeds = () => world.pedList;
   game.combat.knockGhost = (p, x, z) => world.knockPed(p, x, z);
+  // Friends' chases (task S.5): their cops and officers, stars on their name tags, sirens.
+  game.combat.ghostOfficers = () => world.officerList;
+  world.onHeat = (id, stars) => remotes.setStars(id, stars);
+  world.onOfficerShot = (x, y, z, a) => game.combat.friendShot(x, y, z, a);
+  game.extraCops = () => world.copCars();
   const sync = new NetSync(r, game, world);
   const byId = (id: string): PlayerInfo | undefined => r.players.find((p) => p.id === id);
   const colourOf = (p: PlayerInfo): string => cssColour(playerColour(p.slot));

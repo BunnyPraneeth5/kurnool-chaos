@@ -44,6 +44,11 @@ export class Life {
     this.peds = new Pedestrians(scene, this.graph, world, pedCount, nextId);
   }
 
+  /** A new network id (cops on foot use it too). */
+  newId(): number {
+    return this.ids.next();
+  }
+
   /** In a room: ids carry our slot, so they are unique in the room. */
   setSlot(slot: number): void {
     this.ids = new IdSource(slot);
