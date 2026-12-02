@@ -203,8 +203,8 @@ export class SharedWorld {
   private readonly lastFrom = new Map<string, number>();
   private planT = 0;
   private wasHidden = false;
-  /** Things we just took over (local ms): we say so for 3 s, so the old phone lets go. */
-  private readonly took = new Map<number, number>();
+  /** Things we just took over: we say so for 3 s, so the old phone lets go. `from`: who offered it ('' for an orphan). */
+  private readonly took = new Map<number, { at: number; from: string }>();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -263,8 +263,8 @@ export class SharedWorld {
     // Hand-overs: [id, friend] offers a thing to that friend; [id, us] says we took it over.
     const ho: [number, string][] = [];
     const now = performance.now();
-    for (const [id, at] of this.took) {
-      if (now - at > HANDOVER_WAIT_MS) this.took.delete(id);
+    for (const [id, tk] of this.took) {
+      if (now - tk.at > HANDOVER_WAIT_MS) this.took.delete(id);
       else ho.push([id, this.myId]);
     }
     if (document.hidden) {
@@ -336,7 +336,7 @@ export class SharedWorld {
       if (toMe.has(c.id) && !c.cop) {
         // Offered to us: run it here from now on (same id, so friends see no change).
         this.dropCar(c.id);
-        if (this.game.life.traffic.adopt(c)) this.took.set(c.id, performance.now());
+        if (this.game.life.traffic.adopt(c)) this.took.set(c.id, { at: performance.now(), from });
         continue;
       }
       here.add(c.id);
@@ -364,7 +364,7 @@ export class SharedWorld {
       }
       if (toMe.has(p.id)) {
         this.peds.delete(p.id);
-        if (this.game.life.peds.adopt(p)) this.took.set(p.id, performance.now());
+        if (this.game.life.peds.adopt(p)) this.took.set(p.id, { at: performance.now(), from });
         continue;
       }
       herePeds.add(p.id);
@@ -421,6 +421,8 @@ export class SharedWorld {
 
   /** Two phones run the same thing: true if we give ours up to the sender. */
   private yieldTo(id: number, from: string): boolean {
+    // They offered it to us and still send it until they see our answer: ours now.
+    if (this.took.get(id)?.from === from) return false;
     const h = this.handTo.get(id);
     if (h && h.to === from) {
       this.handTo.delete(id); // they took it
@@ -505,6 +507,7 @@ export class SharedWorld {
         for (const c of [...life.traffic.cars]) life.traffic.remove(c);
         for (const p of [...life.peds.peds]) life.peds.remove(p);
         this.handTo.clear();
+        this.took.clear();
       }
     }
     if (!me) return;
@@ -536,14 +539,14 @@ export class SharedWorld {
       if (!shouldAdopt(left, this.myId, g.x, g.z, g.from, null)) continue;
       const info = { ...g.info, x: g.x, z: g.z, y: g.y, h: g.a, v: g.speed };
       this.dropCar(id);
-      if (life.traffic.adopt(info)) this.took.set(id, nowMs);
+      if (life.traffic.adopt(info)) this.took.set(id, { at: nowMs, from: '' });
     }
     for (const [id, g] of this.peds) {
       if (!gone(g.from)) continue;
       const left = members.filter((m) => m.id !== g.from);
       if (!shouldAdopt(left, this.myId, g.x, g.z, g.from, null)) continue;
       this.peds.delete(id);
-      if (life.peds.adopt({ ...g.info, x: g.x, z: g.z, y: g.y, a: g.a })) this.took.set(id, nowMs);
+      if (life.peds.adopt({ ...g.info, x: g.x, z: g.z, y: g.y, a: g.a })) this.took.set(id, { at: nowMs, from: '' });
     }
   }
 
