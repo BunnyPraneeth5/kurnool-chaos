@@ -4,7 +4,7 @@
 Me and my friends want a simple GTA-style game we can open in a browser and mess around in together. Nothing out there is set in our own city.
 
 ## User
-Bunny and 2 to 8 friends. Mix of Android phones and laptops. Join from a shared link, no install, no login.
+Bunny and friends, up to 6 players in a room (usually 4). Mix of Android phones and laptops. Join from a shared link, no install, no login.
 
 ## Main mode
 Free roam: drive around Kurnool and mess about with friends. Races are a secondary mode.

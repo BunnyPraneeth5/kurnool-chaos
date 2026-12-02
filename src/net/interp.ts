@@ -5,7 +5,7 @@ import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
 // Message budget: on the Supabase free plan one broadcast costs 1 message plus 1 per
 // player who receives it, so N players all moving at f Hz use f * N^2 messages per
 // second. The plan allows 100/s; we aim for 80 to leave room for presence and
-// heartbeats. That gives 5 Hz up to 4 players, then slower (1.25 Hz with 8).
+// heartbeats. That gives 5 Hz up to 4 players, then slower (2.2 Hz with 6, the room limit).
 
 export const MAX_HZ = 5;
 export const MSG_BUDGET = 80;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseState, SnapshotBuffer, sendHz } from '../src/net/interp';
+import { ROOM_CAP } from '../src/net/roomTypes';
 import { shuffle } from '../src/util/rng';
 
 const base = { id: 'x', t: 1, x: 1, z: 2, y: 0, h: 0, v: 3, mode: 'car', car: 2 };
@@ -23,7 +24,13 @@ describe('network state', () => {
   });
 
   it('keeps a full room under the message budget', () => {
-    for (let n = 2; n <= 8; n++) expect(sendHz(n) * n * n).toBeLessThanOrEqual(80);
+    for (let n = 2; n <= ROOM_CAP; n++) expect(sendHz(n) * n * n).toBeLessThanOrEqual(80);
+  });
+
+  it('rooms hold at most 6 players, at 5 Hz up to 4 and about 2.2 Hz with 6', () => {
+    expect(ROOM_CAP).toBe(6);
+    expect(sendHz(4)).toBe(5);
+    expect(sendHz(6)).toBeCloseTo(2.22, 2);
   });
 
   it('interpolates between snapshots', () => {
