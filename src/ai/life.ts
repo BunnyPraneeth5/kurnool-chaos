@@ -27,6 +27,8 @@ export class Life {
   readonly junctions: Junctions;
   readonly peds: Pedestrians;
   private lastPos: { x: number; z: number } | null = null;
+  /** Friends' people in the road (Phase S, set by the shared world): traffic stops for them too. */
+  readonly ghostInRoad: Bumper[] = [];
   /** Set for the frame in which the player ran a red light: whether a cop or traffic policeman saw it. */
   ranRed: { seen: boolean } | null = null;
 
@@ -82,6 +84,7 @@ export class Life {
     for (const b of moving) o.push({ body: b });
     for (const c of this.cops.cops) o.push({ body: c });
     for (const p of this.peds.inRoad) o.push({ body: p });
+    for (const p of this.ghostInRoad) o.push({ body: p });
     // Standing barricades and cones (Phase R.6): steer round them like a parked vehicle.
     for (const it of this.world.standingItems(focus.x, focus.z, 300)) o.push({ body: { x: it.x, z: it.z, a: it.a, type: 'bike' }, still: true });
     this.traffic.update(dt, focus, o);

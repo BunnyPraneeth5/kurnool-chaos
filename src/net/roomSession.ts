@@ -75,6 +75,8 @@ export function startRoomSession(
   }, game.shadows);
   game.combat.ghosts = () => world.carBumpers;
   game.combat.report = (rep) => world.report(rep);
+  game.combat.ghostPeds = () => world.pedList;
+  game.combat.knockGhost = (p, x, z) => world.knockPed(p, x, z);
   const sync = new NetSync(r, game, world);
   const byId = (id: string): PlayerInfo | undefined => r.players.find((p) => p.id === id);
   const colourOf = (p: PlayerInfo): string => cssColour(playerColour(p.slot));

@@ -36,6 +36,8 @@ export interface WirePed {
   shirt: number;
   down: boolean;
   run: boolean;
+  /** in the road (crossing, dodging, lying there): traffic stops for them */
+  road: boolean;
 }
 
 /** A cop on foot (task S.5). */
@@ -122,7 +124,7 @@ export function packWorld(f: WorldFields): WorldWire {
     ]);
   }
   if (f.peds?.length) {
-    out.wp = f.peds.slice(0, MAX_PEDS).map((p) => [p.id, dm(p.x), dm(p.z), dm(p.y), cr(p.a), (p.shirt & 15) | (p.down ? 16 : 0) | (p.run ? 32 : 0)]);
+    out.wp = f.peds.slice(0, MAX_PEDS).map((p) => [p.id, dm(p.x), dm(p.z), dm(p.y), cr(p.a), (p.shirt & 15) | (p.down ? 16 : 0) | (p.run ? 32 : 0) | (p.road ? 64 : 0)]);
   }
   if (f.offs?.length) {
     out.wo = f.offs.slice(0, MAX_OFFICERS).map((o) => [o.id, dm(o.x), dm(o.z), dm(o.y), cr(o.a), dm(o.v), (o.down ? 1 : 0) | (o.fire ? 2 : 0)]);
@@ -169,7 +171,7 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
   for (const r of rows(o.wp, 6, MAX_PEDS)) {
     const [id, x, z, y, a, fl] = r;
     if (!okId(id) || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4) continue;
-    peds.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, shirt: fl & 15, down: !!(fl & 16), run: !!(fl & 32) });
+    peds.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, shirt: fl & 15, down: !!(fl & 16), run: !!(fl & 32), road: !!(fl & 64) });
   }
   if (peds.length) f.peds = peds;
   const offs: WireOfficer[] = [];

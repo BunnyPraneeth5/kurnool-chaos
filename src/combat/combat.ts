@@ -5,7 +5,7 @@ import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { hullDistance } from '../vehicles/hull';
 import { setDamageLook } from '../vehicles/models';
 import type { TrafficCar } from '../ai/traffic';
-import type { GhostCar } from '../net/sharedWorld';
+import type { GhostCar, GhostPed } from '../net/sharedWorld';
 import type { Report } from '../net/worldWire';
 import type { Agent } from '../ai/agent';
 import type { Ped } from '../ai/pedestrians';
@@ -58,7 +58,7 @@ export interface HitOut {
   k: WeaponId | 'blast';
 }
 
-type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost';
+type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost' | 'ghostPed';
 interface Target {
   kind: TargetKind;
   x: number;
@@ -72,6 +72,8 @@ interface Target {
   vehicle?: Vehicle;
   /** a vehicle a friend's phone runs (Phase S): hits are sent to them */
   ghost?: GhostCar;
+  /** a person a friend's phone runs (task S.4) */
+  ghostPed?: GhostPed;
 }
 
 interface Thrown {
@@ -103,6 +105,9 @@ export class Combat {
   ghosts: () => readonly GhostCar[] = () => [];
   /** Something we did to a thing a friend's phone runs: sent to them (Phase S). */
   report: (r: Report) => void = () => {};
+  /** Friends' people drawn here (task S.4), and knocking one over (sent to its phone). */
+  ghostPeds: () => readonly GhostPed[] = () => [];
+  knockGhost: (p: GhostPed, fromX: number, fromZ: number) => void = () => {};
   /** A shared parked vehicle was wrecked or blew up (told to friends). */
   onSharedWreck: (index: number, blown: boolean) => void = () => {};
   /** Hits on friends waiting for our next state message. */
@@ -272,6 +277,7 @@ export class Combat {
     const out: Target[] = [];
     const near = (tx: number, tz: number): boolean => Math.abs(tx - x) < range + 6 && Math.abs(tz - z) < range + 6;
     for (const p of g.life.peds.peds) if (near(p.x, p.z) && p.down <= 0) out.push({ kind: 'ped', x: p.x, y: p.y + 1.1, z: p.z, r: 0.45, ped: p });
+    for (const p of this.ghostPeds()) if (near(p.x, p.z) && !p.down) out.push({ kind: 'ghostPed', x: p.x, y: p.y + 1.1, z: p.z, r: 0.45, ghostPed: p });
     for (const o of this.officers.list) if (near(o.fig.x, o.fig.z) && !o.hp.isDown) out.push({ kind: 'officer', x: o.fig.x, y: o.fig.y + 1.1, z: o.fig.z, r: 0.5, officer: o });
     for (const f of this.friends()) {
       if (!near(f.x, f.z)) continue;
@@ -552,6 +558,11 @@ export class Combat {
     switch (t.kind) {
       case 'ped':
         g.life.peds.knock(t.ped!, from.x, from.z);
+        if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
+        g.chaos.add(CHAOS.hit, 'Hit');
+        break;
+      case 'ghostPed':
+        this.knockGhost(t.ghostPed!, from.x, from.z);
         if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
         g.chaos.add(CHAOS.hit, 'Hit');
         break;

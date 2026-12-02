@@ -7,7 +7,8 @@ import { vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import { setPoliceLook } from '../modes/visuals';
 import { SEND_RANGE_M, anyFriendNear, type Member } from './owners';
-import type { Report, WireCar, WorldFields } from './worldWire';
+import type { Report, WireCar, WirePed, WorldFields } from './worldWire';
+import type { DrawnPed, Ped } from '../ai/pedestrians';
 import { Track } from './track';
 
 // The shared world in a room (Phase S, ARCHITECTURE: Shared world). Each phone runs the
@@ -86,6 +87,41 @@ export class GhostCar implements Bumper {
   }
 }
 
+/** A friend's pedestrian as drawn here (task S.4). */
+export class GhostPed implements DrawnPed {
+  readonly track = new Track();
+  x = 0;
+  y = 0;
+  z = 0;
+  a = 0;
+  phase = 0;
+  down = false;
+  shirt = 0;
+  seen = 0;
+  info!: WirePed;
+  /** knocked over on our screen just now: lie down before the owner's message says so */
+  localDown = 0;
+
+  constructor(
+    readonly nid: number,
+    public from: string,
+  ) {}
+
+  place(dt: number, senderNow: number | null, delayMs: number): void {
+    const s = senderNow === null ? null : this.track.sample(senderNow - delayMs);
+    if (!s) return;
+    const moved = Math.hypot(s.x - this.x, s.z - this.z);
+    if (moved < 5) this.phase += moved * (this.info.run ? 9 : 6);
+    this.x = s.x;
+    this.z = s.z;
+    this.y = s.y;
+    this.a = s.h;
+    this.localDown = Math.max(0, this.localDown - dt);
+    this.down = this.info.down || this.localDown > 0;
+    this.shirt = this.info.shirt;
+  }
+}
+
 export interface WorldHooks {
   /** Everyone in the room as this phone sees them (us included). */
   members: () => Member[];
@@ -97,6 +133,9 @@ export interface WorldHooks {
 
 export class SharedWorld {
   private readonly cars = new Map<number, GhostCar>();
+  private readonly peds = new Map<number, GhostPed>();
+  /** Friends' people drawn this frame (task S.4). */
+  readonly pedList: GhostPed[] = [];
   private readonly reports: Report[] = [];
   /** Copies drawn this frame that our vehicle bumps into and traffic stops for. */
   readonly carBumpers: GhostCar[] = [];
@@ -147,6 +186,10 @@ export class SharedWorld {
     const cars: WireCar[] = [];
     for (const c of this.game.life.traffic.cars) if (seen(c.x, c.z)) cars.push(wireCar(c, false, false));
     if (cars.length) out.cars = cars;
+    const peds: WirePed[] = [];
+    const inRoad = new Set(this.game.life.peds.inRoadPeds);
+    for (const p of this.game.life.peds.peds) if (seen(p.x, p.z)) peds.push(wirePed(p, inRoad.has(p)));
+    if (peds.length) out.peds = peds;
     return out;
   }
 
@@ -178,12 +221,34 @@ export class SharedWorld {
     }
     // Whatever this friend ran and no longer sends is gone (driven off, handed on).
     for (const [id, g] of this.cars) if (g.from === from && !here.has(id)) this.dropCar(id);
+    const peds = world?.peds ?? [];
+    const herePeds = new Set<number>();
+    for (const p of peds) {
+      if (this.ownsPed(p.id)) continue;
+      herePeds.add(p.id);
+      let g = this.peds.get(p.id);
+      if (!g) {
+        g = new GhostPed(p.id, from);
+        g.x = p.x;
+        g.z = p.z;
+        g.phase = Math.random() * 6;
+        this.peds.set(p.id, g);
+      } else if (g.from !== from) {
+        g.from = from;
+        g.track.clear();
+      }
+      g.info = p;
+      g.track.push({ t, x: p.x, z: p.z, y: p.y, h: p.a, v: 0 });
+      g.seen = recvMs;
+    }
+    for (const [id, g] of this.peds) if (g.from === from && !herePeds.has(id)) this.peds.delete(id);
     if (world?.rep) for (const r of world.rep) this.apply(r);
   }
 
   /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
   forget(from: string): void {
     for (const [id, g] of this.cars) if (g.from === from) this.dropCar(id);
+    for (const [id, g] of this.peds) if (g.from === from) this.peds.delete(id);
   }
 
   // --- drawing ------------------------------------------------------------------------------
@@ -199,6 +264,27 @@ export class SharedWorld {
       g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
       this.carBumpers.push(g); // burnt-out shells are still in the way
     }
+    this.pedList.length = 0;
+    const inRoad = this.game.life.ghostInRoad;
+    inRoad.length = 0;
+    for (const [id, g] of this.peds) {
+      if (nowMs - g.seen > GHOST_STALE_MS) {
+        this.peds.delete(id);
+        continue;
+      }
+      g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
+      this.pedList.push(g);
+      // Our traffic stops for friends' people in the road, as for ours.
+      if (g.info.road || g.down) inRoad.push({ x: g.x, z: g.z, a: g.a, type: 'bike' });
+    }
+    this.game.life.peds.extra = this.pedList;
+  }
+
+  /** We knocked a friend's person over: they lie down here at once, their phone does the rest. */
+  knockPed(g: GhostPed, fromX: number, fromZ: number): void {
+    g.localDown = 2.5;
+    g.down = true;
+    this.report({ k: 'knock', id: g.nid, x: fromX, z: fromZ });
   }
 
   /** Is this one of the copies we draw (a friend's traffic or cop)? */
@@ -213,9 +299,16 @@ export class SharedWorld {
 
   clear(): void {
     for (const id of [...this.cars.keys()]) this.dropCar(id);
+    this.peds.clear();
+    this.pedList.length = 0;
+    this.game.life.peds.extra = [];
   }
 
   // --- internals ----------------------------------------------------------------------------
+
+  private ownsPed(id: number): boolean {
+    return this.game.life.peds.peds.some((p) => p.nid === id);
+  }
 
   private ownsCar(id: number): boolean {
     return this.game.life.traffic.cars.some((c) => c.nid === id) || this.game.life.cops.cops.some((c) => c.nid === id);
@@ -229,6 +322,9 @@ export class SharedWorld {
       if (!a) return;
       if (r.k === 'shove') a.shove(r.dx, r.dz);
       else this.game.combat.damageAgent(a, r.n, life.isCop(a), false);
+    } else if (r.k === 'knock') {
+      const p = life.peds.peds.find((q) => q.nid === r.id);
+      if (p) life.peds.knock(p, r.x, r.z);
     }
   }
 
@@ -276,6 +372,11 @@ function clamp(n: number, m: number): number {
 /** One of our vehicles for the wire. */
 export function wireCar(c: Agent, cop: boolean, block: boolean): WireCar {
   return { id: c.nid, type: c.type, ci: c.ci, cop, block, x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, hp: c.hp, wreck: c.wreck > 0, blown: c.blown, people: c.people };
+}
+
+/** One of our people for the wire. */
+export function wirePed(p: Ped, road: boolean): WirePed {
+  return { id: p.nid, x: p.x, z: p.z, y: p.y, a: p.a, shirt: p.shirt, down: p.down > 0, run: p.flee > 0, road };
 }
 
 /** The shadow plane is the only geometry a vehicle owns (bodies and figures are cached). */

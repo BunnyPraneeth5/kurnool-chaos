@@ -6,7 +6,7 @@ import { Track } from '../src/net/track';
 const car = (id: number, over: Partial<WireCar> = {}): WireCar => ({
   id, type: 'auto', ci: 5, cop: false, block: false, x: 1234.56, z: -987.6, y: 12.3, h: 2.345, v: 11.2, hp: 63, wreck: false, blown: false, people: 2, ...over,
 });
-const ped = (id: number): WirePed => ({ id, x: 10.04, z: -20.06, y: 3.3, a: -1.2, shirt: 7, down: true, run: false });
+const ped = (id: number): WirePed => ({ id, x: 10.04, z: -20.06, y: 3.3, a: -1.2, shirt: 7, down: true, run: false, road: true });
 
 /** What the receiver sees after a round trip through JSON, like Supabase. */
 const roundTrip = (f: WorldFields): WorldFields => parseWorld(JSON.parse(JSON.stringify(packWorld(f))));
