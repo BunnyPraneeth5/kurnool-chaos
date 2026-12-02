@@ -7,7 +7,7 @@ import { vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import { setPoliceLook } from '../modes/visuals';
 import { SEND_RANGE_M, anyFriendNear, type Member } from './owners';
-import type { Report, WireCar, WireOfficer, WirePed, WorldFields } from './worldWire';
+import type { Report, WireCar, WireOfficer, WirePed, WireThrow, WorldFields } from './worldWire';
 import { OnFootPlayer } from '../player/onFoot';
 import { NO_ACTS } from './acts';
 import type { DrawnPed, Ped } from '../ai/pedestrians';
@@ -184,6 +184,8 @@ export class SharedWorld {
   /** A friend's officer fired (draw the tracer). */
   onOfficerShot: (x: number, y: number, z: number, a: number) => void = () => {};
   private readonly heat = new Map<string, number>();
+  /** Friends' throws waiting to fly: started when their figure, drawn in the past, throws. */
+  private readonly throwQueue: { at: number; th: WireThrow }[] = [];
   private readonly reports: Report[] = [];
   /** Copies drawn this frame that our vehicle bumps into and traffic stops for. */
   readonly carBumpers: GhostCar[] = [];
@@ -210,6 +212,8 @@ export class SharedWorld {
 
   /** The message was not sent (reconnecting): keep its reports for the next one. */
   unpack(f: WorldFields): void {
+    const throws = this.game.combat.pendingThrows;
+    if (f.th) throws.unshift(...f.th.slice(0, Math.max(0, 4 - throws.length)));
     if (f.rep) this.reports.unshift(...f.rep);
     this.reports.length = Math.min(this.reports.length, 32);
   }
@@ -230,7 +234,16 @@ export class SharedWorld {
     // Our stars go to everyone (their name tag for us), near or not.
     if (this.game.life.cops.heat > 0) out.heat = this.game.life.cops.heat;
     const members = this.hooks.members();
-    if (!anyFriendNear(members, this.myId)) return out;
+    const throws = this.game.combat.pendingThrows;
+    if (!anyFriendNear(members, this.myId)) {
+      if (consume) throws.length = 0; // nobody near enough to see them
+      return out;
+    }
+    // Our throws (task S.6): friends fly the same arc from the same start.
+    if (throws.length) {
+      out.th = throws.slice(0, 4);
+      if (consume) throws.length = 0;
+    }
     const friends = members.filter((m) => m.id !== this.myId);
     const seen = (x: number, z: number): boolean => friends.some((f) => Math.abs(f.x - x) < SEND_RANGE_M && Math.abs(f.z - z) < SEND_RANGE_M && Math.hypot(f.x - x, f.z - z) <= SEND_RANGE_M);
     const cars: WireCar[] = [];
@@ -324,6 +337,7 @@ export class SharedWorld {
       this.onHeat(from, stars);
     }
     if (world?.rep) for (const r of world.rep) this.apply(r);
+    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th });
   }
 
   /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
@@ -338,6 +352,7 @@ export class SharedWorld {
 
   update(dt: number, nowMs: number): void {
     const delay = this.hooks.delayMs();
+    while (this.throwQueue.length && this.throwQueue[0].at <= nowMs) this.game.combat.remoteThrow(this.throwQueue.shift()!.th);
     this.carBumpers.length = 0;
     for (const [id, g] of this.cars) {
       if (nowMs - g.seen > GHOST_STALE_MS) {
@@ -453,6 +468,8 @@ export class SharedWorld {
       return;
     }
     if (old.hp !== c.hp || old.blown !== c.blown) setDamageLook(g.mesh, c.hp, c.blown);
+    // It blew up on its phone: show the blast here too (the damage was done there).
+    if (c.blown && !old.blown) this.game.combat.effects.blast(g.x, g.y, g.z, 5);
     g.info = c;
   }
 
