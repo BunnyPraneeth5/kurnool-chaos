@@ -72,6 +72,7 @@ export function startRoomSession(
     members,
     senderTime: (id, now) => remotes.senderTime(id, now),
     delayMs: () => interpDelayMs(r.players.length),
+    joinedAt: (id) => r.players.find((p) => p.id === id)?.joinedAt ?? null,
   }, game.shadows);
   game.combat.ghosts = () => world.carBumpers;
   game.combat.report = (rep) => world.report(rep);

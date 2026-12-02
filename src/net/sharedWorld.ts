@@ -6,8 +6,10 @@ import { buildVehicleMesh, setDamageLook, setRider } from '../vehicles/models';
 import { vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import { setPoliceLook } from '../modes/visuals';
-import { SEND_RANGE_M, anyFriendNear, type Member } from './owners';
-import type { Report, WireCar, WireOfficer, WirePed, WireThrow, WorldFields } from './worldWire';
+import {
+  PEOPLE_BUBBLE_M, PEOPLE_DESPAWN_M, SEND_RANGE_M, VEHICLE_BUBBLE_M, VEHICLE_DESPAWN_M, anyFriendNear, keeper, ownerFor, planOwned, shouldAdopt, type Member,
+} from './owners';
+import { MAX_HANDOVERS, type Report, type WireCar, type WireOfficer, type WirePed, type WireThrow, type WorldFields } from './worldWire';
 import { OnFootPlayer } from '../player/onFoot';
 import { NO_ACTS } from './acts';
 import type { DrawnPed, Ped } from '../ai/pedestrians';
@@ -19,8 +21,12 @@ import { Track } from './track';
 // to their things (a shove, a hit) for their phone to apply.
 
 /** A friend's copy is dropped when its owner has not mentioned it for this long. */
-const GHOST_STALE_MS = 1500;
+const GHOST_STALE_MS = 2000;
 const MAX_KNOCK = 2.5;
+/** A friend silent this long is gone: the nearest player adopts what they ran (task S.7). */
+const ORPHAN_MS = 1200;
+/** An offer of a thing to a nearer friend lapses after this long if they do not take it. */
+const HANDOVER_WAIT_MS = 3000;
 const KNOCK_RETURN = 1.5;
 
 /** A friend's traffic vehicle or cop as drawn here. Solid; a shove goes to its owner. */
@@ -169,6 +175,8 @@ export interface WorldHooks {
   senderTime: (id: string, nowMs: number) => number | null;
   /** How far in the past friends are drawn (ms). */
   delayMs: () => number;
+  /** When a player joined the room (the earlier joiner keeps a thing two phones run), null if gone. */
+  joinedAt: (id: string) => number | null;
 }
 
 export class SharedWorld {
@@ -189,6 +197,14 @@ export class SharedWorld {
   private readonly reports: Report[] = [];
   /** Copies drawn this frame that our vehicle bumps into and traffic stops for. */
   readonly carBumpers: GhostCar[] = [];
+  /** Things we offered to a nearer friend (task S.7): we run them until their message shows they took them. */
+  private readonly handTo = new Map<number, { to: string; since: number }>();
+  /** When each friend's last message arrived (local ms): silence means they are gone. */
+  private readonly lastFrom = new Map<string, number>();
+  private planT = 0;
+  private wasHidden = false;
+  /** Things we just took over (local ms): we say so for 3 s, so the old phone lets go. */
+  private readonly took = new Map<number, number>();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -196,7 +212,11 @@ export class SharedWorld {
     readonly myId: string,
     private readonly hooks: WorldHooks,
     private readonly shadows: boolean,
-  ) {}
+  ) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.wasHidden = true;
+    });
+  }
 
   // --- sending ------------------------------------------------------------------------------
 
@@ -235,16 +255,33 @@ export class SharedWorld {
     if (this.game.life.cops.heat > 0) out.heat = this.game.life.cops.heat;
     const members = this.hooks.members();
     const throws = this.game.combat.pendingThrows;
-    if (!anyFriendNear(members, this.myId)) {
-      if (consume) throws.length = 0; // nobody near enough to see them
-      return out;
-    }
-    // Our throws (task S.6): friends fly the same arc from the same start.
-    if (throws.length) {
-      out.th = throws.slice(0, 4);
-      if (consume) throws.length = 0;
-    }
+    // Our throws (task S.6): friends near enough to see them fly the same arc from the same start.
+    if (throws.length && anyFriendNear(members, this.myId)) out.th = throws.slice(0, 4);
+    if (consume) throws.length = 0;
     const friends = members.filter((m) => m.id !== this.myId);
+    if (!friends.length) return out;
+    // Hand-overs: [id, friend] offers a thing to that friend; [id, us] says we took it over.
+    const ho: [number, string][] = [];
+    const now = performance.now();
+    for (const [id, at] of this.took) {
+      if (now - at > HANDOVER_WAIT_MS) this.took.delete(id);
+      else ho.push([id, this.myId]);
+    }
+    if (document.hidden) {
+      // A hidden page runs nothing (timers still send about once a second): hand
+      // everything to the nearest friend so the world carries on (task S.7).
+      const offerAll = (nid: number, x: number, z: number): void => {
+        const to = ownerFor(friends, x, z, null);
+        if (!to) return;
+        ho.push([nid, to]);
+        // Remembered as an offer, so their "taken" lets ours go.
+        const h = this.handTo.get(nid);
+        if (!h || h.to !== to) this.handTo.set(nid, { to, since: now });
+      };
+      for (const c of this.game.life.traffic.cars) offerAll(c.nid, c.x, c.z);
+      for (const p of this.game.life.peds.peds) offerAll(p.nid, p.x, p.z);
+    } else for (const [id, h] of this.handTo) ho.push([id, h.to]);
+    if (ho.length) out.ho = ho.slice(0, MAX_HANDOVERS);
     const seen = (x: number, z: number): boolean => friends.some((f) => Math.abs(f.x - x) < SEND_RANGE_M && Math.abs(f.z - z) < SEND_RANGE_M && Math.hypot(f.x - x, f.z - z) <= SEND_RANGE_M);
     const cars: WireCar[] = [];
     for (const c of this.game.life.traffic.cars) if (seen(c.x, c.z)) cars.push(wireCar(c, false, false));
@@ -274,10 +311,34 @@ export class SharedWorld {
 
   /** A state message from a friend: their things, and what they did to ours. */
   receive(from: string, t: number, world: WorldFields | undefined, recvMs: number): void {
+    this.lastFrom.set(from, recvMs);
+    const toMe = new Set<number>();
+    for (const [id, to] of world?.ho ?? []) {
+      if (to === this.myId) toMe.add(id);
+      else if (to === from && this.handTo.get(id)?.to === from) {
+        // They took over something we offered them: let ours go (their copy comes from their messages).
+        this.handTo.delete(id);
+        const c = this.game.life.traffic.cars.find((q) => q.nid === id);
+        if (c) this.game.life.traffic.remove(c);
+        const p = this.game.life.peds.peds.find((q) => q.nid === id);
+        if (p) this.game.life.peds.remove(p);
+      }
+    }
     const cars = world?.cars ?? [];
     const here = new Set<number>();
     for (const c of cars) {
-      if (this.ownsCar(c.id)) continue; // we run it (sorted out in task S.7)
+      const mine = this.game.life.traffic.cars.find((q) => q.nid === c.id);
+      if (mine) {
+        // Both of us run it: we handed it to them and they took it, or two phones adopted it.
+        if (!this.yieldTo(c.id, from)) continue;
+        this.game.life.traffic.remove(mine);
+      } else if (this.game.life.cops.cops.some((q) => q.nid === c.id)) continue;
+      if (toMe.has(c.id) && !c.cop) {
+        // Offered to us: run it here from now on (same id, so friends see no change).
+        this.dropCar(c.id);
+        if (this.game.life.traffic.adopt(c)) this.took.set(c.id, performance.now());
+        continue;
+      }
       here.add(c.id);
       let g = this.cars.get(c.id);
       if (!g) {
@@ -296,7 +357,16 @@ export class SharedWorld {
     const peds = world?.peds ?? [];
     const herePeds = new Set<number>();
     for (const p of peds) {
-      if (this.ownsPed(p.id)) continue;
+      const mine = this.game.life.peds.peds.find((q) => q.nid === p.id);
+      if (mine) {
+        if (!this.yieldTo(p.id, from)) continue;
+        this.game.life.peds.remove(mine);
+      }
+      if (toMe.has(p.id)) {
+        this.peds.delete(p.id);
+        if (this.game.life.peds.adopt(p)) this.took.set(p.id, performance.now());
+        continue;
+      }
       herePeds.add(p.id);
       let g = this.peds.get(p.id);
       if (!g) {
@@ -342,10 +412,27 @@ export class SharedWorld {
 
   /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
   forget(from: string): void {
-    for (const [id, g] of this.cars) if (g.from === from) this.dropCar(id);
-    for (const [id, g] of this.peds) if (g.from === from) this.peds.delete(id);
+    // Their traffic and people carry on with the nearest player left (adopted in plan);
+    // their cops chased them, so those go.
+    this.lastFrom.delete(from);
     for (const [id, g] of this.offs) if (g.from === from) this.dropOfficer(id);
     this.heat.delete(from);
+  }
+
+  /** Two phones run the same thing: true if we give ours up to the sender. */
+  private yieldTo(id: number, from: string): boolean {
+    const h = this.handTo.get(id);
+    if (h && h.to === from) {
+      this.handTo.delete(id); // they took it
+      return true;
+    }
+    const mine = this.hooks.joinedAt(this.myId);
+    const theirs = this.hooks.joinedAt(from);
+    if (mine === null || theirs === null) return theirs !== null;
+    const keep = keeper({ id: this.myId, joinedAt: mine }, { id: from, joinedAt: theirs });
+    if (keep !== from) return false;
+    this.handTo.delete(id);
+    return true;
   }
 
   // --- drawing ------------------------------------------------------------------------------
@@ -353,6 +440,11 @@ export class SharedWorld {
   update(dt: number, nowMs: number): void {
     const delay = this.hooks.delayMs();
     while (this.throwQueue.length && this.throwQueue[0].at <= nowMs) this.game.combat.remoteThrow(this.throwQueue.shift()!.th);
+    this.planT -= dt;
+    if (this.planT <= 0) {
+      this.planT = 0.5;
+      this.plan(nowMs);
+    }
     this.carBumpers.length = 0;
     for (const [id, g] of this.cars) {
       if (nowMs - g.seen > GHOST_STALE_MS) {
@@ -393,6 +485,68 @@ export class SharedWorld {
     return this.carBumpers.filter((c) => c.info.cop);
   }
 
+  /**
+   * Who runs what (task S.7), twice a second: offer our things to clearly nearer friends,
+   * adopt things whose phone went quiet or left, count friends' things in our bubble so
+   * merged bubbles keep one bubble's worth, and keep our things while a friend is near them.
+   */
+  private plan(nowMs: number): void {
+    const life = this.game.life;
+    const members = this.hooks.members();
+    const me = members.find((m) => m.id === this.myId);
+    const friends = members.filter((m) => m.id !== this.myId);
+    life.traffic.others = friends;
+    life.peds.others = friends;
+    // Back from a hidden page (phone locked, app switched): friends carried on with our
+    // things, so start again from theirs (we spawn only what the bubble lacks).
+    if (this.wasHidden && !document.hidden) {
+      this.wasHidden = false;
+      if (friends.length && anyFriendNear(members, this.myId)) {
+        for (const c of [...life.traffic.cars]) life.traffic.remove(c);
+        for (const p of [...life.peds.peds]) life.peds.remove(p);
+        this.handTo.clear();
+      }
+    }
+    if (!me) return;
+    // Friends' things in our bubble count towards ours.
+    let nearCars = 0, nearPeds = 0;
+    for (const g of this.cars.values()) if (!g.info.cop && Math.hypot(g.x - me.x, g.z - me.z) < VEHICLE_BUBBLE_M) nearCars++;
+    for (const g of this.peds.values()) if (Math.hypot(g.x - me.x, g.z - me.z) < PEOPLE_BUBBLE_M) nearPeds++;
+    life.traffic.extraNear = nearCars;
+    life.peds.extraNear = nearPeds;
+    // Offer ours to a clearly nearer friend; an offer nobody takes lapses after 3 s (and is made again).
+    const live = new Set<number>();
+    const offer = (nid: number, x: number, z: number, despawn: number): void => {
+      live.add(nid);
+      const step = planOwned(members, this.myId, x, z, despawn);
+      const h = this.handTo.get(nid);
+      if (step.k !== 'hand') this.handTo.delete(nid);
+      else if (!h || h.to !== step.to || nowMs - h.since > HANDOVER_WAIT_MS) this.handTo.set(nid, { to: step.to, since: nowMs });
+    };
+    if (friends.length) {
+      for (const c of life.traffic.cars) offer(c.nid, c.x, c.z, VEHICLE_DESPAWN_M);
+      for (const p of life.peds.peds) offer(p.nid, p.x, p.z, PEOPLE_DESPAWN_M);
+    }
+    for (const id of [...this.handTo.keys()]) if (!live.has(id)) this.handTo.delete(id);
+    // Things whose phone left or went quiet: the nearest player left takes them.
+    const gone = (from: string): boolean => this.hooks.joinedAt(from) === null || nowMs - (this.lastFrom.get(from) ?? -Infinity) > ORPHAN_MS;
+    for (const [id, g] of this.cars) {
+      if (g.info.cop || !gone(g.from)) continue;
+      const left = members.filter((m) => m.id !== g.from);
+      if (!shouldAdopt(left, this.myId, g.x, g.z, g.from, null)) continue;
+      const info = { ...g.info, x: g.x, z: g.z, y: g.y, h: g.a, v: g.speed };
+      this.dropCar(id);
+      if (life.traffic.adopt(info)) this.took.set(id, nowMs);
+    }
+    for (const [id, g] of this.peds) {
+      if (!gone(g.from)) continue;
+      const left = members.filter((m) => m.id !== g.from);
+      if (!shouldAdopt(left, this.myId, g.x, g.z, g.from, null)) continue;
+      this.peds.delete(id);
+      if (life.peds.adopt({ ...g.info, x: g.x, z: g.z, y: g.y, a: g.a })) this.took.set(id, nowMs);
+    }
+  }
+
   /** We knocked a friend's person over: they lie down here at once, their phone does the rest. */
   knockPed(g: GhostPed, fromX: number, fromZ: number): void {
     g.localDown = 2.5;
@@ -419,14 +573,6 @@ export class SharedWorld {
   }
 
   // --- internals ----------------------------------------------------------------------------
-
-  private ownsPed(id: number): boolean {
-    return this.game.life.peds.peds.some((p) => p.nid === id);
-  }
-
-  private ownsCar(id: number): boolean {
-    return this.game.life.traffic.cars.some((c) => c.nid === id) || this.game.life.cops.cops.some((c) => c.nid === id);
-  }
 
   /** A friend did something to a thing we run: do it to the real one. */
   private apply(r: Report): void {

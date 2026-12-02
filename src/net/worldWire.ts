@@ -94,7 +94,7 @@ export const MAX_PEDS = 64;
 export const MAX_OFFICERS = 4;
 export const MAX_REPORTS = 16;
 export const MAX_THROWS = 4;
-export const MAX_HANDOVERS = 16;
+export const MAX_HANDOVERS = 48;
 const LIMIT = 1e5; // m: nothing in the map is farther out
 const ID_MAX = 6 * 0x100000;
 

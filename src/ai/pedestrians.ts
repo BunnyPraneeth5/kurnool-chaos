@@ -100,6 +100,10 @@ export class Pedestrians {
   scared = false;
   /** Friends' people, drawn with ours (set by the shared world each frame). */
   extra: readonly DrawnPed[] = [];
+  /** Friends' people in our bubble: they count towards `count` (Phase S, merged bubbles do not double). */
+  extraNear = 0;
+  /** Friends' positions: a person is removed only when far from all of us (Phase S). */
+  others: readonly { x: number; z: number }[] = [];
   private readonly tint = new THREE.Color();
 
   constructor(
@@ -137,10 +141,11 @@ export class Pedestrians {
    */
   update(dt: number, focus: { x: number; z: number }, vehicles: readonly { b: Bumper; speed: number }[], player: { b: Bumper; speed: number } | null): void {
     for (let i = this.peds.length - 1; i >= 0; i--) {
-      if (Math.hypot(this.peds[i].x - focus.x, this.peds[i].z - focus.z) > DESPAWN) this.peds.splice(i, 1);
+      const p = this.peds[i];
+      if (Math.hypot(p.x - focus.x, p.z - focus.z) > DESPAWN && this.others.every((o) => Math.hypot(p.x - o.x, p.z - o.z) > DESPAWN)) this.peds.splice(i, 1);
     }
     if (this.peds.length > this.count) this.peds.length = this.count;
-    for (let tries = 0; tries < 6 && this.peds.length < this.count; tries++) this.spawn(focus);
+    for (let tries = 0; tries < 6 && this.peds.length < this.count - this.extraNear; tries++) this.spawn(focus);
     this.inRoad.length = 0;
     this.inRoadPeds.length = 0;
     this.scared = false;
@@ -150,6 +155,12 @@ export class Pedestrians {
       if (player && Math.abs(player.speed) > 12 && hullDistance(player.b, p.x, p.z).d < 1.6 && p.cross === 0) this.scared = true;
     }
     this.draw(dt);
+  }
+
+  /** Stop running a person (a friend's phone runs it now, Phase S). */
+  remove(p: Ped): void {
+    const i = this.peds.indexOf(p);
+    if (i >= 0) this.peds.splice(i, 1);
   }
 
   /** Knocked over by a hit from (fx, fz): lie down a moment, then get up and run away. */
@@ -192,6 +203,45 @@ export class Pedestrians {
     this.runFrom(p, ax, az, 5);
     if (this.peds.length >= this.count) this.peds.shift();
     this.peds.push(p);
+  }
+
+  /**
+   * Start running a person a friend's phone ran (Phase S, task S.7): same id and shirt,
+   * walking the road edge they were on, the way they faced, from exactly where they were.
+   */
+  adopt(w: { id: number; x: number; z: number; y: number; a: number; shirt: number; down: boolean; run: boolean }): Ped | null {
+    const e = this.graph.nearest(w.x, w.z, 40);
+    if (!e) return null;
+    const edge = this.graph.map.graph.edges[e.edge];
+    const fwd = this.graph.out[edge.a].find((a) => a.edge === e.edge);
+    const back = this.graph.out[edge.b].find((a) => a.edge === e.edge);
+    if (!fwd) return null;
+    const p: Ped = { nid: w.id, shirt: w.shirt, arc: fwd, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x: w.x, z: w.z, y: w.y, a: w.a, phase: 0, down: w.down ? KNOCK_DOWN_S : 0, flee: 0, fx: 0, fz: 0 };
+    this.setArc(p, fwd);
+    // Facing back along the edge: walk the other way.
+    const [cx, cz] = pointAlong(p.pts, Math.min(p.len, p.s));
+    const [nx, nz] = pointAlong(p.pts, Math.min(p.len, p.s + 1));
+    if (back && Math.cos(Math.atan2(nx - cx, nz - cz) - w.a) < 0) {
+      this.setArc(p, back);
+      p.s = p.len - e.along;
+    }
+    // Which side of the road they are on, and the offset to their exact spot (it fades).
+    const road = this.graph.map.roads[p.arc.road];
+    const [ax, az] = pointAlong(p.pts, Math.min(p.len, p.s));
+    const [bx, bz] = pointAlong(p.pts, Math.min(p.len, p.s + 1));
+    const h = Math.atan2(bx - ax, bz - az);
+    const left = (w.x - ax) * Math.cos(h) - (w.z - az) * Math.sin(h);
+    p.side = left >= 0 ? 1 : -1;
+    const off = (road.width / 2 + 1.2) * p.side;
+    p.ex = w.x - (ax + Math.cos(h) * off);
+    p.ez = w.z - (az - Math.sin(h) * off);
+    if (w.run) {
+      p.flee = 2;
+      p.fx = Math.sin(w.a);
+      p.fz = Math.cos(w.a);
+    }
+    this.peds.push(p);
+    return p;
   }
 
   private walk(p: Ped, dt: number): void {
