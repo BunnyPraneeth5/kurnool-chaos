@@ -76,6 +76,8 @@ export class Traffic {
     /** how many vehicles around you (lowered by the automatic slow-down, task M.13) */
     public count: number,
     private readonly shadows: boolean,
+    /** network ids for new vehicles (Phase S) */
+    private readonly nextId: () => number,
   ) {
     this.junctions = junctionsOf(graph.map, graph);
     this.divided = bordersOf(graph.map).dividedRoads;
@@ -327,18 +329,27 @@ export class Traffic {
     const heading = Math.atan2(lane[i + 1][0] - lane[i][0], lane[i + 1][1] - lane[i][1]);
     // A flyover's road is up on its deck; everything else starts on the ground.
     const y = this.world.heightAt(x, z, road.lift || road.bridge ? 1e9 : this.world.heightAt(x, z, -1e9) + 0.5);
-    const car = new TrafficCar(type, vehicleColour(type, Math.floor(Math.random() * 8)), x, z, heading, y, this.shadows);
+    const ci = Math.floor(Math.random() * 8);
+    const car = new TrafficCar(type, vehicleColour(type, ci), x, z, heading, y, this.shadows);
     if (others.some((o) => overlap(car, o.body))) return;
+    car.ci = ci;
     car.arc = arc;
     car.path = lane.slice(i + 1);
     car.speed = 4;
     // Passengers: a pillion on some bikes, people in the back of some autos.
     const people = type === 'bike' ? (Math.random() < 0.35 ? 1 : 0) : type === 'auto' ? Math.floor(Math.random() * 3) : 0;
-    for (let k = 1; k <= people; k++) car.mesh.add(seatedFigure(type, k, PASSENGER_SHIRTS[Math.floor(Math.random() * PASSENGER_SHIRTS.length)]));
+    addPassengers(car, people);
+    car.nid = this.nextId();
     car.settle(this.world);
     this.cars.push(car);
     this.scene.add(car.mesh);
   }
+}
+
+/** Passengers: a pillion on a bike, people in the back of an auto (same shirts on every screen). */
+export function addPassengers(car: { mesh: THREE.Object3D; type: VehicleType; people: number }, n: number): void {
+  car.people = n;
+  for (let k = 1; k <= n; k++) car.mesh.add(seatedFigure(car.type, k, PASSENGER_SHIRTS[k % PASSENGER_SHIRTS.length]));
 }
 
 /** The shadow plane is the only geometry a vehicle owns (bodies are shared). */

@@ -5,6 +5,8 @@ import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { hullDistance } from '../vehicles/hull';
 import { setDamageLook } from '../vehicles/models';
 import type { TrafficCar } from '../ai/traffic';
+import type { GhostCar } from '../net/sharedWorld';
+import type { Report } from '../net/worldWire';
 import type { Agent } from '../ai/agent';
 import type { Ped } from '../ai/pedestrians';
 import { nearestHospital } from '../map/hospitals';
@@ -56,7 +58,7 @@ export interface HitOut {
   k: WeaponId | 'blast';
 }
 
-type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked';
+type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost';
 interface Target {
   kind: TargetKind;
   x: number;
@@ -68,6 +70,8 @@ interface Target {
   friend?: FriendBody;
   agent?: Agent;
   vehicle?: Vehicle;
+  /** a vehicle a friend's phone runs (Phase S): hits are sent to them */
+  ghost?: GhostCar;
 }
 
 interface Thrown {
@@ -95,6 +99,10 @@ export class Combat {
   canHitFriend: (id: string) => boolean = () => true;
   /** Chor–Police: a police stun on a chor counts as a catch (set by the room code). */
   onStun: (id: string) => void = () => {};
+  /** Friends' traffic and cops drawn here (Phase S, set by the room code). */
+  ghosts: () => readonly GhostCar[] = () => [];
+  /** Something we did to a thing a friend's phone runs: sent to them (Phase S). */
+  report: (r: Report) => void = () => {};
   /** A shared parked vehicle was wrecked or blew up (told to friends). */
   onSharedWreck: (index: number, blown: boolean) => void = () => {};
   /** Hits on friends waiting for our next state message. */
@@ -273,12 +281,13 @@ export class Combat {
     for (const c of g.life.traffic.cars) if (near(c.x, c.z) && !c.blown) out.push({ kind: 'traffic', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, agent: c });
     for (const c of g.life.cops.cops) if (near(c.x, c.z) && !c.blown) out.push({ kind: 'cop', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, agent: c });
     for (const v of g.vehicles) if (v !== g.car && v.mesh.visible && near(v.x, v.z) && !v.blown) out.push({ kind: 'parked', x: v.x, y: v.y + 1, z: v.z, r: v.t.w / 2 + 0.3, vehicle: v });
+    for (const c of this.ghosts()) if (near(c.x, c.z) && !c.info.blown) out.push({ kind: 'ghost', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, ghost: c });
     return out;
   }
 
   /** Distance from (x, z) to a target's body (vehicles: their hull). */
   private reach(t: Target, x: number, z: number): number {
-    const body = t.agent ?? t.vehicle;
+    const body = t.agent ?? t.vehicle ?? t.ghost;
     if (body) return Math.max(0, hullDistance(body, x, z).d);
     if (t.friend && t.friend.type !== 'foot') return Math.max(0, hullDistance({ x: t.x, z: t.z, a: t.friend.a, type: t.friend.type }, x, z).d);
     return Math.max(0, Math.hypot(t.x - x, t.z - z) - t.r);
@@ -295,7 +304,7 @@ export class Combat {
       const da = Math.abs(angDiff(Math.atan2(t.x - x, t.z - z), aim));
       if (da > cone + Math.atan2(t.r, Math.max(1, d))) continue;
       // People before vehicles, then the one closest to where you aim.
-      const score = da * 3 + d * 0.02 + (t.kind === 'traffic' || t.kind === 'parked' ? 0.6 : 0);
+      const score = da * 3 + d * 0.02 + (t.kind === 'traffic' || t.kind === 'parked' || (t.kind === 'ghost' && !t.ghost!.info.cop) ? 0.6 : 0);
       if (score < bs && this.officers.clearLine(x, z, t.x, t.z, from.y, d < 6 ? 0.4 : 1.5)) {
         bs = score;
         best = t;
@@ -331,7 +340,7 @@ export class Combat {
       }
       this.hit(t, damage, w, { x: p.x, z: p.z });
       hits++;
-      if (w.kind === 'melee' && t.kind !== 'traffic' && t.kind !== 'parked' && t.kind !== 'cop') break; // one person per swing
+      if (w.kind === 'melee' && t.kind !== 'traffic' && t.kind !== 'parked' && t.kind !== 'cop' && t.kind !== 'ghost') break; // one person per swing
     }
     if (hits) {
       buzz(30);
@@ -527,8 +536,8 @@ export class Combat {
       const fake: Weapon = { ...WEAPONS.cracker, damage: damage * k, carDamage: carDamage * k };
       this.hit(t, damage * k, fake, { x, z }, cause === 'cracker' ? 'cracker' : 'blast');
     }
-    // Traffic swerves away.
-    for (const c of g.life.traffic.cars) {
+    // Traffic swerves away (friends' too: the shove is sent to them).
+    for (const c of [...g.life.traffic.cars, ...this.ghosts()]) {
       const d = Math.hypot(c.x - x, c.z - z);
       if (d < 14 && d > 0.1) c.shove(((c.x - x) / d) * 2.5, ((c.z - z) / d) * 2.5);
     }
@@ -566,12 +575,23 @@ export class Combat {
       case 'parked':
         this.damageVehicle(t, w.carDamage, true);
         break;
+      case 'ghost': {
+        // A friend's phone runs it: they apply the damage; the police notice us here.
+        const c = t.ghost!;
+        if (w.carDamage > 0) this.report({ k: 'damage', id: c.nid, n: w.carDamage });
+        g.life.crime(c.info.cop ? 2 : 1, from);
+        break;
+      }
     }
   }
 
   // --- vehicle damage (M.12) ----------------------------------------------------------------
 
-  private damageAgent(a: Agent, n: number, cop: boolean): void {
+  /**
+   * Damage a traffic vehicle or cop we run. `ours`: our own attack (chaos points, heat);
+   * false for a friend's hit sent to us (Phase S) or a wreck burning out.
+   */
+  damageAgent(a: Agent, n: number, cop: boolean, ours = true): void {
     if (n <= 0 || a.blown) return;
     if (a.wreck > 0) {
       // Already wrecked: one more hit and it blows up.
@@ -584,6 +604,7 @@ export class Combat {
     setDamageLook(a.mesh, a.hp);
     if (a.hp <= 0) {
       a.wreck = 0.001;
+      if (!ours) return;
       this.game.chaos.add(CHAOS.wreck, cop ? 'Cop car wrecked' : 'Wrecked');
       if (cop) this.game.life.crime(1, a);
     }

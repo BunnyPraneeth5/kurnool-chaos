@@ -20,6 +20,10 @@ const DODGE_SPEED = 6;
 const SHIRTS = [0xf4efe4, 0x3d8fd6, 0xd13b32, 0x49b08c, 0xf2b33d, 0xb25fc4, 0xf08a5d, 0x7a5cc4, 0xe0c9a6, 0x2f9e5b];
 
 export interface Ped {
+  /** network id in a room (Phase S) */
+  nid: number;
+  /** shirt colour index (SHIRTS), the same on every screen */
+  shirt: number;
   arc: Arc;
   pts: Pt[];
   len: number;
@@ -86,6 +90,8 @@ export class Pedestrians {
     private readonly world: CollisionWorld,
     /** how many people around you (lowered by the automatic slow-down, task M.13); the mesh holds the first number */
     public count: number,
+    /** network ids for new people (Phase S) */
+    private readonly nextId: () => number = () => -1,
   ) {
     const shirtGeo = mergeGeometries([box(0.5, 0.62, 0.3, 0, 1.12, 0), box(0.14, 0.58, 0.16, 0.33, 1.12, 0), box(0.14, 0.58, 0.16, -0.33, 1.12, 0)]);
     const restGeo = mergeGeometries([
@@ -153,7 +159,7 @@ export class Pedestrians {
     const edge = this.graph.map.graph.edges[e.edge];
     const arc = this.graph.out[edge.a].find((a) => a.edge === e.edge);
     if (!arc) return;
-    const p: Ped = { arc, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x, z, y: this.world.heightAt(x, z), a: 0, phase: 0, down: 0, flee: 0, fx: 0, fz: 0 };
+    const p: Ped = { nid: this.nextId(), shirt: Math.floor(Math.random() * SHIRTS.length), arc, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x, z, y: this.world.heightAt(x, z), a: 0, phase: 0, down: 0, flee: 0, fx: 0, fz: 0 };
     this.setArc(p, arc);
     // Start exactly at the door: the path offset makes up the difference, then fades.
     const road = this.graph.map.roads[arc.road];
@@ -285,6 +291,8 @@ export class Pedestrians {
     const arc = this.graph.out[edge.a].find((a) => a.edge === e.edge);
     if (!arc || !this.walkable(arc) || Math.hypot(e.x - focus.x, e.z - focus.z) < SPAWN_MIN) return;
     const p: Ped = {
+      nid: this.nextId(),
+      shirt: Math.floor(Math.random() * SHIRTS.length),
       arc,
       pts: [],
       len: 0,

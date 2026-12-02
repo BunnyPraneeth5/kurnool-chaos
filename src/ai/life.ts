@@ -8,9 +8,11 @@ import { Traffic, type Obstacle, type TrafficCar } from './traffic';
 import { Cops, type CopEvent } from './cops';
 import { junctionsOf, lightFor, type Junctions } from './junctions';
 import { Pedestrians } from './pedestrians';
+import { IdSource } from '../net/owners';
 
-// The city's local life: traffic, cops and heat (TASKS 5.2, 5.3). Each player has their
-// own; none of it is synced (PRD: synced traffic and cops are out of scope).
+// The city's life around this player: traffic, people, cops and heat (TASKS 5.2, 5.3).
+// In a room each phone runs the life around its own player and friends draw copies of it
+// (Phase S, src/net/sharedWorld.ts).
 
 const CRIME_COOLDOWN_S = 3;
 
@@ -28,12 +30,21 @@ export class Life {
   /** Set for the frame in which the player ran a red light: whether a cop or traffic policeman saw it. */
   ranRed: { seen: boolean } | null = null;
 
+  /** Network ids for everything this screen spawns (Phase S); a room sets our slot. */
+  private ids = new IdSource(0);
+
   constructor(map: MapData, scene: THREE.Scene, private readonly world: CollisionWorld, trafficCount: number, shadows: boolean, pedCount: number) {
     this.graph = new RoadGraph(map);
-    this.traffic = new Traffic(scene, this.graph, world, trafficCount, shadows);
-    this.cops = new Cops(scene, this.graph, world, shadows);
+    const nextId = (): number => this.ids.next();
+    this.traffic = new Traffic(scene, this.graph, world, trafficCount, shadows, nextId);
+    this.cops = new Cops(scene, this.graph, world, shadows, nextId);
     this.junctions = junctionsOf(map, this.graph);
-    this.peds = new Pedestrians(scene, this.graph, world, pedCount);
+    this.peds = new Pedestrians(scene, this.graph, world, pedCount, nextId);
+  }
+
+  /** In a room: ids carry our slot, so they are unique in the room. */
+  setSlot(slot: number): void {
+    this.ids = new IdSource(slot);
   }
 
   /** Did the player just drive past a red light's stop line? */

@@ -98,6 +98,8 @@ export class Game {
   private readonly shirt: number;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onFootBody: Bumper;
+  /** Vehicles cast shadows (quality); the shared world draws friends' traffic the same way. */
+  readonly shadows: boolean;
 
   constructor(
     readonly map: MapData,
@@ -109,6 +111,7 @@ export class Game {
   ) {
     this.world = new CollisionWorld(map);
     this.roads = new RoadIndex(map);
+    this.shadows = opts.shadows;
     this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, shirt);
     scene.add(this.player.figure);
     this.shirt = shirt ?? 0xffc247;
@@ -246,10 +249,13 @@ export class Game {
         }
       }
       const hit = this.car.bumped;
-      if (hit && (this.life.isCop(hit) || this.life.isTraffic(hit))) {
-        if (this.life.crime(1, this.car)) this.hud.toast(this.life.isCop(hit) ? 'You hit a cop car' : 'Hit and run');
+      // A friend's traffic or cop counts like our own (Phase S: the shove goes to their phone).
+      const ghost = hit ? (hit as { ghost?: 'cop' | 'traffic' }).ghost : undefined;
+      if (hit && (this.life.isCop(hit) || this.life.isTraffic(hit) || ghost)) {
+        const cop = this.life.isCop(hit) || ghost === 'cop';
+        if (this.life.crime(1, this.car)) this.hud.toast(cop ? 'You hit a cop car' : 'Hit and run');
         // The crash halved our speed; points for how fast we hit.
-        this.chaos.add(CHAOS.crash + Math.abs(this.car.speed) / 0.45, this.life.isCop(hit) ? 'Cop crash' : 'Crash');
+        this.chaos.add(CHAOS.crash + Math.abs(this.car.speed) / 0.45, cop ? 'Cop crash' : 'Crash');
       }
       this.chaosDriving(dt, inp);
       this.player.x = this.car.x;

@@ -143,6 +143,11 @@ export class RemotePlayers {
     return out;
   }
 
+  /** A friend's clock at our local time (for drawing the things they run), or null. */
+  senderTime(id: string, nowMs: number): number | null {
+    return this.views.get(id)?.buf.senderNow(nowMs) ?? this.early.get(id)?.senderNow(nowMs) ?? null;
+  }
+
   /** Where a friend is drawn right now, or null if we cannot see them. */
   poseOf(id: string): Pose | null {
     const v = this.views.get(id);

@@ -111,8 +111,8 @@ export class Room {
     }
   }
 
-  /** Send our state. Only over a joined websocket, never the REST fallback. */
-  send(s: NetState): boolean {
+  /** Send our state (with the shared world's keys, Phase S). Only over a joined websocket, never the REST fallback. */
+  send(s: NetState | Record<string, unknown>): boolean {
     const ch = this.channel;
     if (this.status !== 'online' || !ch || ch.state !== 'joined') return false;
     void ch.send({ type: 'broadcast', event: 's', payload: s });

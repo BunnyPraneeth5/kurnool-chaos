@@ -1,0 +1,287 @@
+import type * as THREE from 'three';
+import type { Game } from '../game';
+import type { Agent } from '../ai/agent';
+import { addPassengers } from '../ai/traffic';
+import { buildVehicleMesh, setDamageLook, setRider } from '../vehicles/models';
+import { vehicleColour, type VehicleType } from '../vehicles/params';
+import type { Bumper } from '../vehicles/hull';
+import { setPoliceLook } from '../modes/visuals';
+import { SEND_RANGE_M, anyFriendNear, type Member } from './owners';
+import type { Report, WireCar, WorldFields } from './worldWire';
+import { Track } from './track';
+
+// The shared world in a room (Phase S, ARCHITECTURE: Shared world). Each phone runs the
+// life around its own player; this packs what we run into our state message, draws
+// friends' copies (interpolated in their clock, like players), and passes on what we do
+// to their things (a shove, a hit) for their phone to apply.
+
+/** A friend's copy is dropped when its owner has not mentioned it for this long. */
+const GHOST_STALE_MS = 1500;
+const MAX_KNOCK = 2.5;
+const KNOCK_RETURN = 1.5;
+
+/** A friend's traffic vehicle or cop as drawn here. Solid; a shove goes to its owner. */
+export class GhostCar implements Bumper {
+  readonly track = new Track();
+  x = 0;
+  z = 0;
+  y = 0;
+  a = 0;
+  speed = 0;
+  /** last time (local ms) its owner mentioned it */
+  seen = 0;
+  mesh: THREE.Object3D | null = null;
+  info!: WireCar;
+  private kx = 0;
+  private kz = 0;
+  /** shoves not yet sent to the owner */
+  sx = 0;
+  sz = 0;
+
+  constructor(
+    /** network id (not `id`: on a Bumper that names a friend you can ride with) */
+    readonly nid: number,
+    public from: string,
+  ) {}
+
+  get type(): VehicleType {
+    return this.info.type;
+  }
+
+  get ghost(): 'cop' | 'traffic' {
+    return this.info.cop ? 'cop' : 'traffic';
+  }
+
+  shove(dx: number, dz: number): void {
+    // Moves our copy at once (it feels solid) and tells the owner, who moves the real one.
+    this.kx += dx;
+    this.kz += dz;
+    const d = Math.hypot(this.kx, this.kz);
+    if (d > MAX_KNOCK) {
+      this.kx *= MAX_KNOCK / d;
+      this.kz *= MAX_KNOCK / d;
+    }
+    this.x += dx;
+    this.z += dz;
+    this.sx += dx;
+    this.sz += dz;
+  }
+
+  /** Put it where its owner had it, `delayMs` ago, plus our fading knock. */
+  place(dt: number, senderNow: number | null, delayMs: number): void {
+    const s = senderNow === null ? null : this.track.sample(senderNow - delayMs);
+    if (!s) return;
+    const back = Math.min(1, KNOCK_RETURN * dt);
+    this.kx -= this.kx * back;
+    this.kz -= this.kz * back;
+    this.x = s.x + this.kx;
+    this.z = s.z + this.kz;
+    this.y = s.y;
+    this.a = s.h;
+    this.speed = s.v;
+    if (this.mesh) {
+      this.mesh.position.set(this.x, this.y, this.z);
+      this.mesh.rotation.y = this.a;
+    }
+  }
+}
+
+export interface WorldHooks {
+  /** Everyone in the room as this phone sees them (us included). */
+  members: () => Member[];
+  /** A friend's clock at our local time, or null. */
+  senderTime: (id: string, nowMs: number) => number | null;
+  /** How far in the past friends are drawn (ms). */
+  delayMs: () => number;
+}
+
+export class SharedWorld {
+  private readonly cars = new Map<number, GhostCar>();
+  private readonly reports: Report[] = [];
+  /** Copies drawn this frame that our vehicle bumps into and traffic stops for. */
+  readonly carBumpers: GhostCar[] = [];
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly game: Game,
+    readonly myId: string,
+    private readonly hooks: WorldHooks,
+    private readonly shadows: boolean,
+  ) {}
+
+  // --- sending ------------------------------------------------------------------------------
+
+  /** What would go on our next message, without using up reports (to decide whether to send). */
+  peek(): WorldFields {
+    return this.build(false);
+  }
+
+  /** What goes on our next state message: the things we run near a friend, and our reports. */
+  pack(): WorldFields {
+    return this.build(true);
+  }
+
+  /** The message was not sent (reconnecting): keep its reports for the next one. */
+  unpack(f: WorldFields): void {
+    if (f.rep) this.reports.unshift(...f.rep);
+    this.reports.length = Math.min(this.reports.length, 32);
+  }
+
+  private build(consume: boolean): WorldFields {
+    const out: WorldFields = {};
+    // Shoves on friends' things, summed since the last message.
+    const rep: Report[] = [];
+    for (const g of this.cars.values()) {
+      if (Math.abs(g.sx) + Math.abs(g.sz) < 0.05) continue;
+      rep.push({ k: 'shove', id: g.nid, dx: clamp(g.sx, 5), dz: clamp(g.sz, 5) });
+      if (consume) g.sx = g.sz = 0;
+    }
+    const queued = this.reports.slice(0, Math.max(0, 16 - rep.length));
+    if (consume) this.reports.splice(0, queued.length);
+    rep.push(...queued);
+    if (rep.length) out.rep = rep;
+    const members = this.hooks.members();
+    if (!anyFriendNear(members, this.myId)) return out;
+    const friends = members.filter((m) => m.id !== this.myId);
+    const seen = (x: number, z: number): boolean => friends.some((f) => Math.abs(f.x - x) < SEND_RANGE_M && Math.abs(f.z - z) < SEND_RANGE_M && Math.hypot(f.x - x, f.z - z) <= SEND_RANGE_M);
+    const cars: WireCar[] = [];
+    for (const c of this.game.life.traffic.cars) if (seen(c.x, c.z)) cars.push(wireCar(c, false, false));
+    if (cars.length) out.cars = cars;
+    return out;
+  }
+
+  /** Something we did to a friend's thing, sent with our next message. */
+  report(r: Report): void {
+    if (this.reports.length < 32) this.reports.push(r);
+  }
+
+  // --- receiving ----------------------------------------------------------------------------
+
+  /** A state message from a friend: their things, and what they did to ours. */
+  receive(from: string, t: number, world: WorldFields | undefined, recvMs: number): void {
+    const cars = world?.cars ?? [];
+    const here = new Set<number>();
+    for (const c of cars) {
+      if (this.ownsCar(c.id)) continue; // we run it (sorted out in task S.7)
+      here.add(c.id);
+      let g = this.cars.get(c.id);
+      if (!g) {
+        g = new GhostCar(c.id, from);
+        this.cars.set(c.id, g);
+      } else if (g.from !== from) {
+        g.from = from;
+        g.track.clear();
+      }
+      this.setLook(g, c);
+      g.track.push({ t, x: c.x, z: c.z, y: c.y, h: c.h, v: c.v });
+      g.seen = recvMs;
+    }
+    // Whatever this friend ran and no longer sends is gone (driven off, handed on).
+    for (const [id, g] of this.cars) if (g.from === from && !here.has(id)) this.dropCar(id);
+    if (world?.rep) for (const r of world.rep) this.apply(r);
+  }
+
+  /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
+  forget(from: string): void {
+    for (const [id, g] of this.cars) if (g.from === from) this.dropCar(id);
+  }
+
+  // --- drawing ------------------------------------------------------------------------------
+
+  update(dt: number, nowMs: number): void {
+    const delay = this.hooks.delayMs();
+    this.carBumpers.length = 0;
+    for (const [id, g] of this.cars) {
+      if (nowMs - g.seen > GHOST_STALE_MS) {
+        this.dropCar(id);
+        continue;
+      }
+      g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
+      this.carBumpers.push(g); // burnt-out shells are still in the way
+    }
+  }
+
+  /** Is this one of the copies we draw (a friend's traffic or cop)? */
+  isGhost(b: unknown): b is GhostCar {
+    return b instanceof GhostCar;
+  }
+
+  /** Friends' vehicles near (x, z) that can be hit (task S.3). */
+  ghostCars(): readonly GhostCar[] {
+    return this.carBumpers;
+  }
+
+  clear(): void {
+    for (const id of [...this.cars.keys()]) this.dropCar(id);
+  }
+
+  // --- internals ----------------------------------------------------------------------------
+
+  private ownsCar(id: number): boolean {
+    return this.game.life.traffic.cars.some((c) => c.nid === id) || this.game.life.cops.cops.some((c) => c.nid === id);
+  }
+
+  /** A friend did something to a thing we run: do it to the real one. */
+  private apply(r: Report): void {
+    const life = this.game.life;
+    if (r.k === 'shove' || r.k === 'damage') {
+      const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id);
+      if (!a) return;
+      if (r.k === 'shove') a.shove(r.dx, r.dz);
+      else this.game.combat.damageAgent(a, r.n, life.isCop(a), false);
+    }
+  }
+
+  private setLook(g: GhostCar, c: WireCar): void {
+    const old = g.info;
+    if (!g.mesh || !old || old.type !== c.type || old.ci !== c.ci || old.cop !== c.cop || old.people !== c.people) {
+      if (g.mesh) this.scene.remove(g.mesh);
+      const mesh = buildVehicleMesh(c.type, c.cop ? 0xf4f1ea : vehicleColour(c.type, c.ci), this.shadows);
+      setRider(mesh, 0x6c7a99);
+      if (c.cop) setPoliceLook(mesh, true);
+      else addPassengers({ mesh, type: c.type, people: 0 }, c.people);
+      this.scene.add(mesh);
+      g.mesh = mesh;
+      if (g.track.empty) {
+        g.x = c.x;
+        g.z = c.z;
+        g.y = c.y;
+        g.a = c.h;
+        mesh.position.set(c.x, c.y, c.z);
+        mesh.rotation.y = c.h;
+      }
+      g.info = c;
+      setDamageLook(mesh, c.hp, c.blown);
+      return;
+    }
+    if (old.hp !== c.hp || old.blown !== c.blown) setDamageLook(g.mesh, c.hp, c.blown);
+    g.info = c;
+  }
+
+  private dropCar(id: number): void {
+    const g = this.cars.get(id);
+    if (!g) return;
+    if (g.mesh) {
+      this.scene.remove(g.mesh);
+      disposeShadow(g.mesh);
+    }
+    this.cars.delete(id);
+  }
+}
+
+function clamp(n: number, m: number): number {
+  return Math.max(-m, Math.min(m, n));
+}
+
+/** One of our vehicles for the wire. */
+export function wireCar(c: Agent, cop: boolean, block: boolean): WireCar {
+  return { id: c.nid, type: c.type, ci: c.ci, cop, block, x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, hp: c.hp, wreck: c.wreck > 0, blown: c.blown, people: c.people };
+}
+
+/** The shadow plane is the only geometry a vehicle owns (bodies and figures are cached). */
+function disposeShadow(mesh: THREE.Object3D): void {
+  for (const child of mesh.children) {
+    const m = child as THREE.Mesh;
+    if (m.geometry?.type === 'PlaneGeometry') m.geometry.dispose();
+  }
+}
