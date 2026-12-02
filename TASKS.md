@@ -150,6 +150,47 @@ Goal: the game feels made for phones (icon buttons that change with what you are
   - Built (2026-11-28), not ticked: pages checked at 375x812; waits for the friends playtest.
   - **Bunny check:** 20 minutes with friends on phones: controls feel good, fights are fun, nothing desyncs.
 
+## Phase S: Shared world (Bunny, 2026-12-02; its own branch)
+Goal: everyone in a room sees and plays in the same world: the same traffic, people, cops, throws and blasts. Found in the first friends playtest: only the wanted player saw their cops, and only the thrower saw a water balloon. Design (DECISIONS 2026-12-02): bubbles. Each player's phone runs the life around them (vehicles 300 m, people 150 m); the nearest player runs each car or person; the chased player runs their own cops; it rides on the state message `s` (no extra messages), sent only to friends within about 450 m. ARCHITECTURE gets a "Shared world" section when S.2 starts. Order: S.1 and S.2 first, then S.3 to S.6, S.7 and S.8 last.
+- [ ] **S.1 Room limit 6.** `ROOM_CAP` 6 (was 8), the room-full message and the guide say so.
+  - Accept: a seventh tab gets the room-full message; message budget in ARCHITECTURE redone for 6.
+- [ ] **S.2 Who runs what.** One pure, tested module decides who runs each vehicle, person and cop: the nearest player; hand-over when someone moves away or leaves; the earlier joiner wins ties; ids that stay the same across hand-overs.
+  - Accept: `npm test` covers nearest, ties, someone leaving, the host leaving and two bubbles meeting.
+- [ ] **S.3 Shared traffic.** Each phone packs the vehicles it runs into its state message; friends draw them smoothly (interpolated like players). A friend crashing into one reports the crash to the phone running it, which applies it.
+  - Accept: 2 tabs side by side see the same cars in the same places; a crash on one tab moves the car on both.
+- [ ] **S.4 Shared people.** The same for pedestrians: walking, crossing, running away, knocked over and getting up.
+  - Accept: 2 tabs see the same people; one knocked over on one tab falls on both.
+- [ ] **S.5 Shared cops.** Stars, cop cars, officers on foot, sirens and roadblocks seen by everyone near the chase; a friend can ram or hit your cops.
+  - Accept: a wanted player's chase, roadblock and officers show on the other tab; stars show on the wanted player's name tag.
+- [ ] **S.6 Shared throws and blasts.** Each throw is sent as one small record (weapon, start point, speed); friends work out the same arc and see the flight, splash, puddle and firecracker blast.
+  - Accept: a balloon thrown on one tab flies and splashes in the same spot on the other; a firecracker blast knocks over the same people on both.
+- [ ] **S.7 Merging and hand-over.** When friends meet, two bubbles become one with no vehicles doubling or vanishing; a merged group keeps about one bubble's worth of traffic. When the host or anyone leaves, their part of the world carries on with the next player, no reset.
+  - Accept: 2 tabs drive towards each other from 1 km apart with no doubled or popping cars; closing the host tab mid-chase keeps the cops chasing.
+- [ ] **S.8 Budget and phone check.** Messages per second and message size measured with 4 and 6 players; phone fps no worse than before Phase S.
+  - Accept: numbers in PROGRESS.md and ARCHITECTURE stay inside the free plan (2 million a month, 100 a second); tested with 2 to 4 tabs.
+  - **Bunny check:** a room with friends on phones: everyone sees the same cops, traffic and throws.
+
+## Phase P: Playtest fixes (Bunny, 2026-12-02; after Phase S)
+Goal: fix what the first friends playtest showed, then play again.
+- [ ] **P.1 Throwing rework.** Bunny could not tell where or what they were throwing. Crosshair while a throwable is out; the item big in hand and its icon, name and count on the button ("🎈 Water balloon ×5"). Laptop: the mouse aims, a click throws. Phone: the camera aims, a tap throws at the crosshair. A friend, car or person near the crosshair gets a lock-on ring. Hold to see the arc and a landing circle, release to throw. Bigger balloon with a trail, big splash with droplets, a puddle that stays a while, a sound.
+  - Accept: on phone and laptop, a first-time player hits a friend 10 m away within three tries; everyone in the room sees the throw (S.6).
+  - **Bunny check:** throwing feels clear on phone and laptop.
+- [ ] **P.2 Hospital comeback spot.** At the General Hospital you come back inside the campus, boxed in by buildings (the spot uses the nearest road to the campus centre, an inside lane). Use only public roads (the main gate if OSM has one), check each spot is clear of buildings and walls and joined to the city's roads; in game, move a blocked spot to the nearest open road.
+  - Accept: all 84 hospital spots checked by a test or script; at the General Hospital you come back on the road outside.
+- [ ] **P.3 Landing page.** Our own Kurnool map from above at dusk (from `kurnool.json`, no Google), a slow fly-over of the fort and the Tungabhadra, title in English and Telugu. Buttons: Play, Create room, Join with code, How to play. On Play the camera dives down to your spawn and hands over to the chase camera (hides the loading). Phones get a light flat map first and the 3D one fades in. A link preview (picture and text) for WhatsApp.
+  - Accept: first screen within 2 s on a phone; the dive lands on the spawn; the room link shows a preview in WhatsApp.
+  - **Bunny check:** looks professional on phone and laptop.
+- [ ] **P.4 Choosing where to start.** Solo: pick an area or the whole city. Rooms: everyone votes in the lobby, and the room starts in the winning area. A few rough areas for now; the real list comes in Phase V.
+  - Accept: solo start in each area works; a 3-tab vote starts everyone in the winning area.
+- [ ] **P.5 Fresh friends playtest.** Bunny and friends play again; the new list goes into PROGRESS.md.
+  - **Bunny check:** collect the new list.
+
+## Phase B: Bank heist (later; details decided when it is built)
+A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.
+
+## Phase V: Realism (last priority)
+The city feels like the real Kurnool: "this is where I travel, where's my home". Recognisable, not exact, and still fast on phones (Benglooru looks real but lags). Bunny's photos plus web references (only as references unless the licence allows more), the final area list, landmark models, building styles by area. Builds on Phase 4 and tasks K.2 and K.3.
+
 ## Phase 4: Kurnool feel
 - [ ] **4.1 Landmarks.** Fort, Tungabhadra bridge, station, bus stand, GGH + KMC, junction markers at Rajvihar and C-Camp, Abdullah Khan Estate sign. Low-poly models based on 2 or 3 photos per landmark from Bunny, so they look like the real ones.
   - Accept: each landmark visible, in the right place, and recognizable to Bunny.
