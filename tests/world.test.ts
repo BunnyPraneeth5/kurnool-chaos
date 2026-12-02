@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packWorld, parseWorld, type WireCar, type WirePed, type WorldFields } from '../src/net/worldWire';
-import { parseState } from '../src/net/interp';
+import { parseState, sendHz } from '../src/net/interp';
 import { Track } from '../src/net/track';
 
 const car = (id: number, over: Partial<WireCar> = {}): WireCar => ({
@@ -80,6 +80,27 @@ describe('shared world on the wire (task S.3)', () => {
     const peds = Array.from({ length: 50 }, (_, i) => ped(0x300000 + i * 991));
     const bytes = JSON.stringify(packWorld({ cars, peds })).length;
     expect(bytes).toBeLessThan(4500);
+  });
+
+  // Task S.8: Supabase counts egress as bytes delivered to each receiver. Friends together share
+  // one bubble (each phone sends its part), so a room's egress per second is about
+  // f x (N-1) x (one bubble + N poses). Worst case is friends 300-450 m apart: each sends a full bubble.
+  it('egress for rooms of 4 and 6 stays inside the free plan (task S.8)', () => {
+    const POSE = 220; // a player's own state message without world fields, bytes (generous)
+    const bubble = JSON.stringify(packWorld({
+      cars: Array.from({ length: 32 }, (_, i) => car(0x300000 + i * 997)),
+      peds: Array.from({ length: 50 }, (_, i) => ped(0x300000 + i * 991)),
+    })).length;
+    const perHour = (n: number, msgBytes: number): number => sendHz(n) * n * (n - 1) * msgBytes * 3600;
+    const GB = 1e9;
+    const together = (n: number): number => perHour(n, POSE + bubble / n);
+    const apart = (n: number): number => perHour(n, POSE + bubble);
+    // Together (the usual case): about 5 GB lasts well over 10 hours of play a month.
+    expect(together(4)).toBeLessThan(0.5 * GB);
+    expect(together(6)).toBeLessThan(0.5 * GB);
+    // Worst case (everyone 300-450 m from a friend): still under 1.5 GB an hour.
+    expect(apart(4)).toBeLessThan(1.5 * GB);
+    expect(apart(6)).toBeLessThan(1.5 * GB);
   });
 });
 
