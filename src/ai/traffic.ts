@@ -359,6 +359,8 @@ export class Traffic {
     const dist = min + Math.random() * (SPAWN_MAX - min);
     const p = this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 60);
     if (!p || Math.hypot(p.x - focus.x, p.z - focus.z) < min) return;
+    // Not in front of a friend either (Phase S): they would see it pop up.
+    if (this.others.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < min)) return;
     const e = this.graph.map.graph.edges[p.edge];
     const road = this.graph.map.roads[e.road];
     // Mostly the bigger roads.

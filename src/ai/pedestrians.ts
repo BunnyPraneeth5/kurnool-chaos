@@ -364,6 +364,8 @@ export class Pedestrians {
     const edge = this.graph.map.graph.edges[e.edge];
     const arc = this.graph.out[edge.a].find((a) => a.edge === e.edge);
     if (!arc || !this.walkable(arc) || Math.hypot(e.x - focus.x, e.z - focus.z) < SPAWN_MIN) return;
+    // Not next to a friend either (Phase S): they would see them pop up.
+    if (this.others.some((o) => Math.hypot(e.x - o.x, e.z - o.z) < SPAWN_MIN)) return;
     const p: Ped = {
       nid: this.nextId(),
       shirt: Math.floor(Math.random() * SHIRTS.length),
