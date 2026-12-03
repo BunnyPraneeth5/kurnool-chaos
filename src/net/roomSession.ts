@@ -83,6 +83,11 @@ export function startRoomSession(
   world.onHeat = (id, stars) => remotes.setStars(id, stars);
   world.onOfficerShot = (x, y, z, a) => game.combat.friendShot(x, y, z, a);
   game.extraCops = () => world.copCars();
+  // Friends' traffic can be borrowed and carjacked; gunfire scares people on every screen.
+  game.ghostTraffic = () => world.carBumpers;
+  game.takeGhost = (g) => world.take(g);
+  world.onLostTake = (nid) => game.lostTake(nid);
+  game.combat.scareFriends = (x, z, rad) => world.scare(x, z, rad);
   const sync = new NetSync(r, game, world);
   const byId = (id: string): PlayerInfo | undefined => r.players.find((p) => p.id === id);
   const colourOf = (p: PlayerInfo): string => cssColour(playerColour(p.slot));

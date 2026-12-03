@@ -19,7 +19,8 @@ import { Vehicle } from './vehicles/vehicle';
 import { spawnParkedVehicles } from './vehicles/parked';
 import { setRider } from './vehicles/models';
 import { hullDistance, type Bumper } from './vehicles/hull';
-import { VEHICLES, type VehicleType } from './vehicles/params';
+import { VEHICLES, vehicleColour, type VehicleType } from './vehicles/params';
+import type { GhostCar } from './net/sharedWorld';
 import type { Pose } from './net/interp';
 import { Life } from './ai/life';
 import type { TrafficCar } from './ai/traffic';
@@ -55,6 +56,12 @@ export class Game {
   extraCops: () => readonly { x: number; z: number }[] = () => [];
   /** Friends' cars (set by the room code each frame): solid, cannot be pushed. */
   extraCars: readonly Bumper[] = [];
+  /** Friends' traffic we can borrow or carjack (Phase S): their phone lets go when we take it. */
+  ghostTraffic: () => readonly GhostCar[] = () => [];
+  /** Tell friends we took one of their vehicles (set by the room). */
+  takeGhost: (g: GhostCar) => void = () => {};
+  /** The friend's vehicle we took last: a friend taking it at the same moment may win it. */
+  private takenGhost: { v: Vehicle; nid: number } | null = null;
   /** Held still (game-round countdown): no driving, getting in or out, or unstuck. */
   locked = false;
   /** The menu is open: stand still and ignore the controls (rooms keep running). */
@@ -96,7 +103,7 @@ export class Game {
   private readonly chase: ChaseCamera;
   private readonly free: FreeCamera;
   private readonly hint = document.getElementById('hint');
-  private nearCar: Vehicle | TrafficCar | null = null;
+  private nearCar: Vehicle | TrafficCar | GhostCar | null = null;
   private readonly shirt: number;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onFootBody: Bumper;
@@ -573,7 +580,8 @@ export class Game {
       if (near instanceof Vehicle) {
         near.va = near.a;
         this.sit(near);
-      } else this.borrow(near, 'borrowed');
+      } else if (isGhostCar(near)) this.borrowGhost(near, 'borrowed');
+      else this.borrow(near, 'borrowed');
     }
     this.refreshLabels();
   }
@@ -584,10 +592,53 @@ export class Game {
     c.y = near.y;
     c.hp = near.hp;
     c.wreck = near.wreck;
+    this.life.traffic.remove(near);
+    this.takeOver(c, how);
+  }
+
+  /** Take a friend's traffic vehicle (Phase S): theirs goes when our report reaches their phone. */
+  private borrowGhost(g: GhostCar, how: string): void {
+    const c = new Vehicle(g.type, vehicleColour(g.type, g.info.ci), g.x, g.z, g.a);
+    c.y = g.y;
+    c.hp = g.info.hp;
+    this.takeGhost(g);
+    this.takenGhost = { v: c, nid: g.nid };
+    this.takeOver(c, how);
+  }
+
+  /** Pull the driver out of a friend's traffic vehicle and take it (Phase S, like carjack). */
+  carjackGhost(g: GhostCar): void {
+    const side = VEHICLES[g.type].w / 2 + 0.8;
+    this.life.peds.addRunner(g.x - Math.cos(g.a) * side, g.z + Math.sin(g.a) * side, this.player.x, this.player.z);
+    sound.thud(0.4);
+    this.borrowGhost(g, 'Carjacked!');
+    this.refreshLabels();
+  }
+
+  /** A friend took the same vehicle at the same moment and keeps it: out we get, ours goes. */
+  lostTake(nid: number): void {
+    const t = this.takenGhost;
+    if (!t || t.nid !== nid) return;
+    this.takenGhost = null;
+    const c = t.v;
+    if (this.car === c) {
+      const side = c.t.w / 2 + 1.5;
+      this.toFoot(c.x - Math.cos(c.a) * side, c.z + Math.sin(c.a) * side, c.a);
+    }
+    const i = this.vehicles.indexOf(c);
+    if (i >= 0) {
+      this.scene.remove(c.mesh);
+      this.vehicles.splice(i, 1);
+    }
+    this.hud.toast('A friend got that one first');
+    this.refreshLabels();
+  }
+
+  /** Sit in a vehicle just taken from traffic (ours or a friend's). */
+  private takeOver(c: Vehicle, how: string): void {
     setDamageLook(c.mesh, c.hp);
     c.settle(this.world);
     c.sync();
-    this.life.traffic.remove(near);
     this.vehicles.push(c);
     this.scene.add(c.mesh);
     stats.borrowed++;
@@ -811,7 +862,7 @@ export class Game {
   }
 
   private findNearCar(): void {
-    let best: Vehicle | TrafficCar | null = null;
+    let best: Vehicle | TrafficCar | GhostCar | null = null;
     let bd = ENTER_RANGE;
     for (const c of [...this.vehicles, ...this.life.traffic.cars]) {
       if (!c.mesh.visible) continue; // a friend is driving it
@@ -819,6 +870,15 @@ export class Game {
       if (d < bd) {
         bd = d;
         best = c;
+      }
+    }
+    // Friends' traffic can be borrowed too (Phase S); not their cops or wrecks.
+    for (const g of this.ghostTraffic()) {
+      if (g.info.cop || g.info.wreck || g.info.blown || !g.mesh) continue;
+      const d = hullDistance(g, this.player.x, this.player.z).d;
+      if (d < bd) {
+        bd = d;
+        best = g;
       }
     }
     // Friends' vehicles: ride along.
@@ -866,4 +926,9 @@ export class Game {
       this.hint.textContent = `W/S walk · A/D turn · Shift run · Space jump · Z crouch (Shift+Z roll) · F ${w.verb.toLowerCase()} · Q weapon · X emote · ${hint}R unstuck · C map · Esc menu · G guide`;
     }
   }
+}
+
+/** A friend's traffic vehicle drawn here (Phase S), as opposed to ours or a parked one. */
+function isGhostCar(c: object): c is GhostCar {
+  return 'ghost' in c;
 }

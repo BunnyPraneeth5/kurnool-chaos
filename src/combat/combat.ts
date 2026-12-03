@@ -109,6 +109,8 @@ export class Combat {
   ghosts: () => readonly GhostCar[] = () => [];
   /** Something we did to a thing a friend's phone runs: sent to them (Phase S). */
   report: (r: Report) => void = () => {};
+  /** People near (x, z) should run on friends' screens too (Phase S: gunfire, a wreck blowing up). */
+  scareFriends: (x: number, z: number, r: number) => void = () => {};
   /** Friends' people drawn here (task S.4), and knocking one over (sent to its phone). */
   ghostPeds: () => readonly GhostPed[] = () => [];
   knockGhost: (p: GhostPed, fromX: number, fromZ: number) => void = () => {};
@@ -353,6 +355,12 @@ export class Combat {
         g.carjack(t.agent as TrafficCar);
         return;
       }
+      // The same on a friend's traffic vehicle (Phase S): their phone lets it go.
+      const gh = t.ghost;
+      if (t.kind === 'ghost' && gh && w.id === 'fists' && !gh.info.cop && !gh.info.wreck && !gh.info.blown && Math.abs(gh.speed) < CARJACK_SPEED) {
+        g.carjackGhost(gh);
+        return;
+      }
       this.hit(t, damage, w, { x: p.x, z: p.z });
       hits++;
       if (w.kind === 'melee' && t.kind !== 'traffic' && t.kind !== 'parked' && t.kind !== 'cop' && t.kind !== 'ghost') break; // one person per swing
@@ -408,6 +416,7 @@ export class Combat {
     buzz(15);
     // Gunfire scares people around.
     g.life.peds.scare(from.x, from.z, 25);
+    this.scareFriends(from.x, from.z, 25);
     let hits = 0;
     const pellets = w.pellets ?? 1;
     for (let i = 0; i < pellets; i++) {
@@ -563,6 +572,8 @@ export class Combat {
     if (!remote) g.chaos.add(CHAOS.boom, 'Boom');
     g.life.peds.scare(x, z, radius * 3);
     const everywhere = cause === 'cracker';
+    // A cracker flies on every screen and scares people there; a wreck blows up only here.
+    if (!everywhere && !remote) this.scareFriends(x, z, radius * 3);
     for (const t of this.targets(x, z, radius)) {
       const d = this.reach(t, x, z);
       if (d > radius) continue;

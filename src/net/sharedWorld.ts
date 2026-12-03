@@ -40,6 +40,10 @@ const BLEND_MAX_M = 25;
 const VIEW_CARS_M = 500;
 const VIEW_PEDS_M = 300;
 const VIEW_KEEP_M = 60;
+/** A vehicle someone took is ignored this long if a phone still sends it (its report is on the way). */
+const GONE_MS = 5000;
+/** Two players taking the same vehicle this close together: the earlier joiner keeps it. */
+const TAKE_RACE_MS = 2000;
 /** We keep sending a thing a friend already has until it is this much past the send range (no flicker at the edge). */
 const SEND_KEEP_M = 50;
 
@@ -262,6 +266,13 @@ export class SharedWorld {
   private planT = 0;
   /** Things on our last message: kept on until a bit past the send range. */
   private sentIds = new Set<number>();
+  /** Traffic a player took (borrowed or carjacked): ignored if a phone still sends it a moment longer. */
+  private readonly gone = new Map<number, number>();
+  /** Friends' vehicles we took just now (local ms): a friend taking one at the same moment may win it. */
+  private readonly myTakes = new Map<number, number>();
+  private lastScare = { at: -Infinity, x: 0, z: 0 };
+  /** A friend took the same vehicle as us at the same moment and keeps it. */
+  onLostTake: (nid: number) => void = () => {};
   /** Things we just took over: we say so for 3 s, so the old phone lets go. `from`: who offered it ('' for an orphan). */
   private readonly took = new Map<number, { at: number; from: string }>();
 
@@ -415,6 +426,7 @@ export class SharedWorld {
     const cars = world?.cars ?? [];
     const here = new Set<number>();
     for (const c of cars) {
+      if (this.gone.has(c.id)) continue; // someone took it: its phone lets go in a moment
       const mine = this.game.life.traffic.cars.find((q) => q.nid === c.id);
       if (mine) {
         // Both of us run it: we handed it to them and they took it, or two phones adopted it.
@@ -520,7 +532,7 @@ export class SharedWorld {
       this.heat.set(from, stars);
       this.onHeat(from, stars);
     }
-    if (world?.rep) for (const r of world.rep) this.apply(r);
+    if (world?.rep) for (const r of world.rep) this.apply(r, from, recvMs);
     if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th });
   }
 
@@ -615,6 +627,8 @@ export class SharedWorld {
     const friends = members.filter((m) => m.id !== this.myId);
     life.traffic.others = friends;
     life.peds.others = friends;
+    for (const [id, at] of this.gone) if (nowMs - at > GONE_MS) this.gone.delete(id);
+    for (const [id, at] of this.myTakes) if (nowMs - at > TAKE_RACE_MS) this.myTakes.delete(id);
     // Back from a hidden page we keep what we still run: what friends took while we were
     // away was let go when their answer came (receive), even while hidden.
     if (!me) return;
@@ -657,6 +671,24 @@ export class SharedWorld {
     }
   }
 
+  /** We took a friend's traffic vehicle (borrowed or carjacked): their phone lets it go. */
+  take(g: GhostCar): void {
+    const now = performance.now();
+    this.report({ k: 'take', id: g.nid });
+    this.gone.set(g.nid, now);
+    this.myTakes.set(g.nid, now);
+    this.dropCar(g.nid);
+  }
+
+  /** People near (x, z) run on friends' screens too; at most one report per spot every 0.5 s. */
+  scare(x: number, z: number, r: number): void {
+    const now = performance.now();
+    const l = this.lastScare;
+    if (now - l.at < 500 && Math.hypot(x - l.x, z - l.z) < 15) return;
+    this.lastScare = { at: now, x, z };
+    this.report({ k: 'scare', x, z, r });
+  }
+
   /** We knocked a friend's person over: they lie down here at once, their phone does the rest. */
   knockPed(g: GhostPed, fromX: number, fromZ: number): void {
     g.localDown = 2.5;
@@ -685,8 +717,32 @@ export class SharedWorld {
   // --- internals ----------------------------------------------------------------------------
 
   /** A friend did something to a thing we run: do it to the real one. */
-  private apply(r: Report): void {
+  private apply(r: Report, from: string, recvMs: number): void {
     const life = this.game.life;
+    if (r.k === 'scare') {
+      life.peds.scare(r.x, r.z, r.r); // our people run; friends' phones scare theirs
+      return;
+    }
+    if (r.k === 'take') {
+      // A friend took this traffic vehicle: whoever runs it lets it go, copies go too.
+      this.gone.set(r.id, recvMs);
+      const a = life.traffic.cars.find((c) => c.nid === r.id);
+      if (a) life.traffic.remove(a);
+      this.handTo.delete(r.id);
+      this.took.delete(r.id);
+      this.dropCar(r.id);
+      // We took it too, at the same moment: the earlier joiner keeps it (every phone agrees).
+      const at = this.myTakes.get(r.id);
+      if (at !== undefined && recvMs - at < TAKE_RACE_MS) {
+        const mine = this.hooks.joinedAt(this.myId);
+        const theirs = this.hooks.joinedAt(from);
+        if (mine !== null && theirs !== null && keeper({ id: this.myId, joinedAt: mine }, { id: from, joinedAt: theirs }) === from) {
+          this.myTakes.delete(r.id);
+          this.onLostTake(r.id);
+        }
+      }
+      return;
+    }
     if (r.k === 'shove' || r.k === 'damage') {
       const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id);
       if (!a) return;

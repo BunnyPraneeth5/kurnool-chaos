@@ -39,12 +39,12 @@ describe('shared world on the wire (task S.3)', () => {
 
   it('reports and throws come through', () => {
     const f = roundTrip({
-      rep: [{ k: 'shove', id: 3, dx: 1.24, dz: -0.5 }, { k: 'damage', id: 4, n: 9 }, { k: 'knock', id: 5, x: 100, z: -5 }, { k: 'officer', id: 6, n: 30 }],
+      rep: [{ k: 'shove', id: 3, dx: 1.24, dz: -0.5 }, { k: 'damage', id: 4, n: 9 }, { k: 'knock', id: 5, x: 100, z: -5 }, { k: 'officer', id: 6, n: 30 }, { k: 'scare', x: 12.34, z: -8, r: 25 }, { k: 'take', id: 7 }],
       th: [{ w: 'cracker', x: 1.5, y: 2.25, z: -3, vx: 4.5, vy: 8, vz: -1 }],
       ho: [[7, 'player-b']],
       heat: 2,
     });
-    expect(f.rep).toEqual([{ k: 'shove', id: 3, dx: 1.2, dz: -0.5 }, { k: 'damage', id: 4, n: 9 }, { k: 'knock', id: 5, x: 100, z: -5 }, { k: 'officer', id: 6, n: 30 }]);
+    expect(f.rep).toEqual([{ k: 'shove', id: 3, dx: 1.2, dz: -0.5 }, { k: 'damage', id: 4, n: 9 }, { k: 'knock', id: 5, x: 100, z: -5 }, { k: 'officer', id: 6, n: 30 }, { k: 'scare', x: 12.3, z: -8, r: 25 }, { k: 'take', id: 7 }]);
     expect(f.th).toEqual([{ w: 'cracker', x: 1.5, y: 2.25, z: -3, vx: 4.5, vy: 8, vz: -1 }]);
     expect(f.ho).toEqual([[7, 'player-b']]);
     expect(f.heat).toBe(2);
