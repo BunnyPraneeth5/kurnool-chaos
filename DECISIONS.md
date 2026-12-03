@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-03 | Buses stop for a player standing still at the roadside up to 40 m ahead (within 7 m of the bus's path), wait 10 s, then not again for 15 s | Bunny could not get into a traffic bus: they only stop 6 s every 300 m. Standing still, not walking, so buses do not stop for everyone walking along a road |
 | 2026-12-03 | S.2: a thing changes hands only when another player is more than 40 m nearer than its owner; ties go to the earlier joiner; network ids are slot x 2^20 + a counter starting at a random point | The margin stops things flipping between two phones as friends walk side by side; ids never change, so a hand-over looks like nothing on screen |
 | 2026-12-03 | S.3: friends' things are drawn about one send interval in the past in the sender's clock, like players; crashes, knocks and hits on them are sent as reports to the phone that runs them, which applies them | One phone decides each thing's state, so screens cannot disagree for long |
 | 2026-12-03 | S.5: cops stay on the chased player's phone and are never handed over; friends see and can hit them | Heat and the chase belong to one player; handing cops over would split a chase |

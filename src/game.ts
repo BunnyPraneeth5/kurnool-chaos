@@ -145,6 +145,7 @@ export class Game {
       window.addEventListener('pointerdown', first);
     }
     this.life = new Life(map, scene, this.world, opts.traffic, opts.shadows, opts.pedestrians);
+    this.life.traffic.onFlag = () => this.hud.toast('Bus stopping for you');
     this.life.traffic.onHonk = (c) => sound.honkAt(c.x, c.z, c.type);
     this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
@@ -416,6 +417,9 @@ export class Game {
     const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car };
     const parked = this.vehicles.filter((v) => v !== this.car && v.mesh.visible);
     const moving: Bumper[] = [...this.extraCars, this.car ?? this.onFootBody];
+    // Standing still on foot flags down a bus coming your way.
+    const waiting = !this.car && !this.ride && Math.abs(this.player.speed) < 0.6;
+    this.life.traffic.flagger = waiting ? { x: this.player.x, z: this.player.z } : null;
     const ev = this.life.update(dt, focus, parked, moving);
     if (ev === 'busted') stats.busted++;
     if (ev === 'lost' || ev === 'cooler') {
