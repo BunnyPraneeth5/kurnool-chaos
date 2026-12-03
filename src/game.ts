@@ -20,7 +20,7 @@ import { spawnParkedVehicles } from './vehicles/parked';
 import { setRider } from './vehicles/models';
 import { hullDistance, type Bumper } from './vehicles/hull';
 import { VEHICLES, vehicleColour, type VehicleType } from './vehicles/params';
-import type { GhostCar } from './net/sharedWorld';
+import { GhostCar } from './net/sharedWorld';
 import type { Pose } from './net/interp';
 import { Life } from './ai/life';
 import type { TrafficCar } from './ai/traffic';
@@ -259,7 +259,8 @@ export class Game {
       }
       const hit = this.car.bumped;
       // A friend's traffic or cop counts like our own (Phase S: the shove goes to their phone).
-      const ghost = hit ? (hit as { ghost?: 'cop' | 'traffic' }).ghost : undefined;
+      const g = hit ? (hit as { ghost?: unknown }).ghost : undefined;
+      const ghost = typeof g === 'string' ? g : undefined; // a friend's copy ('cop' | 'traffic'); our traffic has a number here
       if (hit && (this.life.isCop(hit) || this.life.isTraffic(hit) || ghost)) {
         const cop = this.life.isCop(hit) || ghost === 'cop';
         if (this.life.crime(1, this.car)) this.hud.toast(cop ? 'You hit a cop car' : 'Hit and run');
@@ -928,7 +929,10 @@ export class Game {
   }
 }
 
-/** A friend's traffic vehicle drawn here (Phase S), as opposed to ours or a parked one. */
+/**
+ * A friend's traffic vehicle drawn here (Phase S), as opposed to ours or a parked one.
+ * Not a field check: our own traffic has a `ghost` timer too.
+ */
 function isGhostCar(c: object): c is GhostCar {
-  return 'ghost' in c;
+  return c instanceof GhostCar;
 }
