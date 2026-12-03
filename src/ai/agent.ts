@@ -80,6 +80,15 @@ export class Agent implements Bumper {
     this.speed *= 0.9;
   }
 
+  /**
+   * Draw it this far off its path for a moment, fading like a knock (Phase S: a vehicle
+   * taken over from a friend slides from where we drew it instead of jumping).
+   */
+  nudge(dx: number, dz: number): void {
+    this.kx += dx;
+    this.kz += dz;
+  }
+
   /** Metres left along the path. */
   left(): number {
     let d = 0;

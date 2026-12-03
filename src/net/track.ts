@@ -2,6 +2,7 @@
 // clock, sampled a little in the past like a player (src/net/interp.ts). Pure.
 
 const MAX_EXTRAPOLATE_MS = 300;
+const MAX_EXTRAPOLATE_BACK_MS = 1000;
 const TELEPORT_M = 30;
 const KEEP_MS = 3000;
 
@@ -44,7 +45,14 @@ export class Track {
   sample(t: number): Snap | null {
     const n = this.snaps.length;
     if (!n) return null;
-    if (t <= this.snaps[0].t) return this.snaps[0];
+    const first = this.snaps[0];
+    if (t <= first.t) {
+      // A fresh copy (one point, e.g. just handed over) runs back along its heading instead
+      // of standing still until that point is old enough to draw.
+      if (n > 1) return first;
+      const back = Math.min(first.t - t, MAX_EXTRAPOLATE_BACK_MS) / 1000;
+      return { ...first, t, x: first.x - Math.sin(first.h) * first.v * back, z: first.z - Math.cos(first.h) * first.v * back };
+    }
     const last = this.snaps[n - 1];
     if (t >= last.t) {
       const dt = Math.min(t - last.t, MAX_EXTRAPOLATE_MS) / 1000;

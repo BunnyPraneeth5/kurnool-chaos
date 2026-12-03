@@ -635,7 +635,15 @@ export class Combat {
       case 'ghost': {
         // A friend's phone runs it: they apply the damage; the police notice us here.
         const c = t.ghost!;
-        if (w.carDamage > 0) this.report({ k: 'damage', id: c.nid, n: w.carDamage });
+        if (w.carDamage > 0) {
+          this.report({ k: 'damage', id: c.nid, n: w.carDamage });
+          // Points for the wreck here, as for our own traffic (its phone gives none).
+          c.dmgSent += w.carDamage;
+          if (!c.info.wreck && !c.info.blown && !c.wreckedByUs && c.info.hp - c.dmgSent <= 0) {
+            c.wreckedByUs = true;
+            g.chaos.add(CHAOS.wreck, c.info.cop ? 'Cop car wrecked' : 'Wrecked');
+          }
+        }
         g.life.crime(c.info.cop ? 2 : 1, from);
         break;
       }

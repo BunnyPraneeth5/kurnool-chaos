@@ -116,6 +116,14 @@ describe('drawing a friend\'s thing (task S.3)', () => {
     expect(t.sample(5000)?.z).toBeCloseTo(5, 5);
   });
 
+  it('a fresh copy runs back along its heading, not standing still (task S.7 hand-over)', () => {
+    const t = new Track();
+    t.push({ t: 1000, x: 0, z: 10, y: 0, h: 0, v: 10 });
+    expect(t.sample(800)?.z).toBeCloseTo(8, 5);
+    expect(t.sample(1000)?.z).toBeCloseTo(10, 5);
+    expect(t.sample(-5000)?.z).toBeCloseTo(0, 5); // never more than 1 s back
+  });
+
   it('jumps instead of sliding when it moved too far (a respawn)', () => {
     const t = new Track();
     t.push({ t: 0, x: 0, z: 0, y: 0, h: 0, v: 0 });

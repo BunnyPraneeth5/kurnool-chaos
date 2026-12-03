@@ -20,14 +20,39 @@ import { Track } from './track';
 // friends' copies (interpolated in their clock, like players), and passes on what we do
 // to their things (a shove, a hit) for their phone to apply.
 
-/** A friend's copy is dropped when its owner has not mentioned it for this long. */
-const GHOST_STALE_MS = 2000;
+/** A friend's copy is dropped when its owner has not mentioned it for this long (longer than ORPHAN_MS + one plan). */
+const GHOST_STALE_MS = 4000;
 const MAX_KNOCK = 2.5;
-/** A friend silent this long is gone: the nearest player adopts what they ran (task S.7). */
-const ORPHAN_MS = 1200;
+/**
+ * A friend silent this long is gone: the nearest player adopts what they ran (task S.7).
+ * Long enough to ride out a short drop on mobile data; leaving the room is noticed at once.
+ */
+const ORPHAN_MS = 3000;
 /** An offer of a thing to a nearer friend lapses after this long if they do not take it. */
 const HANDOVER_WAIT_MS = 3000;
-const KNOCK_RETURN = 1.5;
+/** After the hold, our knock on a friend's copy fades this fast (per second): their phone's echo has arrived. */
+const KNOCK_FADE = 6;
+/** A copy that changed phones slides from where it was drawn to its new track (per second). */
+const BLEND_RATE = 4;
+/** Farther apart than this, a copy just jumps (it really is somewhere else). */
+const BLEND_MAX_M = 25;
+/** Friends' things farther than this from us get no copy (nothing to draw in the fog); kept to +60 m once drawn. */
+const VIEW_CARS_M = 500;
+const VIEW_PEDS_M = 300;
+const VIEW_KEEP_M = 60;
+/** We keep sending a thing a friend already has until it is this much past the send range (no flicker at the edge). */
+const SEND_KEEP_M = 50;
+
+/** Fade an offset by `rate` per second. */
+function fade(v: number, rate: number, dt: number): number {
+  return v - v * Math.min(1, rate * dt);
+}
+
+/** An offset that takes a copy from `from` to `to` smoothly, or none if too far apart. */
+function blendFrom(from: { x: number; z: number }, to: { x: number; z: number }): [number, number] {
+  const dx = from.x - to.x, dz = from.z - to.z;
+  return Math.hypot(dx, dz) < BLEND_MAX_M ? [dx, dz] : [0, 0];
+}
 
 /** A friend's traffic vehicle or cop as drawn here. Solid; a shove goes to its owner. */
 export class GhostCar implements Bumper {
@@ -46,6 +71,18 @@ export class GhostCar implements Bumper {
   /** shoves not yet sent to the owner */
   sx = 0;
   sz = 0;
+  /** seconds our knock stays put: until the owner's phone has applied it and we see that */
+  private holdLeft = 0;
+  /** How long to hold a knock (set each frame from the drawing delay). */
+  static holdS = 0.6;
+  /** slide from where it was drawn before it changed phones */
+  private bx = 0;
+  private bz = 0;
+  /** where it was drawn before it changed phones: the next place() slides from there */
+  seed: { x: number; z: number } | null = null;
+  /** damage we sent since its owner last told us its health (chaos points for a wreck, here) */
+  dmgSent = 0;
+  wreckedByUs = false;
 
   constructor(
     /** network id (not `id`: on a Bumper that names a friend you can ride with) */
@@ -74,17 +111,27 @@ export class GhostCar implements Bumper {
     this.z += dz;
     this.sx += dx;
     this.sz += dz;
+    this.holdLeft = GhostCar.holdS;
   }
 
   /** Put it where its owner had it, `delayMs` ago, plus our fading knock. */
   place(dt: number, senderNow: number | null, delayMs: number): void {
     const s = senderNow === null ? null : this.track.sample(senderNow - delayMs);
     if (!s) return;
-    const back = Math.min(1, KNOCK_RETURN * dt);
-    this.kx -= this.kx * back;
-    this.kz -= this.kz * back;
-    this.x = s.x + this.kx;
-    this.z = s.z + this.kz;
+    // Our knock holds until the owner's echo shows it, then fades (no slide back and forth).
+    if (this.holdLeft > 0) this.holdLeft -= dt;
+    else {
+      this.kx = fade(this.kx, KNOCK_FADE, dt);
+      this.kz = fade(this.kz, KNOCK_FADE, dt);
+    }
+    if (this.seed) {
+      [this.bx, this.bz] = blendFrom(this.seed, s);
+      this.seed = null;
+    }
+    this.bx = fade(this.bx, BLEND_RATE, dt);
+    this.bz = fade(this.bz, BLEND_RATE, dt);
+    this.x = s.x + this.kx + this.bx;
+    this.z = s.z + this.kz + this.bz;
     this.y = s.y;
     this.a = s.h;
     this.speed = s.v;
@@ -109,6 +156,10 @@ export class GhostPed implements DrawnPed {
   info!: WirePed;
   /** knocked over on our screen just now: lie down before the owner's message says so */
   localDown = 0;
+  /** slide from where it was drawn before it changed phones (see GhostCar) */
+  private bx = 0;
+  private bz = 0;
+  seed: { x: number; z: number } | null = null;
 
   constructor(
     readonly nid: number,
@@ -118,10 +169,17 @@ export class GhostPed implements DrawnPed {
   place(dt: number, senderNow: number | null, delayMs: number): void {
     const s = senderNow === null ? null : this.track.sample(senderNow - delayMs);
     if (!s) return;
-    const moved = Math.hypot(s.x - this.x, s.z - this.z);
+    if (this.seed) {
+      [this.bx, this.bz] = blendFrom(this.seed, s);
+      this.seed = null;
+    }
+    this.bx = fade(this.bx, BLEND_RATE, dt);
+    this.bz = fade(this.bz, BLEND_RATE, dt);
+    const x = s.x + this.bx, z = s.z + this.bz;
+    const moved = Math.hypot(x - this.x, z - this.z);
     if (moved < 5) this.phase += moved * (this.info.run ? 9 : 6);
-    this.x = s.x;
-    this.z = s.z;
+    this.x = x;
+    this.z = z;
     this.y = s.y;
     this.a = s.h;
     this.localDown = Math.max(0, this.localDown - dt);
@@ -202,7 +260,8 @@ export class SharedWorld {
   /** When each friend's last message arrived (local ms): silence means they are gone. */
   private readonly lastFrom = new Map<string, number>();
   private planT = 0;
-  private wasHidden = false;
+  /** Things on our last message: kept on until a bit past the send range. */
+  private sentIds = new Set<number>();
   /** Things we just took over: we say so for 3 s, so the old phone lets go. `from`: who offered it ('' for an orphan). */
   private readonly took = new Map<number, { at: number; from: string }>();
 
@@ -212,17 +271,21 @@ export class SharedWorld {
     readonly myId: string,
     private readonly hooks: WorldHooks,
     private readonly shadows: boolean,
-  ) {
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.wasHidden = true;
-    });
-  }
+  ) {}
 
   // --- sending ------------------------------------------------------------------------------
 
-  /** What would go on our next message, without using up reports (to decide whether to send). */
-  peek(): WorldFields {
-    return this.build(false);
+  /**
+   * Does our next message need world fields? A cheap check run every frame (task S.8: no
+   * building the whole message just to decide); true may still pack to nothing.
+   */
+  busy(): boolean {
+    const life = this.game.life;
+    if (this.reports.length || this.game.combat.pendingThrows.length || this.took.size || this.handTo.size || life.cops.heat > 0) return true;
+    for (const g of this.cars.values()) if (g.sx !== 0 || g.sz !== 0) return true;
+    if (!life.traffic.cars.length && !life.peds.peds.length && !life.cops.cops.length) return false;
+    // Our things are within VEHICLE_DESPAWN_M of us; a friend farther than that plus the send range sees none.
+    return anyFriendNear(this.hooks.members(), this.myId, SEND_RANGE_M + SEND_KEEP_M + VEHICLE_DESPAWN_M);
   }
 
   /** What goes on our next state message: the things we run near a friend, and our reports. */
@@ -282,23 +345,30 @@ export class SharedWorld {
       for (const p of this.game.life.peds.peds) offerAll(p.nid, p.x, p.z);
     } else for (const [id, h] of this.handTo) ho.push([id, h.to]);
     if (ho.length) out.ho = ho.slice(0, MAX_HANDOVERS);
-    const seen = (x: number, z: number): boolean => friends.some((f) => Math.abs(f.x - x) < SEND_RANGE_M && Math.abs(f.z - z) < SEND_RANGE_M && Math.hypot(f.x - x, f.z - z) <= SEND_RANGE_M);
+    // Within the send range of a friend; a thing they already have stays on a bit past it.
+    const sent = new Set<number>();
+    const seen = (id: number, x: number, z: number): boolean => {
+      const r = this.sentIds.has(id) ? SEND_RANGE_M + SEND_KEEP_M : SEND_RANGE_M;
+      const ok = friends.some((f) => Math.abs(f.x - x) < r && Math.abs(f.z - z) < r && Math.hypot(f.x - x, f.z - z) <= r);
+      if (ok) sent.add(id);
+      return ok;
+    };
     const cars: WireCar[] = [];
-    for (const c of this.game.life.traffic.cars) if (seen(c.x, c.z)) cars.push(wireCar(c, false, false));
-    if (cars.length) out.cars = cars;
+    for (const c of this.game.life.traffic.cars) if (seen(c.nid, c.x, c.z)) cars.push(wireCar(c, false, false));
     // Our cops, roadblocks and officers (task S.5): friends near the chase see it.
-    for (const c of this.game.life.cops.cops) if (seen(c.x, c.z) && c.nid >= 0) cars.push(wireCar(c, true, c.block));
+    for (const c of this.game.life.cops.cops) if (c.nid >= 0 && seen(c.nid, c.x, c.z)) cars.push(wireCar(c, true, c.block));
     if (cars.length) out.cars = cars;
     const offs: WireOfficer[] = [];
     for (const o of this.game.combat.officers.list) {
       const f = o.fig;
-      if (o.nid >= 0 && seen(f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire });
+      if (o.nid >= 0 && seen(o.nid, f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire });
     }
     if (offs.length) out.offs = offs;
     const peds: WirePed[] = [];
     const inRoad = new Set(this.game.life.peds.inRoadPeds);
-    for (const p of this.game.life.peds.peds) if (seen(p.x, p.z)) peds.push(wirePed(p, inRoad.has(p)));
+    for (const p of this.game.life.peds.peds) if (seen(p.nid, p.x, p.z)) peds.push(wirePed(p, inRoad.has(p)));
     if (peds.length) out.peds = peds;
+    if (consume) this.sentIds = sent;
     return out;
   }
 
@@ -312,18 +382,36 @@ export class SharedWorld {
   /** A state message from a friend: their things, and what they did to ours. */
   receive(from: string, t: number, world: WorldFields | undefined, recvMs: number): void {
     this.lastFrom.set(from, recvMs);
+    // Things we just let go of: their copy slides on from where ours was (no jump back).
+    const letGo = new Map<number, { x: number; z: number }>();
     const toMe = new Set<number>();
+    /** Ids the sender says it took over: our copy follows them, not the phone that let go. */
+    const claims = new Set<number>();
     for (const [id, to] of world?.ho ?? []) {
       if (to === this.myId) toMe.add(id);
-      else if (to === from && this.handTo.get(id)?.to === from) {
+      if (to === from) claims.add(id);
+      if (to === from && this.handTo.get(id)?.to === from) {
         // They took over something we offered them: let ours go (their copy comes from their messages).
         this.handTo.delete(id);
         const c = this.game.life.traffic.cars.find((q) => q.nid === id);
-        if (c) this.game.life.traffic.remove(c);
+        if (c) {
+          letGo.set(id, { x: c.x, z: c.z });
+          this.game.life.traffic.remove(c);
+        }
         const p = this.game.life.peds.peds.find((q) => q.nid === id);
-        if (p) this.game.life.peds.remove(p);
+        if (p) {
+          letGo.set(id, { x: p.x, z: p.z });
+          this.game.life.peds.remove(p);
+        }
       }
     }
+    // Copies only for what we could see (friends far off send things near other friends).
+    const me = this.hooks.members().find((m) => m.id === this.myId);
+    const inView = (x: number, z: number, range: number, drawn: boolean): boolean =>
+      !me || Math.hypot(x - me.x, z - me.z) <= range + (drawn ? VIEW_KEEP_M : 0);
+    // A copy changes phones only when the new one says it took it, or the old one went quiet;
+    // until the old phone sees that answer both send it, and we ignore the old one.
+    const switchTo = (id: number, seen: number): boolean => claims.has(id) || recvMs - seen > ORPHAN_MS;
     const cars = world?.cars ?? [];
     const here = new Set<number>();
     for (const c of cars) {
@@ -331,24 +419,43 @@ export class SharedWorld {
       if (mine) {
         // Both of us run it: we handed it to them and they took it, or two phones adopted it.
         if (!this.yieldTo(c.id, from)) continue;
+        letGo.set(c.id, { x: mine.x, z: mine.z });
         this.game.life.traffic.remove(mine);
       } else if (this.game.life.cops.cops.some((q) => q.nid === c.id)) continue;
       if (toMe.has(c.id) && !c.cop) {
-        // Offered to us: run it here from now on (same id, so friends see no change).
+        // Offered to us: run it here from now on (same id, so friends see no change). It
+        // starts from their latest state and slides there from where we drew it.
+        const was = this.cars.get(c.id);
+        const drawn = was ? { x: was.x, z: was.z } : null;
         this.dropCar(c.id);
-        if (this.game.life.traffic.adopt(c)) this.took.set(c.id, { at: performance.now(), from });
+        const a = this.game.life.traffic.adopt(c);
+        if (a) {
+          this.took.set(c.id, { at: performance.now(), from });
+          if (drawn) a.nudge(...blendFrom(drawn, a));
+        }
         continue;
       }
-      here.add(c.id);
       let g = this.cars.get(c.id);
+      if (g && g.from !== from && !switchTo(c.id, g.seen)) continue;
+      if (!inView(c.x, c.z, VIEW_CARS_M, !!g)) continue;
+      here.add(c.id);
+      const seed = letGo.get(c.id);
       if (!g) {
         g = new GhostCar(c.id, from);
         this.cars.set(c.id, g);
       } else if (g.from !== from) {
+        // Changed phones: slide from where we drew it to its new owner's track.
         g.from = from;
         g.track.clear();
+        g.seed = { x: g.x, z: g.z };
       }
       this.setLook(g, c);
+      if (seed) {
+        g.seed = seed;
+        g.x = seed.x;
+        g.z = seed.z;
+        g.mesh?.position.set(seed.x, g.y, seed.z);
+      }
       g.track.push({ t, x: c.x, z: c.z, y: c.y, h: c.h, v: c.v });
       g.seen = recvMs;
     }
@@ -360,6 +467,7 @@ export class SharedWorld {
       const mine = this.game.life.peds.peds.find((q) => q.nid === p.id);
       if (mine) {
         if (!this.yieldTo(p.id, from)) continue;
+        letGo.set(p.id, { x: mine.x, z: mine.z });
         this.game.life.peds.remove(mine);
       }
       if (toMe.has(p.id)) {
@@ -367,17 +475,22 @@ export class SharedWorld {
         if (this.game.life.peds.adopt(p)) this.took.set(p.id, { at: performance.now(), from });
         continue;
       }
-      herePeds.add(p.id);
       let g = this.peds.get(p.id);
+      if (g && g.from !== from && !switchTo(p.id, g.seen)) continue;
+      if (!inView(p.x, p.z, VIEW_PEDS_M, !!g)) continue;
+      herePeds.add(p.id);
+      const seed = letGo.get(p.id);
       if (!g) {
         g = new GhostPed(p.id, from);
-        g.x = p.x;
-        g.z = p.z;
+        g.x = seed?.x ?? p.x;
+        g.z = seed?.z ?? p.z;
+        g.seed = seed ?? null;
         g.phase = Math.random() * 6;
         this.peds.set(p.id, g);
       } else if (g.from !== from) {
         g.from = from;
         g.track.clear();
+        g.seed = { x: g.x, z: g.z };
       }
       g.info = p;
       g.track.push({ t, x: p.x, z: p.z, y: p.y, h: p.a, v: 0 });
@@ -387,8 +500,9 @@ export class SharedWorld {
     const hereOffs = new Set<number>();
     for (const o of world?.offs ?? []) {
       if (this.game.combat.officers.list.some((q) => q.nid === o.id)) continue;
-      hereOffs.add(o.id);
       let g = this.offs.get(o.id);
+      if (!inView(o.x, o.z, VIEW_CARS_M, !!g)) continue;
+      hereOffs.add(o.id);
       if (!g) {
         g = new GhostOfficer(o.id, from, this.scene);
         this.offs.set(o.id, g);
@@ -441,6 +555,8 @@ export class SharedWorld {
 
   update(dt: number, nowMs: number): void {
     const delay = this.hooks.delayMs();
+    // A knock's echo comes back after about one send interval each way plus the drawing delay.
+    GhostCar.holdS = (2 * delay) / 1000;
     while (this.throwQueue.length && this.throwQueue[0].at <= nowMs) this.game.combat.remoteThrow(this.throwQueue.shift()!.th);
     this.planT -= dt;
     if (this.planT <= 0) {
@@ -499,17 +615,8 @@ export class SharedWorld {
     const friends = members.filter((m) => m.id !== this.myId);
     life.traffic.others = friends;
     life.peds.others = friends;
-    // Back from a hidden page (phone locked, app switched): friends carried on with our
-    // things, so start again from theirs (we spawn only what the bubble lacks).
-    if (this.wasHidden && !document.hidden) {
-      this.wasHidden = false;
-      if (friends.length && anyFriendNear(members, this.myId)) {
-        for (const c of [...life.traffic.cars]) life.traffic.remove(c);
-        for (const p of [...life.peds.peds]) life.peds.remove(p);
-        this.handTo.clear();
-        this.took.clear();
-      }
-    }
+    // Back from a hidden page we keep what we still run: what friends took while we were
+    // away was let go when their answer came (receive), even while hidden.
     if (!me) return;
     // Friends' things in our bubble count towards ours.
     let nearCars = 0, nearPeds = 0;
@@ -617,6 +724,7 @@ export class SharedWorld {
       return;
     }
     if (old.hp !== c.hp || old.blown !== c.blown) setDamageLook(g.mesh, c.hp, c.blown);
+    if (old.hp !== c.hp) g.dmgSent = 0; // its phone has counted our hits so far
     // It blew up on its phone: show the blast here too (the damage was done there).
     if (c.blown && !old.blown) this.game.combat.effects.blast(g.x, g.y, g.z, 5);
     g.info = c;

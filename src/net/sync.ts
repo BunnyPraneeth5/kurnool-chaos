@@ -2,7 +2,7 @@ import type { Game } from '../game';
 import { HEARTBEAT_MS, sendHz, type NetState } from './interp';
 import type { Room } from './room';
 import type { SharedWorld } from './sharedWorld';
-import { packWorld, type WorldFields } from './worldWire';
+import { packWorld } from './worldWire';
 
 // Sends our state (ARCHITECTURE: Multiplayer): at the adaptive rate while moving,
 // a heartbeat every 2 s while standing still, nothing when alone in the room.
@@ -50,12 +50,12 @@ export class NetSync {
     if (hz === 0) {
       this.force = true; // whoever joins next gets our state at once
       this.game.combat.pendingHits.length = 0; // nobody to hit
+      this.game.combat.pendingThrows.length = 0; // nobody to see them (a later friend must not get old throws)
       return;
     }
     const s = this.game.netState();
     // The shared world (Phase S): only while it has something in it; it moves, so it counts as a change.
-    const world: WorldFields | null = this.world ? this.world.peek() : null;
-    const busy = !!world && Object.keys(world).length > 0;
+    const busy = !!this.world && this.world.busy();
     const l = this.last;
     const changed =
       !l ||
