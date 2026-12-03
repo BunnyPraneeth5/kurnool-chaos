@@ -2,7 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-03: Phase S, tasks S.1 to S.8 (branch `bunny/phase-s`, not merged)
+## 2026-12-03: Get-in fix and bus flagging (after Phase S merged)
+- Phase S merged into `main` (PR #1) at Bunny's request, with no browser test before: the branch preview had no Supabase keys, and the Vercel connector had no access to the project's team.
+- Fix (PR #2, merged): pressing E next to any traffic vehicle crashed. `isGhostCar` checked for a `ghost` field, which our own traffic also has (a timer). It now uses `instanceof GhostCar`. Checked by getting into a bus and driving it in the local game.
+- Bus flagging (branch `bunny/bus-flagging`): stand still at the roadside ahead of a bus and it pulls in beside you and waits 10 s. Checked by stepping the local game frame by frame: 8 of 8 buses stopped (3.4 to 6.4 s after seeing the player), 7 of 8 close enough to get in at once, and getting in worked; a walking player (5 m/s) did not stop a bus. Guide updated.
+- Not checked: on a phone; with friends (a friend's phone runs some buses, and those do not stop for us yet).
+
+## 2026-12-03: Phase S, tasks S.1 to S.8 (branch `bunny/phase-s`, merged into `main`)
 - One commit per task on `bunny/phase-s`, pushed to GitHub. No PR yet: Bunny tests in the browser first, then asks for the PR.
 - S.1: room limit 6 (`ROOM_CAP`), guide, PRD and ARCHITECTURE say so; send rates for 5 and 6 players.
 - S.2: `src/net/owners.ts` (pure, 9 tests): nearest player runs each thing, 40 m hand-over margin, earlier joiner keeps a doubled thing, bubbles, send range 450 m, network ids slot x 2^20 + counter.

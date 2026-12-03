@@ -31,6 +31,13 @@ const OVERTAKE_ROAD_W = 9; // two-way roads at least this wide
 const OVERTAKE_S = 9; // give up after this long
 const BUS_STOP_EVERY = 300; // m on main roads
 const BUS_STOP_S = 6;
+/** Flagging a bus down: a player standing still on foot up to this far ahead of it... */
+const FLAG_SEE_M = 40;
+/** ...and this far to the side of its path (its lane plus the footpath) gets it to stop. */
+const FLAG_SIDE_M = 7;
+/** It waits this long at the kerb beside them, then will not stop for them again this soon after. */
+const FLAG_STOP_S = 10;
+const FLAG_COOL_S = 15;
 const AUTO_STAND_S = 8;
 const HONK_AFTER_S = 1.2;
 const HONK_GAP_S = 5;
@@ -54,6 +61,10 @@ export class TrafficCar extends Agent {
   /** seconds left pulled in at the kerb (bus stop, auto stand) */
   pulledIn = 0;
   sinceStop = Math.random() * BUS_STOP_EVERY;
+  /** a bus slowing to pick up a player who flagged it down */
+  flagged = false;
+  /** seconds before it stops for a flag again */
+  flagCool = 0;
   standsDone = new Set<number>();
   blockedT = 0;
   honkCd = 0;
@@ -65,6 +76,10 @@ export class Traffic {
   extraNear = 0;
   /** Friends' positions (Phase S): a vehicle is removed only when it is far from all of us. */
   others: readonly { x: number; z: number }[] = [];
+  /** Where the player stands still on foot (null while driving or moving): buses stop for them. */
+  flagger: { x: number; z: number } | null = null;
+  /** A bus has seen the player and is pulling in for them. */
+  onFlag: () => void = () => {};
   private first = true;
   private spawnWait = 0;
   readonly junctions;
@@ -228,6 +243,29 @@ export class Traffic {
       blocker = null;
     }
 
+    // Flagged down: a player waiting on foot at the roadside ahead. Ease off so the bus stops
+    // with them beside its front half, then wait at the kerb long enough for them to get in.
+    c.flagCool = Math.max(0, c.flagCool - dt);
+    const f = this.flagger;
+    let flagNow = false;
+    if (c.type === 'bus' && f && c.pulledIn <= 0 && c.flagCool <= 0 && !c.overtaking) {
+      const along = (f.x - c.x) * sa + (f.z - c.z) * ca;
+      const side = Math.abs((f.x - c.x) * ca - (f.z - c.z) * sa);
+      if (side < FLAG_SIDE_M && along > -2 && along < FLAG_SEE_M) {
+        flagNow = true;
+        if (!c.flagged) this.onFlag();
+        target = Math.min(target, Math.max(0, (along - 1) * 0.6));
+        // Stopped close by (it may have braked for them standing at the kerb): wait here.
+        if (along < 10 && c.speed < 1) {
+          c.pulledIn = FLAG_STOP_S;
+          c.flagCool = FLAG_STOP_S + FLAG_COOL_S;
+          c.sinceStop = 0;
+          flagNow = false;
+        }
+      }
+    }
+    c.flagged = flagNow;
+
     // Buses stop every 500 m on main roads; autos pull in at auto stands.
     if (c.pulledIn > 0) {
       c.pulledIn -= dt;
@@ -247,7 +285,7 @@ export class Traffic {
     c.sinceStop += c.speed * dt;
 
     // Where to sit across the road: overtaking lane, pulled in at the kerb, or round a parked car.
-    const want = c.overtaking ? shift : c.pulledIn > 0 ? -road.width * 0.18 : swerve;
+    const want = c.overtaking ? shift : c.pulledIn > 0 || c.flagged ? -road.width * 0.18 : swerve;
     const rate = c.overtaking ? 3 : 2.5;
     c.side += Math.max(-rate * dt, Math.min(rate * dt, want - c.side));
 
