@@ -20,6 +20,10 @@ const DODGE_SPEED = 6;
 const SHIRTS = [0xf4efe4, 0x3d8fd6, 0xd13b32, 0x49b08c, 0xf2b33d, 0xb25fc4, 0xf08a5d, 0x7a5cc4, 0xe0c9a6, 0x2f9e5b];
 
 export interface Ped {
+  /** network id in a room (Phase S) */
+  nid: number;
+  /** shirt colour index (SHIRTS), the same on every screen */
+  shirt: number;
   arc: Arc;
   pts: Pt[];
   len: number;
@@ -51,6 +55,19 @@ export interface Ped {
 }
 
 const FLEE_SPEED = 5;
+/** Friends' people drawn with ours in a room (Phase S): room for this many more. */
+export const EXTRA_CAP = 64;
+
+/** A person a friend's phone runs, as drawn here (src/net/sharedWorld.ts). */
+export interface DrawnPed {
+  x: number;
+  y: number;
+  z: number;
+  a: number;
+  phase: number;
+  down: boolean;
+  shirt: number;
+}
 const KNOCK_DOWN_S = 2.5;
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number, colour?: number): THREE.BufferGeometry {
@@ -77,8 +94,17 @@ export class Pedestrians {
   private readonly lie = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   /** People in the road right now (crossing or dodging): traffic stops for them. */
   readonly inRoad: Bumper[] = [];
+  /** The same people as `inRoad` (for the shared world's in-road flag, Phase S). */
+  readonly inRoadPeds: Ped[] = [];
   /** Set for a frame when the player drove fast right past someone on the roadside. */
   scared = false;
+  /** Friends' people, drawn with ours (set by the shared world each frame). */
+  extra: readonly DrawnPed[] = [];
+  /** Friends' people in our bubble: they count towards `count` (Phase S, merged bubbles do not double). */
+  extraNear = 0;
+  /** Friends' positions: a person is removed only when far from all of us (Phase S). */
+  others: readonly { x: number; z: number }[] = [];
+  private readonly tint = new THREE.Color();
 
   constructor(
     scene: THREE.Scene,
@@ -86,6 +112,8 @@ export class Pedestrians {
     private readonly world: CollisionWorld,
     /** how many people around you (lowered by the automatic slow-down, task M.13); the mesh holds the first number */
     public count: number,
+    /** network ids for new people (Phase S) */
+    private readonly nextId: () => number = () => -1,
   ) {
     const shirtGeo = mergeGeometries([box(0.5, 0.62, 0.3, 0, 1.12, 0), box(0.14, 0.58, 0.16, 0.33, 1.12, 0), box(0.14, 0.58, 0.16, -0.33, 1.12, 0)]);
     const restGeo = mergeGeometries([
@@ -95,10 +123,11 @@ export class Pedestrians {
       box(0.34, 0.1, 0.34, 0, 1.82, 0, 0x241c2e),
     ]);
     if (!shirtGeo || !restGeo) throw new Error('Could not build the pedestrian model');
-    this.shirts = new THREE.InstancedMesh(shirtGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), count);
-    this.rest = new THREE.InstancedMesh(restGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), count);
+    const cap = count + EXTRA_CAP;
+    this.shirts = new THREE.InstancedMesh(shirtGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), cap);
+    this.rest = new THREE.InstancedMesh(restGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), cap);
     const c = new THREE.Color();
-    for (let i = 0; i < count; i++) this.shirts.setColorAt(i, c.setHex(SHIRTS[i % SHIRTS.length]));
+    for (let i = 0; i < cap; i++) this.shirts.setColorAt(i, c.setHex(SHIRTS[i % SHIRTS.length]));
     for (const mesh of [this.shirts, this.rest]) {
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -112,11 +141,13 @@ export class Pedestrians {
    */
   update(dt: number, focus: { x: number; z: number }, vehicles: readonly { b: Bumper; speed: number }[], player: { b: Bumper; speed: number } | null): void {
     for (let i = this.peds.length - 1; i >= 0; i--) {
-      if (Math.hypot(this.peds[i].x - focus.x, this.peds[i].z - focus.z) > DESPAWN) this.peds.splice(i, 1);
+      const p = this.peds[i];
+      if (Math.hypot(p.x - focus.x, p.z - focus.z) > DESPAWN && this.others.every((o) => Math.hypot(p.x - o.x, p.z - o.z) > DESPAWN)) this.peds.splice(i, 1);
     }
     if (this.peds.length > this.count) this.peds.length = this.count;
-    for (let tries = 0; tries < 6 && this.peds.length < this.count; tries++) this.spawn(focus);
+    for (let tries = 0; tries < 6 && this.peds.length < this.count - this.extraNear; tries++) this.spawn(focus);
     this.inRoad.length = 0;
+    this.inRoadPeds.length = 0;
     this.scared = false;
     for (const p of this.peds) {
       this.walk(p, dt);
@@ -124,6 +155,12 @@ export class Pedestrians {
       if (player && Math.abs(player.speed) > 12 && hullDistance(player.b, p.x, p.z).d < 1.6 && p.cross === 0) this.scared = true;
     }
     this.draw(dt);
+  }
+
+  /** Stop running a person (a friend's phone runs it now, Phase S). */
+  remove(p: Ped): void {
+    const i = this.peds.indexOf(p);
+    if (i >= 0) this.peds.splice(i, 1);
   }
 
   /** Knocked over by a hit from (fx, fz): lie down a moment, then get up and run away. */
@@ -153,7 +190,7 @@ export class Pedestrians {
     const edge = this.graph.map.graph.edges[e.edge];
     const arc = this.graph.out[edge.a].find((a) => a.edge === e.edge);
     if (!arc) return;
-    const p: Ped = { arc, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x, z, y: this.world.heightAt(x, z), a: 0, phase: 0, down: 0, flee: 0, fx: 0, fz: 0 };
+    const p: Ped = { nid: this.nextId(), shirt: Math.floor(Math.random() * SHIRTS.length), arc, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x, z, y: this.world.heightAt(x, z), a: 0, phase: 0, down: 0, flee: 0, fx: 0, fz: 0 };
     this.setArc(p, arc);
     // Start exactly at the door: the path offset makes up the difference, then fades.
     const road = this.graph.map.roads[arc.road];
@@ -168,11 +205,51 @@ export class Pedestrians {
     this.peds.push(p);
   }
 
+  /**
+   * Start running a person a friend's phone ran (Phase S, task S.7): same id and shirt,
+   * walking the road edge they were on, the way they faced, from exactly where they were.
+   */
+  adopt(w: { id: number; x: number; z: number; y: number; a: number; shirt: number; down: boolean; run: boolean }): Ped | null {
+    const e = this.graph.nearest(w.x, w.z, 40);
+    if (!e) return null;
+    const edge = this.graph.map.graph.edges[e.edge];
+    const fwd = this.graph.out[edge.a].find((a) => a.edge === e.edge);
+    const back = this.graph.out[edge.b].find((a) => a.edge === e.edge);
+    if (!fwd) return null;
+    const p: Ped = { nid: w.id, shirt: w.shirt, arc: fwd, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x: w.x, z: w.z, y: w.y, a: w.a, phase: 0, down: w.down ? KNOCK_DOWN_S : 0, flee: 0, fx: 0, fz: 0 };
+    this.setArc(p, fwd);
+    // Facing back along the edge: walk the other way.
+    const [cx, cz] = pointAlong(p.pts, Math.min(p.len, p.s));
+    const [nx, nz] = pointAlong(p.pts, Math.min(p.len, p.s + 1));
+    if (back && Math.cos(Math.atan2(nx - cx, nz - cz) - w.a) < 0) {
+      this.setArc(p, back);
+      p.s = p.len - e.along;
+    }
+    // Which side of the road they are on, and the offset to their exact spot (it fades).
+    const road = this.graph.map.roads[p.arc.road];
+    const [ax, az] = pointAlong(p.pts, Math.min(p.len, p.s));
+    const [bx, bz] = pointAlong(p.pts, Math.min(p.len, p.s + 1));
+    const h = Math.atan2(bx - ax, bz - az);
+    const left = (w.x - ax) * Math.cos(h) - (w.z - az) * Math.sin(h);
+    p.side = left >= 0 ? 1 : -1;
+    const off = (road.width / 2 + 1.2) * p.side;
+    p.ex = w.x - (ax + Math.cos(h) * off);
+    p.ez = w.z - (az - Math.sin(h) * off);
+    if (w.run) {
+      p.flee = 2;
+      p.fx = Math.sin(w.a);
+      p.fz = Math.cos(w.a);
+    }
+    this.peds.push(p);
+    return p;
+  }
+
   private walk(p: Ped, dt: number): void {
     if (p.down > 0) {
       // Lying where they fell.
       p.down -= dt;
       this.inRoad.push({ x: p.x, z: p.z, a: p.a, type: 'bike' });
+      this.inRoadPeds.push(p);
       return;
     }
     if (p.flee > 0) {
@@ -218,7 +295,10 @@ export class Pedestrians {
     p.z = r.z;
     p.y = this.world.heightAt(p.x, p.z, p.y);
     p.phase += moving * (p.flee > 0 ? 9 : 6);
-    if (p.cross > 0 || Math.abs(p.off) < hw) this.inRoad.push({ x: p.x, z: p.z, a: p.a, type: 'bike' });
+    if (p.cross > 0 || Math.abs(p.off) < hw) {
+      this.inRoad.push({ x: p.x, z: p.z, a: p.a, type: 'bike' });
+      this.inRoadPeds.push(p);
+    }
   }
 
   /** At the end of a road: carry on along another one, sometimes crossing first. */
@@ -284,7 +364,11 @@ export class Pedestrians {
     const edge = this.graph.map.graph.edges[e.edge];
     const arc = this.graph.out[edge.a].find((a) => a.edge === e.edge);
     if (!arc || !this.walkable(arc) || Math.hypot(e.x - focus.x, e.z - focus.z) < SPAWN_MIN) return;
+    // Not next to a friend either (Phase S): they would see them pop up.
+    if (this.others.some((o) => Math.hypot(e.x - o.x, e.z - o.z) < SPAWN_MIN)) return;
     const p: Ped = {
+      nid: this.nextId(),
+      shirt: Math.floor(Math.random() * SHIRTS.length),
       arc,
       pts: [],
       len: 0,
@@ -322,22 +406,35 @@ export class Pedestrians {
 
   private draw(dt: number): void {
     const n = this.peds.length;
-    for (let i = 0; i < n; i++) {
-      const p = this.peds[i];
-      const bob = Math.abs(Math.sin(p.phase)) * 0.06;
-      this.q.setFromAxisAngle(this.up, p.a);
-      if (p.down > 0) {
+    const cap = this.shirts.instanceMatrix.count;
+    let k = 0;
+    // Shirts follow the person, not the slot, so friends see the same colours (Phase S).
+    const put = (x: number, y: number, z: number, a: number, phase: number, down: boolean, shirt: number): void => {
+      const bob = Math.abs(Math.sin(phase)) * 0.06;
+      this.q.setFromAxisAngle(this.up, a);
+      if (down) {
         // Lying on their back: tip over round the feet.
         this.q.multiply(this.lie);
-        this.m.compose(this.p.set(p.x, p.y + 0.3, p.z), this.q, this.one);
-      } else this.m.compose(this.p.set(p.x, p.y + 0.12 + bob, p.z), this.q, this.one);
-      this.shirts.setMatrixAt(i, this.m);
-      this.rest.setMatrixAt(i, this.m);
+        this.m.compose(this.p.set(x, y + 0.3, z), this.q, this.one);
+      } else this.m.compose(this.p.set(x, y + 0.12 + bob, z), this.q, this.one);
+      this.shirts.setMatrixAt(k, this.m);
+      this.rest.setMatrixAt(k, this.m);
+      this.shirts.setColorAt(k, this.tint.setHex(SHIRTS[shirt % SHIRTS.length]));
+      k++;
+    };
+    for (let i = 0; i < n && k < cap; i++) {
+      const p = this.peds[i];
+      put(p.x, p.y, p.z, p.a, p.phase, p.down > 0, p.shirt);
+    }
+    for (const p of this.extra) {
+      if (k >= cap) break;
+      put(p.x, p.y, p.z, p.a, p.phase, p.down, p.shirt);
     }
     for (const mesh of [this.shirts, this.rest]) {
-      mesh.count = n;
+      mesh.count = k;
       mesh.instanceMatrix.needsUpdate = true;
     }
+    if (this.shirts.instanceColor) this.shirts.instanceColor.needsUpdate = true;
     void dt;
   }
 }

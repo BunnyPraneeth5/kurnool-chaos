@@ -2,6 +2,21 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-03: Phase S, tasks S.1 to S.8 (branch `bunny/phase-s`, not merged)
+- One commit per task on `bunny/phase-s`, pushed to GitHub. No PR yet: Bunny tests in the browser first, then asks for the PR.
+- S.1: room limit 6 (`ROOM_CAP`), guide, PRD and ARCHITECTURE say so; send rates for 5 and 6 players.
+- S.2: `src/net/owners.ts` (pure, 9 tests): nearest player runs each thing, 40 m hand-over margin, earlier joiner keeps a doubled thing, bubbles, send range 450 m, network ids slot x 2^20 + counter.
+- S.3 to S.6: `src/net/worldWire.ts` packs vehicles, people, officers, heat, reports, throws and hand-overs onto the state message `s` (integers, decimetres); `src/net/sharedWorld.ts` draws friends' things interpolated in the sender's clock (`src/net/track.ts`), sends our crashes, knocks and hits to the phone that runs the thing, shows friends' cops (siren, minimap, stars on name tags) and replays friends' throws on every screen; firecracker blasts hit only what each phone runs.
+- S.7: hand-over offers and answers (`ho`), orphans adopted after 3 s of silence (was 1.2 s) or on leaving, a hidden page hands everything to friends, merged bubbles keep about one bubble's worth; fix so a thing just taken over does not bounce back.
+- Review fixes (Bunny asked for a critic's pass): a quick app switch no longer clears everything around you; vehicles and people never spawn in front of a friend; hand-overs slide instead of jumping or freezing; a knock on a friend's car no longer slides back and forth; old throws are not sent to a friend who joins later; the world message is built only when sending; no copies of things far from you; no flicker at the 450 m edge; wrecking a friend's traffic gives chaos points. New Track test (106 tests).
+- Added at Bunny's request: friends' traffic can be borrowed and carjacked (report `take`; two players grabbing the same one within 2 s: the later joiner gets out); gunfire and wreck blasts scare people on every screen (report `scare`).
+- Left for later: reusing vehicle meshes on hand-over (only if the phone test shows a hitch); a test that runs two SharedWorlds against each other (after Bunny's browser test).
+- S.8: budget measured in `tests/world.test.ts` and written in ARCHITECTURE: still 80 messages a second for 4 to 6 players; about 0.2 GB egress an hour when friends are together, 0.7 GB in the worst case.
+- 106 tests pass; typecheck and build pass (the usual large-chunk warning only).
+- Not checked (Bunny, browser and phones): two or more tabs see the same cars and people; a crash moves a friend's car on both screens; a knocked person falls on both; a chase shows cop cars and stars to a friend; a balloon splashes in the same spot on both; driving towards each other from 1 km apart gives no doubled or vanishing cars; closing the host tab keeps the world going; phone fps.
+- Known gaps: a friend's traffic cannot be borrowed or carjacked; gunfire scaring friends' people stays on our screen; background tabs are throttled harder after 5 minutes; on High quality (fog at 580 m) things may appear at 450 m.
+- Next: Bunny's browser test, then the PR on request.
+
 ## 2026-11-28: Phase M, tasks M.13 and M.14 (branch `phase-m`, merged into `main`)
 - M.13: automatic slow-down (resolution 1x, 0.75x, then half the traffic and pedestrians, with a message; Auto and Low only); figures merged (9 to 6 meshes, weapon one mesh, shared materials); smaller effect pools, fewer blast puffs, slower smoke and 6 pickup crates on Low; Settings and guide say what Auto does.
 - Measured on Low (draw calls, triangles, worst of 4 directions): Raj Vihar 90 / 110k before, 87 / 110k after; a trunk road 54 / 44k before, 51 / 44k after; a fight at Raj Vihar (3 officers, 48 tracers, 4 blasts, 80 smoke puffs, 16 flashes) 178 / 77k before, 137 / 75k after.

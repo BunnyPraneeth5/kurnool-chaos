@@ -10,6 +10,9 @@ import type { Room } from './room';
 import { cssColour, playerColour, type PlayerInfo } from './roomTypes';
 import { buildLobby, findLobby, lobbySpot, parkLobbyCars } from '../modes/lobby';
 import { NetSync } from './sync';
+import { SharedWorld } from './sharedWorld';
+import { interpDelayMs } from './interp';
+import type { Member } from './owners';
 import { LOBBY_CARS } from '../vehicles/parked';
 import { VEHICLES } from '../vehicles/params';
 import { setDamageLook } from '../vehicles/models';
@@ -55,7 +58,37 @@ export function startRoomSession(
   game.placeAt(sp.x, sp.z, sp.heading);
 
   const remotes = new RemotePlayers(scene, camera, r.myId, game.shared, () => game.car);
-  const sync = new NetSync(r, game);
+  // The shared world (Phase S): our phone runs the life around us, friends' phones theirs.
+  game.life.setSlot(r.self.slot);
+  const members = (): Member[] => {
+    const out: Member[] = [];
+    for (const p of r.players) {
+      const at = p.id === r.myId ? game.netState() : remotes.posOf(p.id);
+      if (at) out.push({ id: p.id, joinedAt: p.joinedAt, x: at.x, z: at.z });
+    }
+    return out;
+  };
+  const world = new SharedWorld(scene, game, r.myId, {
+    members,
+    senderTime: (id, now) => remotes.senderTime(id, now),
+    delayMs: () => interpDelayMs(r.players.length),
+    joinedAt: (id) => r.players.find((p) => p.id === id)?.joinedAt ?? null,
+  }, game.shadows);
+  game.combat.ghosts = () => world.carBumpers;
+  game.combat.report = (rep) => world.report(rep);
+  game.combat.ghostPeds = () => world.pedList;
+  game.combat.knockGhost = (p, x, z) => world.knockPed(p, x, z);
+  // Friends' chases (task S.5): their cops and officers, stars on their name tags, sirens.
+  game.combat.ghostOfficers = () => world.officerList;
+  world.onHeat = (id, stars) => remotes.setStars(id, stars);
+  world.onOfficerShot = (x, y, z, a) => game.combat.friendShot(x, y, z, a);
+  game.extraCops = () => world.copCars();
+  // Friends' traffic can be borrowed and carjacked; gunfire scares people on every screen.
+  game.ghostTraffic = () => world.carBumpers;
+  game.takeGhost = (g) => world.take(g);
+  world.onLostTake = (nid) => game.lostTake(nid);
+  game.combat.scareFriends = (x, z, rad) => world.scare(x, z, rad);
+  const sync = new NetSync(r, game, world);
   const byId = (id: string): PlayerInfo | undefined => r.players.find((p) => p.id === id);
   const colourOf = (p: PlayerInfo): string => cssColour(playerColour(p.slot));
 
@@ -240,6 +273,7 @@ export function startRoomSession(
       else if (before !== nick) chat.notice(`${before} is now ${nick}`);
     }
     for (const [id, nick] of known) if (!now.has(id) && !removed.has(id)) chat.notice(`${nick} left`);
+    for (const id of known.keys()) if (!now.has(id)) world.forget(id);
     const arrived = [...now.keys()].some((id) => !known.has(id));
     known = now;
     if (arrived) {
@@ -261,7 +295,10 @@ export function startRoomSession(
   // Fighting (tasks M.6 to M.12): hits ride on state messages; each is applied once.
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
-    remotes.push(st, recv);
+    world.receive(st.id, st.t, st.world, recv);
+    const { world: _w, ...pose } = st;
+    void _w;
+    remotes.push(pose, recv);
     if (!st.hits || hud.isBlocked(st.id)) return;
     if (st.t <= (lastHitT.get(st.id) ?? -Infinity)) return;
     lastHitT.set(st.id, st.t);
@@ -299,7 +336,7 @@ export function startRoomSession(
   r.onKicked = exits.onKicked;
   chat.notice(r.players.length <= 1 ? `Room ${r.code} is ready on Jagannatha Gattu: tap Share to invite friends. You are the host.` : `You joined room ${r.code} on Jagannatha Gattu`);
 
-  if (import.meta.env.DEV) Object.assign(window, { __remotes: remotes, __sync: sync, __chat: chat, __hud: hud, __rounds: rounds, __gameUi: gameUi });
+  if (import.meta.env.DEV) Object.assign(window, { __remotes: remotes, __sync: sync, __world: world, __chat: chat, __hud: hud, __rounds: rounds, __gameUi: gameUi });
 
   return {
     before: (dt) => {
@@ -334,8 +371,9 @@ export function startRoomSession(
       gameUi.update();
       document.body.classList.toggle('inround', rounds.inRound);
       remotes.update(dt, now, r.players.length);
+      world.update(dt, now);
       checkRide();
-      game.extraCars = remotes.carColliders;
+      game.extraCars = [...remotes.carColliders, ...world.carBumpers];
     },
     after: () => sync.update(performance.now()),
   };

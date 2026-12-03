@@ -93,7 +93,7 @@ export class Room {
       await room.connect();
       const others = room.readPresence().filter((p) => p.id !== myId);
       // Soft cap (ARCHITECTURE): whoever is already in keeps their place; a newcomer who
-      // finds 8 others leaves. Presence can briefly disagree, so 9 can slip in at once.
+      // finds ROOM_CAP (6) others leaves. Presence can briefly disagree, so 7 can slip in at once.
       if (others.length >= ROOM_CAP) {
         throw new RoomError(`Room ${code} already has ${others.length} players (max ${ROOM_CAP}).`, 'full');
       }
@@ -111,8 +111,8 @@ export class Room {
     }
   }
 
-  /** Send our state. Only over a joined websocket, never the REST fallback. */
-  send(s: NetState): boolean {
+  /** Send our state (with the shared world's keys, Phase S). Only over a joined websocket, never the REST fallback. */
+  send(s: NetState | Record<string, unknown>): boolean {
     const ch = this.channel;
     if (this.status !== 'online' || !ch || ch.state !== 'joined') return false;
     void ch.send({ type: 'broadcast', event: 's', payload: s });

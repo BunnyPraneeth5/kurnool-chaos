@@ -38,7 +38,7 @@ const SECTIONS: Section[] = [
       h('h2', '', 'How to play'),
       P('Kurnool Chaos is the real Kurnool street map in low poly, at dusk. Walk, borrow any vehicle and do what you like: race your friends, explore the city, or make trouble and run from the cops.'),
       LIST([
-        'Play alone, or create a room and share the link: up to 8 friends, no login.',
+        'Play alone, or create a room and share the link: up to 6 players in a room, no login.',
         'Rooms meet on top of Jagannatha Gattu. The host picks a game mode, everyone taps Ready, and a timed round starts down in the city. After the results you are back on the hill.',
         'Between rounds it is free roam: drive anywhere in the city.',
         'Walk up to a parked vehicle or one in traffic and get in. Taking one from traffic brings the cops.',

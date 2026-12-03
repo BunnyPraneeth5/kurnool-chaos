@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { CollisionWorld } from '../map/collision';
 import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
 import { overlap, type Bumper } from '../vehicles/hull';
-import { seatedFigure } from '../vehicles/models';
+import { seatedFigure, setDamageLook } from '../vehicles/models';
 import { Agent, angDiff } from './agent';
 import type { Arc, RoadGraph } from './graph';
 import { junctionsOf, lightFor } from './junctions';
@@ -61,6 +61,10 @@ export class TrafficCar extends Agent {
 
 export class Traffic {
   readonly cars: TrafficCar[] = [];
+  /** Friends' vehicles in our bubble (Phase S): they count towards `count`, so merged bubbles do not double. */
+  extraNear = 0;
+  /** Friends' positions (Phase S): a vehicle is removed only when it is far from all of us. */
+  others: readonly { x: number; z: number }[] = [];
   private first = true;
   private spawnWait = 0;
   readonly junctions;
@@ -76,6 +80,8 @@ export class Traffic {
     /** how many vehicles around you (lowered by the automatic slow-down, task M.13) */
     public count: number,
     private readonly shadows: boolean,
+    /** network ids for new vehicles (Phase S) */
+    private readonly nextId: () => number,
   ) {
     this.junctions = junctionsOf(graph.map, graph);
     this.divided = bordersOf(graph.map).dividedRoads;
@@ -103,7 +109,8 @@ export class Traffic {
   }
 
   update(dt: number, focus: { x: number; z: number }, others: readonly Obstacle[]): void {
-    for (const c of [...this.cars]) if (Math.hypot(c.x - focus.x, c.z - focus.z) > DESPAWN) this.remove(c);
+    const far = (c: TrafficCar): boolean => Math.hypot(c.x - focus.x, c.z - focus.z) > DESPAWN && this.others.every((o) => Math.hypot(c.x - o.x, c.z - o.z) > DESPAWN);
+    for (const c of [...this.cars]) if (far(c)) this.remove(c);
     // Count lowered: the farthest go first.
     if (this.cars.length > this.count) {
       const far = [...this.cars].sort((a, b) => Math.hypot(b.x - focus.x, b.z - focus.z) - Math.hypot(a.x - focus.x, a.z - focus.z));
@@ -112,9 +119,10 @@ export class Traffic {
     // A jump (teleport, round start) empties the area: fill it again from close in.
     if (this.cars.length === 0) this.first = true;
     this.spawnWait -= dt;
-    if (this.cars.length < this.count && (this.first || this.spawnWait <= 0)) {
+    const want = this.count - this.extraNear;
+    if (this.cars.length < want && (this.first || this.spawnWait <= 0)) {
       const tries = this.first ? this.count * 8 : 4;
-      for (let i = 0; i < tries && this.cars.length < this.count; i++) this.trySpawn(focus, this.first ? SPAWN_MIN_FIRST : SPAWN_MIN, others);
+      for (let i = 0; i < tries && this.cars.length < want; i++) this.trySpawn(focus, this.first ? SPAWN_MIN_FIRST : SPAWN_MIN, others);
       this.first = false;
       this.spawnWait = 0.25;
     }
@@ -268,6 +276,50 @@ export class Traffic {
     c.place(dt, this.world);
   }
 
+  /**
+   * Start running a vehicle a friend's phone ran (Phase S, task S.7: handed to us, or its
+   * owner left): same id, look, place, speed and damage, on the lane that matches its heading.
+   */
+  adopt(w: { id: number; type: VehicleType; ci: number; x: number; z: number; y: number; h: number; v: number; hp: number; wreck: boolean; blown: boolean; people: number }): TrafficCar | null {
+    const p = this.graph.nearest(w.x, w.z, 30);
+    if (!p) return null;
+    const e = this.graph.map.graph.edges[p.edge];
+    const arcs = [...this.graph.out[e.a], ...this.graph.out[e.b]].filter((a) => a.edge === p.edge && a.legal);
+    let best: { arc: Arc; lane: [number, number][]; i: number; score: number } | null = null;
+    for (const arc of arcs) {
+      const lane = this.graph.lane(arc);
+      if (lane.length < 2) continue;
+      // The lane segment nearest the vehicle, and how well it points its way.
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i + 1 < lane.length; i++) {
+        const d = Math.hypot((lane[i][0] + lane[i + 1][0]) / 2 - w.x, (lane[i][1] + lane[i + 1][1]) / 2 - w.z);
+        if (d < bd) {
+          bd = d;
+          bi = i;
+        }
+      }
+      const dir = Math.atan2(lane[bi + 1][0] - lane[bi][0], lane[bi + 1][1] - lane[bi][1]);
+      const score = Math.cos(dir - w.h) - bd * 0.05;
+      if (!best || score > best.score) best = { arc, lane, i: bi, score };
+    }
+    if (!best) return null;
+    const car = new TrafficCar(w.type, vehicleColour(w.type, w.ci), w.x, w.z, w.h, w.y, this.shadows);
+    car.ci = w.ci;
+    car.nid = w.id;
+    car.arc = best.arc;
+    car.path = best.lane.slice(best.i + 1);
+    car.speed = Math.max(0, w.v);
+    car.hp = w.hp;
+    if (w.wreck || w.hp <= 0) car.wreck = 0.001;
+    car.blown = w.blown;
+    setDamageLook(car.mesh, car.hp, car.blown);
+    addPassengers(car, w.people);
+    car.settle(this.world);
+    this.cars.push(car);
+    this.scene.add(car.mesh);
+    return car;
+  }
+
   /** Something coming the other way in the lane we would overtake in, within a distance ahead. */
   private oncoming(c: TrafficCar, shift: number, ahead: number): boolean {
     const sa = Math.sin(c.a), ca = Math.cos(c.a);
@@ -307,6 +359,8 @@ export class Traffic {
     const dist = min + Math.random() * (SPAWN_MAX - min);
     const p = this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 60);
     if (!p || Math.hypot(p.x - focus.x, p.z - focus.z) < min) return;
+    // Not in front of a friend either (Phase S): they would see it pop up.
+    if (this.others.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < min)) return;
     const e = this.graph.map.graph.edges[p.edge];
     const road = this.graph.map.roads[e.road];
     // Mostly the bigger roads.
@@ -327,18 +381,27 @@ export class Traffic {
     const heading = Math.atan2(lane[i + 1][0] - lane[i][0], lane[i + 1][1] - lane[i][1]);
     // A flyover's road is up on its deck; everything else starts on the ground.
     const y = this.world.heightAt(x, z, road.lift || road.bridge ? 1e9 : this.world.heightAt(x, z, -1e9) + 0.5);
-    const car = new TrafficCar(type, vehicleColour(type, Math.floor(Math.random() * 8)), x, z, heading, y, this.shadows);
+    const ci = Math.floor(Math.random() * 8);
+    const car = new TrafficCar(type, vehicleColour(type, ci), x, z, heading, y, this.shadows);
     if (others.some((o) => overlap(car, o.body))) return;
+    car.ci = ci;
     car.arc = arc;
     car.path = lane.slice(i + 1);
     car.speed = 4;
     // Passengers: a pillion on some bikes, people in the back of some autos.
     const people = type === 'bike' ? (Math.random() < 0.35 ? 1 : 0) : type === 'auto' ? Math.floor(Math.random() * 3) : 0;
-    for (let k = 1; k <= people; k++) car.mesh.add(seatedFigure(type, k, PASSENGER_SHIRTS[Math.floor(Math.random() * PASSENGER_SHIRTS.length)]));
+    addPassengers(car, people);
+    car.nid = this.nextId();
     car.settle(this.world);
     this.cars.push(car);
     this.scene.add(car.mesh);
   }
+}
+
+/** Passengers: a pillion on a bike, people in the back of an auto (same shirts on every screen). */
+export function addPassengers(car: { mesh: THREE.Object3D; type: VehicleType; people: number }, n: number): void {
+  car.people = n;
+  for (let k = 1; k <= n; k++) car.mesh.add(seatedFigure(car.type, k, PASSENGER_SHIRTS[k % PASSENGER_SHIRTS.length]));
 }
 
 /** The shadow plane is the only geometry a vehicle owns (bodies are shared). */

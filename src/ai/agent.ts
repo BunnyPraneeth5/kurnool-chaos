@@ -41,6 +41,12 @@ export class Agent implements Bumper {
   wreck = 0;
   /** blew up already (a burnt-out shell) */
   blown = false;
+  /** network id in a room (Phase S): the same on every screen, whoever runs it */
+  nid = -1;
+  /** colour index (vehicleColour), so friends draw the same colour */
+  ci = 0;
+  /** passengers on a bike or auto */
+  people = 0;
   private kx = 0;
   private kz = 0;
 
@@ -72,6 +78,15 @@ export class Agent implements Bumper {
     this.x += dx;
     this.z += dz;
     this.speed *= 0.9;
+  }
+
+  /**
+   * Draw it this far off its path for a moment, fading like a knock (Phase S: a vehicle
+   * taken over from a friend slides from where we drew it instead of jumping).
+   */
+  nudge(dx: number, dz: number): void {
+    this.kx += dx;
+    this.kz += dz;
   }
 
   /** Metres left along the path. */

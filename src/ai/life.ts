@@ -8,9 +8,11 @@ import { Traffic, type Obstacle, type TrafficCar } from './traffic';
 import { Cops, type CopEvent } from './cops';
 import { junctionsOf, lightFor, type Junctions } from './junctions';
 import { Pedestrians } from './pedestrians';
+import { IdSource } from '../net/owners';
 
-// The city's local life: traffic, cops and heat (TASKS 5.2, 5.3). Each player has their
-// own; none of it is synced (PRD: synced traffic and cops are out of scope).
+// The city's life around this player: traffic, people, cops and heat (TASKS 5.2, 5.3).
+// In a room each phone runs the life around its own player and friends draw copies of it
+// (Phase S, src/net/sharedWorld.ts).
 
 const CRIME_COOLDOWN_S = 3;
 
@@ -25,15 +27,31 @@ export class Life {
   readonly junctions: Junctions;
   readonly peds: Pedestrians;
   private lastPos: { x: number; z: number } | null = null;
+  /** Friends' people in the road (Phase S, set by the shared world): traffic stops for them too. */
+  readonly ghostInRoad: Bumper[] = [];
   /** Set for the frame in which the player ran a red light: whether a cop or traffic policeman saw it. */
   ranRed: { seen: boolean } | null = null;
 
+  /** Network ids for everything this screen spawns (Phase S); a room sets our slot. */
+  private ids = new IdSource(0);
+
   constructor(map: MapData, scene: THREE.Scene, private readonly world: CollisionWorld, trafficCount: number, shadows: boolean, pedCount: number) {
     this.graph = new RoadGraph(map);
-    this.traffic = new Traffic(scene, this.graph, world, trafficCount, shadows);
-    this.cops = new Cops(scene, this.graph, world, shadows);
+    const nextId = (): number => this.ids.next();
+    this.traffic = new Traffic(scene, this.graph, world, trafficCount, shadows, nextId);
+    this.cops = new Cops(scene, this.graph, world, shadows, nextId);
     this.junctions = junctionsOf(map, this.graph);
-    this.peds = new Pedestrians(scene, this.graph, world, pedCount);
+    this.peds = new Pedestrians(scene, this.graph, world, pedCount, nextId);
+  }
+
+  /** A new network id (cops on foot use it too). */
+  newId(): number {
+    return this.ids.next();
+  }
+
+  /** In a room: ids carry our slot, so they are unique in the room. */
+  setSlot(slot: number): void {
+    this.ids = new IdSource(slot);
   }
 
   /** Did the player just drive past a red light's stop line? */
@@ -71,6 +89,7 @@ export class Life {
     for (const b of moving) o.push({ body: b });
     for (const c of this.cops.cops) o.push({ body: c });
     for (const p of this.peds.inRoad) o.push({ body: p });
+    for (const p of this.ghostInRoad) o.push({ body: p });
     // Standing barricades and cones (Phase R.6): steer round them like a parked vehicle.
     for (const it of this.world.standingItems(focus.x, focus.z, 300)) o.push({ body: { x: it.x, z: it.z, a: it.a, type: 'bike' }, still: true });
     this.traffic.update(dt, focus, o);

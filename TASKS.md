@@ -167,6 +167,8 @@ Goal: everyone in a room sees and plays in the same world: the same traffic, peo
 - [ ] **S.7 Merging and hand-over.** When friends meet, two bubbles become one with no vehicles doubling or vanishing; a merged group keeps about one bubble's worth of traffic. When the host or anyone leaves, their part of the world carries on with the next player, no reset.
   - Accept: 2 tabs drive towards each other from 1 km apart with no doubled or popping cars; closing the host tab mid-chase keeps the cops chasing.
 - [ ] **S.8 Budget and phone check.** Messages per second and message size measured with 4 and 6 players; phone fps no worse than before Phase S.
+  - Built (2026-12-03, branch `bunny/phase-s`), S.1 to S.8 not ticked: budget measured (ARCHITECTURE "Shared world"); none of S.1 to S.7 is browser-tested yet.
+  - **Bunny check:** two tabs or phones in one room: same traffic and people, crashes, knocks, chases and throws seen by both; meeting from 1 km apart and closing the host tab; phone fps.
   - Accept: numbers in PROGRESS.md and ARCHITECTURE stay inside the free plan (2 million a month, 100 a second); tested with 2 to 4 tabs.
   - **Bunny check:** a room with friends on phones: everyone sees the same cops, traffic and throws.
 

@@ -28,6 +28,8 @@ const OFFICER_DOWN_S = 10;
 const KHAKI = 0xc8a165;
 
 export interface Officer {
+  /** network id (Phase S): friends see your officers */
+  nid: number;
   fig: OnFootPlayer;
   car: Cop;
   hp: Health;
@@ -66,6 +68,7 @@ export class Officers {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly world: CollisionWorld,
+    private readonly nextId: () => number = () => -1,
   ) {}
 
   clear(): void {
@@ -188,7 +191,7 @@ export class Officers {
     this.scene.add(fig.figure);
     const hp = new Health(false);
     hp.hp = OFFICER_HP;
-    this.list.push({ fig, car: c, hp, seenT: 0, lastX: x, lastZ: z, shootCd: 1.5, back: false, sightT: 0, sees: false });
+    this.list.push({ nid: this.nextId(), fig, car: c, hp, seenT: 0, lastX: x, lastZ: z, shootCd: 1.5, back: false, sightT: 0, sees: false });
   }
 
   private remove(o: Officer): void {

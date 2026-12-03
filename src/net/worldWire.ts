@@ -1,0 +1,216 @@
+import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
+
+// The shared world on the state message `s` (Phase S, ARCHITECTURE: Shared world). Pure:
+// packs what a phone runs into small number arrays and checks what arrives. Positions in
+// decimetres, angles in hundredths of a radian, speeds in decimetres per second.
+
+/** A vehicle someone runs: traffic or a cop (task S.3, S.5). */
+export interface WireCar {
+  id: number;
+  type: VehicleType;
+  /** colour index (vehicleColour) */
+  ci: number;
+  cop: boolean;
+  /** part of a roadblock */
+  block: boolean;
+  x: number;
+  z: number;
+  y: number;
+  h: number;
+  v: number;
+  hp: number;
+  wreck: boolean;
+  blown: boolean;
+  /** passengers on a bike or auto (0..2) */
+  people: number;
+}
+
+/** A pedestrian (task S.4). */
+export interface WirePed {
+  id: number;
+  x: number;
+  z: number;
+  y: number;
+  a: number;
+  /** shirt colour index */
+  shirt: number;
+  down: boolean;
+  run: boolean;
+  /** in the road (crossing, dodging, lying there): traffic stops for them */
+  road: boolean;
+}
+
+/** A cop on foot (task S.5). */
+export interface WireOfficer {
+  id: number;
+  x: number;
+  z: number;
+  y: number;
+  a: number;
+  v: number;
+  down: boolean;
+  fire: boolean;
+}
+
+/**
+ * Something a friend did to a thing we run, sent to its owner: a shove (dx, dz in m),
+ * vehicle damage, a person knocked over from (x, z), an officer hit; people near (x, z)
+ * should run (gunfire, radius r); a friend took one of our traffic vehicles.
+ */
+export type Report =
+  | { k: 'shove'; id: number; dx: number; dz: number }
+  | { k: 'damage'; id: number; n: number }
+  | { k: 'knock'; id: number; x: number; z: number }
+  | { k: 'officer'; id: number; n: number }
+  | { k: 'scare'; x: number; z: number; r: number }
+  | { k: 'take'; id: number };
+
+export const THROWN_IDS = ['balloon', 'tomato', 'cracker'] as const;
+export type ThrownId = (typeof THROWN_IDS)[number];
+
+/** A throw (task S.6): every screen flies the same arc from the same start. */
+export interface WireThrow {
+  w: ThrownId;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
+/** The shared-world fields of a state message, unpacked. */
+export interface WorldFields {
+  cars?: WireCar[];
+  peds?: WirePed[];
+  offs?: WireOfficer[];
+  /** the sender's police stars */
+  heat?: number;
+  rep?: Report[];
+  th?: WireThrow[];
+  /** hand-overs: [id, new owner's player id] (task S.7) */
+  ho?: [number, string][];
+}
+
+export const MAX_CARS = 48;
+export const MAX_PEDS = 64;
+export const MAX_OFFICERS = 4;
+export const MAX_REPORTS = 16;
+export const MAX_THROWS = 4;
+export const MAX_HANDOVERS = 48;
+const LIMIT = 1e5; // m: nothing in the map is farther out
+const ID_MAX = 6 * 0x100000;
+
+const dm = (n: number): number => Math.round(n * 10);
+const cr = (n: number): number => Math.round(n * 100);
+
+/** Packed form, as sent: the keys a state message carries. */
+export interface WorldWire {
+  wc?: number[][];
+  wp?: number[][];
+  wo?: number[][];
+  ht?: number;
+  rep?: number[][];
+  th?: number[][];
+  ho?: [number, string][];
+}
+
+export function packWorld(f: WorldFields): WorldWire {
+  const out: WorldWire = {};
+  if (f.cars?.length) {
+    out.wc = f.cars.slice(0, MAX_CARS).map((c) => [
+      c.id,
+      VEHICLE_TYPES.indexOf(c.type) | ((c.ci & 7) << 3) | (c.cop ? 64 : 0) | (c.block ? 128 : 0),
+      dm(c.x), dm(c.z), dm(c.y), cr(c.h), dm(c.v),
+      Math.round(Math.max(0, Math.min(100, c.hp))),
+      (c.wreck ? 1 : 0) | (c.blown ? 2 : 0) | ((Math.min(2, c.people) & 3) << 2),
+    ]);
+  }
+  if (f.peds?.length) {
+    out.wp = f.peds.slice(0, MAX_PEDS).map((p) => [p.id, dm(p.x), dm(p.z), dm(p.y), cr(p.a), (p.shirt & 15) | (p.down ? 16 : 0) | (p.run ? 32 : 0) | (p.road ? 64 : 0)]);
+  }
+  if (f.offs?.length) {
+    out.wo = f.offs.slice(0, MAX_OFFICERS).map((o) => [o.id, dm(o.x), dm(o.z), dm(o.y), cr(o.a), dm(o.v), (o.down ? 1 : 0) | (o.fire ? 2 : 0)]);
+  }
+  if (f.heat) out.ht = Math.max(0, Math.min(3, Math.round(f.heat)));
+  if (f.rep?.length) {
+    out.rep = f.rep.slice(0, MAX_REPORTS).map((r) => {
+      switch (r.k) {
+        case 'shove': return [0, r.id, dm(r.dx), dm(r.dz)];
+        case 'damage': return [1, r.id, Math.round(r.n * 10)];
+        case 'knock': return [2, r.id, dm(r.x), dm(r.z)];
+        case 'officer': return [3, r.id, Math.round(r.n * 10)];
+        case 'scare': return [4, Math.round(r.r), dm(r.x), dm(r.z)];
+        case 'take': return [5, r.id, 0];
+      }
+    });
+  }
+  if (f.th?.length) out.th = f.th.slice(0, MAX_THROWS).map((t) => [THROWN_IDS.indexOf(t.w), cr(t.x), cr(t.y), cr(t.z), cr(t.vx), cr(t.vy), cr(t.vz)]);
+  if (f.ho?.length) out.ho = f.ho.slice(0, MAX_HANDOVERS);
+  return out;
+}
+
+const isInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n);
+const okId = (n: unknown): n is number => isInt(n) && n >= 0 && n < ID_MAX;
+const okPos = (n: unknown): n is number => isInt(n) && Math.abs(n) <= LIMIT * 10;
+/** Rows of integers with at least `len` entries, at most `max` rows. */
+function rows(v: unknown, len: number, max: number): number[][] {
+  if (!Array.isArray(v)) return [];
+  const out: number[][] = [];
+  for (const r of v.slice(0, max)) if (Array.isArray(r) && r.length >= len && r.slice(0, len).every(isInt)) out.push(r as number[]);
+  return out;
+}
+
+/** Checks and unpacks the shared-world keys of a state message; junk is dropped row by row. */
+export function parseWorld(o: Record<string, unknown>): WorldFields {
+  const f: WorldFields = {};
+  const cars: WireCar[] = [];
+  for (const r of rows(o.wc, 9, MAX_CARS)) {
+    const [id, code, x, z, y, h, v, hp, fl] = r;
+    const type = VEHICLE_TYPES[code & 7];
+    if (!okId(id) || !type || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4 || Math.abs(v) > 2000 || hp < 0 || hp > 100) continue;
+    cars.push({ id, type, ci: (code >> 3) & 7, cop: !!(code & 64), block: !!(code & 128), x: x / 10, z: z / 10, y: y / 10, h: h / 100, v: v / 10, hp, wreck: !!(fl & 1), blown: !!(fl & 2), people: (fl >> 2) & 3 });
+  }
+  if (cars.length) f.cars = cars;
+  const peds: WirePed[] = [];
+  for (const r of rows(o.wp, 6, MAX_PEDS)) {
+    const [id, x, z, y, a, fl] = r;
+    if (!okId(id) || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4) continue;
+    peds.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, shirt: fl & 15, down: !!(fl & 16), run: !!(fl & 32), road: !!(fl & 64) });
+  }
+  if (peds.length) f.peds = peds;
+  const offs: WireOfficer[] = [];
+  for (const r of rows(o.wo, 7, MAX_OFFICERS)) {
+    const [id, x, z, y, a, v, fl] = r;
+    if (!okId(id) || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4 || Math.abs(v) > 500) continue;
+    offs.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, v: v / 10, down: !!(fl & 1), fire: !!(fl & 2) });
+  }
+  if (offs.length) f.offs = offs;
+  if (isInt(o.ht) && o.ht >= 1 && o.ht <= 3) f.heat = o.ht;
+  const rep: Report[] = [];
+  for (const r of rows(o.rep, 3, MAX_REPORTS)) {
+    const [k, id, a, b] = r;
+    if (!okId(id)) continue;
+    if (k === 0 && isInt(b) && Math.abs(a) <= 50 && Math.abs(b) <= 50) rep.push({ k: 'shove', id, dx: a / 10, dz: b / 10 });
+    else if (k === 1 && a >= 0 && a <= 1000) rep.push({ k: 'damage', id, n: a / 10 });
+    else if (k === 2 && isInt(b) && okPos(a) && okPos(b)) rep.push({ k: 'knock', id, x: a / 10, z: b / 10 });
+    else if (k === 3 && a >= 0 && a <= 1000) rep.push({ k: 'officer', id, n: a / 10 });
+    else if (k === 4 && id >= 1 && id <= 100 && isInt(b) && okPos(a) && okPos(b)) rep.push({ k: 'scare', r: id, x: a / 10, z: b / 10 });
+    else if (k === 5) rep.push({ k: 'take', id });
+  }
+  if (rep.length) f.rep = rep;
+  const th: WireThrow[] = [];
+  for (const r of rows(o.th, 7, MAX_THROWS)) {
+    const [w, x, y, z, vx, vy, vz] = r;
+    const id = THROWN_IDS[w];
+    if (!id || Math.abs(x) > LIMIT * 100 || Math.abs(z) > LIMIT * 100 || Math.abs(y) > 1e6 || Math.abs(vx) > 10000 || Math.abs(vy) > 10000 || Math.abs(vz) > 10000) continue;
+    th.push({ w: id, x: x / 100, y: y / 100, z: z / 100, vx: vx / 100, vy: vy / 100, vz: vz / 100 });
+  }
+  if (th.length) f.th = th;
+  if (Array.isArray(o.ho)) {
+    const ho: [number, string][] = [];
+    for (const h of o.ho.slice(0, MAX_HANDOVERS)) if (Array.isArray(h) && okId(h[0]) && typeof h[1] === 'string') ho.push([h[0], h[1].slice(0, 32)]);
+    if (ho.length) f.ho = ho;
+  }
+  return f;
+}

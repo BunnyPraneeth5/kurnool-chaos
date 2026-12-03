@@ -1,6 +1,8 @@
 import type { Game } from '../game';
 import { HEARTBEAT_MS, sendHz, type NetState } from './interp';
 import type { Room } from './room';
+import type { SharedWorld } from './sharedWorld';
+import { packWorld } from './worldWire';
 
 // Sends our state (ARCHITECTURE: Multiplayer): at the adaptive rate while moving,
 // a heartbeat every 2 s while standing still, nothing when alone in the room.
@@ -21,12 +23,21 @@ export class NetSync {
   private lastAt = -Infinity;
   private idle = true;
   private force = true;
+  /** The last message carried a world: the next one must too (or say it is empty). */
+  private wasBusy = false;
   /** Messages sent, for checks in dev tools. */
   sent = 0;
+
+  /** Bytes of the last message sent (task S.8: checked in dev tools). */
+  lastBytes = 0;
+  /** Bytes sent since the page opened. */
+  bytes = 0;
 
   constructor(
     private readonly room: Room,
     private readonly game: Game,
+    /** the shared world we run and report on (Phase S) */
+    private readonly world: SharedWorld | null = null,
   ) {
     room.onNeedState = () => (this.force = true);
     // Background tabs get no animation frames; timers still run about once a second,
@@ -39,9 +50,12 @@ export class NetSync {
     if (hz === 0) {
       this.force = true; // whoever joins next gets our state at once
       this.game.combat.pendingHits.length = 0; // nobody to hit
+      this.game.combat.pendingThrows.length = 0; // nobody to see them (a later friend must not get old throws)
       return;
     }
     const s = this.game.netState();
+    // The shared world (Phase S): only while it has something in it; it moves, so it counts as a change.
+    const busy = !!this.world && this.world.busy();
     const l = this.last;
     const changed =
       !l ||
@@ -54,6 +68,8 @@ export class NetSync {
       Math.abs(s.v - l.v) > SPEED_EPS ||
       l.a !== s.a ||
       l.vd !== s.vd ||
+      busy ||
+      this.wasBusy ||
       this.game.combat.pendingHits.length > 0;
     const since = nowMs - this.lastAt;
     let send = false;
@@ -82,7 +98,16 @@ export class NetSync {
     // Hits on friends ride on this message: no extra messages (task M.11).
     const pending = this.game.combat.pendingHits;
     if (pending.length) msg.hits = pending.slice(0, 8).map((h) => [h.to, h.d, h.k]);
-    if (!this.room.send(msg)) return; // reconnecting: try again next frame
+    // So does the shared world: what we run near friends, and what we did to theirs.
+    const fields = this.world ? this.world.pack() : null;
+    const payload = fields ? { ...msg, ...packWorld(fields) } : msg;
+    if (!this.room.send(payload)) {
+      if (fields) this.world!.unpack(fields); // reconnecting: keep reports for the next try
+      return;
+    }
+    this.lastBytes = JSON.stringify(payload).length;
+    this.bytes += this.lastBytes;
+    this.wasBusy = busy;
     if (pending.length) pending.splice(0, 8);
     this.sent++;
     this.force = false;

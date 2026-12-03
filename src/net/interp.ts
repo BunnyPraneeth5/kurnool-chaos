@@ -1,11 +1,12 @@
 import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
+import { parseWorld, type WorldFields } from './worldWire';
 
 // Send rate and interpolation of remote players (ARCHITECTURE: Multiplayer).
 //
 // Message budget: on the Supabase free plan one broadcast costs 1 message plus 1 per
 // player who receives it, so N players all moving at f Hz use f * N^2 messages per
 // second. The plan allows 100/s; we aim for 80 to leave room for presence and
-// heartbeats. That gives 5 Hz up to 4 players, then slower (1.25 Hz with 8).
+// heartbeats. That gives 5 Hz up to 4 players, then slower (2.2 Hz with 6, the room limit).
 
 export const MAX_HZ = 5;
 export const MSG_BUDGET = 80;
@@ -58,6 +59,8 @@ export interface NetState {
   vd?: number;
   /** hits on friends since the last message: [victim id, damage, weapon] (task M.11) */
   hits?: [string, number, string][];
+  /** the shared world this player runs and what they did to friends' things (Phase S) */
+  world?: WorldFields;
 }
 
 export interface Pose {
@@ -115,6 +118,11 @@ export class SnapshotBuffer {
     return this.snaps.length;
   }
 
+  /** The sender's clock at our local time `nowMs` (as learned from their messages), or null before any. */
+  senderNow(nowMs: number): number | null {
+    return Number.isFinite(this.offset) ? nowMs - this.offset : null;
+  }
+
   clear(): void {
     this.snaps.length = 0;
     this.offset = Number.POSITIVE_INFINITY;
@@ -169,9 +177,11 @@ export class SnapshotBuffer {
   }
 }
 
-/** The optional fighting fields of a state message, checked (tasks M.6 to M.12). */
-function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits'> {
-  const out: Pick<NetState, 'a' | 'vd' | 'hits'> = {};
+/** The optional fighting and shared-world fields of a state message, checked (tasks M.6 to M.12, Phase S). */
+function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' | 'world'> {
+  const out: Pick<NetState, 'a' | 'vd' | 'hits' | 'world'> = {};
+  const world = parseWorld(o);
+  if (Object.keys(world).length) out.world = world;
   if (typeof o.a === 'number' && Number.isInteger(o.a) && o.a >= 0 && o.a <= 0xffff) out.a = o.a;
   if (typeof o.vd === 'number' && Number.isFinite(o.vd) && o.vd >= -1 && o.vd <= 100) out.vd = o.vd;
   if (Array.isArray(o.hits)) {

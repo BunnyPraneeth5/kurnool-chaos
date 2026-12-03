@@ -68,6 +68,8 @@ export class Cops {
     private readonly graph: RoadGraph,
     private readonly world: CollisionWorld,
     private readonly shadows: boolean,
+    /** network ids for new cops (Phase S) */
+    private readonly nextId: () => number = () => -1,
   ) {}
 
   add(n: number, target: { x: number; z: number }): void {
@@ -124,6 +126,7 @@ export class Cops {
           const cx = x + Math.cos(h) * off, cz = z - Math.sin(h) * off;
           const c = new Cop('car', COP_COLOUR, cx, cz, h + Math.PI / 2, this.world.heightAt(cx, cz, this.world.heightAt(cx, cz, -1e9) + 0.5), this.shadows);
           c.block = true;
+          c.nid = this.nextId();
           setPoliceLook(c.mesh, true);
           c.settle(this.world);
           this.cops.push(c);
@@ -286,6 +289,7 @@ export class Cops {
       const narrow = !!here && this.graph.map.roads[this.graph.map.graph.edges[here.edge].road].width <= NARROW_W;
       const type = narrow && Math.random() < 0.5 ? 'bike' : 'car';
       const c = new Cop(type, COP_COLOUR, p.x, p.z, Math.atan2(t.x - p.x, t.z - p.z), y, this.shadows);
+      c.nid = this.nextId();
       setPoliceLook(c.mesh, true);
       c.settle(this.world);
       this.cops.push(c);
