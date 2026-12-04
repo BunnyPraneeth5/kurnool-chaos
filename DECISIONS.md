@@ -2,6 +2,13 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-05 | U.1: "auto-rickshaw" palette as CSS variables in `:root` (black #101010/#1c1c1c, auto yellow #ffd21f primary, green #1e8f4e secondary, red #e8452c danger, cream #f5f1e6 text); minimap and landing map use the same colours | Bunny's pick from 3 palettes; local feel, high contrast over the dusk city |
+| 2026-12-05 | U.1: Baloo 2 (OFL) for titles, buttons and numbers, as two Latin-only woff files (600 and 800, about 30 KB each) in `public/fonts`, no npm package; body text stays the system font | Bunny allowed one free font; subsetting keeps the download small for phones |
+| 2026-12-05 | U.2: start screen is one game-menu screen over the 3D city (logo + Telugu + tagline, one panel: name, area chips, big Play, Create room / Join, How to play, a strip of 4 features); laptops put the panel left and the city right | Bunny chose game-menu style over a scrolling website |
+| 2026-12-05 | U.4: phone buttons in an arc around the thumb: the main action (Punch on foot, Gas/Handbrake driving) biggest in the corner, next most used around it, rare ones (emote, weapon, crouch) smaller and further out; brake red, Get in solid yellow when it can be used | Bunny: buttons needed rearranging; saved custom layouts are unchanged |
+| 2026-12-05 | U.5: pause menu with a big Resume, tiles for Guide/Settings/Room/Stats/About, Leave set apart and two-tap; phones show tiles first then a page with a back button | Bunny: the menu needed a real redesign |
+| 2026-12-05 | U.3: laptop hints show the key as a keycap; toasts sized by the screen's short side; the round card sits above the phone buttons (top-left when sideways), scrolls sideways, keeps Ready/Start stuck to its bottom | The card covered the new button arc; long toasts covered the middle of a sideways phone |
+| 2026-12-05 | Phase U built in its own git worktree (`../kurnool-chaos-ui`, branch `bunny/ui-design`) | Codex edits the main folder and its changes kept reloading the game |
 | 2026-12-04 | Cops softer: bust needs 2.2 s within 5.5 m below 3 m/s; they give up after 7 s out of sight beyond 45 m; top speed 22; road blocks every 75 s; leading and ramming only at top heat; at most 2 officers on foot, slower, weaker shots | Bunny: police too powerful |
 | 2026-12-04 | Traffic lights only where 2 or more trunk/primary roads meet, at least 450 m apart (busiest first, the two traffic policemen kept): 84 down to 27 | Bunny: too many signals |
 | 2026-12-04 | P.2: comeback spots picked in game from public, non-service roads in the main road network, clear of walls, within 250 m of the hospital | The General Hospital spot was on an inside lane boxed in by buildings |

@@ -4,7 +4,7 @@ One task at a time. Tick it only when every acceptance check passes. Bunny check
 
 Order: core game first (map, driving, playing together), extras after. If time runs out, extras get cut, not the core.
 
-Now (2026-12-04): Phases S and P are in `main` and wait for Bunny's checks on phones; then P.5 (friends playtest). Phase U (professional look) is being built on its own branch. Then Phase B, Phase V last. Races (Phase 6) are being built by Codex on its own branch.
+Now (2026-12-04): Phases S and P are in `main` and wait for Bunny's checks on phones; then P.5 (friends playtest). Phase U (professional look) is built on `bunny/ui-design` and waits for Bunny's phone check (U.2, U.4). Then Phase B, Phase V last. Races (Phase 6) are being built by Codex on its own branch.
 
 ## Phase 1: Setup
 - [x] **1.1 Scaffold.** Vite + TypeScript + Three.js, `npm run dev`, `build`, `typecheck` scripts, `.gitignore`, `.env.example`. git init, first commit.
@@ -201,17 +201,19 @@ Goal: fix what the first friends playtest showed, then play again.
 
 ## Phase U: Professional look (Bunny, 2026-12-04; branch `bunny/ui-design`, own worktree)
 Goal: the game looks and feels professional on phone and laptop. Bunny's picks: the "auto-rickshaw" palette (black, auto yellow, green, red for danger, cream text), a game-menu style start screen (one screen over the 3D city, no scrolling page), one free font (Baloo 2, OFL, two small files in `public/fonts`).
-- [ ] **U.1 Palette, font and tokens.** One set of CSS variables (colours, panel, radius, shadows, font) used everywhere instead of hard-coded colours; Baloo 2 for titles, buttons and numbers; one button style family (primary yellow, secondary green, ghost, danger).
+- [x] **U.1 Palette, font and tokens.** One set of CSS variables (colours, panel, radius, shadows, font) used everywhere instead of hard-coded colours; Baloo 2 for titles, buttons and numbers; one button style family (primary yellow, secondary green, ghost, danger).
   - Accept: no old purple/indigo colours left in the UI; every screen uses the variables.
 - [ ] **U.2 Start screen.** Over the 3D city: logo (English + Telugu) and tagline, a panel with your name, a big Play with area chips, Play with friends (Create room, Join with code), How to play; a strip of what you can do (drive anything, run from cops, up to 6 friends, game modes). Phones: the panel sits low for thumbs; laptops: panel on the left, city on the right.
   - Accept: fits 375x812 and 1280x800 without scrolling; works with a room link; keyboard Enter still works.
+  - Built 2026-12-05; accept checked in the browser. Waiting for the Bunny check.
   - **Bunny check:** looks professional on phone and laptop.
-- [ ] **U.3 HUD.** Top bar: menu button, health (and vehicle health while driving), stars and chaos with the minimap; toasts and the speedo in the new style; laptop key hints short and tidy.
+- [x] **U.3 HUD.** Top bar: menu button, health (and vehicle health while driving), stars and chaos with the minimap; toasts and the speedo in the new style; laptop key hints short and tidy.
   - Accept: nothing overlaps at 375x812, 812x375 and 1280x800.
 - [ ] **U.4 Phone controls rearranged.** Main action biggest at the thumb, the next most used around it, rarely used ones smaller and further out; on-foot and driving sets reassigned so each button is where the thumb expects it; same look as the rest of the UI. Saved custom layouts keep working.
   - Accept: on foot and driving, portrait and landscape, no button overlaps another or the minimap; Edit controls still works.
+  - Built 2026-12-05; accept checked in the browser and by the layout test. Waiting for the Bunny check.
   - **Bunny check:** buttons feel right under the thumbs on the phone.
-- [ ] **U.5 Menu.** A real pause menu: big Resume, then Guide, Settings, Stats, About as tiles, Exit set apart; guide pages easier to read; same style as the start screen.
+- [x] **U.5 Menu.** A real pause menu: big Resume, then Guide, Settings, Stats, About as tiles, Exit set apart; guide pages easier to read; same style as the start screen.
   - Accept: every page readable at 375x812; Esc and the menu button open and close it.
 
 ## Phase B: Bank heist (later; details decided when it is built)

@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05: Phase U, professional look (branch `bunny/ui-design`, worktree `../kurnool-chaos-ui`)
+- U.1: auto-rickshaw palette as CSS variables everywhere (no old purples left), Baloo 2 font (two small woff files), one button family; minimap and the landing map/preview picture recoloured (`npm run landing:build`).
+- U.2: new start screen: logo in English + Telugu, tagline, one panel (name, area chips, big Play, Create room / Join with code, How to play) and a strip of 4 features; room-link version with Join room / Play alone. Checked at 375x812 and 1280x800, with and without a room link, Enter still works.
+- U.3: HUD restyle (menu button, health bar, stars, minimap ring, speedo, toasts), laptop hints with keycaps; round card, results, chat, emote wheel, control editor and room panel in the same style; the round card sits above the phone buttons. Checked at 375x812, 812x375 and 1280x800 in a room.
+- U.4: phone buttons rearranged in an arc around the thumb, on foot and driving (stick and pedals), portrait and landscape; the layout test passes (no overlaps). Edit controls checked.
+- U.5: pause menu with Resume, tiles, Leave set apart; phones get tiles then a page with a back button. Checked on phone and laptop sizes, Esc and the menu button.
+- 115 tests pass; typecheck and build pass (usual large-chunk warning).
+- Not checked: a real phone (looks, thumbs), Baloo with Telugu (the Telugu title still uses the system font).
+- Next: Bunny's phone check, then push and a PR into `main` on request.
+
 ## 2026-12-04: Phase P (P.1 to P.4), softer cops, fewer lights (branch `bunny/phase-p`)
 - Softer cops and 27 traffic lights (was 84), as Bunny asked: see DECISIONS.
 - P.2: hospital comeback spots on public roads joined to the city and clear of buildings; a test checks all 84. The General Hospital now brings you back on the road outside.
