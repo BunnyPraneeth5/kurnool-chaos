@@ -45,6 +45,9 @@ const narrow = (): boolean => window.matchMedia?.('(max-width: 819px)').matches 
 
 export class Menu {
   readonly root = h('div');
+  /** Dims the game behind the centred window on wide screens; a click on it closes the menu. */
+  private readonly backdrop = h('div');
+  private returnFocus: HTMLElement | null = null;
   private readonly side = h('div', 'mside');
   private readonly tabs = h('nav', 'tabs');
   private readonly main = h('div', 'mmain');
@@ -64,6 +67,10 @@ export class Menu {
     this.root.hidden = true;
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', 'Menu');
+    this.root.setAttribute('aria-modal', 'true');
+    this.backdrop.id = 'menuback';
+    this.backdrop.hidden = true;
+    this.backdrop.addEventListener('click', () => this.close());
     this.openBtn.id = 'menubtn';
     this.openBtn.innerHTML = `${ICONS.menu}<span>Menu</span>`;
     this.openBtn.setAttribute('aria-label', 'Menu');
@@ -87,7 +94,24 @@ export class Menu {
     this.main.append(bar, this.body);
 
     this.root.append(this.side, this.main);
-    document.body.append(this.openBtn, this.root);
+    document.body.append(this.openBtn, this.backdrop, this.root);
+    // Keep Tab inside the menu while it is open.
+    this.root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const items = [...this.root.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+        (el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null,
+      );
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
     window.addEventListener('keydown', (e) => {
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
@@ -121,20 +145,30 @@ export class Menu {
   /** Open on a page, or (no page given) on the tiles on phones and the last page on wide screens. */
   open(id?: string): void {
     const wasOpen = this.isOpen;
+    if (!wasOpen) this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.root.hidden = false;
+    this.backdrop.hidden = false;
     document.body.classList.add('menuopen');
     this.root.classList.toggle('playing', !!this.leave);
     if (id) this.show(id);
     else if (narrow()) this.home();
     else this.show(this.current || this.pages[0]?.id || '');
-    if (!wasOpen) this.onToggle(true);
+    if (!wasOpen) {
+      this.onToggle(true);
+      // Start keyboard users on Resume (or the first tile before the game starts).
+      const first = this.root.querySelector<HTMLElement>(this.leave ? 'button.resume' : 'button.tile.on, button.tile');
+      first?.focus({ preventScroll: true });
+    }
   }
 
   close(): void {
     if (!this.isOpen) return;
     this.root.hidden = true;
+    this.backdrop.hidden = true;
     document.body.classList.remove('menuopen');
     this.onToggle(false);
+    if (this.returnFocus?.isConnected) this.returnFocus.focus({ preventScroll: true });
+    this.returnFocus = null;
   }
 
   /** Re-draw the open page (its data changed). */

@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-05 | U.2 redo after the PR #8 preview: laptops (900+ px wide, 560+ px tall) get a website-style start page (sticky top bar, hero with the Play card and the live city, sections for features, game modes and how to play, a footer with the credits); phones keep the one-screen menu from the same HTML (wrappers use display: contents) | Bunny: the laptop version was cramped and did not look professional; the phone version was fine |
+| 2026-12-05 | U.5 redo: on laptops the pause menu is a centred window (about 1040x700) over the dimmed game; a click outside closes it; focus starts on Resume, stays in the menu and goes back on close | Bunny picked a window over a tidied full screen |
+| 2026-12-05 | Accessibility baseline: 16 px body text, visible keyboard focus everywhere, reduced motion honoured, 44 px targets on the start page, area chips as a radio group with arrow keys | Bunny asked for accessible, compact and user friendly |
+| 2026-12-05 | Laptop key hints cut to what matters now (the context action first, then move, run, jump, attack, Esc, G guide) in one glass bar at 13 px | Twelve hints in 11 px text along the bottom were noise; the guide lists every key |
 | 2026-12-05 | U.1: "auto-rickshaw" palette as CSS variables in `:root` (black #101010/#1c1c1c, auto yellow #ffd21f primary, green #1e8f4e secondary, red #e8452c danger, cream #f5f1e6 text); minimap and landing map use the same colours | Bunny's pick from 3 palettes; local feel, high contrast over the dusk city |
 | 2026-12-05 | U.1: Baloo 2 (OFL) for titles, buttons and numbers, as two Latin-only woff files (600 and 800, about 30 KB each) in `public/fonts`, no npm package; body text stays the system font | Bunny allowed one free font; subsetting keeps the download small for phones |
 | 2026-12-05 | U.2: start screen is one game-menu screen over the 3D city (logo + Telugu + tagline, one panel: name, area chips, big Play, Create room / Join, How to play, a strip of 4 features); laptops put the panel left and the city right | Bunny chose game-menu style over a scrolling website |

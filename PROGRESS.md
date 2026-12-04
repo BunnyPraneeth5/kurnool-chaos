@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05 (later): Phase U laptop redo after the PR #8 preview
+- Bunny tested the preview: phone fine, laptop cramped and not professional. Chosen: a website-style start page on laptops and a centred pause window.
+- Start page on laptops: sticky top bar (logo, Features, Game modes, How to play, Play now), hero (title, tagline, the Play card, the live 3D city on the right, data credit in the corner), sections for features, the 5 game modes and how to play (laptop keys from the real key map, phone tips, Open the full guide), footer with credits. Phones keep the one-screen menu from the same HTML.
+- Pause menu on laptops: a centred window over the dimmed game, wrapped guide tabs, text width capped; focus starts on Resume, stays inside and returns on close; click outside closes.
+- Laptop HUD hints cut to 6 or 7 in one glass bar at 13 px.
+- Accessibility: focus rings, reduced motion, 16 px text, radio-group chips with arrow keys, aria-invalid on bad input.
+- Checked in the browser at 1280x800, 1440x900, 1024x768 (with a room link) and 375x812; 118 tests, typecheck and build pass.
+- Not checked: a real phone and Bunny's laptop.
+
 ## 2026-12-05: Phase U, professional look (branch `bunny/ui-design`, worktree `../kurnool-chaos-ui`)
 - U.1: auto-rickshaw palette as CSS variables everywhere (no old purples left), Baloo 2 font (two small woff files), one button family; minimap and the landing map/preview picture recoloured (`npm run landing:build`).
 - U.2: new start screen: logo in English + Telugu, tagline, one panel (name, area chips, big Play, Create room / Join with code, How to play) and a strip of 4 features; room-link version with Join room / Play alone. Checked at 375x812 and 1280x800, with and without a room link, Enter still works.

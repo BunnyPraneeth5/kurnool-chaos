@@ -205,6 +205,7 @@ Goal: the game looks and feels professional on phone and laptop. Bunny's picks: 
   - Accept: no old purple/indigo colours left in the UI; every screen uses the variables.
 - [ ] **U.2 Start screen.** Over the 3D city: logo (English + Telugu) and tagline, a panel with your name, a big Play with area chips, Play with friends (Create room, Join with code), How to play; a strip of what you can do (drive anything, run from cops, up to 6 friends, game modes). Phones: the panel sits low for thumbs; laptops: panel on the left, city on the right.
   - Accept: fits 375x812 and 1280x800 without scrolling; works with a room link; keyboard Enter still works.
+  - Redo (Bunny 2026-12-05): laptops get a website-style page (top bar, hero with the card and the city, features, game modes, how to play, footer); the hero fits 1024x768 and 1280x800 without scrolling.
   - Built 2026-12-05; accept checked in the browser. Waiting for the Bunny check.
   - **Bunny check:** looks professional on phone and laptop.
 - [x] **U.3 HUD.** Top bar: menu button, health (and vehicle health while driving), stars and chaos with the minimap; toasts and the speedo in the new style; laptop key hints short and tidy.
@@ -215,6 +216,7 @@ Goal: the game looks and feels professional on phone and laptop. Bunny's picks: 
   - **Bunny check:** buttons feel right under the thumbs on the phone.
 - [x] **U.5 Menu.** A real pause menu: big Resume, then Guide, Settings, Stats, About as tiles, Exit set apart; guide pages easier to read; same style as the start screen.
   - Accept: every page readable at 375x812; Esc and the menu button open and close it.
+  - Redo (Bunny 2026-12-05): a centred window on laptops over the dimmed game; click outside closes; keyboard focus stays inside.
 
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.

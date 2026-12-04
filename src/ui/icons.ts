@@ -39,6 +39,9 @@ export const ICONS = {
   exit: svg('<path d="M10 4H5v16h5M9 12h12M17 8l4 4-4 4"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  keyboard: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
+  phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>'),
+  down: svg('<path d="M6 9l6 6 6-6"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;
