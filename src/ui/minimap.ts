@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import type { MapData } from '../map/types';
+import { FullMap, drawPin } from './fullmap';
+import { buildPlaces, type Place } from './places';
 
 // Minimap (TASKS 5.4), ported from the demo: the real roads, water and landmarks drawn once
 // into a big picture, then a turning window of it around you each frame (what is ahead of the
 // camera is up). Cops are red dots, friends dots in their colour, a game target a gold ring.
-// Tap it to switch between close up and the whole city.
+// Tap it (or press M) to open the full city map with place names (Bunny 2026-12-05); a
+// waypoint set there and the game target show at the edge when they are off the minimap.
 
 const M_PER_PX = 6; // the pre-drawn city picture
-const SIZE = 132; // css px
+const SIZE = 132; // css px until the page sets another size (laptops draw it bigger)
 const CLOSE_M = 900; // metres across, close up
 
 export interface MapDot {
@@ -27,8 +30,10 @@ export class Minimap {
   private readonly g: CanvasRenderingContext2D;
   private readonly city: HTMLCanvasElement;
   private readonly dpr = Math.min(2, window.devicePixelRatio || 1);
-  private whole = false;
   private readonly fwd = new THREE.Vector3();
+  readonly places: Place[];
+  readonly full: FullMap;
+  private readonly caption = document.createElement('div');
   /** Friends (set by the room code). */
   friends: MapDot[] = [];
   /** Current game target, if any. */
@@ -45,12 +50,18 @@ export class Minimap {
     this.g = g;
     this.canvas.width = this.canvas.height = SIZE * this.dpr;
     this.city = this.drawCity();
-    el('mapbox').hidden = false;
-    this.canvas.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      this.whole = !this.whole;
-      this.canvas.classList.toggle('whole', this.whole);
-    });
+    this.places = buildPlaces(map);
+    this.full = new FullMap(map, this.city, this.places);
+    const box = el('mapbox');
+    box.hidden = false;
+    this.caption.id = 'wpdist';
+    this.caption.hidden = true;
+    box.append(this.caption);
+    this.canvas.setAttribute('role', 'button');
+    this.canvas.setAttribute('aria-label', 'Open the city map (M)');
+    this.canvas.title = 'City map (M)';
+    this.canvas.addEventListener('pointerdown', (e) => e.preventDefault());
+    this.canvas.addEventListener('click', () => this.full.open());
   }
 
   setVisible(on: boolean): void {
@@ -67,15 +78,15 @@ export class Minimap {
     if (!g) throw new Error('2D canvas not available for the minimap');
     const px = (x: number): number => (x - b.minX) / M_PER_PX;
     const pz = (z: number): number => (z - b.minZ) / M_PER_PX;
-    g.fillStyle = '#2b2740';
+    g.fillStyle = '#161616';
     g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#35603f';
+    g.fillStyle = '#22452f';
     for (const p of this.map.parks) {
       g.beginPath();
       p.pts.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
       g.fill();
     }
-    g.fillStyle = '#3f5fa8';
+    g.fillStyle = '#1f4f78';
     for (const w of this.map.water) {
       g.beginPath();
       for (const ring of [w.pts, ...(w.holes ?? [])]) {
@@ -89,7 +100,7 @@ export class Minimap {
     // Small roads first, main roads on top and lighter.
     const order = [...this.map.roads].sort((a, b2) => a.width - b2.width);
     for (const r of order) {
-      g.strokeStyle = r.width >= 11 ? '#d8c9a8' : r.width >= 9 ? '#a99db6' : '#7c7290';
+      g.strokeStyle = r.width >= 11 ? '#ffd21f' : r.width >= 9 ? '#8a8270' : '#4a4a4a';
       g.lineWidth = Math.max(1, r.width / M_PER_PX + (r.width >= 11 ? 1 : 0));
       g.beginPath();
       r.pts.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
@@ -99,15 +110,31 @@ export class Minimap {
     g.save();
     g.translate(px(rw.x), pz(rw.z));
     g.rotate(-rw.heading);
-    g.fillStyle = '#9a96a8';
+    g.fillStyle = '#6a6a6a';
     g.fillRect(-rw.w / M_PER_PX / 2, -rw.len / M_PER_PX / 2, rw.w / M_PER_PX, rw.len / M_PER_PX);
     g.restore();
     return c;
   }
 
   draw(x: number, z: number, cops: readonly { x: number; z: number }[]): void {
+    this.camera.getWorldDirection(this.fwd);
+    const yaw = Math.atan2(this.fwd.x, this.fwd.z); // forward = (sin, cos)
+    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.target });
+    const wp = this.full.waypoint;
+    if (wp && Math.hypot(wp.x - x, wp.z - z) < 25) {
+      this.full.waypoint = null; // arrived
+    }
+    const capText = this.full.waypoint ? distText(Math.hypot(this.full.waypoint.x - x, this.full.waypoint.z - z)) : '';
+    if (this.caption.textContent !== capText) {
+      this.caption.textContent = capText;
+      this.caption.hidden = !capText;
+    }
+    if (el('mapbox').classList.contains('nomap')) return;
     const g = this.g;
-    const S = SIZE * this.dpr;
+    // Match the drawn size to the css size, so a bigger radar stays sharp.
+    const css = Math.round(this.canvas.clientWidth) || SIZE;
+    if (this.canvas.width !== Math.round(css * this.dpr)) this.canvas.width = this.canvas.height = Math.round(css * this.dpr);
+    const S = this.canvas.width;
     const b = this.map.bounds;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, S, S);
@@ -115,17 +142,14 @@ export class Minimap {
     g.beginPath();
     g.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
     g.clip();
-    g.fillStyle = '#2b2740';
+    g.fillStyle = '#161616';
     g.fillRect(0, 0, S, S);
 
-    // World metres -> canvas px, centred on us (close) or on the whole city.
-    const span = this.whole ? Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 0.98 : CLOSE_M;
-    const k = S / span;
-    const cx = this.whole ? (b.minX + b.maxX) / 2 : x;
-    const cz = this.whole ? (b.minZ + b.maxZ) / 2 : z;
-    this.camera.getWorldDirection(this.fwd);
-    const yaw = Math.atan2(this.fwd.x, this.fwd.z); // forward = (sin, cos)
-    const rot = this.whole ? 0 : yaw + Math.PI; // what is ahead points up
+    // World metres -> canvas px, centred on us; what is ahead points up.
+    const k = S / CLOSE_M;
+    const cx = x;
+    const cz = z;
+    const rot = yaw + Math.PI;
 
     g.translate(S / 2, S / 2);
     g.rotate(rot);
@@ -146,23 +170,47 @@ export class Minimap {
     for (const l of this.map.landmarks) {
       if (l.id === 'river') continue;
       const lx = toX(l.x), lz = toZ(l.z);
-      g.fillStyle = '#ffc247';
+      g.fillStyle = '#ffd21f';
       g.fillRect(lx - 2.5 * this.dpr, lz - 2.5 * this.dpr, 5 * this.dpr, 5 * this.dpr);
-      if (!this.whole) {
-        g.save();
-        g.translate(lx, lz);
-        g.rotate(-rot);
-        g.fillStyle = '#fff3e0';
-        g.fillText(l.nameEn.replace(/^Kurnool |^Govt\. /, ''), 0, -5 * this.dpr);
-        g.restore();
-      }
+      g.save();
+      g.translate(lx, lz);
+      g.rotate(-rot);
+      g.fillStyle = '#f5f1e6';
+      g.fillText(l.nameEn.replace(/^Kurnool |^Govt\. /, ''), 0, -5 * this.dpr);
+      g.restore();
     }
+    // Target and waypoint: on the map, or pinned to the rim pointing the way.
+    const edge = (wx: number, wz: number): [number, number, boolean] => {
+      const dx = toX(wx), dz = toZ(wz);
+      const sx = dx * Math.cos(rot) - dz * Math.sin(rot);
+      const sz = dx * Math.sin(rot) + dz * Math.cos(rot);
+      const lim = S / 2 - 12 * this.dpr;
+      const len = Math.hypot(sx, sz);
+      if (len <= lim) return [dx, dz, false];
+      const f = lim / len;
+      // back to the rotated frame
+      const ex = sx * f, ez = sz * f;
+      return [ex * Math.cos(-rot) - ez * Math.sin(-rot), ex * Math.sin(-rot) + ez * Math.cos(-rot), true];
+    };
     if (this.target) {
-      g.strokeStyle = '#ffc247';
+      const [tx, tz, out] = edge(this.target.x, this.target.z);
+      g.strokeStyle = '#ffd21f';
       g.lineWidth = 2.5 * this.dpr;
       g.beginPath();
-      g.arc(toX(this.target.x), toZ(this.target.z), 6 * this.dpr, 0, Math.PI * 2);
+      g.arc(tx, tz, (out ? 5 : 6) * this.dpr, 0, Math.PI * 2);
       g.stroke();
+      if (out) {
+        g.fillStyle = '#ffd21f';
+        g.fill();
+      }
+    }
+    if (this.full.waypoint) {
+      const [wx, wz] = edge(this.full.waypoint.x, this.full.waypoint.z);
+      g.save();
+      g.translate(wx, wz);
+      g.rotate(-rot);
+      drawPin(g, 0, 7 * this.dpr, 0.75 * this.dpr);
+      g.restore();
     }
     for (const p of this.pickups) {
       const px = toX(p.x), pz = toZ(p.z), r = 3 * this.dpr;
@@ -176,14 +224,14 @@ export class Minimap {
       g.fill();
     }
     for (const f of this.friends) dot(f.x, f.z, 3.5, f.colour);
-    for (const c of cops) dot(c.x, c.z, 3.5, '#ff4d3d');
+    for (const c of cops) dot(c.x, c.z, 3.5, '#e8452c');
 
     // Us: an arrow pointing the way the camera looks.
     g.translate(toX(x), toZ(z));
     g.rotate(-yaw + Math.PI);
     const s = this.dpr;
-    g.fillStyle = '#fff3e0';
-    g.strokeStyle = '#1c1a3a';
+    g.fillStyle = '#f5f1e6';
+    g.strokeStyle = '#1d1800';
     g.lineWidth = 2 * s;
     g.beginPath();
     g.moveTo(0, -9 * s);
@@ -195,4 +243,8 @@ export class Minimap {
     g.stroke();
     g.restore();
   }
+}
+
+function distText(m: number): string {
+  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`;
 }

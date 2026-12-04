@@ -10,15 +10,16 @@ const map = JSON.parse(readFileSync('public/map/kurnool.json', 'utf8'));
 mkdirSync('public/landing', { recursive: true });
 
 const COL = {
-  bg: '#1d1f4d',
-  water: '#3d63b0',
-  river: '#4672c2',
-  minor: '#6f63b4',
-  tertiary: '#c98ab8',
-  main: '#f3a36f',
-  big: '#ffc247',
-  rail: '#b9a8ff',
-  fort: '#ff7a59',
+  // Phase U palette (Bunny, 2026-12-04): night black, auto yellow roads, the river in blue.
+  bg: '#141414',
+  water: '#1f4f78',
+  river: '#2a669a',
+  minor: '#3a3a3a',
+  tertiary: '#6d6656',
+  main: '#c9a227',
+  big: '#ffd21f',
+  rail: '#8c8c8c',
+  fort: '#e8452c',
 };
 
 // --- simplify (Douglas-Peucker) -------------------------------------------------------------
@@ -88,7 +89,7 @@ const OW = 1200, OH = 630, S = 2, W = OW * S, H = OH * S;
 const img = new Float32Array(W * H * 3);
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 // Dusk gradient, top to bottom.
-const top = hex('#1c2050'), mid = hex('#3b2f78'), bot = hex('#7a4a8e');
+const top = hex('#0e0e0e'), mid = hex('#161616'), bot = hex('#2a2210');
 for (let y = 0; y < H; y++) {
   const t = y / (H - 1);
   const [a, b, k] = t < 0.6 ? [top, mid, t / 0.6] : [mid, bot, (t - 0.6) / 0.4];

@@ -2,6 +2,33 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05 (evening): full city map, waypoints, classic HUD (same branch, PR #8)
+- Minimap tap or M opens the full city map (`src/ui/fullmap.ts`): labels on top of the places (`src/ui/places.ts`), drag/zoom/pinch, keyboard (arrows, +/-, C centre, Esc or M close), legend, waypoint with distance, dashed edge of the mapped city, OSM credit.
+- Minimap: points to the waypoint and the game target at the rim when they are off the radar; waypoint distance under it; sharp at any css size.
+- HUD: weapon box with ammo (laptop top right beside health, chaos, stars; phone chip under health), weapon name on a switch, place name popup (English + Telugu) on arriving at a landmark, vehicle name on getting in; laptop radar bottom left, speedo bottom right; smaller sizes for short laptop windows.
+- Guide and start page mention M and the full map. New test `tests/places.test.ts` (123 tests pass); typecheck and build pass.
+- Checked in the browser: 1280x800 (map, waypoint, Esc closes the map not the menu, weapon box, place popup at the fort), 375x812 phone (weapon chip, map from a tap), 812x375 short window.
+- Not checked: a real phone (pinch zoom), a room with friends on the map.
+
+## 2026-12-05 (later): Phase U laptop redo after the PR #8 preview
+- Bunny tested the preview: phone fine, laptop cramped and not professional. Chosen: a website-style start page on laptops and a centred pause window.
+- Start page on laptops: sticky top bar (logo, Features, Game modes, How to play, Play now), hero (title, tagline, the Play card, the live 3D city on the right, data credit in the corner), sections for features, the 5 game modes and how to play (laptop keys from the real key map, phone tips, Open the full guide), footer with credits. Phones keep the one-screen menu from the same HTML.
+- Pause menu on laptops: a centred window over the dimmed game, wrapped guide tabs, text width capped; focus starts on Resume, stays inside and returns on close; click outside closes.
+- Laptop HUD hints cut to 6 or 7 in one glass bar at 13 px.
+- Accessibility: focus rings, reduced motion, 16 px text, radio-group chips with arrow keys, aria-invalid on bad input.
+- Checked in the browser at 1280x800, 1440x900, 1024x768 (with a room link) and 375x812; 118 tests, typecheck and build pass.
+- Not checked: a real phone and Bunny's laptop.
+
+## 2026-12-05: Phase U, professional look (branch `bunny/ui-design`, worktree `../kurnool-chaos-ui`)
+- U.1: auto-rickshaw palette as CSS variables everywhere (no old purples left), Baloo 2 font (two small woff files), one button family; minimap and the landing map/preview picture recoloured (`npm run landing:build`).
+- U.2: new start screen: logo in English + Telugu, tagline, one panel (name, area chips, big Play, Create room / Join with code, How to play) and a strip of 4 features; room-link version with Join room / Play alone. Checked at 375x812 and 1280x800, with and without a room link, Enter still works.
+- U.3: HUD restyle (menu button, health bar, stars, minimap ring, speedo, toasts), laptop hints with keycaps; round card, results, chat, emote wheel, control editor and room panel in the same style; the round card sits above the phone buttons. Checked at 375x812, 812x375 and 1280x800 in a room.
+- U.4: phone buttons rearranged in an arc around the thumb, on foot and driving (stick and pedals), portrait and landscape; the layout test passes (no overlaps). Edit controls checked.
+- U.5: pause menu with Resume, tiles, Leave set apart; phones get tiles then a page with a back button. Checked on phone and laptop sizes, Esc and the menu button.
+- 115 tests pass; typecheck and build pass (usual large-chunk warning).
+- Not checked: a real phone (looks, thumbs), Baloo with Telugu (the Telugu title still uses the system font).
+- Next: Bunny's phone check, then push and a PR into `main` on request.
+
 ## 2026-12-04: Street-level landmark pass
 - Replaced the ordinary building at Konda Reddy Buruju with stepped stone terraces, stairs, battlements and a pale watchtower. The [district reference](https://kurnool.ap.gov.in/tourist-place/achyutha-devarayala-buruzukonda-reddy-buruzu/) and [Incredible India photograph](https://www.incredibleindia.gov.in/en/andhra-pradesh/kurnool) informed the silhouette.
 - Added bilingual facades to the mapped Kurnool City station and Government General Hospital buildings. The main bus stand has a covered waiting area beside its access lane, marked bays and two drivable buses.

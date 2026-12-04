@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setKeyHint } from './ui/keyhint';
 import type { MapData } from './map/types';
 import { CollisionWorld } from './map/collision';
 import { RoadIndex } from './map/roadIndex';
@@ -27,6 +28,7 @@ import type { Pose } from './net/interp';
 import { Life } from './ai/life';
 import type { TrafficCar } from './ai/traffic';
 import { Minimap } from './ui/minimap';
+import { PlaceTracker } from './ui/places';
 import { nearestStation } from './map/police';
 import { settings, STEER_SCALE } from './ui/settings';
 import { stats } from './ui/stats';
@@ -90,6 +92,8 @@ export class Game {
   /** Traffic, cops and heat (local to this screen). */
   readonly life: Life;
   readonly minimap: Minimap;
+  /** Announces the place you walk or drive into. */
+  private readonly places: PlaceTracker;
   private mapView = false;
   private readonly keys = new Keyboard();
   readonly touch = new TouchControls();
@@ -179,6 +183,7 @@ export class Game {
     this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
     this.minimap = new Minimap(map, camera);
+    this.places = new PlaceTracker(this.minimap.places);
     this.combat = new Combat(this, scene, !!opts.low);
     this.combat.onHurt = (ang, splash) => this.hud.hurt(ang === null ? null : ang - this.aimYaw(), splash);
     this.combat.onHitMark = () => this.hud.hitMark();
@@ -336,6 +341,9 @@ export class Game {
     this.updateSound(inp, still);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null);
+    this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
+    const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
+    if (here) this.hud.place(here.en, here.te);
     this.hud.update(dt);
     // Labels that follow the weapon, its ammo and crouching.
     const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}`;
@@ -512,11 +520,10 @@ export class Game {
         this.vehicles.splice(i, 1);
       }
     }
-    if (settings().minimap) {
-      const friends = this.extraCops();
-      this.minimap.draw(me.x, me.z, friends.length ? [...this.life.cops.cops, ...friends] : this.life.cops.cops);
-    }
+    // Always fed: the full city map (M) works with the minimap switched off too.
     this.minimap.setVisible(settings().minimap);
+    const friendCops = this.extraCops();
+    this.minimap.draw(me.x, me.z, friendCops.length ? [...this.life.cops.cops, ...friendCops] : this.life.cops.cops);
   }
 
   /**
@@ -983,14 +990,15 @@ export class Game {
     if (!this.hint) return;
     this.hint.hidden = false;
     if (this.mapView) {
-      this.hint.textContent = 'Map view: drag to move · right-drag to turn · scroll to zoom · C to go back';
+      setKeyHint(this.hint, 'Map view: drag to move · right-drag to turn · scroll to zoom · C to go back');
     } else if (this.ride) {
-      this.hint.textContent = 'Riding with a friend · E get out · C map view · Esc menu · G guide';
+      setKeyHint(this.hint, 'Riding with a friend · E get out · Esc menu · G guide');
     } else if (inCar) {
-      this.hint.textContent = `W/S gas and brake · A/D steer · Space/Shift drift · H horn · ${this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · R unstuck · C map view · Esc menu · G guide`;
+      // Laptop hints (U.3, Bunny 2026-12-05): only what matters now; G opens the guide with every key.
+      setKeyHint(this.hint, `W/S gas, brake · A/D steer · Space drift · ${this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · Esc menu · G guide`);
     } else {
       const hint = this.nearFriend && this.nearFriendIsClosest() ? 'E ride along · ' : this.nearCar ? 'E get in · ' : '';
-      this.hint.textContent = `W/S walk · A/D turn · Shift run · Space jump · Z crouch (Shift+Z roll) · F ${w.verb.toLowerCase()} · Q weapon · X emote · ${hint}R unstuck · C map · Esc menu · G guide`;
+      setKeyHint(this.hint, `${hint}W/A/S/D move · Shift run · Space jump · F ${w.verb.toLowerCase()} · Esc menu · G guide`);
     }
   }
 }
