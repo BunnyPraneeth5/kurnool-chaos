@@ -1,5 +1,10 @@
 // HUD (TASKS 5.4, from the demo): speed readout in vehicles, short toast messages and
 // police heat stars that pulse while a bust is building. The minimap is in minimap.ts.
+// Classic open-world touches (Bunny 2026-12-05): a weapon box with its ammo beside the health
+// and stars, the name of the place you drive into, and the vehicle's name as you get in.
+
+import type { Weapon } from '../combat/weapons';
+import { ICONS } from './icons';
 
 function el(id: string): HTMLElement {
   const e = document.getElementById(id);
@@ -32,6 +37,16 @@ export class Hud {
   private markT = 0;
   private readonly splashEl = document.createElement('div');
   private splashT = 0;
+  // Weapon box and the place / vehicle name popup.
+  private readonly wpn = document.createElement('div');
+  private readonly wpnIcon = document.createElement('span');
+  private readonly wpnAmmo = document.createElement('b');
+  private readonly wpnName = document.createElement('span');
+  private lastWpn = '';
+  private wpnNameT = 0;
+  private readonly placeEl = document.createElement('div');
+  private placeT = 0;
+  private lastVehicle: string | null = null;
 
   constructor() {
     this.bar.id = 'hpbar';
@@ -43,7 +58,55 @@ export class Hud {
     this.mark.hidden = true;
     this.splashEl.id = 'splash';
     this.splashEl.hidden = true;
-    document.body.append(this.bar, this.hitDir, this.mark, this.splashEl);
+    this.wpn.id = 'wpn';
+    this.wpnIcon.className = 'wi';
+    this.wpnAmmo.className = 'wa';
+    this.wpnName.className = 'wn';
+    this.wpn.append(this.wpnIcon, this.wpnAmmo, this.wpnName);
+    this.wpn.setAttribute('role', 'status');
+    this.placeEl.id = 'place';
+    this.placeEl.hidden = true;
+    this.placeEl.setAttribute('aria-live', 'polite');
+    document.body.append(this.bar, this.hitDir, this.mark, this.splashEl, this.wpn, this.placeEl);
+  }
+
+  /** The weapon in hand and its ammo (none for fists and sticks). Its name shows for a moment on a change. */
+  weapon(w: Weapon, ammo: number | undefined): void {
+    const key = `${w.id}:${ammo ?? ''}`;
+    if (key === this.lastWpn) return;
+    const changed = !this.lastWpn.startsWith(`${w.id}:`);
+    this.lastWpn = key;
+    if (changed) {
+      this.wpnIcon.innerHTML = ICONS[w.icon];
+      this.wpnName.textContent = w.name;
+      this.wpn.classList.add('named');
+      this.wpnNameT = 1.8;
+      this.wpn.dataset.kind = w.kind;
+    }
+    const has = w.ammo !== undefined;
+    this.wpnAmmo.textContent = has ? (w.kind === 'throw' ? `×${ammo ?? 0}` : String(ammo ?? 0)) : '';
+    this.wpn.classList.toggle('empty', has && (ammo ?? 0) <= 0);
+    this.wpn.setAttribute('aria-label', has ? `${w.name}, ${ammo ?? 0} left` : w.name);
+  }
+
+  /** "You are entering": a place name in English and Telugu, or a vehicle's name. */
+  place(en: string, te?: string, kind: 'place' | 'vehicle' = 'place'): void {
+    this.placeEl.replaceChildren();
+    const b = document.createElement('b');
+    b.textContent = en;
+    this.placeEl.append(b);
+    if (te) {
+      const t = document.createElement('span');
+      t.lang = 'te';
+      t.textContent = te;
+      this.placeEl.append(t);
+    }
+    this.placeEl.className = kind;
+    this.placeEl.hidden = false;
+    // restart the fade-in
+    void this.placeEl.offsetWidth;
+    this.placeEl.classList.add('show');
+    this.placeT = kind === 'vehicle' ? 2.2 : 3.5;
   }
 
   /** Your health on foot, or your vehicle's while driving (null hides that one). */
@@ -83,6 +146,10 @@ export class Hud {
   }
 
   speed(vehicle: string | null, metresPerSecond: number): void {
+    if (vehicle !== this.lastVehicle) {
+      if (vehicle) this.place(vehicle, undefined, 'vehicle');
+      this.lastVehicle = vehicle;
+    }
     this.spd.hidden = !vehicle;
     if (!vehicle) return;
     const label = metresPerSecond < -0.5 ? vehicle + ' · REV' : vehicle;
@@ -138,6 +205,15 @@ export class Hud {
     if (this.toastT > 0) {
       this.toastT -= dt;
       if (this.toastT <= 0) this.toastEl.hidden = true;
+    }
+    if (this.wpnNameT > 0) {
+      this.wpnNameT -= dt;
+      if (this.wpnNameT <= 0) this.wpn.classList.remove('named');
+    }
+    if (this.placeT > 0) {
+      this.placeT -= dt;
+      if (this.placeT <= 0.5) this.placeEl.classList.remove('show');
+      if (this.placeT <= 0) this.placeEl.hidden = true;
     }
   }
 }

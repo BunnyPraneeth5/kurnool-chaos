@@ -44,7 +44,7 @@ const SECTIONS: Section[] = [
         'Between rounds it is free roam: drive anywhere in the city.',
         'Walk up to a parked vehicle or one in traffic and get in. Taking one from traffic brings the cops.',
         'Stuck? Unstuck puts you back on the nearest road.',
-        'The minimap (top right) turns with your view; tap it to see the whole city.',
+        'The minimap turns with your view (top right on phones, bottom left on laptops). Tap it or press M for the full city map with place names; tap the map to set a waypoint, and the minimap points to it.',
       ]),
     ],
   },
@@ -80,6 +80,7 @@ const SECTIONS: Section[] = [
         [k('map'), 'Map view (fly over the city), again to go back'],
         ['Mouse drag', 'Look around (swings back behind you while driving)'],
         ['T / Enter', 'Chat (in a room)'],
+        ['M', 'Full city map (tap to set a waypoint)'],
         ['Esc', 'Menu'],
         ['G', 'This guide'],
       ];
@@ -105,7 +106,7 @@ const SECTIONS: Section[] = [
           'Phone steering (Menu → Settings): the joystick, arrow buttons (left and right on the left, Gas and Brake on the right), or tilting the phone like a steering wheel. Tilt centres itself each time you get in.',
           'Edit controls (Menu → Settings): drag buttons and the joystick where you like, pinch or use Size to resize, change the opacity. On foot and driving, portrait and landscape are saved separately.',
           'Android phones buzz on presses and crashes (Vibration setting).',
-          'Menu button top left; tap the minimap for the whole city.',
+          'Menu button top left; tap the minimap for the full city map.',
         ]),
         P('The Steering setting (Menu → Settings) makes turning gentler or quicker.'),
       ];
@@ -245,7 +246,7 @@ const SECTIONS: Section[] = [
       h('h2', '', 'Other things to know'),
       h('h3', '', 'Heat and cops'),
       LIST([
-        'Stars (next to the minimap) show police heat, up to 3; one cop per star.',
+        'Stars (next to the minimap on phones, top right on laptops) show police heat, up to 3; one cop per star.',
         'At 2 stars cops try to cut you off and ram you; at 3 stars they also block the road ahead with two cars. In narrow old-city lanes some come on bikes.',
         'You get a star for taking a vehicle from traffic, crashing hard into traffic, hitting a cop, racing right past people on the roadside, running a red light where the police can see, or hitting people and traffic (hitting a cop or an officer: two).',
         'From 2 stars a cop near you gets out and chases you on foot; at 3 stars they shoot. Keep moving, or crouch out of sight. See Fighting.',
