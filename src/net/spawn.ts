@@ -7,8 +7,9 @@ import type { RoadIndex } from '../map/roadIndex';
 const RING_M = 45;
 const MIN_GAP_M = 10;
 
-export function spawnPoint(map: MapData, roads: RoadIndex, slot: number, ringM = RING_M): { x: number; z: number; heading: number } {
-  const { x: cx, z: cz, heading } = map.spawn;
+/** `centre`: where the ring is (Raj Vihar, or a start area's middle, task P.4). */
+export function spawnPoint(map: MapData, roads: RoadIndex, slot: number, ringM = RING_M, centre: { x: number; z: number; heading: number } = map.spawn): { x: number; z: number; heading: number } {
+  const { x: cx, z: cz, heading } = centre;
   const taken: { x: number; z: number }[] = [];
   let pick = { x: cx, z: cz, heading };
   // Walk slots 0..slot so each one avoids the points of the slots before it.

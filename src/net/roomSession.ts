@@ -9,6 +9,7 @@ import { RemotePlayers } from './remotePlayers';
 import type { Room } from './room';
 import { cssColour, playerColour, type PlayerInfo } from './roomTypes';
 import { buildLobby, findLobby, lobbySpot, parkLobbyCars } from '../modes/lobby';
+import { AREAS, areaStart, isArea } from '../world/areas';
 import { NetSync } from './sync';
 import { SharedWorld } from './sharedWorld';
 import { interpDelayMs } from './interp';
@@ -168,7 +169,17 @@ export function startRoomSession(
     chaos: () => game.chaos.round,
     rideOf: (id) => (id === r.myId ? (game.ride?.driver ?? null) : (remotes.poseOf(id)?.ride ?? null)),
   };
-  const rounds = new RoundController(r, game, ctx, { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(course) }, (id) => lobbySpot(lobby, ctx.slotOf(id)));
+  // Back from a round: to the room's start area if it went to one (task P.4), else the plaza.
+  const homeSpot = (id: string): { x: number; z: number; heading: number } => {
+    const st = rounds.state;
+    return isArea(st.area) ? areaStart(map, game.roads, st.area, ctx.slotOf(id), st.areaRev) : lobbySpot(lobby, ctx.slotOf(id));
+  };
+  const rounds: RoundController = new RoundController(r, game, ctx, { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(course) }, homeSpot);
+  rounds.onArea = (area, rev) => {
+    const sp = areaStart(map, game.roads, area, r.self.slot, rev);
+    game.toFoot(sp.x, sp.z, sp.heading);
+    game.toast(`Starting in ${AREAS[area].name}`);
+  };
   const gameUi = new GameUi(rounds, r, camera);
   const beacon = new Beacon(scene);
   const gateBeacon = new Beacon(scene, 0x6fe3d6);
