@@ -5,6 +5,7 @@ import { btn, h, type MenuPage } from './menu';
 import { VEHICLES, VEHICLE_TYPES, vehicleColour, type VehicleType } from '../vehicles/params';
 import { buildVehicleMesh, setRider } from '../vehicles/models';
 import type { MapData } from '../map/types';
+import { collegeApproach } from '../map/landmarkModels';
 import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 import { loadTeluguFont } from '../util/fonts';
 
@@ -144,7 +145,7 @@ const SECTIONS: Section[] = [
     title: 'Places',
     build: (d) => {
       const map = d.map();
-      const out: HTMLElement[] = [h('h2', '', 'Places'), P('Real Kurnool landmarks. Names in English and Telugu.' + (d.showPlace ? ' Tap one to see it in map view.' : ''))];
+      const out: HTMLElement[] = [h('h2', '', 'Places'), P('Explore Kurnool’s landmarks, parks and public services.' + (d.showPlace ? ' Tap a place to see it on the map.' : ''))];
       if (!map) {
         out.push(P('Places appear once the map has loaded.'));
         return out;
@@ -157,14 +158,23 @@ const SECTIONS: Section[] = [
           b.type = 'button';
           b.addEventListener('click', () => d.showPlace?.(x, z));
         }
-        b.append(h('b', '', en), h('span', 'te', te), h('small', '', note));
+        b.append(h('b', '', en));
+        if (te) b.append(h('span', 'te', te));
+        if (note) b.append(h('small', '', note));
         list.append(b);
       };
-      for (const l of map.landmarks) place(l.nameEn, l.nameTe, PLACE_NOTES[l.id] ?? '', l.x, l.z);
+      for (const l of map.landmarks) {
+        const gate = l.id === 'kmc' ? collegeApproach(map) : null;
+        place(l.nameEn, l.nameTe, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
+      }
       place(LOBBY_NAME_EN, LOBBY_NAME_TE, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       const rw = map.airport.runway;
       place('Kurnool Airport', 'కర్నూలు విమానాశ్రయం', 'Pulled in close to the city and linked by a highway from NH40 in the south-east. Drive down the runway; planes are coming later.', rw.x, rw.z);
       for (const s of map.police ?? []) place(s.name, 'పోలీస్ స్టేషన్', 'Police station: busted players are brought here.', s.x, s.z);
+      const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
+      for (const p of map.cityPlaces ?? []) place(p.name, p.nameTe ?? '', placeNotes[p.kind], p.x, p.z);
+      for (const s of map.busStops ?? []) place(s.name, s.nameTe ?? '', 'Bus stop', s.x, s.z);
+      for (const s of map.hospitals ?? []) place(s.name, 'ఆసుపత్రి', 'Hospital', s.x, s.z);
       out.push(list);
       return out;
     },
@@ -178,7 +188,7 @@ const SECTIONS: Section[] = [
         'You: a figure in your colour on foot; your colour also marks you on friends’ screens.',
         'Friends: name tags over their heads or vehicles and dots on the minimap, each in their colour. Chat and emotes show as speech bubbles.',
         'The host: the first to join a room (badge in the player list). Picks and starts game modes and can remove a player. If the host leaves, the next one takes over.',
-        'Traffic drivers: autos, bikes, cars, buses and lorries on the left of the road, some with passengers. They stop at red lights and for whatever is in front, honk when held up, overtake slow vehicles on the right, buses pull in at stops and autos at auto stands. Walk up and take their vehicle. To catch a bus, stand still at the roadside ahead of it: it pulls in beside you and waits 10 s.',
+        'Traffic drives on the left. Buses pull in at mapped stops and autos at auto stands. To flag down a bus, stand still at the roadside ahead of it. It pulls in beside you and waits 10 seconds.',
         'Cops: white cars with a flashing light bar and POLICE sign. They come when you have stars, follow the roads to you and bust you if you stop near them. From 2 stars an officer (khaki shirt) gets out and chases you on foot, and at 3 stars shoots. Busted players end up at a police station.',
         'Pedestrians: people walking along the roadsides and crossing at the ends of roads. They jump out of the way and are never hurt for good: hit one and they fall over, get up and run. Racing right past them or hitting them gets you a star.',
         'Traffic police: at Raj Vihar and C-Camp, on a stand under an umbrella. They see red-light runners.',

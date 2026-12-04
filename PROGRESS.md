@@ -2,6 +2,17 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05: Landmark exteriors from photographs
+- Modeled six low-poly exteriors and entrances using public photographs. The railway station has a tan arrival portal and blue facade bands. The bus station has a ventilated concrete frontage. GGH has its rose window trim and blue outpatient canopy. The museum has its dark entrance pillars. Added the medical college's blue gate and the fort's arrow slits.
+- Checked all six sites in Chrome through free roam and the Places guide. Moved the railway portal clear of a neighboring building after the first visual review. The real-map tests check the access-lane clearance and the portal beam.
+- Photo credits are recorded in MAP-SPEC. Building dimensions and the exact offset of the college gate still need local confirmation. Other mapped hospitals and police stations need building-specific photo references.
+
+## 2026-12-05: Phase V city accuracy pass (branch `codex/kurnool-city-realism`)
+- Rebuilt the city using mapped widths and lane counts, paired carriageway dividers, 61 pedestrian ways, 86 park and recreation outlines, and mapped building footprints.
+- Added six bus stops, including a shelter at GPREC. Added Abdullah Khan Estate, II Town Police Station and 14 civic, recreation, heritage and transit destinations. The Places guide also exposes the mapped hospitals.
+- Walked around Raj Vihar on low graphics in Chrome and opened Chowrasta and GPREC from Places. Build, typecheck and 120 tests pass. The generated map and terrain rebuild byte-for-byte.
+- Local review remains for incomplete street-furniture coverage, missing town police station footprints, landmark façades and physical-phone performance.
+
 ## 2026-12-05 (evening): full city map, waypoints, classic HUD (same branch, PR #8)
 - Minimap tap or M opens the full city map (`src/ui/fullmap.ts`): labels on top of the places (`src/ui/places.ts`), drag/zoom/pinch, keyboard (arrows, +/-, C centre, Esc or M close), legend, waypoint with distance, dashed edge of the mapped city, OSM credit.
 - Minimap: points to the waypoint and the game target at the rim when they are off the radar; waypoint distance under it; sharp at any css size.

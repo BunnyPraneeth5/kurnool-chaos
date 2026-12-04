@@ -1,7 +1,7 @@
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
-import { clipRuns, offsetLine, junctions, PointGrid, kerbLines, KERB_ROAD_KINDS } from './props';
+import { clipRuns, offsetLine, junctions, PointGrid, kerbLines } from './props';
 import { pointInRing, makeRng } from '../util/rng';
 import { junctionsOf } from '../ai/junctions';
 
@@ -27,7 +27,6 @@ const FENCE_PANEL = 4;
 const FENCE_OFF = 3.6; // m from the track centre
 const STATION_R = 700; // walls instead of fences this close to the station
 const FOOTPATH_WIDE = 1.4;
-const FOOTPATH_NARROW = 0.8;
 const KERB_W = 0.25;
 const BUND_OFF = 3; // embankment centre this far from the water's edge
 const BUND_HW = 2.6;
@@ -86,7 +85,7 @@ export interface Borders {
   lights: { x: number; z: number; y: number; h: number }[];
   /** flyover and bridge centre barriers, with deck heights */
   barriers: { pts: Pt[]; y: number[] }[];
-  footpaths: { l: Pt[]; r: Pt[]; y: number }[];
+  footpaths: { l: Pt[]; r: Pt[]; y: number; crossing?: boolean }[];
   islands: { ring: Pt[]; y: number }[];
   bumps: { x: number; z: number; a: number; hw: number }[];
   stationWalls: Pt[][];
@@ -189,11 +188,9 @@ function pieces(pts: Pt[], len: number): [Pt, Pt][] {
 class Context {
   readonly buildings = new Grid<Pt[]>(25);
   private readonly count = new Map<number, number>();
-  private readonly busyCount = new Map<number, number>();
   readonly roadSegs = new Grid<{ ax: number; az: number; bx: number; bz: number; hw: number; road: number }>(32);
   readonly water = new Grid<{ pts: Pt[]; holes: Pt[][] }>(64);
   readonly rail = new Grid<Pt>(16);
-  readonly hubs: Pt[];
 
   constructor(readonly map: MapData) {
     for (const b of map.buildings) {
@@ -205,7 +202,6 @@ class Context {
       this.buildings.add(b.pts, x0, z0, x1, z1);
       const k = key(Math.floor(cx / b.pts.length / 50), Math.floor(cz / b.pts.length / 50));
       this.count.set(k, (this.count.get(k) ?? 0) + 1);
-      if (b.style === 1 || b.style === 3) this.busyCount.set(k, (this.busyCount.get(k) ?? 0) + 1);
     }
     map.roads.forEach((road, ri) => {
       const hw = road.width / 2;
@@ -223,7 +219,6 @@ class Context {
       this.water.add({ pts: w.pts, holes: w.holes ?? [] }, x0, z0, x1, z1);
     }
     for (const run of map.rail) for (const p of densify(run.pts, 3)) this.rail.add(p, p[0], p[1], p[0], p[1]);
-    this.hubs = ['station', 'busstand'].map((id) => map.landmarks.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => !!l).map((l) => [l.x, l.z]);
   }
 
   private sum(m: Map<number, number>, x: number, z: number): number {
@@ -236,11 +231,6 @@ class Context {
   /** Built-up: houses close by. */
   city(x: number, z: number): boolean {
     return this.sum(this.count, x, z) >= 8;
-  }
-
-  /** Busy: market streets and the old city, and round the station and the bus stand. */
-  busy(x: number, z: number): boolean {
-    return this.sum(this.busyCount, x, z) >= 5 || this.hubs.some(([hx, hz]) => Math.hypot(hx - x, hz - z) < 450);
   }
 
   inBuilding(x: number, z: number): boolean {
@@ -310,21 +300,22 @@ function build(map: MapData): Borders {
     } else out.walls.push({ pts: ring(l, r), top: PLANTER_H + 0.15 }); // jumpable (task M.6)
   };
 
-  /* R.2 (b): two-way main roads. */
+  const mappedStreets = map.pedestrianWays !== undefined;
+  /* Two-way roads with a mapped divider. Older maps used road class and width. */
   const openings: { x: number; z: number; a: number; y: number }[] = [];
   map.roads.forEach((road, ri) => {
-    if (!MAJOR.test(road.kind) || road.oneway || road.bridge || road.lift || road.id === -1) return;
-    if (road.width < (road.kind === 'secondary' ? 11 : 12)) return;
+    if (road.oneway || road.bridge || road.lift || road.id === -1) return;
+    if (mappedStreets ? !road.divider : !MAJOR.test(road.kind) || road.width < (road.kind === 'secondary' ? 11 : 12)) return;
     out.dividedRoads.add(ri);
     const y = roadY(road.kind, road.bridge);
     const rail = BUSY_ROADS.test(road.kind);
     // U-turn openings (some get barricades in R.6).
     const total = polyLen(road.pts);
-    for (let s = OPENING_EVERY; s + OPENING < total; s += OPENING_EVERY) {
+    for (let s = OPENING_EVERY; !mappedStreets && s + OPENING < total; s += OPENING_EVERY) {
       const p = pointAt(road.pts, s + OPENING / 2);
       if (!jGrid.near(p[0], p[1])) openings.push({ x: p[0], z: p[1], a: headingAt(road.pts, s + OPENING / 2), y });
     }
-    for (const run of clipRuns(road.pts, (x, z, along) => !jGrid.near(x, z) && along % OPENING_EVERY > OPENING)) {
+    for (const run of clipRuns(road.pts, (x, z, along) => !jGrid.near(x, z) && (mappedStreets || along % OPENING_EVERY > OPENING))) {
       const c = densify(run, 12);
       median(offsetLine(c, MEDIAN_W / 2), offsetLine(c, -MEDIAN_W / 2), y, rail, c);
       lightsAlong(c, y);
@@ -332,7 +323,7 @@ function build(map: MapData): Borders {
   });
 
   /* R.2 (a): twin one-way roads side by side (NH44, NH40, ...). */
-  const twinRoads = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => r.oneway && MAJOR.test(r.kind) && !r.bridge && !r.lift && r.id !== -1);
+  const twinRoads = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => r.oneway && !r.bridge && !r.lift && r.id !== -1 && (mappedStreets ? !!r.carriageway : MAJOR.test(r.kind)));
   const samples = new Grid<{ road: number; x: number; z: number; dx: number; dz: number }>(24);
   const sampleOf = new Map<number, { x: number; z: number; dx: number; dz: number }[]>();
   for (const { r, i } of twinRoads) {
@@ -366,15 +357,25 @@ function build(map: MapData): Borders {
       let best: { road: number; x: number; z: number; d: number } | null = null;
       for (const o of samples.near(s.x, s.z, TWIN_MAX_GAP + 10)) {
         if (o.road <= i || o.dx * s.dx + o.dz * s.dz > -0.85) continue;
+        if (mappedStreets && r.carriageway !== map.roads[o.road].carriageway) continue;
+        if (mappedStreets && Math.abs((o.x - s.x) * s.dx + (o.z - s.z) * s.dz) > 4) continue;
         const d = Math.hypot(o.x - s.x, o.z - s.z);
         if (!best || d < best.d) best = { road: o.road, x: o.x, z: o.z, d };
       }
       const hwB = best ? map.roads[best.road].width / 2 : 0;
       const gap = best ? best.d - hwA - hwB : -1;
-      if (!best || gap < 0.5 || gap > TWIN_MAX_GAP || jGrid.near(s.x, s.z) || (partner >= 0 && best.road !== partner)) {
+      if (!best || gap < 0.5 || gap > TWIN_MAX_GAP || jGrid.near(s.x, s.z) || jGrid.near(best.x, best.z)) {
         flush();
-        if (!best || gap < 0.5 || gap > TWIN_MAX_GAP || jGrid.near(s.x, s.z)) continue;
+        continue;
       }
+      const mx = (s.x + best.x) / 2, mz = (s.z + best.z) / 2;
+      if (mappedStreets && (ctx.inBuilding(mx, mz) || ctx.inWater(mx, mz) ||
+        ctx.roadSegs.some(mx, mz, 1, (seg) => seg.road !== i && seg.road !== best?.road &&
+          segDist(mx, mz, seg.ax, seg.az, seg.bx, seg.bz) < seg.hw))) {
+        flush();
+        continue;
+      }
+      if (partner >= 0 && best.road !== partner) flush();
       partner = best.road;
       const ux = (best.x - s.x) / best.d, uz = (best.z - s.z) / best.d;
       const a: Pt = [s.x + ux * (hwA + 0.15), s.z + uz * (hwA + 0.15)];
@@ -390,6 +391,7 @@ function build(map: MapData): Borders {
   /* R.2 (c): centre barriers on two-way flyovers and big bridges. */
   for (const road of map.roads) {
     if (!(road.bridge || road.lift) || road.oneway || road.width < 11 || road.id === -1) continue;
+    if (mappedStreets && !road.divider) continue;
     const p = roadProfile(road);
     out.barriers.push({ pts: p.pts, y: p.y });
     for (let k = 1; k < p.pts.length; k++) {
@@ -402,60 +404,34 @@ function build(map: MapData): Borders {
   }
 
   /* R.3: kerbs, footpaths, islands, speed breakers. */
-  for (const k of kerbLines(map)) out.kerbs.push(k.pts);
-  const kerbGrid = new PointGrid(junctions(map, 5));
-  map.roads.forEach((road, ri) => {
-    if (!KERB_ROAD_KINDS.has(road.kind) || road.bridge || road.lift || road.id === -1) return;
-    const hw = road.width / 2;
-    const y = roadY(road.kind, road.bridge);
-    // Skip roads nowhere near a busy area; check busy-and-clear once per 3 m.
-    if (!densify(road.pts, 25).some(([x, z]) => ctx.busy(x, z))) return;
-    const baseMemo = new Map<number, boolean>();
-    const base = (x: number, z: number, along: number): boolean => {
-      const slot = Math.floor(along / 3);
-      let v = baseMemo.get(slot);
-      if (v === undefined) baseMemo.set(slot, (v = !kerbGrid.near(x, z) && ctx.busy(x, z)));
-      return v;
-    };
-    for (const side of [1, -1]) {
-      for (const width of [FOOTPATH_WIDE, FOOTPATH_NARROW]) {
-        const inner = hw + KERB_W;
-        const free = (x: number, z: number, dx: number, dz: number, w: number): boolean => {
-          // Left of travel (dx, dz) is (-dz, dx)... sample the outer edge and the middle.
-          for (const f of [w, w / 2]) {
-            const px = x - dz * side * (inner + f), pz = z + dx * side * (inner + f);
-            if (ctx.inBuilding(px, pz) || ctx.inWater(px, pz) || ctx.nearRoad(px, pz, 0.2, ri)) return false;
-          }
-          return true;
-        };
-        const memo = new Map<number, boolean>();
-        const keep = (x: number, z: number, along: number): boolean => {
-          if (!base(x, z, along)) return false;
-          // The building checks are the slow part: once per 3 m is enough.
-          const slot = Math.floor(along / 3);
-          const known = memo.get(slot);
-          if (known !== undefined) return known;
-          const v = keepSlow(x, z, along);
-          memo.set(slot, v);
-          return v;
-        };
-        const keepSlow = (x: number, z: number, along: number): boolean => {
-          const h = headingAt(road.pts, along);
-          const dx = Math.sin(h), dz = Math.cos(h);
-          if (!free(x, z, dx, dz, width)) return false;
-          return width === FOOTPATH_WIDE || !free(x, z, dx, dz, FOOTPATH_WIDE);
-        };
-        for (const run of clipRuns(road.pts, keep)) {
-          const c = densify(run, 10);
-          const l = offsetLine(c, side * inner);
-          const r = offsetLine(c, side * (inner + width));
-          out.footpaths.push({ l, r, y });
-          const mid = offsetLine(c, side * (inner + width / 2));
-          for (let k = 1; k < mid.length; k++) out.raised.push({ ax: mid[k - 1][0], az: mid[k - 1][1], bx: mid[k][0], bz: mid[k][1], hw: width / 2, h: y + 0.2, bump: false });
-        }
+  for (const kerb of kerbLines(map)) {
+    out.kerbs.push(kerb.pts);
+    if (!mappedStreets) continue;
+    const width = FOOTPATH_WIDE;
+    const offset = KERB_W / 2;
+    const inner = offsetLine(kerb.pts, kerb.side * offset);
+    for (const run of clipRuns(inner, (x, z) => !ctx.inBuilding(x, z) && !ctx.inWater(x, z) && !ctx.nearRoad(x, z, 0.2, kerb.road))) {
+      const l = densify(run, 6);
+      const r = offsetLine(l, kerb.side * width);
+      const mid = offsetLine(l, kerb.side * width / 2);
+      for (let k = 1; k < mid.length; k++) {
+        if ([r[k - 1], mid[k - 1], mid[k], r[k]].some(([x, z]) => ctx.inBuilding(x, z) || ctx.inWater(x, z) || ctx.nearRoad(x, z, 0.2, kerb.road))) continue;
+        out.footpaths.push({ l: [l[k - 1], l[k]], r: [r[k - 1], r[k]], y: kerb.y });
+        out.raised.push({ ax: mid[k - 1][0], az: mid[k - 1][1], bx: mid[k][0], bz: mid[k][1], hw: width / 2, h: kerb.y + 0.2, bump: false });
       }
     }
-  });
+  }
+  for (const path of map.pedestrianWays ?? []) {
+    const crossing = path.kind === 'crossing';
+    for (const run of clipRuns(path.pts, (x, z) => !ctx.inBuilding(x, z) && !ctx.inWater(x, z) && (crossing || !ctx.nearRoad(x, z, 0)))) {
+      const c = densify(run, crossing ? 0.6 : 6);
+      const hw = path.width / 2;
+      const l = offsetLine(c, hw), r = offsetLine(c, -hw);
+      out.footpaths.push({ l, r, y: crossing ? -0.025 : -0.17, crossing });
+      if (path.kind !== 'sidewalk') continue;
+      for (let k = 1; k < c.length; k++) out.raised.push({ ax: c[k - 1][0], az: c[k - 1][1], bx: c[k][0], bz: c[k][1], hw, h: 0.03, bump: false });
+    }
+  }
   // Roundabout centres: lit junctions whose nodes sit round a circle.
   for (const j of junctionsOf(map).list) {
     if (j.nodes.size < 3) continue;
@@ -465,7 +441,14 @@ function build(map: MapData): Borders {
       const [nx, nz] = map.graph.nodes[n];
       minD = Math.min(minD, Math.hypot(nx - j.x, nz - j.z));
     }
-    for (const e of map.graph.edges) if (j.nodes.has(e.a) && j.nodes.has(e.b)) widest = Math.max(widest, map.roads[e.road].width / 2);
+    let tagged = false;
+    for (const e of map.graph.edges) {
+      if (!j.nodes.has(e.a) || !j.nodes.has(e.b)) continue;
+      const road = map.roads[e.road];
+      widest = Math.max(widest, road.width / 2);
+      tagged ||= !!road.roundabout;
+    }
+    if (mappedStreets && (!tagged || ctx.nearRoad(j.x, j.z, 0))) continue;
     const rad = minD - widest - 0.6;
     if (rad < 2.2 || widest === 0) continue;
     const rr: Pt[] = [];

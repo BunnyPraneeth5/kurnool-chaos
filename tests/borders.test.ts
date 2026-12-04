@@ -3,6 +3,7 @@ import type { MapData, Road } from '../src/map/types';
 import { Terrain, setTerrain } from '../src/map/terrain';
 import { bordersOf } from '../src/map/borders';
 import { CollisionWorld, FIX_MS } from '../src/map/collision';
+import { loadRealMap } from './realMap';
 
 // A tiny flat map: one long two-way trunk road (gets a divider with a railing), one
 // residential road (kerbs only on main roads, so none) and a speed breaker.
@@ -53,6 +54,33 @@ describe('borders', () => {
   it('gives every breakable piece a fixed id in order', () => {
     bordersOf(map).breakables.forEach((x, i) => expect(x.id).toBe(i));
   });
+
+  it('uses explicit sidewalks and dividers on the current map format', () => {
+    const current = tinyMap();
+    current.pedestrianWays = [];
+    current.roads[0].sidewalks = [-1];
+    const b = bordersOf(current);
+    expect(b.medians).toHaveLength(0);
+    expect(b.barriers).toHaveLength(0);
+    expect(b.footpaths.length).toBeGreaterThan(0);
+    expect(b.footpaths.every(({ l, r }) => [...l, ...r].every(([x]) => x > 7))).toBe(true);
+    expect(b.kerbs.some((line) => line.every(([x]) => x > 7 && x < 8))).toBe(true);
+    expect(b.kerbs.some((line) => line.every(([x]) => x < -7 && x > -8))).toBe(false);
+  });
+
+  it('keeps mapped carriageway dividers and named places in the shipped Kurnool data', async () => {
+    const city = await loadRealMap();
+    const borders = bordersOf(city);
+    const divided = [...borders.dividedRoads].map((i) => city.roads[i]);
+    expect(divided.some((road) => road.carriageway === 'NH44')).toBe(true);
+    expect(divided.some((road) => road.carriageway === 'NH40')).toBe(true);
+    expect(divided.every((road) => road.carriageway || road.divider)).toBe(true);
+    expect(city.buildings.some((building) => building.kind === 'filler')).toBe(false);
+    expect(city.pedestrianWays?.length).toBeGreaterThan(30);
+    expect(city.busStops?.map((stop) => stop.name)).toContain('Chowrasta');
+    expect(city.cityPlaces?.map((place) => place.name)).toContain('TGV Park');
+    expect(city.landmarks.some((landmark) => landmark.id === 'akestate')).toBe(true);
+  }, 30000);
 });
 
 describe('breaking and kerbs', () => {

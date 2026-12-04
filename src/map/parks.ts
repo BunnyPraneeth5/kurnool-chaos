@@ -57,8 +57,9 @@ export function buildParks(map: MapData, quality: QualitySettings): THREE.Group 
     const ring = park.pts;
     if (ring.length < 3) return;
     const rng = makeRng((i * 2246822519 + 7) >>> 0);
-    green.setHSL(0.27 + rng() * 0.06, 0.32, 0.3 + rng() * 0.06);
+    green.setHSL(0.27 + rng() * 0.06, park.field ? 0.19 : 0.32, 0.3 + rng() * 0.06);
     drapePolygon(() => mb, ring, [], (x, z) => groundY(x, z) + PARK_Y, green, 20);
+    if (park.field) return;
 
     // Trees at random spots inside the park.
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;

@@ -26,9 +26,6 @@ const ROAD_CLEARANCE = 1; // m kept free beyond half the road width
 const SIMPLIFY_TOL = 1; // m
 const COMMERCIAL_RADIUS = 350; // m around Rajvihar and the bus stand
 const PARK_ROAD_RADIUS = 60; // m either side of Park Road
-const CELL = 80; // m, filler grid
-const RES = 2; // m, occupancy raster for filler placement
-const MAX_FILLER_PER_CELL = 8;
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const P = (p) => project(p[0], p[1]);
@@ -125,6 +122,31 @@ const roadWays = main.filter(
   (el) => el.type === 'way' && el.tags?.highway && DRIVABLE.has(el.tags.highway) && el.geometry && el.nodes,
 );
 
+const metres = (value) => {
+  const match = /^(\d+(?:\.\d+)?)\s*(?:m)?$/.exec(value || '');
+  return match ? Number(match[1]) : 0;
+};
+
+function roadDetails(t) {
+  const width = metres(t.width);
+  const lanes = /^[1-6]$/.test(t.lanes || '') ? Number(t.lanes) : 0;
+  const motorway = /^(trunk|primary|secondary)/.test(t.highway);
+  const fallback = t.dual_carriageway === 'yes' ? Math.min(7, ROAD_WIDTH[t.highway]) : ROAD_WIDTH[t.highway];
+  const estimated = motorway && lanes ? Math.min(24, lanes * 3.3) : fallback;
+  const out = { width: r1(width >= 2.5 && width <= 30 ? width : estimated) };
+  const left = t['sidewalk:left'] ?? t['sidewalk:both'];
+  const right = t['sidewalk:right'] ?? t['sidewalk:both'];
+  const sidewalks = [];
+  if (left === 'yes' || (left == null && ['left', 'both', 'yes'].includes(t.sidewalk))) sidewalks.push(t.oneway === '-1' ? 1 : -1);
+  if (right === 'yes' || (right == null && ['right', 'both', 'yes'].includes(t.sidewalk))) sidewalks.push(t.oneway === '-1' ? -1 : 1);
+  if (sidewalks.length) out.sidewalks = sidewalks;
+  if (t.junction === 'roundabout' || t.junction === 'circular') out.roundabout = true;
+  const corridor = t.ref || t.name;
+  if (t.dual_carriageway === 'yes' && corridor) out.carriageway = corridor;
+  if (/^(yes|kerb|curb|median|barrier)$/.test(t.divider || '')) out.divider = true;
+  return out;
+}
+
 // Split each way into runs that stay inside the play area.
 const runs = [];
 for (const w of roadWays) {
@@ -152,7 +174,7 @@ for (const w of roadWays) {
       flush();
       continue;
     }
-    if (!cur) cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, name: t.name || '', ids: [], xz: [] };
+    if (!cur) cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, name: t.name || '', street: roadDetails(t), ids: [], xz: [] };
     cur.ids.push(ids[i]);
     cur.xz.push(xz);
   }
@@ -201,7 +223,7 @@ for (const r of runs) {
     if (!(a === b && len < 0.5)) edges.push({ a, b, road: roadIdx, len, i0, i1 });
     start = i;
   }
-  roads.push({ id: r.id, kind: r.kind, width: ROAD_WIDTH[r.kind], oneway: r.oneway, bridge: r.bridge, pts: out });
+  roads.push({ id: r.id, kind: r.kind, ...r.street, oneway: r.oneway, bridge: r.bridge, pts: out });
   roadTunnel.push(r.tunnel);
   roadNames.push(r.name);
 }
@@ -304,7 +326,7 @@ roads.forEach((r, ri) => {
 
 // Road segments for clearance checks.
 const segGrid = new Grid(32);
-const maxHalfWidth = Math.max(...Object.values(ROAD_WIDTH)) / 2;
+const maxHalfWidth = roads.reduce((width, road) => Math.max(width, road.width / 2), 0);
 for (const [ri, road] of roads.entries()) {
   const hw = road.width / 2;
   for (let i = 1; i < road.pts.length; i++) {
@@ -428,9 +450,9 @@ function isCommercial(x, z) {
   if (commercialCentres.some((c) => Math.hypot(c.x - x, c.z - z) < COMMERCIAL_RADIUS)) return true;
   return parkRoadSegs.some(([a, b]) => segDist(x, z, a[0], a[1], b[0], b[1]) < PARK_ROAD_RADIUS);
 }
-function floorsFor(rng, x, z, filler) {
+function floorsFor(rng, x, z) {
   if (isCommercial(x, z)) return 3 + Math.floor(rng() * 4); // 3..6
-  return filler ? 1 + Math.floor(rng() * 3) : 1 + Math.floor(rng() * 4); // 1..3 filler, 1..4 OSM
+  return 1 + Math.floor(rng() * 4);
 }
 
 const SHRINK = [0.85, 0.7, 0.55];
@@ -957,67 +979,42 @@ for (const el of main) {
     if (r.length < 3 || Math.abs(ringArea(r)) < 50) continue;
     const fr = finishRing(r);
     if (fr.length < 3 || selfIntersects(fr)) continue;
-    parks.push({ pts: fr });
+    const field = /^(stadium|pitch)$/.test(t.leisure || '');
+    parks.push({ pts: fr, ...(field ? { field } : {}) });
     osmParks++;
   }
 }
 
-/* ================= FILLER (parks + simple buildings) ================= */
-const GW = Math.ceil((PA.maxX - PA.minX) / RES);
-const GH = Math.ceil((PA.maxZ - PA.minZ) / RES);
-const occ = new Uint8Array(GW * GH);
+const pedestrianWays = [];
+for (const el of main) {
+  const tags = el.tags || {};
+  if (!['footway', 'path', 'pedestrian', 'steps'].includes(tags.highway) || tags.area === 'yes') continue;
+  if ((tags.bridge && tags.bridge !== 'no') || (tags.tunnel && tags.tunnel !== 'no')) continue;
+  const crossing = tags.footway === 'crossing';
+  const kind = crossing && /^(marked|zebra|traffic_signals)$/.test(tags.crossing || '') ? 'crossing'
+    : tags.footway === 'sidewalk' ? 'sidewalk' : 'path';
+  const width = metres(tags.width);
+  for (const line of wayLines(el)) {
+    let run = [];
+    const flush = () => {
+      if (run.length >= 2 && polyLen(run) >= 0.5) {
+        pedestrianWays.push({ pts: run, kind, width: width >= 0.5 && width <= 10 ? width : kind === 'crossing' ? 2.4 : 1.5 });
+      }
+      run = [];
+    };
+    for (const point of line) {
+      const [x, z] = P(point);
+      if (!inPA(x, z)) flush();
+      else {
+        const p = [r1(x), r1(z)];
+        const last = run.at(-1);
+        if (!last || last[0] !== p[0] || last[1] !== p[1]) run.push(p);
+      }
+    }
+    flush();
+  }
+}
 
-function fillRing(ring) {
-  let z0 = Infinity, z1 = -Infinity;
-  for (const p of ring) {
-    z0 = Math.min(z0, p[1]);
-    z1 = Math.max(z1, p[1]);
-  }
-  const j0 = Math.max(0, Math.floor((z0 - PA.minZ) / RES));
-  const j1 = Math.min(GH - 1, Math.floor((z1 - PA.minZ) / RES));
-  const xs = [];
-  for (let j = j0; j <= j1; j++) {
-    const zc = PA.minZ + (j + 0.5) * RES;
-    xs.length = 0;
-    for (let k = 0, n = ring.length; k < n; k++) {
-      const a = ring[k];
-      const b = ring[(k + 1) % n];
-      if ((a[1] <= zc && b[1] > zc) || (b[1] <= zc && a[1] > zc)) xs.push(a[0] + ((zc - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
-    }
-    xs.sort((p, q) => p - q);
-    for (let k = 0; k + 1 < xs.length; k += 2) {
-      const i0 = Math.max(0, Math.floor((xs[k] - PA.minX) / RES));
-      const i1 = Math.min(GW - 1, Math.floor((xs[k + 1] - PA.minX) / RES));
-      for (let i = i0; i <= i1; i++) occ[j * GW + i] = 1;
-    }
-  }
-}
-function fillCapsule(a, b, r) {
-  const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - PA.minX) / RES));
-  const i1 = Math.min(GW - 1, Math.floor((Math.max(a[0], b[0]) + r - PA.minX) / RES));
-  const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - PA.minZ) / RES));
-  const j1 = Math.min(GH - 1, Math.floor((Math.max(a[1], b[1]) + r - PA.minZ) / RES));
-  for (let j = j0; j <= j1; j++) {
-    const zc = PA.minZ + (j + 0.5) * RES;
-    for (let i = i0; i <= i1; i++) {
-      const xc = PA.minX + (i + 0.5) * RES;
-      if (segDist(xc, zc, a[0], a[1], b[0], b[1]) <= r) occ[j * GW + i] = 1;
-    }
-  }
-}
-function rectFree(w, d, cx, cz, ux, uz) {
-  const nx = -uz, nz = ux;
-  for (let a = -w / 2; a <= w / 2 + 1e-6; a += Math.min(1.5, w / 2)) {
-    for (let b = -d / 2; b <= d / 2 + 1e-6; b += Math.min(1.5, d / 2)) {
-      const x = cx + ux * a + nx * b;
-      const z = cz + uz * a + nz * b;
-      const i = Math.floor((x - PA.minX) / RES);
-      const j = Math.floor((z - PA.minZ) / RES);
-      if (i < 0 || j < 0 || i >= GW || j >= GH || occ[j * GW + i]) return false;
-    }
-  }
-  return true;
-}
 function rectRing(cx, cz, ux, uz, w, d) {
   const nx = -uz, nz = ux, hw = w / 2, hd = d / 2;
   return [
@@ -1026,109 +1023,6 @@ function rectRing(cx, cz, ux, uz, w, d) {
     [cx + ux * hw + nx * hd, cz + uz * hw + nz * hd],
     [cx - ux * hw + nx * hd, cz - uz * hw + nz * hd],
   ];
-}
-
-// Everything already on the ground blocks filler.
-for (const b of buildings) fillRing(b.pts);
-for (const w of water) fillRing(w.pts);
-for (const r of riverbed) fillRing(r);
-for (const p of parks) fillRing(p.pts);
-for (const lm of landmarks) if (lm.pts) fillRing(lm.pts);
-for (const road of roads) {
-  const r = road.width / 2 + 1.5;
-  for (let i = 1; i < road.pts.length; i++) fillCapsule(road.pts[i - 1], road.pts[i], r);
-}
-for (const rl of rail) for (let i = 1; i < rl.pts.length; i++) fillCapsule(rl.pts[i - 1], rl.pts[i], 4);
-// Keep plazas around point landmarks clear.
-for (const lm of landmarks) if (!lm.pts) fillCapsule([lm.x, lm.z], [lm.x, lm.z], 25);
-
-// Per-cell OSM building counts and road segments.
-const CW = Math.ceil((PA.maxX - PA.minX) / CELL);
-const CH = Math.ceil((PA.maxZ - PA.minZ) / CELL);
-const cellBuildings = new Uint16Array(CW * CH);
-const cellSegs = new Map();
-const cellOf = (x, z) => {
-  const i = Math.floor((x - PA.minX) / CELL);
-  const j = Math.floor((z - PA.minZ) / CELL);
-  return i >= 0 && j >= 0 && i < CW && j < CH ? j * CW + i : -1;
-};
-for (const b of buildings) {
-  const c = ringCentroid(b.pts);
-  const k = cellOf(c[0], c[1]);
-  if (k >= 0) cellBuildings[k]++;
-}
-for (const road of roads) {
-  if (road.bridge) continue;
-  for (let i = 1; i < road.pts.length; i++) {
-    const a = road.pts[i - 1];
-    const b = road.pts[i];
-    const k = cellOf((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
-    if (k < 0) continue;
-    let list = cellSegs.get(k);
-    if (!list) cellSegs.set(k, (list = []));
-    list.push({ a, b, hw: road.width / 2 });
-  }
-}
-
-let fillerBuildings = 0;
-let fillerParks = 0;
-const fillerRings = []; // for the preview only
-for (let j = 0; j < CH; j++) {
-  for (let i = 0; i < CW; i++) {
-    const k = j * CW + i;
-    const segs = cellSegs.get(k);
-    if (!segs || cellBuildings[k] > 3) continue;
-    const roadLen = segs.reduce((s, g) => s + Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]), 0);
-    if (roadLen < 60) continue;
-    const rng = makeRng(hash32('cell', i, j));
-    const longest = segs.reduce((m, g) => (Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) > Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) ? g : m));
-    const L0 = Math.hypot(longest.b[0] - longest.a[0], longest.b[1] - longest.a[1]);
-    const ux0 = (longest.b[0] - longest.a[0]) / L0, uz0 = (longest.b[1] - longest.a[1]) / L0;
-
-    if (rng() < 0.2) {
-      // Park cell: one or two green patches aligned with the main road.
-      let placed = 0;
-      for (let tries = 0; tries < 10 && placed < 2; tries++) {
-        const w = 24 + rng() * 20, d = 24 + rng() * 20;
-        const cx = PA.minX + (i + rng()) * CELL, cz = PA.minZ + (j + rng()) * CELL;
-        if (!rectFree(w, d, cx, cz, ux0, uz0)) continue;
-        const ring = rectRing(cx, cz, ux0, uz0, w, d);
-        fillRing(ring);
-        parks.push({ pts: finishRing(ring) });
-        placed++;
-        fillerParks++;
-      }
-      continue;
-    }
-
-    // Building cell: a row of simple houses along each road segment.
-    let placed = 0;
-    for (const g of segs) {
-      if (placed >= MAX_FILLER_PER_CELL) break;
-      const L = Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]);
-      if (L < 12) continue;
-      const ux = (g.b[0] - g.a[0]) / L, uz = (g.b[1] - g.a[1]) / L;
-      const nx = -uz, nz = ux;
-      for (let s = 6 + rng() * 6; s < L - 6 && placed < MAX_FILLER_PER_CELL; s += 16 + rng() * 8) {
-        for (const side of [-1, 1]) {
-          if (placed >= MAX_FILLER_PER_CELL || rng() > 0.7) continue;
-          const w = 7 + rng() * 5, d = 8 + rng() * 6;
-          const off = g.hw + 2 + d / 2;
-          const cx = g.a[0] + ux * s + nx * side * off;
-          const cz = g.a[1] + uz * s + nz * side * off;
-          if (!rectFree(w, d, cx, cz, ux, uz)) continue;
-          const ring = rectRing(cx, cz, ux, uz, w, d);
-          fillRing(ring);
-          const fr = finishRing(ring);
-          const floors = floorsFor(rng, cx, cz, true);
-          buildings.push({ pts: fr, h: r1(floors * FLOOR_H), kind: 'filler', seed: hash32('fill', i, j, placed), real: false });
-          fillerRings.push(fr);
-          placed++;
-          fillerBuildings++;
-        }
-      }
-    }
-  }
 }
 
 /* ================= SATELLITE HEIGHTS (task K.5) ================= */
@@ -1339,7 +1233,7 @@ const MARKET_KINDS = /^(commercial|retail|shop|supermarket|kiosk|hotel)$/;
 
 function pickStyle(b) {
   const c = ringCentroid(b.pts);
-  const k = b.kind && b.kind !== 'filler' ? b.kind : '';
+  const k = b.kind ?? '';
   if (INDUSTRIAL_KINDS.test(k)) return STYLE.industrial;
   if (CAMPUS_KINDS.test(k)) return STYLE.campus;
   const zone = zoneAt(c[0], c[1]);
@@ -1370,7 +1264,7 @@ function styleHeight(b, style) {
     case STYLE.campus: return (area > 600 ? 3 + Math.floor(rng() * 2) : 2 + Math.floor(rng() * 2)) * FLOOR_H;
     case STYLE.outskirts: return (rng() < 0.8 ? 1 : 2) * FLOOR_H;
     case STYLE.industrial: return 4.5 + rng() * 3.5;
-    default: return floorsFor(rng, c[0], c[1], b.kind === 'filler') * FLOOR_H;
+    default: return floorsFor(rng, c[0], c[1]) * FLOOR_H;
   }
 }
 
@@ -1912,11 +1806,67 @@ for (let k = 0; k < terW * terH; k++) {
 }
 const terrain = { file: 'terrain.bin', x0: terX0, z0: terZ0, cell: TER_CELL, w: terW, h: terH, ref: terrainRef };
 
+const busStops = [];
+for (const el of detailEls) {
+  const t = el.tags || {};
+  if (t.highway !== 'bus_stop' && !(t.public_transport === 'platform' && t.bus === 'yes')) continue;
+  const c = centreOf(el);
+  if (!c || !inPA(c[0], c[1])) continue;
+  let nearest;
+  for (const s of segGrid.query(c[0] - 30, c[1] - 30, c[0] + 30, c[1] + 30)) {
+    if (roads[s.road].bridge || roads[s.road].lift || roadTunnel[s.road]) continue;
+    const d = segDist(c[0], c[1], ...s.a, ...s.b);
+    const score = d + (roads[s.road].kind === 'service' ? 6 : 0);
+    if (!nearest || score < nearest.score) nearest = { d, s, score };
+  }
+  let sign;
+  if (nearest && nearest.d < 30) {
+    const { a, b, hw } = nearest.s;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const length = Math.hypot(dx, dz);
+    const offset = (c[0] - a[0]) * (-dz / length) + (c[1] - a[1]) * (dx / length);
+    // Stop-position nodes can sit on the carriageway. Only build street furniture when the side is known.
+    if (Math.abs(offset) > 1) {
+      const nx = (-dz / length) * Math.sign(offset), nz = (dx / length) * Math.sign(offset);
+      for (const shelter of t.shelter === 'yes' ? [true, false] : [false]) {
+        const shift = Math.max(0, hw + (shelter ? 2.4 : 0.5) - Math.abs(offset));
+        for (const along of [0, -2.5, 2.5, -5, 5, -8, 8]) {
+          const x = r1(c[0] + nx * shift + (dx / length) * along);
+          const z = r1(c[1] + nz * shift + (dz / length) * along);
+          if (!spotFree(x, z, shelter ? 2.25 : 0.25, 0)) continue;
+          sign = { x, z, a: Math.round(Math.atan2(-nx, -nz) * 1000) / 1000, ...(shelter ? { shelter } : {}) };
+          break;
+        }
+        if (sign) break;
+      }
+    }
+  }
+  busStops.push({ x: r1(c[0]), z: r1(c[1]), name: t['name:en'] || t.name || 'Bus stop', ...(t['name:te'] ? { nameTe: t['name:te'] } : {}),
+    ...(nearest?.d < 30 ? { road: nearest.s.road } : {}), ...(sign ? { sign } : {}) });
+}
+
+const placeTypes = new Map([
+  [265429342, 'park'], [617812623, 'park'], [740780066, 'park'], [662317086, 'park'], [220215063, 'park'],
+  [613344112, 'sport'], [265157415, 'sport'],
+  [659498636, 'civic'], [10269519, 'civic'], [265416208, 'civic'], [620921173, 'civic'], [627425796, 'civic'],
+  [742784121, 'heritage'], [10840265044, 'transit'],
+]);
+const cityPlaces = [];
+for (const el of new Map([...main, ...wide, ...detailEls].filter((e) => placeTypes.has(e.id)).map((e) => [uid(e), e])).values()) {
+  const c = centreOf(el);
+  const name = el.id === 10840265044 ? 'APSRTC Raj Vihar Bus Station' : el.tags?.['name:en'] || el.tags?.name;
+  if (!name || !c || !inPA(c[0], c[1])) continue;
+  cityPlaces.push({ name, x: r1(c[0]), z: r1(c[1]), kind: placeTypes.get(el.id), ...(el.tags['name:te'] ? { nameTe: el.tags['name:te'] } : {}) });
+}
+
 // Police stations (task H.5): OSM amenity=police. Each gets a spot at the edge of the nearest
 // road in front of it (busted players are put there) and the way a signboard there faces.
 const police = [];
 const seenPolice = [];
-for (const el of [...detailEls, ...main].filter((e) => e.tags?.amenity === 'police')) {
+// The district directory confirms II Town at Police Quarters. The independent map pin
+// falls inside an existing footprint. Sources are recorded in docs/MAP-SPEC.md.
+const townPolice = { lat: 15.834187, lon: 78.0451325, tags: { amenity: 'police', name: 'II Town Police Station' } };
+for (const el of [townPolice, ...detailEls, ...main].filter((e) => e.tags?.amenity === 'police')) {
   // Housing and radio masts are police places but not stations.
   if (/quart|quater|receiving/i.test(el.tags.name || '')) continue;
   const c = centreOf(el);
@@ -1938,7 +1888,15 @@ for (const el of [...detailEls, ...main].filter((e) => e.tags?.amenity === 'poli
   const ox = c[0] - px, oz = c[1] - pz;
   const ol = Math.hypot(ox, oz) || 1;
   const k = Math.min(hw + 1.5, ol);
-  police.push({ name: el.tags.name || 'Police Station', x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 });
+  const station = { name: el.tags.name || 'Police Station', x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 };
+  if (el === townPolice) {
+    const building = buildings.find((b) => pointInRing(c[0], c[1], b.pts));
+    if (!building) throw new Error('II Town Police Station pin no longer matches a building footprint');
+    building.kind = 'police';
+    building.style = STYLE.campus;
+    delete building.gate;
+  }
+  police.push(station);
 }
 police.sort((p, q) => p.x - q.x || p.z - q.z);
 
@@ -1980,6 +1938,9 @@ const map = {
   buildings,
   water,
   parks,
+  pedestrianWays,
+  busStops,
+  cityPlaces,
   rail,
   waterways,
   landmarks,
@@ -2029,6 +1990,13 @@ function validate(m) {
     (w.holes || []).forEach((h, k) => poly(h, `water ${i} hole ${k}`));
   });
   m.parks.forEach((p, i) => poly(p.pts, `park ${i}`));
+  m.pedestrianWays.forEach((p, i) => p.pts.forEach((p, k) => pt(p, `pedestrian way ${i} point ${k}`)));
+  for (const stop of m.busStops) {
+    pt([stop.x, stop.z], stop.name);
+    if (stop.road !== undefined && !m.roads[stop.road]) err(`${stop.name}: invalid road`);
+    if (stop.sign) pt([stop.sign.x, stop.sign.z], `${stop.name} sign`);
+  }
+  for (const place of m.cityPlaces) pt([place.x, place.z], place.name);
   m.rail.forEach((r, i) => r.pts.forEach((p, k) => pt(p, `rail ${i} point ${k}`)));
   m.waterways.forEach((w, i) => {
     if (!(w.w > 0) || w.pts.length < 2) err(`waterway ${i}: bad width or too short`);
@@ -2102,7 +2070,7 @@ console.log(`Police stations (H.5): ${police.length} (${police.map((p) => p.name
 console.log(`Hospitals (M.7): ${hospitals.length} (${hospitals.map((p) => p.name).join(', ')})`);
 console.log(`Roads: ${roads.length - 1} from OSM + 1 airport link, graph ${nodes.length} nodes / ${edges.length} edges`);
 console.log(
-  `Buildings: ${bStats.kept} from OSM (${bStats.shrunk} shrunk off roads) + ${fillerBuildings} filler = ${buildings.length}. ` +
+  `Buildings: ${bStats.kept} from OSM (${bStats.shrunk} shrunk off roads). ` +
     `Dropped: ${bStats.dropped} on roads, ${bStats.tiny} tiny, ${bStats.broken} broken, ${bStats.outside} outside`,
 );
 console.log(
@@ -2110,7 +2078,7 @@ console.log(
     `Skipped: ${oStats.onOsm} already in OSM, ${oStats.dropped} on roads, ${oStats.tiny} tiny, ${oStats.broken} broken, ${oStats.outside} outside`,
 );
 console.log(`  Overture added by source: ${Object.entries(oBySource).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
-console.log(`Buildings total: ${buildings.length} = OSM ${bStats.kept} + Overture ${oStats.kept} + filler ${fillerBuildings} - ${inWater} in water - ${removeBuilding.size} replaced by temples, mosques, churches (corrections listed below)`);
+console.log(`Buildings total: ${buildings.length} = OSM ${bStats.kept} + Overture ${oStats.kept} - ${inWater} in water - ${removeBuilding.size} replaced by temples, mosques, churches (corrections listed below)`);
 console.log(`Styles (K.2): ${Object.entries(styleCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}; ${walled} colony houses with compound walls`);
 console.log(`  from ${zoneCount} land-use/amenity areas, ${shopCount} shops and businesses, ${places.length} named places (${places.filter((p) => p.kind === 'old').map((p) => p.name).join(', ')} = old city)`);
 console.log(
@@ -2127,7 +2095,8 @@ console.log(
   `Rail (K.5): ${rail.length} runs, ${rail.filter((r) => r.bridge).length} bridges (${rail.filter((r) => r.overWater).length} over water, drawn high), ${rail.filter((r) => r.electric).length} electrified${railSkipped.length ? '; skipped ' + railSkipped.join(', ') : ''}. ` +
     `Waterways: ${waterways.length} canal/river lines (${waterways.filter((w) => w.part === 'aqueduct').length} aqueduct, ${waterways.filter((w) => w.part === 'culvert').length} culvert). ${inWater} buildings dropped for standing in water`,
 );
-console.log(`Parks: ${osmParks} from OSM + ${fillerParks} filler. Water: ${wStats.polygons} OSM polygons + ${wStats.lineStrips} canal strips + ${wStats.satellite} satellite outlines (${wStats.satelliteHoles} islands; ${wStats.satelliteSkipped} not on any OSM river or lake, left out) + ${riverbed.length} river-bed strips (${wStats.broken} broken dropped). Rail: ${rail.length}`);
+console.log(`Parks: ${osmParks} from OSM. Water: ${wStats.polygons} OSM polygons + ${wStats.lineStrips} canal strips + ${wStats.satellite} satellite outlines (${wStats.satelliteHoles} islands; ${wStats.satelliteSkipped} not on any OSM river or lake, left out) + ${riverbed.length} river-bed strips (${wStats.broken} broken dropped). Rail: ${rail.length}`);
+console.log(`City detail: ${pedestrianWays.length} mapped pedestrian ways, ${busStops.length} stops (${busStops.filter((s) => s.sign?.shelter).length} shelters), ${cityPlaces.length} destinations`);
 console.log(`Landmarks: ${landmarks.map((l) => l.id).join(', ')}`);
 if (missing.length) console.log(`MISSING landmarks (need a pin from Bunny in scripts/osm/corrections.json landmarkPins): ${missing.join(', ')}`);
 console.log(`Airport link from "${roadNames[linkRoad] || 'unnamed ' + roads[linkRoad].kind}" at x=${lx} z=${lz}; runway at x=${runway.x} z=${runway.z}`);
@@ -2145,8 +2114,8 @@ const preview = {
   box: [[PA.minX, PA.minZ], [PA.maxX, PA.maxZ]],
   wide: [[bounds.minX, bounds.minZ], [bounds.maxX, bounds.maxZ]],
   roads: roads.map((r) => [ROAD_CLASS[r.kind], ...flat(r.pts)]),
-  buildings: [...buildings.filter((b) => b.kind !== 'filler').map((b) => flat(b.pts)), flat(runwayRing), flat(terminal.pts)],
-  filler: fillerRings.map(flat),
+  buildings: [...buildings.map((b) => flat(b.pts)), flat(runwayRing), flat(terminal.pts)],
+  filler: [],
   water: water.map((w) => flat(w.pts)),
   waterLines: [],
   rail: rail.map((r) => flat(r.pts)),

@@ -111,10 +111,11 @@ export class BorderMeshes {
     for (const f of b.footpaths) {
       const top = (p: Pt): number => groundY(p[0], p[1]) + f.y + 0.2;
       for (let i = 1; i < f.l.length; i++) {
+        if (f.crossing && i % 2 === 0) continue;
         const mb = at(f.l[i][0], f.l[i][1]);
-        const col = i % 2 ? PAVE_A : PAVE_B;
+        const col = f.crossing ? LAMP : i % 2 ? PAVE_A : PAVE_B;
         quad(mb, [f.l[i - 1], top(f.l[i - 1])], [f.l[i], top(f.l[i])], [f.r[i], top(f.r[i])], [f.r[i - 1], top(f.r[i - 1])], up(), col);
-        face(mb, f.r[i - 1], f.r[i], (p) => groundY(p[0], p[1]), top, PAVE_B, f.l[i]);
+        if (!f.crossing && f.y >= 0) face(mb, f.r[i - 1], f.r[i], (p) => groundY(p[0], p[1]), top, PAVE_B, f.l[i]);
       }
     }
     /* Junction islands: a raised green disc with a striped kerb. */

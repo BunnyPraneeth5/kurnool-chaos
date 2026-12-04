@@ -10,7 +10,7 @@ Bunny and friends, up to 6 players in a room (usually 4). Mix of Android phones 
 Free roam: drive around Kurnool and mess about with friends. Races are a secondary mode.
 
 ## v1 features
-1. **Real Kurnool map.** Street layout from OpenStreetMap, stylized low-poly buildings, dusk lighting. Not identical, recognizable. Areas with no buildings in the map data get parks and simple random buildings. Not precise.
+1. **Real Kurnool map.** OpenStreetMap streets and public spaces, low-poly buildings on mapped footprints, and dusk lighting. Sidewalks, bus stops and divided corridors follow the available map evidence.
 2. **Landmarks.** Konda Reddy Fort, Tungabhadra river and bridge, railway station, bus stand, C-Camp Centre, Govt. General Hospital and Kurnool Medical College, Rajvihar Centre, Abdullah Khan Estate streets.
 3. **Airport.** Shrunk and moved close to the city, linked by a highway. Drivable runway, terminal, a few parked planes and a "Planes coming soon" sign. No flying in v1.
 4. **Vehicles.** Cars, auto rickshaws, bikes and scooters with their own models. Buses and lorries as simple box shapes. All drivable, each with different handling. Parked vehicles near the start point.

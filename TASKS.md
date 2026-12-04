@@ -229,9 +229,13 @@ A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase
 ## Phase V: Realism (last priority)
 The city feels like the real Kurnool: "this is where I travel, where's my home". Recognisable, not exact, and still fast on phones (Benglooru looks real but lags). Bunny's photos plus web references (only as references unless the licence allows more), the final area list, landmark models, building styles by area. Builds on Phase 4 and tasks K.2 and K.3.
 
+- [x] **V.1 Source-backed streets and places.** Use mapped parks, pedestrian paths, bus stops, road widths and carriageways. Add mapped civic and recreation destinations, Abdullah Khan Estate and II Town Police Station. Check the data build and the Places guide in the game.
+- [ ] **V.2 Local accuracy review.** Confirm street furniture where the snapshots have gaps, the other town police station buildings, more landmark façades, and performance on a physical phone.
+
 ## Phase 4: Kurnool feel
 - [ ] **4.1 Landmarks.** Fort, Tungabhadra bridge, station, bus stand, GGH + KMC, junction markers at Rajvihar and C-Camp, Abdullah Khan Estate sign. Low-poly models based on 2 or 3 photos per landmark from Bunny, so they look like the real ones.
   - [x] First recognisability pass on the fort, APSRTC stand, Kurnool City station and GGH. The remaining locations and local photo review are open.
+  - [x] Photo-based exterior pass on the fort, APSRTC stand, Kurnool City station, GGH, the medical college gate and the District Archaeological Museum. Source credits are in MAP-SPEC.
   - Accept: each landmark visible, in the right place, and recognizable to Bunny.
 - [ ] **4.2 Signboards.** English + Telugu boards at the 10 landmarks, using Noto Sans Telugu. Wait for the font to load before drawing.
   - Accept: Telugu renders correctly (no boxes or broken conjuncts) on phone and laptop.

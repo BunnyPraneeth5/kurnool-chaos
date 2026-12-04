@@ -70,6 +70,8 @@ export function buildPlaces(map: MapData): Place[] {
   }
   (map.police ?? []).forEach((p, i) => out.push({ id: `p${i}`, en: p.name, kind: 'police', x: p.x, z: p.z, prio: 3, r: 0 }));
   (map.hospitals ?? []).forEach((h, i) => out.push({ id: `h${i}`, en: h.name, kind: 'hospital', x: h.x, z: h.z, prio: 4, r: 0 }));
+  (map.cityPlaces ?? []).forEach((p, i) => out.push({ id: `city-${i}`, en: p.name, te: p.nameTe, kind: 'landmark', x: p.x, z: p.z, prio: 3, r: 0 }));
+  (map.busStops ?? []).forEach((s, i) => out.push({ id: `bus-${i}`, en: s.name, te: s.nameTe, kind: 'landmark', x: s.x, z: s.z, prio: 4, r: 0 }));
   return out;
 }
 

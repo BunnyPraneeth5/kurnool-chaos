@@ -179,6 +179,11 @@ export class Minimap {
       g.fillText(l.nameEn.replace(/^Kurnool |^Govt\. /, ''), 0, -5 * this.dpr);
       g.restore();
     }
+    for (const p of this.map.cityPlaces ?? []) {
+      const fill = p.kind === 'transit' ? '#69bfff' : p.kind === 'park' || p.kind === 'sport' ? '#88c27e' : '#e8c981';
+      dot(p.x, p.z, 2.5, fill);
+    }
+    for (const s of this.map.busStops ?? []) dot(s.x, s.z, 2, '#69bfff');
     // Target and waypoint: on the map, or pinned to the rim pointing the way.
     const edge = (wx: number, wz: number): [number, number, boolean] => {
       const dx = toX(wx), dz = toZ(wz);
