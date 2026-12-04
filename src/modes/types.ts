@@ -32,6 +32,12 @@ export interface RoundState {
   leftMs: number;
   /** Milliseconds since Go when sent (playing). */
   elapsedMs: number;
+  /** Start-area votes in the lobby (task P.4): player id -> area id. */
+  votes: Record<string, string>;
+  /** The area the room went to ('' = still on Jagannatha Gattu). */
+  area: string;
+  /** Bumped each time the room goes to an area, so everyone moves once. */
+  areaRev: number;
 }
 
 export interface Spot {

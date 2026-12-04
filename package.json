@@ -12,7 +12,8 @@
     "osm:fetch": "node scripts/osm/fetch.mjs",
     "osm:report": "node scripts/osm/report.mjs",
     "osm:details": "node scripts/osm/fetch-details.mjs",
-    "map:build": "node scripts/osm/build.mjs"
+    "map:build": "node scripts/osm/build.mjs",
+    "landing:build": "node scripts/landing/build.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

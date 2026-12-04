@@ -1,10 +1,15 @@
 import { NICK_MAX, cleanNick, loadNick, newRoomCode, parseRoomCode, saveNick } from '../net/ids';
+import { AREAS, AREA_IDS, isArea, saveArea, savedArea, type AreaId } from '../world/areas';
 
-// Start screen (Bunny's pick, 2026-11-25). Without a room link: nickname plus
-// Create room / Join with code / Play alone. With a room link: nickname and Join.
+// Start screen (Bunny's pick, 2026-11-25; P.3 landing page 2026-12-04). Over the Kurnool
+// map: the title in English and Telugu, nickname, Play (with where to start, task P.4),
+// Create room, Join with code, How to play. With a room link: nickname and Join.
 // Drawn in the #status overlay; all player text goes through textContent.
 
-export type LobbyChoice = { kind: 'solo' } | { kind: 'room'; code: string; nick: string };
+export type LobbyChoice = { kind: 'solo'; area: AreaId } | { kind: 'room'; code: string; nick: string };
+
+/** Telugu for the title (Bunny check). */
+export const TITLE_TE = 'కర్నూల్ కేయాస్';
 
 const el = document.getElementById('status');
 if (!el) throw new Error('#status element missing from index.html');
@@ -18,7 +23,11 @@ export function runLobby(linkCode: string | null, openGuide: () => void): Promis
   return new Promise((resolve) => {
     box.hidden = false;
     box.className = 'lobby';
+    document.getElementById('landing')?.removeAttribute('hidden');
     const title = make('h1', { textContent: 'Kurnool Chaos' });
+    const te = make('span', { className: 'te', textContent: TITLE_TE });
+    te.lang = 'te';
+    title.append(te);
     const err = make('p', { className: 'err' });
     err.setAttribute('role', 'alert');
     const nick = make('input', {
@@ -50,8 +59,19 @@ export function runLobby(linkCode: string | null, openGuide: () => void): Promis
       const n = readNick();
       if (n) done({ kind: 'room', code, nick: n });
     };
-    const solo = make('button', { type: 'button', className: 'link', textContent: 'Play alone' });
-    solo.addEventListener('click', () => done({ kind: 'solo' }));
+    // Solo: where to start (task P.4).
+    const area = make('select');
+    area.setAttribute('aria-label', 'Where to start');
+    for (const id of AREA_IDS) area.append(make('option', { value: id, textContent: `Start in: ${AREAS[id].name}` }));
+    area.value = savedArea();
+    const pickedArea = (): AreaId => {
+      const v = area.value;
+      const a = isArea(v) ? v : 'city';
+      saveArea(a);
+      return a;
+    };
+    const solo = make('button', { type: 'button', className: 'play', textContent: 'Play' });
+    solo.addEventListener('click', () => done({ kind: 'solo', area: pickedArea() }));
     const guide = make('button', { type: 'button', className: 'link', textContent: 'How to play (guide)' });
     guide.addEventListener('click', openGuide);
 
@@ -63,9 +83,10 @@ export function runLobby(linkCode: string | null, openGuide: () => void): Promis
         if (e.key === 'Enter') enterRoom(linkCode);
       });
       solo.textContent = 'Play alone instead';
+      solo.className = 'link';
       box.replaceChildren(title, sub, nick, join, err, solo, guide);
     } else {
-      const create = make('button', { type: 'button', textContent: 'Create room' });
+      const create = make('button', { type: 'button', className: 'room', textContent: 'Create room' });
       create.addEventListener('click', () => enterRoom(newRoomCode()));
       nick.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') enterRoom(newRoomCode());
@@ -90,7 +111,7 @@ export function runLobby(linkCode: string | null, openGuide: () => void): Promis
       });
       const row = make('div', { className: 'row' });
       row.append(code, join);
-      box.replaceChildren(title, nick, create, make('p', { className: 'or', textContent: 'or join a friend' }), row, err, solo, guide);
+      box.replaceChildren(title, nick, solo, area, make('p', { className: 'or', textContent: 'with friends' }), create, row, err, guide);
     }
     // Phones pop the keyboard over the game; only autofocus where there is a real keyboard.
     if (!window.matchMedia?.('(pointer: coarse)').matches && !nick.value) nick.focus();

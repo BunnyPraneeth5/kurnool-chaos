@@ -2,6 +2,7 @@ import type { Game } from '../game';
 import type { Room } from '../net/room';
 import type { Claim, GameMode, ModeCtx, ModeId, Phase, RoundState, Spot } from './types';
 import { ROUND_MINUTES } from './types';
+import { isArea, winningArea, type AreaId } from '../world/areas';
 
 // Round flow (TASKS G.2): lobby -> countdown -> playing -> results -> lobby.
 // The host's game is the referee: it starts rounds, checks claims (a catch, a
@@ -15,7 +16,7 @@ const KEEPALIVE_MS = 4000;
 const PHASES: readonly Phase[] = ['lobby', 'countdown', 'playing', 'results'];
 
 function freshState(): RoundState {
-  return { round: 0, rev: 0, phase: 'lobby', mode: 'chor', mins: 5, ready: [], players: [], scores: {}, roles: {}, data: {}, leftMs: 0, elapsedMs: 0 };
+  return { round: 0, rev: 0, phase: 'lobby', mode: 'chor', mins: 5, ready: [], players: [], scores: {}, roles: {}, data: {}, leftMs: 0, elapsedMs: 0, votes: {}, area: '', areaRev: 0 };
 }
 
 function strArray(v: unknown): string[] {
@@ -55,6 +56,9 @@ export function parseRound(v: unknown, modes: Record<ModeId, GameMode>): RoundSt
     data: o.data && typeof o.data === 'object' ? (o.data as Record<string, unknown>) : {},
     leftMs: Math.max(0, Math.min(leftMs, 60 * 60 * 1000)),
     elapsedMs: Math.max(0, elapsedMs),
+    votes: Object.fromEntries(Object.entries(strRecord(o.votes)).filter(([, a]) => isArea(a)).slice(0, 16)),
+    area: isArea(o.area) ? o.area : '',
+    areaRev: typeof o.areaRev === 'number' && Number.isFinite(o.areaRev) ? Math.max(0, Math.floor(o.areaRev)) : 0,
   };
 }
 
@@ -62,6 +66,9 @@ export class RoundController {
   state: RoundState = freshState();
   /** Called whenever the state changes (UI refresh). */
   onChange: () => void = () => {};
+  /** Task P.4: the room went to a start area: move there (once per areaRev). */
+  onArea: (area: AreaId, areaRev: number) => void = () => {};
+  private movedRev = 0;
   /** Called when a round ends, with the final state. */
   onResults: (s: RoundState) => void = () => {};
   private phaseEndAt = 0; // local performance.now() when this phase ends
@@ -155,7 +162,27 @@ export class RoundController {
     return true;
   }
 
+  /** Host: go to the area with the most votes now, without waiting for everyone. */
+  goArea(): boolean {
+    if (!this.isHost || this.state.phase !== 'lobby') return false;
+    const win = winningArea(this.state.votes);
+    if (!win) return false;
+    this.commit({ ...this.state, area: win, areaRev: this.state.areaRev + 1, votes: {} });
+    return true;
+  }
+
   // --- everyone ---
+
+  /** Vote for where the room starts (task P.4). Once everyone has voted the room goes. */
+  vote(area: AreaId): void {
+    if (this.state.phase !== 'lobby') return;
+    if (this.isHost) this.setVote(this.room.myId, area);
+    else {
+      this.room.sendGame({ k: 'vote', area });
+      this.state = { ...this.state, votes: { ...this.state.votes, [this.room.myId]: area } };
+      this.onChange();
+    }
+  }
 
   isReady(id: string): boolean {
     return this.state.ready.includes(id);
@@ -188,6 +215,8 @@ export class RoundController {
       this.broadcast();
     } else if (p.k === 'ready' && this.isHost) {
       this.setReady(from, p.on === true);
+    } else if (p.k === 'vote' && this.isHost && isArea(p.area)) {
+      this.setVote(from, p.area);
     } else if (p.k === 'claim' && this.isHost && p.c && typeof p.c === 'object') {
       this.handleClaim(from, p.c as Claim);
     }
@@ -208,7 +237,8 @@ export class RoundController {
         this.finishRound();
       } else if (s.phase === 'results' && now >= this.phaseEndAt) {
         this.commit({ ...s, phase: 'lobby', ready: [], leftMs: 0, elapsedMs: 0 });
-      } else if (s.phase !== 'lobby' && now - this.lastSent > KEEPALIVE_MS) {
+      } else if (now - this.lastSent > KEEPALIVE_MS) {
+        // Also in the lobby (P.4): a lost state would leave a friend behind after an area vote.
         this.broadcast();
       }
     }
@@ -261,6 +291,16 @@ export class RoundController {
     this.commit({ ...this.state, ready });
   }
 
+  private setVote(id: string, area: AreaId): void {
+    if (this.state.phase !== 'lobby') return;
+    const votes = { ...this.state.votes, [id]: area };
+    const here = this.room.players.map((p) => p.id);
+    // Everyone in the room has voted: go to the winner.
+    if (here.length > 0 && here.every((p) => p in votes)) {
+      this.commit({ ...this.state, votes: {}, area: winningArea(votes) ?? area, areaRev: this.state.areaRev + 1 });
+    } else this.commit({ ...this.state, votes });
+  }
+
   private finishRound(): void {
     const s = this.state;
     const next: RoundState = { ...s, scores: { ...s.scores }, roles: { ...s.roles }, data: structuredClone(s.data), elapsedMs: this.elapsedMs() };
@@ -310,6 +350,11 @@ export class RoundController {
     if (mine && next.phase === 'lobby' && prev.phase === 'results' && !newRound) {
       const spot = this.lobbySpot(me);
       this.game.toFoot(spot.x, spot.z, spot.heading);
+    }
+    // A new start area (or one chosen before we joined): everyone moves there once.
+    if (isArea(next.area) && next.areaRev > this.movedRev && next.phase === 'lobby') {
+      this.movedRev = next.areaRev;
+      this.onArea(next.area, next.areaRev);
     }
     this.onChange();
   }

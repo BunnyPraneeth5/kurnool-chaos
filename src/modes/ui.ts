@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Room } from '../net/room';
 import type { RoundController } from './round';
 import { ROUND_MINUTES, type ModeId, type RoundState } from './types';
+import { AREAS, AREA_IDS, isArea, winningArea } from '../world/areas';
 
 // Game-round screens (TASKS G.2): the lobby card (mode, length, Ready, Start),
 // the 3-2-1-GO countdown, the round bar (timer, role, goal, arrow to the target)
@@ -160,6 +161,7 @@ export class GameUi {
         parts.push(modes, mins);
       }
       parts.push(el('p', 'blurb', c.mode.blurb));
+      parts.push(...this.voteRows());
       const n = this.room.players.length;
       const ready = this.room.players.filter((p) => c.isReady(p.id)).length;
       const row = el('div', 'actions');
@@ -194,6 +196,38 @@ export class GameUi {
       }
     }
     this.card.replaceChildren(...parts);
+  }
+
+  /** Task P.4: where does the room start? Everyone votes; the host can go before all have. */
+  private voteRows(): HTMLElement[] {
+    const c = this.ctrl;
+    const s = c.state;
+    const counts = new Map<string, number>();
+    for (const v of Object.values(s.votes)) counts.set(v, (counts.get(v) ?? 0) + 1);
+    const mine = s.votes[this.room.myId];
+    const head = el('p', 'votehead', isArea(s.area) ? `Playing in ${AREAS[s.area].name}. Vote to move somewhere else:` : 'Where do we start? Vote:');
+    const box = el('div', 'choices areas');
+    for (const id of AREA_IDS) {
+      const n = counts.get(id) ?? 0;
+      const b = el('button', id === mine ? 'on' : '', n ? `${AREAS[id].name} · ${n}` : AREAS[id].name);
+      b.type = 'button';
+      b.title = AREAS[id].blurb;
+      b.addEventListener('click', () => c.vote(id));
+      box.append(b);
+    }
+    const voted = this.room.players.filter((p) => p.id in s.votes).length;
+    const out: HTMLElement[] = [head, box];
+    const row = el('div', 'actions');
+    row.append(el('span', 'count', `${voted}/${this.room.players.length} voted`));
+    const win = winningArea(s.votes);
+    if (this.room.isHost && win) {
+      const go = el('button', 'start', `Go to ${AREAS[win].name}`);
+      go.type = 'button';
+      go.addEventListener('click', () => c.goArea());
+      row.append(go);
+    }
+    out.push(row);
+    return out;
   }
 
   private renderResults(): void {
