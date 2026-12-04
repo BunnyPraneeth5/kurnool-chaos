@@ -186,6 +186,21 @@ body {
     bottom: calc(env(safe-area-inset-bottom) + 172px);
   }
 }
+#drive-label {
+  display: block;
+  font: 700 10px/1.4 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: #ffe2a8;
+}
+#spd {
+  min-width: 72px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(19, 22, 30, .84);
+  border-bottom: 2px solid #edb866;
+  font-variant-numeric: tabular-nums;
+}
 #kmh {
   display: block;
   font: 800 34px var(--font-ui);
@@ -691,6 +706,9 @@ body.mapview #chatfeed {
   left: 50%;
   bottom: max(170px, calc(env(safe-area-inset-bottom) + 160px));
   transform: translateX(-50%);
+  max-height: calc(100dvh - 185px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: min(360px, 90vw);
   box-sizing: border-box;
   padding: 8px 10px;
@@ -700,6 +718,7 @@ body.mapview #chatfeed {
   font-size: 13px;
 }
 body:not(.touch) #gamecard {
+  max-height: calc(100dvh - 60px);
   bottom: max(40px, env(safe-area-inset-bottom));
 }
 #gamecard[hidden],
@@ -1957,6 +1976,11 @@ body.aiming #gl {
   border-radius: 16px;
   background: var(--glass);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+#drive-label {
+  font: 700 11px / 1.4 var(--font-display);
+  letter-spacing: 0.1em;
+  color: var(--yellow);
 }
 #kmh {
   font: 800 40px / 1 var(--font-display);

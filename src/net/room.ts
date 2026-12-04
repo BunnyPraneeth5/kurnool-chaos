@@ -149,6 +149,13 @@ export class Room {
     return true;
   }
 
+  async saveRace(route: string, vehicle: string, ms: number): Promise<void> {
+    const { error } = await this.client.from('race_results').insert({
+      room: this.code, race_id: route, nick: this.me.nick, vehicle, time_ms: ms,
+    });
+    if (error) throw error;
+  }
+
   /** New nickname for everyone (presence update). */
   async rename(nick: string): Promise<boolean> {
     const n = cleanNick(nick);

@@ -25,6 +25,7 @@ import { Beacon, flashLightBars, setPoliceLook } from '../modes/visuals';
 import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
 import { chaosMode } from '../modes/chaos';
+import { finishTime, isRace, streetCourse, streetRace } from '../modes/streetRace';
 import { climbCourse, climbMode } from '../modes/climb';
 import type { ModeCtx, RoundState } from '../modes/types';
 
@@ -174,7 +175,10 @@ export function startRoomSession(
     const st = rounds.state;
     return isArea(st.area) ? areaStart(map, game.roads, st.area, ctx.slotOf(id), st.areaRev) : lobbySpot(lobby, ctx.slotOf(id));
   };
-  const rounds: RoundController = new RoundController(r, game, ctx, { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(course) }, homeSpot);
+  const rounds: RoundController = new RoundController(r, game, ctx, { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(course),
+    fortRun: streetRace('fortRun', streetCourse(map, game.life.graph, 'fortRun')),
+    stationRun: streetRace('stationRun', streetCourse(map, game.life.graph, 'stationRun')),
+  }, homeSpot);
   rounds.onArea = (area, rev) => {
     const sp = areaStart(map, game.roads, area, r.self.slot, rev);
     game.toFoot(sp.x, sp.z, sp.heading);
@@ -198,8 +202,17 @@ export function startRoomSession(
     }
     return out;
   };
+  let savedRound = -1;
   rounds.onChange = () => {
     const s = rounds.state;
+    if (isRace(s.mode) && s.phase !== 'lobby' && s.round !== savedRound) {
+      const ms = finishTime(s, r.myId);
+      if (ms !== undefined) {
+        savedRound = s.round;
+        void r.saveRace(s.mode, game.car?.type ?? game.ride?.type ?? 'foot', ms)
+          .catch(() => chat.notice('Your finish time could not be saved online.'));
+      }
+    }
     gameUi.refresh();
     hud.setBadges(badges(s));
     // Chor–Police: one chor left.

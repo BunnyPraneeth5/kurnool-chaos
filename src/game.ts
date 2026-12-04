@@ -139,7 +139,7 @@ export class Game {
     this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, shirt);
     scene.add(this.player.figure);
     this.shirt = shirt ?? 0xffc247;
-    this.vehicles = spawnParkedVehicles(map.spawn.x, map.spawn.z, this.roads, this.world);
+    this.vehicles = spawnParkedVehicles(map, this.roads, this.world);
     this.shared = this.vehicles.slice();
     for (const v of this.vehicles) {
       scene.add(v.mesh);
@@ -335,7 +335,7 @@ export class Game {
     this.world.updateBreaks();
     this.updateLife(dt);
     this.updateSound(inp, still);
-    this.hud.speed(!!this.car, this.car ? this.car.speed : 0);
+    this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null);
     this.hud.update(dt);
     // Labels that follow the weapon, its ammo and crouching.

@@ -224,6 +224,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 
 ## Phase 4: Kurnool feel
 - [ ] **4.1 Landmarks.** Fort, Tungabhadra bridge, station, bus stand, GGH + KMC, junction markers at Rajvihar and C-Camp, Abdullah Khan Estate sign. Low-poly models based on 2 or 3 photos per landmark from Bunny, so they look like the real ones.
+  - [x] First recognisability pass on the fort, APSRTC stand, Kurnool City station and GGH. The remaining locations and local photo review are open.
   - Accept: each landmark visible, in the right place, and recognizable to Bunny.
 - [ ] **4.2 Signboards.** English + Telugu boards at the 10 landmarks, using Noto Sans Telugu. Wait for the font to load before drawing.
   - Accept: Telugu renders correctly (no boxes or broken conjuncts) on phone and laptop.
@@ -246,6 +247,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 ## Phase 6: Races (secondary)
 - Status (2026-12-04): Codex is building two checkpoint races, timed standings and the results table on branch `codex/phase-5-6`. Not pushed or in `main` yet; Codex brings it in (it needs updating to the new `main` first, and `supabase/schema.sql` run in Supabase).
 - [ ] **6.1 Pick race routes.** Propose 2 or 3 preset routes from the built map.
+  - Proposed and playable: Fort Run (Raj Vihar to Konda Reddy Fort) and Station Sprint (bus stand to railway station).
   - **Bunny check:** Bunny picks the routes.
 - [ ] **6.2 Results table.** Run `supabase/schema.sql`.
   - Accept: insert and select on `race_results` work with the publishable key. Update and delete are refused.
