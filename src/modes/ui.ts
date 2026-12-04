@@ -163,7 +163,7 @@ export class GameUi {
       parts.push(...this.voteRows());
       const n = this.room.players.length;
       const ready = this.room.players.filter((p) => c.isReady(p.id)).length;
-      const row = el('div', 'actions');
+      const row = el('div', 'actions readyrow');
       const meReady = c.isReady(this.room.myId);
       const readyBtn = el('button', meReady ? 'on' : '', meReady ? 'Ready ✓' : "I'm ready");
       readyBtn.type = 'button';

@@ -20,7 +20,7 @@
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 6px 24px rgb(0 0 0 / 0.35);
-  --font-display: 'Baloo 2', system-ui, sans-serif;
+  --font-display: 'Baloo 2', var(--font-ui);
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 @font-face {
@@ -108,7 +108,7 @@ body {
   border-radius: 10px;
   background: rgb(var(--ink-rgb) / 0.94);
   color: var(--cream);
-  font: 14px/1.4 system-ui, sans-serif;
+  font: 14px/1.4 var(--font-ui);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -126,7 +126,7 @@ body {
   border-radius: 8px;
   background: var(--yellow);
   color: var(--on-yellow);
-  font: 700 14px system-ui, sans-serif;
+  font: 700 14px var(--font-ui);
 }
 
 #fps {
@@ -157,7 +157,7 @@ body {
   right: 0;
   top: 30%;
   text-align: center;
-  font: 700 clamp(22px, 6vw, 40px) system-ui, sans-serif;
+  font: 700 clamp(22px, 6vw, 40px) var(--font-ui);
   color: var(--yellow);
   text-shadow: 0 2px 0 rgb(var(--ink-rgb) / 0.85), 0 0 18px rgb(var(--ink-rgb) / 0.6);
   pointer-events: none;
@@ -188,7 +188,7 @@ body {
 }
 #kmh {
   display: block;
-  font: 800 34px system-ui, sans-serif;
+  font: 800 34px var(--font-ui);
   text-shadow: 0 2px 0 rgb(var(--ink-rgb) / 0.8);
 }
 #spd span {
@@ -225,7 +225,7 @@ body {
   justify-content: center;
   gap: calc(2px * var(--s, 1));
   padding: 0;
-  font: 700 calc(9.5px * var(--s, 1)) / 1 system-ui, sans-serif;
+  font: 700 calc(9.5px * var(--s, 1)) / 1 var(--font-ui);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   box-shadow: 0 2px 10px rgb(var(--ink-rgb) / 0.35);
@@ -306,7 +306,7 @@ body.ctledit #spd {
   background: rgb(var(--ink-rgb) / 0.92);
   border: 1px solid rgb(var(--cream-rgb) / 0.3);
   color: var(--cream);
-  font: 14px system-ui, sans-serif;
+  font: 14px var(--font-ui);
 }
 #ctledit p {
   margin: 4px 0 8px;
@@ -337,7 +337,7 @@ body.ctledit #spd {
   border: 1px solid rgb(var(--cream-rgb) / 0.3);
   background: rgb(var(--cream-rgb) / 0.1);
   color: inherit;
-  font: 600 14px system-ui, sans-serif;
+  font: 600 14px var(--font-ui);
 }
 #ctledit .which {
   margin: 6px 0 0;
@@ -445,7 +445,7 @@ body.touch #hint {
   border-radius: 6px;
   background: var(--yellow);
   color: var(--on-yellow);
-  font: 700 12px system-ui, sans-serif;
+  font: 700 12px var(--font-ui);
 }
 #room .head span {
   margin-right: auto;
@@ -531,7 +531,7 @@ body.mapview #room {
   border-radius: 8px;
   background: var(--red);
   color: #fff;
-  font: 700 14px system-ui, sans-serif;
+  font: 700 14px var(--font-ui);
   pointer-events: none;
 }
 #netbanner[hidden] {
@@ -548,7 +548,7 @@ body.mapview #room {
   align-items: center;
   gap: 3px;
   color: #fff;
-  font: 700 12px system-ui, sans-serif;
+  font: 700 12px var(--font-ui);
   white-space: nowrap;
   pointer-events: none;
   will-change: transform;
@@ -661,7 +661,7 @@ body.mapview #chatfeed {
   border-radius: 8px;
   background: var(--yellow);
   color: var(--on-yellow);
-  font: 700 14px system-ui, sans-serif;
+  font: 700 14px var(--font-ui);
 }
 #chatbar .row button.x {
   padding: 0 12px;
@@ -715,7 +715,7 @@ body:not(.touch) #gamecard {
   padding: 6px 10px;
   background: rgb(var(--cream-rgb) / 0.16);
   color: var(--cream);
-  font: 600 13px system-ui, sans-serif;
+  font: 600 13px var(--font-ui);
 }
 #gamecard button.on {
   background: var(--yellow);
@@ -769,7 +769,7 @@ body.mapview #gamebar {
   right: 0;
   top: 32%;
   text-align: center;
-  font: 900 clamp(64px, 18vw, 140px) system-ui, sans-serif;
+  font: 900 clamp(64px, 18vw, 140px) var(--font-ui);
   color: var(--yellow);
   text-shadow: 0 4px 0 rgb(var(--ink-rgb) / 0.85), 0 0 30px rgb(var(--ink-rgb) / 0.6);
   pointer-events: none;
@@ -815,7 +815,7 @@ body.mapview #gamebar {
   transition: transform 0.1s linear;
 }
 #gamebar .dist {
-  font: 700 14px system-ui, sans-serif;
+  font: 700 14px var(--font-ui);
 }
 #results {
   position: fixed;
@@ -941,7 +941,7 @@ body.mapview #mapbox,
   border-radius: 8px;
   background: rgb(var(--ink-rgb) / 0.66);
   color: var(--cream);
-  font: 700 14px system-ui, sans-serif;
+  font: 700 14px var(--font-ui);
 }
 #menubtn[hidden],
 #menu[hidden],
@@ -966,7 +966,7 @@ body.touch #fps {
   border-radius: 8px;
   background: rgb(var(--ink-rgb) / 0.66);
   color: var(--cream);
-  font: 700 12px system-ui, sans-serif;
+  font: 700 12px var(--font-ui);
 }
 #mapbox.nomap #minimap {
   display: none;
@@ -998,7 +998,7 @@ body.touch #fps {
   padding: 8px 12px;
   background: rgb(var(--cream-rgb) / 0.14);
   color: var(--cream);
-  font: 600 14px system-ui, sans-serif;
+  font: 600 14px var(--font-ui);
 }
 #menu button.on {
   background: var(--yellow);
@@ -1172,7 +1172,7 @@ body.touch #fps {
   border-radius: 10px;
   background: rgb(var(--ink-rgb) / 0.55);
   color: var(--yellow);
-  font: 800 15px system-ui, sans-serif;
+  font: 800 15px var(--font-ui);
   white-space: nowrap;
 }
 #chaos[hidden] {
@@ -1190,7 +1190,7 @@ body.touch #fps {
   pointer-events: none;
 }
 #chaospop div {
-  font: 800 20px system-ui, sans-serif;
+  font: 800 20px var(--font-ui);
   color: var(--yellow);
   text-shadow: 0 2px 0 rgb(var(--ink-rgb) / 0.85);
   animation: chaosup 1.6s ease-out forwards;
@@ -1239,7 +1239,7 @@ body.touch #fps {
   background: rgb(var(--ink-rgb) / 0.92);
   border: 1px solid rgb(var(--cream-rgb) / 0.3);
   color: var(--cream);
-  font: 14px system-ui, sans-serif;
+  font: 14px var(--font-ui);
   text-align: center;
 }
 #wheel .wgrid {
@@ -1259,7 +1259,7 @@ body.touch #fps {
   border: 1px solid rgb(var(--cream-rgb) / 0.25);
   background: rgb(var(--cream-rgb) / 0.08);
   color: inherit;
-  font: 600 11px system-ui, sans-serif;
+  font: 600 11px var(--font-ui);
 }
 #wheel button:disabled {
   opacity: 0.35;
@@ -1308,7 +1308,7 @@ body.touch #fps {
   position: relative;
   display: block;
   text-align: center;
-  font: 700 10px/16px system-ui, sans-serif;
+  font: 700 10px/16px var(--font-ui);
   color: var(--cream);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
 }
@@ -1417,7 +1417,7 @@ body.mapview #hpbar {
   left: 0;
   transform: translateX(-50%);
   white-space: nowrap;
-  font: 600 13px/1.2 system-ui, sans-serif;
+  font: 600 13px/1.2 var(--font-ui);
   color: #fff;
   padding: 2px 8px;
   border-radius: 10px;
@@ -1937,7 +1937,11 @@ body.aiming #gl {
   color: var(--yellow);
 }
 #toast {
-  font: 800 clamp(26px, 7vw, 44px) / 1.1 var(--font-display);
+  /* Sized by the short side so long lines stay small on phones held sideways. */
+  font: 800 clamp(20px, 4.2vmin + 8px, 42px) / 1.15 var(--font-display);
+  max-width: min(92vw, 720px);
+  margin: 0 auto;
+  padding: 0 12px;
   color: var(--yellow);
   text-shadow: 0 3px 0 #000, 0 0 24px rgb(0 0 0 / 0.6);
   letter-spacing: 0.01em;
@@ -2342,4 +2346,214 @@ body.driving #ctl .b-hand {
 #menu:not(.playing) .mside .tabs,
 #menu:not(.playing) .mleave {
   display: flex;
+}
+
+/* ---- Smaller screens (U.3/U.5): round card and bar, results, chat, wheel, editor, room panel.
+   Same glass panel, pill choices and Baloo numbers as the start screen and menu. ---- */
+#gamecard,
+#results,
+#chatbar,
+#ctledit,
+#wheel .wbox {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgb(var(--ink-rgb) / 0.86);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#gamecard {
+  padding: 12px 14px;
+}
+#gamecard button.cardhead {
+  font: 800 18px var(--font-display);
+  color: var(--yellow);
+  background: none;
+  border: 0;
+}
+#gamecard button,
+#ctledit button,
+#chatbar .emotes button,
+#chatbar .row button {
+  min-height: 34px;
+  border: 1px solid rgb(var(--cream-rgb) / 0.16);
+  border-radius: 99px;
+  background: rgb(var(--cream-rgb) / 0.06);
+  color: var(--cream);
+  font: 600 13px var(--font-ui);
+}
+#gamecard button.on,
+#ctledit .which button.on {
+  background: var(--cream);
+  border-color: var(--cream);
+  color: var(--ink);
+}
+#gamecard button.start,
+#ctledit button.done,
+#chatbar .row button:not(.x) {
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 800;
+  box-shadow: 0 3px 0 #b38f00;
+}
+#gamecard button.start.armed {
+  background: var(--red);
+  color: #fff;
+  box-shadow: none;
+}
+#countdown {
+  font: 800 clamp(80px, 22vw, 160px) / 1 var(--font-display);
+  color: var(--yellow);
+  text-shadow: 0 5px 0 #000, 0 0 40px rgb(0 0 0 / 0.6);
+}
+#gamebar {
+  padding: 6px 16px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--glass);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+#gamebar .timer {
+  font: 800 28px / 1.1 var(--font-display);
+  letter-spacing: 0.02em;
+}
+#results {
+  padding: 18px 18px 14px;
+}
+#results h3 {
+  font: 800 26px / 1.1 var(--font-display);
+}
+#results li {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+#results li:first-child {
+  background: rgb(255 210 31 / 0.12);
+}
+#chatbar input,
+#room .pmenu input {
+  border: 1px solid rgb(var(--cream-rgb) / 0.18);
+  border-radius: var(--radius-sm);
+  background: rgb(var(--cream-rgb) / 0.06);
+  color: var(--cream);
+}
+#chatbar input:focus,
+#room .pmenu input:focus {
+  outline: none;
+  border-color: var(--yellow);
+}
+#chatfeed div {
+  border-radius: 99px;
+}
+#wheel button {
+  border: 1px solid rgb(var(--cream-rgb) / 0.16);
+  border-radius: var(--radius);
+  background: rgb(var(--cream-rgb) / 0.06);
+  color: var(--cream);
+}
+#ctledit {
+  padding: 12px 14px;
+}
+#room button {
+  min-height: 30px;
+  border-radius: 99px;
+}
+#room button.prow {
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+}
+#room b.host {
+  border-radius: 99px;
+  padding: 1px 6px;
+}
+/* Round card on phones: above the button arc, choices scroll sideways, the card scrolls if tall. */
+#gamecard .choices {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-left: -14px;
+  margin-right: -14px;
+  padding: 0 14px 2px;
+}
+#gamecard .choices::-webkit-scrollbar {
+  display: none;
+}
+#gamecard .choices button {
+  flex: none;
+  white-space: nowrap;
+}
+#gamecard .actions {
+  flex-wrap: wrap;
+}
+#gamecard p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+body.touch #gamecard {
+  bottom: calc(env(safe-area-inset-bottom) + 322px);
+  max-height: max(150px, calc(100dvh - 322px - 250px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body.touch #gamecard {
+    top: calc(max(6px, env(safe-area-inset-top)) + 50px);
+    bottom: auto;
+    width: min(320px, 38vw);
+    max-height: calc(100dvh - 250px);
+  }
+}
+#chatfeed {
+  top: calc(max(6px, env(safe-area-inset-top)) + 50px);
+  gap: 4px;
+  text-shadow: none;
+}
+#chatfeed div {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--glass);
+  line-height: 1.35;
+}
+#chatfeed div.notice {
+  font-style: normal;
+}
+body.touch #fps {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 176px);
+}
+body.touch #gamecard .readyrow {
+  position: sticky;
+  bottom: -12px;
+  margin: 8px -14px -12px;
+  padding: 8px 14px 12px;
+  background: rgb(var(--ink-rgb) / 0.96);
+  border-top: 1px solid var(--line);
+}
+#chatbar {
+  z-index: 9;
+}
+body.ctledit #gamecard,
+body.ctledit #gamebar,
+body.ctledit #wheel,
+body.ctledit #chatfeed {
+  display: none;
+}
+input[type='range'] {
+  accent-color: var(--yellow);
+}
+body:not(.touch) #gamecard {
+  bottom: max(64px, env(safe-area-inset-bottom));
+  width: min(440px, 90vw);
+}
+body:not(.touch) #gamecard .choices {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0;
 }
