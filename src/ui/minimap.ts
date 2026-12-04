@@ -157,6 +157,11 @@ export class Minimap {
         g.restore();
       }
     }
+    for (const p of this.map.cityPlaces ?? []) {
+      const fill = p.kind === 'transit' ? '#69bfff' : p.kind === 'park' || p.kind === 'sport' ? '#88c27e' : '#e8c981';
+      dot(p.x, p.z, 2.5, fill);
+    }
+    for (const s of this.map.busStops ?? []) dot(s.x, s.z, 2, '#69bfff');
     if (this.target) {
       g.strokeStyle = '#ffc247';
       g.lineWidth = 2.5 * this.dpr;

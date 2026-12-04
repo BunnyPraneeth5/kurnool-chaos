@@ -71,7 +71,7 @@ export const SPECS = [
   {
     id: 'akestate',
     type: 'estate',
-    score: (t) => (/abdul+ah? ?khan|అబ్దుల్లా ?ఖాన్/i.test(allNames(t)) ? (t.highway ? 5 : 10) : 0),
+    score: (t) => (/(?:abdul+ah?|abdhualah) ?khan|అబ్దుల్లా ?ఖాన్/i.test(allNames(t)) ? (t.highway ? 5 : 10) : 0),
   },
 ];
 

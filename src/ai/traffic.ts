@@ -7,6 +7,7 @@ import { Agent, angDiff } from './agent';
 import type { Arc, RoadGraph } from './graph';
 import { junctionsOf, lightFor } from './junctions';
 import { bordersOf } from '../map/borders';
+import type { MapData, Road } from '../map/types';
 
 // Local traffic (TASKS 5.2, H.6, H.7): vehicles on the road graph around the player, keeping
 // left, stopping for whatever is ahead and for red lights, squeezing through after 5 s stuck
@@ -22,6 +23,8 @@ const STUCK_S = 5;
 const GHOST_S = 2.5;
 const SWERVE_M = 1.8;
 const BIG_ROAD_W = 9; // buses and lorries keep to roads at least this wide
+const MAIN_ROAD = /^(trunk|primary|secondary)/;
+const supportsHeavyTraffic = (road: Road): boolean => road.width >= BIG_ROAD_W || (road.width >= 6.5 && MAIN_ROAD.test(road.kind));
 
 const CRUISE: Record<string, number> = { trunk: 13, primary: 12, secondary: 11, tertiary: 9, residential: 7, unclassified: 7, living_street: 5, service: 5 };
 const MIX: [VehicleType, number][] = [['auto', 0.3], ['bike', 0.32], ['car', 0.28], ['bus', 0.05], ['lorry', 0.05]];
@@ -87,6 +90,7 @@ export class Traffic {
   /** A vehicle honks (for the sound). */
   onHonk: (c: TrafficCar) => void = () => {};
   private readonly stands: { x: number; z: number }[] = [];
+  private readonly busStops: MapData['busStops'];
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -100,6 +104,7 @@ export class Traffic {
   ) {
     this.junctions = junctionsOf(graph.map, graph);
     this.divided = bordersOf(graph.map).dividedRoads;
+    this.busStops = graph.map.busStops;
     const a = graph.map.props.autoStands;
     for (let i = 0; i + 3 < a.length; i += 4) this.stands.push({ x: a[i] / 10, z: a[i + 1] / 10 });
   }
@@ -266,12 +271,27 @@ export class Traffic {
     }
     c.flagged = flagNow;
 
-    // Buses stop every 500 m on main roads; autos pull in at auto stands.
+    // Buses brake for stops along their road, and autos pull in at auto stands.
     if (c.pulledIn > 0) {
       c.pulledIn -= dt;
       target = 0;
+    } else if (!c.overtaking && c.type === 'bus' && this.busStops) {
+      for (const [i, stop] of this.busStops.entries()) {
+        if (stop.road !== c.arc.road || c.standsDone.has(i)) continue;
+        const dx = stop.x - c.px, dz = stop.z - c.pz;
+        const side = dx * ca - dz * sa;
+        const along = dx * sa + dz * ca;
+        if (side < -0.3 || side > road.width / 2 + 10 || along < -2 || along > Math.min(laneLeft + 3, 28)) continue;
+        target = Math.min(target, Math.max(0, (along - 1) * 0.65));
+        if (along < 3 && c.speed < 1) {
+          c.standsDone.add(i);
+          c.pulledIn = BUS_STOP_S;
+          target = 0;
+          break;
+        }
+      }
     } else if (!c.overtaking && laneLeft > 30) {
-      if (c.type === 'bus' && /^(trunk|primary|secondary)/.test(road.kind) && c.sinceStop > BUS_STOP_EVERY) {
+      if (c.type === 'bus' && MAIN_ROAD.test(road.kind) && c.sinceStop > BUS_STOP_EVERY) {
         c.sinceStop = 0;
         c.pulledIn = BUS_STOP_S;
       } else if (c.type === 'auto') {
@@ -382,8 +402,8 @@ export class Traffic {
     if (options.length === 0) return false;
     const big = VEHICLES[c.type].len > 6;
     const weight = (a: Arc): number => {
-      const w = this.graph.map.roads[a.road].width;
-      return big && w < BIG_ROAD_W ? 0.02 : (w - 3) ** 2;
+      const road = this.graph.map.roads[a.road];
+      return big && !supportsHeavyTraffic(road) ? 0.02 : (road.width - 3) ** 2;
     };
     let r = Math.random() * options.reduce((s, a) => s + weight(a), 0);
     const arc = options.find((a) => (r -= weight(a)) <= 0) ?? options[options.length - 1];
@@ -405,7 +425,7 @@ export class Traffic {
     if (road.id === -1 || (road.width < 7 && Math.random() < 0.7) || e.len < 12) return;
     let r = Math.random();
     let type = MIX.find(([, share]) => (r -= share) <= 0)?.[0] ?? 'car';
-    if (VEHICLES[type].len > 6 && road.width < BIG_ROAD_W) type = 'car';
+    if (VEHICLES[type].len > 6 && !supportsHeavyTraffic(road)) type = 'car';
     const dirs = [...this.graph.out[e.a], ...this.graph.out[e.b]].filter((a) => a.edge === p.edge && a.legal);
     if (!dirs.length) return;
     const arc = dirs[Math.floor(Math.random() * dirs.length)];

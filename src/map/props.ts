@@ -105,7 +105,7 @@ export function clipRuns(pts: Pt[], keep: (x: number, z: number, along: number) 
   return runs.filter((r) => Math.hypot(r[r.length - 1][0] - r[0][0], r[r.length - 1][1] - r[0][1]) > 1.5);
 }
 
-/** A polyline moved sideways by d (positive = left of travel), with mitred corners. */
+/** A polyline moved sideways by d (positive = right of travel), with mitred corners. */
 export function offsetLine(pts: Pt[], d: number): Pt[] {
   const n = pts.length;
   const out: Pt[] = [];
@@ -140,7 +140,7 @@ export function offsetLine(pts: Pt[], d: number): Pt[] {
   return out;
 }
 
-/** Kerb lines (both sides of main roads, cut at junctions), shared by the kerbs drawn here and the kerb walls in borders.ts. */
+/** Roadside kerbs, cut at junctions and shared with collision. */
 const kerbCache = new WeakMap<MapData, { pts: Pt[]; y: number; road: number; side: number }[]>();
 
 export function kerbLines(map: MapData): { pts: Pt[]; y: number; road: number; side: number }[] {
@@ -156,17 +156,17 @@ function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; 
   const kerbGrid = new PointGrid(junctions(map, 5));
   const out: { pts: Pt[]; y: number; road: number; side: number }[] = [];
   map.roads.forEach((road, ri) => {
-    if (!KERB_ROADS.has(road.kind) || road.bridge || road.lift || road.id === -1) return;
+    if (road.bridge || road.lift || road.id === -1) return;
+    const sides = map.pedestrianWays ? road.sidewalks ?? [] : KERB_ROADS.has(road.kind) ? [1, -1] : [];
+    if (!sides.length) return;
     const hw = road.width / 2;
     const y = roadY(road.kind, road.bridge);
     for (const run of clipRuns(road.pts, (x, z) => !kerbGrid.near(x, z))) {
-      for (const side of [1, -1]) out.push({ pts: offsetLine(densify(run, 16), side * (hw + KERB_W / 2)), y, road: ri, side });
+      for (const side of sides) out.push({ pts: offsetLine(densify(run, 16), side * (hw + KERB_W / 2)), y, road: ri, side });
     }
   });
   return out;
 }
-
-export const KERB_ROAD_KINDS = KERB_ROADS;
 
 const decode = (flat: number[], stride: number): number[][] => {
   const out: number[][] = [];
@@ -231,8 +231,19 @@ export function propWalls(map: MapData): Pt[][] {
   for (const w of map.props.worship) out.push(closed(boxRing(w.x, w.z, w.a, w.w, w.d)));
   for (const pl of map.props.platforms) out.push(closed(pl.pts));
   for (const [x, z, a] of autoSpots(map)) out.push(closed(boxRing(x, z, a, 2.7, 1.4)));
+  for (const stop of map.busStops ?? []) {
+    const s = stop.sign;
+    if (!s) continue;
+    const a = s.a + Math.PI / 2;
+    for (const [x, z] of busStopPosts(s)) out.push(closed(boxRing(x, z, a, 0.16, 0.16)));
+  }
   // Dividers are in borders.ts (Phase R).
   return out;
+}
+
+function busStopPosts(s: { x: number; z: number; a: number; shelter?: true }): Pt[] {
+  if (!s.shelter) return [[s.x, s.z]];
+  return [-1.55, 1.55].map((d) => [s.x + Math.cos(s.a) * d, s.z - Math.sin(s.a) * d]);
 }
 
 /* ---------- rendering ---------- */
@@ -253,12 +264,14 @@ const ADS = [
   ['COACHING CENTRE', '#14213d', '#fca311'],
   ['PAINTS', '#00a6a6', '#ffffff'],
   ['AUTO STAND', '#ffd400', '#111111'],
+  ['BUS STOP', '#164a77', '#ffffff'],
 ];
-const AD_COLS = 4;
+const AD_COLS = 5;
 const AD_ROWS = 4;
 const AUTO_STAND_AD = 14;
-// The last cell (index 15) is plain white: plain-coloured surfaces sample it.
-const WHITE_U = (3 + 0.5) / AD_COLS;
+const BUS_STOP_AD = 15;
+// The last cell is plain white: plain-coloured surfaces sample it.
+const WHITE_U = (AD_COLS - 0.5) / AD_COLS;
 const WHITE_V = 0.5 / AD_ROWS; // bottom row in texture space
 
 function propAtlas(anisotropy: number): THREE.CanvasTexture {
@@ -278,7 +291,7 @@ function propAtlas(anisotropy: number): THREE.CanvasTexture {
     g.fillStyle = bg;
     g.fillRect(x, y, cw, ch);
     g.fillStyle = fg;
-    if (i !== AUTO_STAND_AD) {
+    if (i < AUTO_STAND_AD) {
       // A picture block and a stripe, like a printed flex banner.
       g.globalAlpha = 0.35;
       g.beginPath();
@@ -671,6 +684,22 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
     // Board 1.6 m along the kerb, facing the road (right of the heading = +n).
     box(mb, x, z, a, 1.6, 0.08, 2.2, 3.0, backC, [u0, v1 - 1 / AD_ROWS, u0 + 1 / AD_COLS, v1]);
     mb.lift(g0, groundY(x, z));
+  }
+
+  /* Mapped bus stops and tagged shelters. */
+  for (const stop of map.busStops ?? []) {
+    const s = stop.sign;
+    if (!s) continue;
+    const a = s.a + Math.PI / 2;
+    const mb = propMb(s.x, s.z);
+    for (const [x, z] of busStopPosts(s)) box(mb, x, z, a, 0.16, 0.16, groundY(x, z) - 0.1, groundY(s.x, s.z) + 2.7, postC);
+    const y = groundY(s.x, s.z);
+    if (s.shelter) {
+      box(mb, s.x, s.z, a, 3.8, 1.8, y + 2.65, y + 2.8, postC);
+      box(mb, s.x, s.z, a, 2.6, 0.36, y + 0.46, y + 0.57, postC);
+    }
+    const u = (BUS_STOP_AD % AD_COLS) / AD_COLS, v = 1 - Math.floor(BUS_STOP_AD / AD_COLS) / AD_ROWS;
+    box(mb, s.x, s.z, a, 1.2, 0.12, y + 2.1, y + 2.65, backC, [u, v - 1 / AD_ROWS, u + 1 / AD_COLS, v]);
   }
 
   /* Roadside neem trees. */

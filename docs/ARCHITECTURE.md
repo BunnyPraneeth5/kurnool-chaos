@@ -28,7 +28,7 @@ kurnool-chaos/
 1. `fetch.mjs` sends one Overpass query for the bounding box in `MAP-SPEC.md`: `highway=*` ways, `building=*` ways, `natural=water`, `waterway=riverbank`, `waterway=river`, `railway=rail`, and the landmark features. Uses `out geom;`. Saves raw JSON.
 2. `build.mjs`:
    - Projects lat/lon to local meters around the map centre (equirectangular is fine at this size). X = east, Z = south, to match Three.js.
-   - Roads: keep drivable highway types, assign width by type, simplify with Douglas-Peucker (about 1 m tolerance), build a road graph (nodes at intersections, edges with polylines) for traffic AI.
+   - Roads: keep drivable highway types, use mapped widths or major-road lane counts where available and class defaults elsewhere, simplify with Douglas-Peucker (about 1 m tolerance), build a road graph (nodes at intersections, edges with polylines) for traffic AI.
    - Buildings: footprint polygons. Height from `building:levels` if present, otherwise 1 to 4 floors from a random generator seeded by the OSM id (same output every run), taller near commercial centres. Drop tiny ones (< 12 m2).
    - Road cleanup: drop or shrink any building that overlaps a drivable road (half road width + 1 m), so narrow old-city lanes stay drivable.
    - Overture buildings (task K.1): `scripts/osm/overture.py` downloads Overture Maps buildings (pinned release, `overturemaps` Python tool) into the committed `scripts/osm/overture-buildings.json.gz`. The build adds every Overture building that is not more than 20% on an OSM outline (2 m raster), with the same road clean-up. Real heights or floor counts are used when Overture has them, otherwise seeded floors like OSM.
@@ -40,7 +40,7 @@ kurnool-chaos/
    - Water outlines (task K.5): traced from the Dynamic World water map at 50% (`scripts/osm/contour.mjs`), kept only where they touch an OSM river or lake; islands are holes. River lines are a sandy bed (no water unless the satellite sees it); canal lines stay water strips.
    - Flyovers and underpasses (task K.5): an OSM bridge that crosses another road or the railway is raised 6.5 m (`road.lift`), with ramps down the connecting road ways at 6%; OSM tunnels (roads under the railway) are dug 5.5 m into the terrain the same way. Level crossings only where OSM has railway=level_crossing. Rail runs carry their own heights (`rail[].y`, the undug ground every 20 m).
    - Railway station (task K.5): buildings within 3 m of a track are dropped. Platforms come from OSM railway=platform ways and from long narrow satellite outlines lying beside and along the tracks within 1.2 km of Kurnool City station (Google sees platform roofs as buildings); they go into `props.platforms` and are drawn as raised slabs with a sheet roof on columns.
-   - Filler: where an area has almost no OSM or Overture buildings, add parks (green patches, a few trees) and simple random buildings along road edges. Seeded, not precise.
+   - Public spaces: export mapped park and sports-field polygons, separate pedestrian ways, and sidewalk sides from road tags. Leave lots without source footprints open. Export bus-stop coordinates and choose a clear roadside position for tagged furniture. Curated civic, heritage and recreation destinations use OSM geometry.
    - Water: river polygons. River centreline as fallback if no polygon. Roads tagged `bridge=yes` cross water: water collision is removed under them.
    - Landmarks: id, name_en, name_te, position, footprint, type.
    - Adds the airport block (see MAP-SPEC) and the highway link to it.
@@ -55,16 +55,19 @@ type MapData = {
   center: { lat: number; lon: number }
   bounds: { minX: number; minZ: number; maxX: number; maxZ: number }   // play area + airport
   playArea: { minX: number; minZ: number; maxX: number; maxZ: number } // the OSM box only
-  roads: { id: number; kind: string; width: number; oneway: boolean; bridge: boolean; pts: [number, number][]; lift?: number[] }[] // lift: flyover height above ground per point
+  roads: { id: number; kind: string; width: number; oneway: boolean; bridge: boolean; pts: [number, number][]; lift?: number[]; sidewalks?: (1 | -1)[]; carriageway?: string; divider?: true; roundabout?: true }[]
   graph: {
     nodes: [number, number][]
     // road = index into roads; pts i0..i1 of that road is the edge's polyline (a at i0, b at i1)
     // In the file edges are one flat list [a, b, road, len in decimetres, i0, i1, ...]; the loader unpacks them.
     edges: { a: number; b: number; road: number; len: number; i0: number; i1: number }[]
   }
-  buildings: { p: number[]; h: number; k?: string; s?: number; w?: number }[]   // file form; the loader unpacks it to { pts, h, kind, style, gate }. kind 'filler' = generated
+  buildings: { p: number[]; h: number; k?: string; s?: number; w?: number }[]   // file form; the loader unpacks it to { pts, h, kind, style, gate }
   water: { pts: [number, number][]; holes?: [number, number][][] }[]  // holes = islands
-  parks: { pts: [number, number][] }[]
+  parks: { pts: [number, number][]; field?: boolean }[]
+  pedestrianWays?: { pts: [number, number][]; width: number; kind: 'path' | 'sidewalk' | 'crossing' }[]
+  busStops?: { name: string; nameTe?: string; x: number; z: number; road?: number; sign?: { x: number; z: number; a: number; shelter?: true } }[]
+  cityPlaces?: { name: string; nameTe?: string; x: number; z: number; kind: 'park' | 'sport' | 'civic' | 'heritage' | 'transit' }[]
   rail: { pts: [number, number][]; y?: number[]; bridge?: true; overWater?: true; electric?: true; service?: string }[]
   waterways: { pts: [number, number][]; w: number; kind: 'river' | 'canal'; name?: string; part?: 'aqueduct' | 'culvert' }[] // OSM centre lines
   landmarks: { id: string; nameEn: string; nameTe: string; type: string; x: number; z: number; pts?: [number, number][] }[]
@@ -79,7 +82,7 @@ type MapData = {
   }
   terrain: { file: 'terrain.bin'; x0: number; z0: number; cell: number; w: number; h: number; ref: number } // ref = metres above sea level of height 0
   airport: { runway: { x: number; z: number; len: number; w: number; heading: number }; terminal: { pts: [number, number][] } }
-  police: { name: string; x: number; z: number; a: number }[] // OSM police stations: spot at the road in front, a = way the sign faces
+  police: { name: string; x: number; z: number; a: number }[] // public police stations: roadside sign position and heading
   spawn: { x: number; z: number; heading: number }
   meta: { osmBase: string; overtureRelease: string; credit: string }
 }
@@ -98,7 +101,7 @@ Conventions:
 ## Rendering
 - Ground: one big plane. Roads as merged ribbon meshes per 250 m chunk, slightly above the ground, with polygonOffset.
 - Buildings: extruded footprints merged per chunk into one geometry with vertex colors. Frustum culling per chunk. One material: a texture atlas with one row per wall pattern (windows, old-city shuttered windows, shop fronts with signboards, campus ribbon windows, colony barred windows, sheet metal, old-city doors and shops); the shader picks the row from the style and the floor (wall v = 64 x style + floors). Shop rows are not tinted by the wall colour. Outskirts and sheds with four corners get gable sheet or tile roofs. Compound walls are in the same mesh and in collision.
-- Street details (`src/map/props.ts`): black-and-yellow kerbs on trunk, primary and secondary roads and a green divider with street lights on two-way trunk and primary roads (gaps at junctions, U-turn openings every 300 m) come from the road shapes; poles, wires, trees, hoardings, temples, mosques, churches and auto stands come from `map.props`. Per 500 m chunk: one merged props mesh (hoarding atlas), one kerb mesh (stripe texture), one instanced neem mesh, one set of wire lines. Poles, tree trunks, hoarding posts, places of worship, autos and dividers are solid; kerbs are not.
+- Street details (`src/map/props.ts`): kerbs follow tagged roadside sidewalks and dividers follow paired mapped carriageways or explicit divider tags. The rendered widths, planter treatment and railings are stylized. Poles, wires, trees, hoardings, places of worship and auto stands come from `map.props`. Bus-stop geometry shares the chunked props mesh. Per 500 m chunk: one merged props mesh (hoarding atlas), one kerb mesh (stripe texture), one instanced neem mesh, one set of wire lines. Poles, tree trunks, hoarding posts, places of worship, autos and dividers are solid; kerbs are not.
 - Railway (`src/map/rail.ts`): ballast and sleepers from one repeating texture, two rails at broad gauge, bridges over water 6 m high on piers with girder sides, other bridges at ground level with low side rails, overhead line masts and contact wire on electrified track, raised barrier booms where a road crosses at ground level. Masts and barrier posts are solid.
 - Waterways (`src/map/waterways.ts`): KC Canal walls along both banks (gaps where roads cross), sand banks along river lines, the aqueduct over the Handri as a raised trough on piers. Culverts are not drawn.
 - Terrain (`src/map/terrain.ts`): `groundY(x, z)` (bilinear on the 20 m grid) is the ground for everything: the ground mesh (640 m chunks plus a coarse skirt), roads (a point every 16 m; bridges straight between their banks; flyover lift on top), water and parks (split only where the ground bends), buildings (floor on the lowest corner), props, rail, canal walls. The collision world's `heightAt(x, z, near)` returns the ground or the deck nearest the caller's height; walls have a height range (railings only at deck height), so cars drive under flyovers. Cars tilt with the slope. Flyovers get deck slabs, parapets and piers (never on a road below).

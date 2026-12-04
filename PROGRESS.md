@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05: Phase V city accuracy pass (branch `codex/kurnool-city-realism`)
+- Rebuilt the city using mapped widths and lane counts, paired carriageway dividers, 61 pedestrian ways, 86 park and recreation outlines, and mapped building footprints.
+- Added six bus stops, including a shelter at GPREC. Added Abdullah Khan Estate, II Town Police Station and 14 civic, recreation, heritage and transit destinations. The Places guide also exposes the mapped hospitals.
+- Walked around Raj Vihar on low graphics in Chrome and opened Chowrasta and GPREC from Places. Build, typecheck and 120 tests pass. The generated map and terrain rebuild byte-for-byte.
+- Local review remains for incomplete street-furniture coverage, missing town police station footprints, landmark façades and physical-phone performance.
+
 ## 2026-12-04: Street-level landmark pass
 - Replaced the ordinary building at Konda Reddy Buruju with stepped stone terraces, stairs, battlements and a pale watchtower. The [district reference](https://kurnool.ap.gov.in/tourist-place/achyutha-devarayala-buruzukonda-reddy-buruzu/) and [Incredible India photograph](https://www.incredibleindia.gov.in/en/andhra-pradesh/kurnool) informed the silhouette.
 - Added bilingual facades to the mapped Kurnool City station and Government General Hospital buildings. The main bus stand has a covered waiting area beside its access lane, marked bays and two drivable buses.

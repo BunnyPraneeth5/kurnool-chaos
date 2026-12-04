@@ -19,6 +19,10 @@ export interface Road {
   bridge: boolean;
   pts: Pt[];
   lift?: number[]; // flyovers and their ramps: metres above the ground at each point
+  sidewalks?: (1 | -1)[]; // right = 1, left = -1, relative to game point order
+  carriageway?: string; // mapped divided corridor's ref or name
+  divider?: true;
+  roundabout?: true;
 }
 
 export interface GraphEdge {
@@ -108,7 +112,10 @@ export interface MapData {
   graph: { nodes: Pt[]; edges: GraphEdge[] };
   buildings: Building[];
   water: { pts: Pt[]; holes?: Pt[][] }[]; // holes = islands
-  parks: { pts: Pt[] }[];
+  parks: { pts: Pt[]; field?: boolean }[];
+  pedestrianWays?: { pts: Pt[]; width: number; kind: 'path' | 'sidewalk' | 'crossing' }[];
+  busStops?: { name: string; nameTe?: string; x: number; z: number; road?: number; sign?: { x: number; z: number; a: number; shelter?: true } }[];
+  cityPlaces?: { name: string; nameTe?: string; x: number; z: number; kind: 'park' | 'sport' | 'civic' | 'heritage' | 'transit' }[];
   rail: RailRun[];
   waterways: Waterway[];
   landmarks: Landmark[];

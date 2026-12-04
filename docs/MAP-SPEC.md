@@ -34,22 +34,32 @@ Find each one in the OSM data (by name tag) or with Nominatim. If not found, ask
 ## Roads
 | OSM highway | Width (m) | Notes |
 |---|---|---|
-| trunk, primary | 14 | Divider strip, lane markings |
+| trunk, primary | 14 | Measured width or mapped lane count takes priority |
 | secondary | 11 | Lane markings |
 | tertiary | 9 | Centre line |
 | residential, unclassified | 7 | No markings |
 | service, living_street | 5 | Narrow, old-city feel |
-| track, path, footway, steps | skip | |
+| track | skip | |
+| path, footway, steps | from tags or 1.5 | Pedestrian surface outside the traffic graph |
 
 - Keep left. Traffic AI uses the left lane.
 - Junctions: fill with a simple polygon so ribbons don't show gaps.
+- Tagged sidewalks are placed on the stated side of the way. Separately mapped paths follow their own geometry. Zebra markings require a mapped marked crossing.
+- Raised dividers follow explicit divider tags or opposite one-way carriageways tagged with the same road name or reference. Roundabout islands require a mapped roundabout.
+- Bus stop pins follow OSM nodes and bus platforms. A shelter appears where OSM records one and there is space for its model. Traffic buses can pull in at stops along their mapped road.
 
 ## Buildings
 - Use OSM footprints first, then Overture Maps footprints (Google Open Buildings, Microsoft ML Buildings) where OSM has none (task K.1). Remove or shrink any that overlap a drivable road (half road width + 1 m), so narrow lanes stay drivable.
-- Where an area has almost no buildings, fill it with a mix of parks (green patches, a few trees) and simple random buildings along the roads. No need to be precise.
-- Random choices (heights, colours, filler) are seeded by OSM id or position, so every build gives the same city.
+- Keep unmapped lots open. Park and playing-field outlines come from OSM. Playing fields remain clear of generated park trees.
+- Seed estimated heights and colours by OSM id or position so every build gives the same city.
 - Heights: 1 to 4 floors at 3.2 m per floor. Commercial areas around Rajvihar, Park Road and the bus stand get 3 to 6 floors.
 - Colours: warm Indian city palette. Cream, pale yellow, light blue, pink, mint, white, some unpainted grey. Flat roofs with a parapet edge, water tanks on some roofs.
+
+## Additional places
+
+- The Places guide links to named parks, hospitals, civic buildings, sports grounds, Abdul Wahab Gumbaj and APSRTC Raj Vihar Bus Station. Locations use the committed OSM snapshots. Abdullah Khan Estate is located by the mapped estate lane near Park Road. [Andhra Pradesh ward gazette](https://egazette.servantsofknowledge.in/details/in.gazette.andhra_weekly.2026-09-14.537/)
+- II Town Police Station uses the existing footprint at the public map pin within Police Quarters. Four other city stations in the district directory still need confirmed building locations. [District police directory](https://kurnool.ap.gov.in/public-utility-category/police-stations/) · [II Town coordinate reference](https://datagemba.com/p/v/in/police/kurnool/NDI3NjI3)
+- The map snapshots have incomplete sidewalk, divider and bus-stop coverage. A local survey can fill these gaps. Building façades and verge furniture use low-poly approximations.
 
 ## Look
 - Dusk lighting, fog and sky from the reference demo.
