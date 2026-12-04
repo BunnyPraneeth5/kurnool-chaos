@@ -64,3 +64,14 @@ Find each one in the OSM data (by name tag) or with Nominatim. If not found, ask
 ## Look
 - Dusk lighting, fog and sky from the reference demo.
 - On-screen credit: "© OpenStreetMap contributors, Overture Maps Foundation, Google Open Buildings, Dynamic World, Copernicus DEM" (bottom corner, always visible).
+
+## Exterior photo references
+
+The photographs guided the shape and colours of original low-poly geometry. The game uses the map's footprints and access roads for placement. Dimensions and facade details are visual estimates.
+
+- **Konda Reddy Fort.** Sandstone terraces, arrow slits and the pale watchtower. [Incredible India](https://www.incredibleindia.gov.in/en/andhra-pradesh/kurnool)
+- **Kurnool City Railway Station.** Long cream frontage with dark blue window bands, light pillars and a freestanding tan arrival portal. R Dhanu photographed the station. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Railway_station_in_kurnool_city.jpg)
+- **APSRTC Kurnool Bus Station.** Two-level concrete frontage, dark vent grilles, vertical fins and red signage. Dheeraj Budigi photographed the terminal. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:APSRTC_Bus_stop_Kurnool.jpg)
+- **Government General Hospital.** Pale outpatient block, terracotta-framed windows and navy entrance canopy. [Deccan Chronicle exterior photo](https://www.deccanchronicle.com/southern-states/andhra-pradesh/kurnool-ggh-installs-new-power-switch-to-end-30-year-electrical-issues-1817927)
+- **Kurnool Medical College.** Blue entrance portal and pale green flanking walls. The model uses the mapped service approach near the geotag and leaves the drive open. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Kurnool_Medical_College.jpg)
+- **District Archaeological Museum.** Pale yellow portico, two dark stone pillars and blue lettering. [Museum of India exterior photo](https://shop.museumsofindia.org/node/744)

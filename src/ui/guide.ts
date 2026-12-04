@@ -5,6 +5,7 @@ import { btn, h, type MenuPage } from './menu';
 import { VEHICLES, VEHICLE_TYPES, vehicleColour, type VehicleType } from '../vehicles/params';
 import { buildVehicleMesh, setRider } from '../vehicles/models';
 import type { MapData } from '../map/types';
+import { collegeApproach } from '../map/landmarkModels';
 import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 import { loadTeluguFont } from '../util/fonts';
 
@@ -161,7 +162,10 @@ const SECTIONS: Section[] = [
         if (note) b.append(h('small', '', note));
         list.append(b);
       };
-      for (const l of map.landmarks) place(l.nameEn, l.nameTe, PLACE_NOTES[l.id] ?? '', l.x, l.z);
+      for (const l of map.landmarks) {
+        const gate = l.id === 'kmc' ? collegeApproach(map) : null;
+        place(l.nameEn, l.nameTe, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
+      }
       place(LOBBY_NAME_EN, LOBBY_NAME_TE, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       const rw = map.airport.runway;
       place('Kurnool Airport', 'కర్నూలు విమానాశ్రయం', 'Pulled in close to the city and linked by a highway from NH40 in the south-east. Drive down the runway; planes are coming later.', rw.x, rw.z);

@@ -1,4 +1,4 @@
-import { fortBuilding } from './landmarkModels';
+import { fortBuilding, landmarkWallColours } from './landmarkModels';
 import * as THREE from 'three';
 import type { Building, MapData, Pt } from './types';
 import type { QualitySettings } from '../world/quality';
@@ -367,19 +367,20 @@ function compound(mb: SolidMeshBuilder, lines: Pt[][], c: THREE.Color): void {
   }
 }
 
-function addBuilding(mb: SolidMeshBuilder, b: Building, i: number): void {
+function addBuilding(mb: SolidMeshBuilder, b: Building, i: number, landmarkColour?: number): void {
   const ring = b.pts;
   const n = ring.length;
   const rng = makeRng((i * 2654435761) >>> 0);
   const style = b.style in PALETTES ? b.style : STYLE.plain;
   const pal = PALETTES[style];
-  wallC.setHex(pal[Math.floor(rng() * pal.length)]);
+  const seededColour = pal[Math.floor(rng() * pal.length)];
+  wallC.setHex(landmarkColour ?? seededColour);
   bandC.copy(wallC).lerp(white, 0.25);
   roofC.copy(wallC).lerp(ROOF_GREY, 0.65).multiplyScalar(0.8);
   // Tiny height offset so neighbouring roofs never share a plane (no z-fighting).
   const h = b.h + (i % 7) * 0.03;
   const base = lowestGround(ring); // the floor sits on the lowest ground; uphill walls go into the slope
-  const styleV = style * STYLE_V;
+  const styleV = landmarkColour === undefined ? style * STYLE_V : null;
   const uOff = Math.floor(rng() * BAYS) / BAYS; // start at a random bay, so neighbours differ
 
   let cx = 0;
@@ -392,6 +393,7 @@ function addBuilding(mb: SolidMeshBuilder, b: Building, i: number): void {
   cz /= n;
 
   const sloped =
+    landmarkColour === undefined &&
     (style === STYLE.industrial || (style === STYLE.outskirts && rng() < 0.45)) && n === 4 && Math.abs(ringArea(ring)) < 1500;
   if (sloped) {
     walls(mb, ring, base, 0, h, styleV, uOff, wallC);
@@ -406,7 +408,7 @@ function addBuilding(mb: SolidMeshBuilder, b: Building, i: number): void {
   walls(mb, ring, base, 0, body, styleV, uOff, wallC);
   if (body < h) walls(mb, ring, base, body, h, null, 0, bandC);
   flatRoof(mb, ring, base + h, roofC);
-  if (rng() < TANK_CHANCE && Math.abs(ringArea(ring)) > 50 && pointInRing(cx, cz, ring)) waterTank(mb, cx, cz, base + h);
+  if (landmarkColour === undefined && rng() < TANK_CHANCE && Math.abs(ringArea(ring)) > 50 && pointInRing(cx, cz, ring)) waterTank(mb, cx, cz, base + h);
 
   const wall = compoundWall(b);
   if (wall) compound(mb, wall, bandC);
@@ -422,11 +424,12 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
   };
 
   const fort = fortBuilding(map);
+  const landmarkColours = landmarkWallColours(map);
   map.buildings.forEach((b, i) => {
     if (b === fort) return;
     if (b.pts.length < 3) return;
     const [x, z] = b.pts[0];
-    addBuilding(chunkFor(x, z), b, i);
+    addBuilding(chunkFor(x, z), b, i, landmarkColours.get(b));
   });
 
   const tex = atlasTextures(anisotropy);

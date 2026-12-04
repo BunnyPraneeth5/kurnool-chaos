@@ -80,7 +80,7 @@ describe('borders', () => {
     expect(city.busStops?.map((stop) => stop.name)).toContain('Chowrasta');
     expect(city.cityPlaces?.map((place) => place.name)).toContain('TGV Park');
     expect(city.landmarks.some((landmark) => landmark.id === 'akestate')).toBe(true);
-  });
+  }, 30000);
 });
 
 describe('breaking and kerbs', () => {

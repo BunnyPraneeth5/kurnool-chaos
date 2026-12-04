@@ -2,6 +2,11 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05: Landmark exteriors from photographs
+- Modeled six low-poly exteriors and entrances using public photographs. The railway station has a tan arrival portal and blue facade bands. The bus station has a ventilated concrete frontage. GGH has its rose window trim and blue outpatient canopy. The museum has its dark entrance pillars. Added the medical college's blue gate and the fort's arrow slits.
+- Checked all six sites in Chrome through free roam and the Places guide. Moved the railway portal clear of a neighboring building after the first visual review. The real-map tests check the access-lane clearance and the portal beam.
+- Photo credits are recorded in MAP-SPEC. Building dimensions and the exact offset of the college gate still need local confirmation. Other mapped hospitals and police stations need building-specific photo references.
+
 ## 2026-12-05: Phase V city accuracy pass (branch `codex/kurnool-city-realism`)
 - Rebuilt the city using mapped widths and lane counts, paired carriageway dividers, 61 pedestrian ways, 86 park and recreation outlines, and mapped building footprints.
 - Added six bus stops, including a shelter at GPREC. Added Abdullah Khan Estate, II Town Police Station and 14 civic, recreation, heritage and transit destinations. The Places guide also exposes the mapped hospitals.

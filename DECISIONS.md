@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-05 | Model landmark exteriors from credited public photographs using low-poly geometry and mapped footprints or approaches. | Rooflines, palettes and entrance details identify buildings at street level. Dimensions remain estimates where photos supply no measurements. |
 | 2026-12-05 | Keep real street scale and use source geometry for parks, buildings, pedestrian ways and divided corridors. Generate simplified surfaces and street furniture on that geometry. | The map needs recognizable blocks and local approaches. Empty lots preserve the available geography where source coverage is sparse. |
 | 2026-12-04 | Keep the surveyed landmark pins and collision footprints. Align the bus shelter to the mapped approach lane. | The footprint and access geometry are available. Model heights, bay spacing and facade treatments are visual approximations until local photos are reviewed. |
 | 2026-12-04 | Offer two provisional street races as lobby modes. Use the host clock to time each finish. | All racers share one clock and the existing round flow handles countdowns, host changes and spectators. Final route selection awaits playtesting. |
