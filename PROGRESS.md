@@ -2,6 +2,11 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-04: Street-level landmark pass
+- Replaced the ordinary building at Konda Reddy Buruju with stepped stone terraces, stairs, battlements and a pale watchtower. The [district reference](https://kurnool.ap.gov.in/tourist-place/achyutha-devarayala-buruzukonda-reddy-buruzu/) and [Incredible India photograph](https://www.incredibleindia.gov.in/en/andhra-pradesh/kurnool) informed the silhouette.
+- Added bilingual facades to the mapped Kurnool City station and Government General Hospital buildings. The main bus stand has a covered waiting area beside its access lane, marked bays and two drivable buses.
+- Browser review covered all four sites on low graphics. Physical phone performance and local comparison of architectural proportions remain open.
+
 ## 2026-12-04: Phase P (P.1 to P.4), softer cops, fewer lights (branch `bunny/phase-p`)
 - Softer cops and 27 traffic lights (was 84), as Bunny asked: see DECISIONS.
 - P.2: hospital comeback spots on public roads joined to the city and clear of buildings; a test checks all 84. The General Hospital now brings you back on the road outside.

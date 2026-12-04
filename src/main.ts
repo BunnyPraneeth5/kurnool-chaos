@@ -4,6 +4,7 @@ import { setTerrain } from './map/terrain';
 import { buildGround } from './map/ground';
 import { buildWater } from './map/water';
 import { buildRoads } from './map/roads';
+import { buildLandmarkModels } from './map/landmarkModels';
 import { buildBuildings } from './map/buildings';
 import { buildParks } from './map/parks';
 import { buildProps } from './map/props';
@@ -132,6 +133,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildParks(map, quality),
       () => buildBuildings(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
       () => buildProps(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
+      () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
       () => buildHospitals(map),
     ];
