@@ -4,7 +4,7 @@ One task at a time. Tick it only when every acceptance check passes. Bunny check
 
 Order: core game first (map, driving, playing together), extras after. If time runs out, extras get cut, not the core.
 
-Now (2026-12-04): Phases S and P are in `main` and wait for Bunny's checks on phones; then P.5 (friends playtest). Phase U (professional look) is built on `bunny/ui-design` and waits for Bunny's phone check (U.2, U.4). Then Phase B, Phase V last. Races (Phase 6) are being built by Codex on its own branch.
+Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S, P and U, Codex's races (PR #6) and landmark models (PR #7). Old branches are deleted; only `main` and Codex's `codex/kurnool-landmarks` are left. What is open is mostly Bunny checks on a real phone and with friends (K, M, S, P, U, 5.1, 5.4, 6.x), then P.5 (friends playtest). After that Phase B, Phase V last.
 
 ## Phase 1: Setup
 - [x] **1.1 Scaffold.** Vite + TypeScript + Three.js, `npm run dev`, `build`, `typecheck` scripts, `.gitignore`, `.env.example`. git init, first commit.
@@ -52,6 +52,7 @@ Goal (Bunny, 2026-11-25): the street layout matches, but the city must look and 
   - Accept: at least one real correction applied and visible; rebuild identical.
 - [ ] **K.5 Railway, KC Canal and rivers.** (Bunny, 2026-11-25) Draw the OSM railway (main line, sidings, bridges, overhead line on the electrified line, level crossings); KC Canal with walls, its aqueduct over the Handri; river banks. Widths of the KC Canal and the Handri from satellite water maps (Google Earth Engine, Bunny registering).
   - Accept: tracks visible and in the right place, the Tungabhadra rail bridge on piers, canal and aqueduct visible; driving routes still pass; phone still 30+ fps on low.
+- Status (checked 2026-12-05): K.1 to K.5 built and merged into `main` (2026-11-27). K.1 (Overture snapshot and `overture.py`), K.2, K.3 and K.5 wait for Bunny's phone check (30+ fps on low). K.4: `corrections.json` and its build step work, but the file is still empty; it needs one real correction (the Abdullah Khan Estate pin or a wrong spot Bunny has seen).
 - Landmark models from Bunny's photos are task 4.1.
 
 ## Phase G: Lobby and game modes (Bunny, 2026-11-26; on the multiplayer branch)
@@ -112,7 +113,7 @@ Goal: proper dividers on the main roads, raised edges where Kurnool has them, an
 - **R.7 Phone check and guide.** Moved on 2026-11-28: performance into M.13, guide pages into M.14. (Not a task any more.)
 - Ghats: two on the Tungabhadra near the old city and one on the Handri (Bunny OK'd the proposal).
 
-## Phase M: Phone controls, moves and fighting (Bunny, 2026-11-28; its own branch)
+## Phase M: Phone controls, moves and fighting (Bunny, 2026-11-28; merged into `main` 2026-11-28)
 Goal: the game feels made for phones (icon buttons that change with what you are doing, swipe to look, your own button layout, steering choices, smooth on a mid-range Android), and on foot you can jump, crouch, roll, emote and fight. Weapons, health and vehicle damage join v1 (PRD changed, Bunny 2026-11-28). Cartoon style: low-poly, no blood. Friends can hurt each other in free roam; in rounds the mode decides. Order: M.1 is the base for everything; then the phone UI (M.2 to M.5) and moves (M.6); fighting M.7 to M.12 in order; M.13 and M.14 last. The guide (H.3) is updated by every task. Takes over R.7 and task 7.1.
 - [x] **M.1 Actions layer (the base).** One list of actions (move, look, run, jump, crouch, attack, aim, next/previous weapon, get in/out, horn, boost, handbrake, emote, unstuck, map) that keyboard and touch both feed, so new moves are added in one place. A key for every action, shown on the Controls guide page. Short phone buzz (`navigator.vibrate`) on presses, hits and crashes, with a Vibration setting.
   - Accept: every existing control still works on keyboard and touch; `npm test` covers the key and button mapping.
@@ -199,7 +200,8 @@ Goal: fix what the first friends playtest showed, then play again.
   - [x] Softer cops: slower to bust, quicker to give up, slower cars, fewer road blocks, at most 2 weaker officers (2026-12-04, in PR #4).
   - [x] Fewer traffic lights: 84 down to 27, only where big roads meet, at least 450 m apart (2026-12-04, in PR #4).
 
-## Phase U: Professional look (Bunny, 2026-12-04; branch `bunny/ui-design`, own worktree)
+## Phase U: Professional look (Bunny, 2026-12-04; merged into `main` with PR #8, 2026-12-05)
+- Status: U.1, U.3 and U.5 ticked; U.2, U.4 and U.6 built and checked in the browser, waiting for Bunny's checks on a real phone.
 Goal: the game looks and feels professional on phone and laptop. Bunny's picks: the "auto-rickshaw" palette (black, auto yellow, green, red for danger, cream text), a game-menu style start screen (one screen over the 3D city, no scrolling page), one free font (Baloo 2, OFL, two small files in `public/fonts`).
 - [x] **U.1 Palette, font and tokens.** One set of CSS variables (colours, panel, radius, shadows, font) used everywhere instead of hard-coded colours; Baloo 2 for titles, buttons and numbers; one button style family (primary yellow, secondary green, ghost, danger).
   - Accept: no old purple/indigo colours left in the UI; every screen uses the variables.
@@ -214,12 +216,12 @@ Goal: the game looks and feels professional on phone and laptop. Bunny's picks: 
   - Accept: on foot and driving, portrait and landscape, no button overlaps another or the minimap; Edit controls still works.
   - Built 2026-12-05; accept checked in the browser and by the layout test. Waiting for the Bunny check.
   - **Bunny check:** buttons feel right under the thumbs on the phone.
-- [ ] **U.6 City map and classic HUD (Bunny, 2026-12-05).** A tap on the minimap or M opens a full city map with place names and waypoints; weapon box with ammo, place and vehicle name popups, classic laptop layout (radar bottom left, status top right).
-  - Accept: map opens and closes (tap, M, Esc), labels readable and not overlapping, a waypoint shows on the minimap with its distance; weapon box shows the weapon and ammo; arriving at a landmark shows its name.
-  - Built 2026-12-05; checked in the browser. **Bunny check:** map and HUD on the phone (pinch), and in a room.
 - [x] **U.5 Menu.** A real pause menu: big Resume, then Guide, Settings, Stats, About as tiles, Exit set apart; guide pages easier to read; same style as the start screen.
   - Accept: every page readable at 375x812; Esc and the menu button open and close it.
   - Redo (Bunny 2026-12-05): a centred window on laptops over the dimmed game; click outside closes; keyboard focus stays inside.
+- [ ] **U.6 City map and classic HUD (Bunny, 2026-12-05).** A tap on the minimap or M opens a full city map with place names and waypoints; weapon box with ammo, place and vehicle name popups, classic laptop layout (radar bottom left, status top right).
+  - Accept: map opens and closes (tap, M, Esc), labels readable and not overlapping, a waypoint shows on the minimap with its distance; weapon box shows the weapon and ammo; arriving at a landmark shows its name.
+  - Built 2026-12-05; checked in the browser. **Bunny check:** map and HUD on the phone (pinch), and in a room.
 
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.
@@ -233,9 +235,11 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
   - Accept: each landmark visible, in the right place, and recognizable to Bunny.
 - [ ] **4.2 Signboards.** English + Telugu boards at the 10 landmarks, using Noto Sans Telugu. Wait for the font to load before drawing.
   - Accept: Telugu renders correctly (no boxes or broken conjuncts) on phone and laptop.
+  - Partly there: English + Telugu boards at Jagannatha Gattu, the police stations and hospitals, and Codex's facades on the station and GGH (2026-12-04); place names pop up in both languages (U.6). Not yet a board at each of the 10 landmarks.
   - **Bunny check:** Bunny verifies Telugu spellings.
 - [ ] **4.3 Airport.** Highway link, runway, terminal with sign, 2 or 3 parked planes, "Planes coming soon" sign. No flying.
   - Accept: can drive from the city to the airport and down the runway.
+  - Status (checked 2026-12-05): the map file has the runway and a drivable link road from NH40; the runway shows on the minimap, the full map and the guide. Not built: no runway, terminal, sign or planes are drawn in 3D yet (nothing in `src/map` uses `map.airport`).
 
 ## Phase 5: Vehicles and life
 - [ ] **5.1 Vehicle types.** Auto and bike/scooter models with params (bike lean, auto body roll). Bus and lorry as simple box shapes with their own params.
@@ -247,10 +251,11 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
   - Accept: stealing from traffic gives heat, cops chase without getting stuck at dead ends, bust and escape both work.
 - [ ] **5.4 HUD and minimap.** Port from demo. Minimap draws real roads and landmarks.
   - Accept: full game playable on phone with thumbs only.
+  - Built (2026-11-27), not ticked; the minimap now opens a full city map with place names and waypoints (U.6).
   - **Bunny check:** play on the phone with thumbs only.
 
 ## Phase 6: Races (secondary)
-- Status (2026-12-04): Codex is building two checkpoint races, timed standings and the results table on branch `codex/phase-5-6`. Not pushed or in `main` yet; Codex brings it in (it needs updating to the new `main` first, and `supabase/schema.sql` run in Supabase).
+- Status (checked 2026-12-05): Codex's races are in `main` (PR #6): Fort Run and Station Sprint as room modes (`src/modes/streetRace.ts`) with an eight-car grid, checkpoints, a finish clock, DNF for racers who do not finish, and each finisher's time saved to `race_results` (`src/net/room.ts`). Tested with two simulated racers only. Open: Bunny picks the routes (6.1), `supabase/schema.sql` run in Supabase with the access checks (6.2), a live race on two devices (6.3).
 - [ ] **6.1 Pick race routes.** Propose 2 or 3 preset routes from the built map.
   - Proposed and playable: Fort Run (Raj Vihar to Konda Reddy Fort) and Station Sprint (bus stand to railway station).
   - **Bunny check:** Bunny picks the routes.
@@ -265,3 +270,4 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
   - **Bunny check:** collect bugs into PROGRESS.md and fix the top ones.
 - [ ] **7.3 README + credits.** What it is, how to play, how to run locally, how sync works, OSM credit.
   - Accept: a friend could clone and run it from the README alone.
+  - Now (2026-12-05): README.md is 7 lines (name, one line, OSM credit); the rest is still to write.
