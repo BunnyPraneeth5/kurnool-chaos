@@ -12,6 +12,8 @@ const LEFT_ZONE = 0.4;
 export class LookControl {
   /** Off in map view (the fly-over camera uses drags there). */
   enabled = true;
+  /** Mouse button that turns the view: left, or right while aiming a throw (task P.1). */
+  mouseButton: 0 | 2 = 0;
   private id: number | null = null;
   private lx = 0;
   private ly = 0;
@@ -21,7 +23,7 @@ export class LookControl {
   constructor(el: HTMLElement) {
     el.addEventListener('pointerdown', (e) => {
       if (!this.enabled || this.id !== null) return;
-      if (e.pointerType === 'mouse' ? e.button !== 0 : e.clientX < window.innerWidth * LEFT_ZONE) return;
+      if (e.pointerType === 'mouse' ? e.button !== this.mouseButton : e.clientX < window.innerWidth * LEFT_ZONE) return;
       this.id = e.pointerId;
       this.lx = e.clientX;
       this.ly = e.clientY;

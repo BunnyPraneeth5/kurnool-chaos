@@ -10,29 +10,30 @@ import { pointAlong, type RoadGraph } from './graph';
 // Cops and heat (TASKS 5.3), ported from the demo onto the road graph. Heat 1 to 3 brings
 // that many cops. They spawn on the roads 140 to 320 m away, follow the shortest road path
 // to you (re-planned about once a second, so dead ends do not trap them), and drive straight
-// at you when they can see you within 30 m (H.9: at 2+ stars they aim ahead of you and ram;
-// at 3 stars a roadblock appears on the road ahead; in narrow lanes some come on bikes). Stop near a cop for 1.3 s and you are busted;
-// stay 58 m clear of every cop for 10 s and the heat drops a star (new heat first gives
-// the cops 20 s to get to you, or they would give up while still driving over). Local to each player.
+// at you when they can see you within 30 m (H.9: at 3 stars they aim ahead of you and ram;
+// and a roadblock appears on the road ahead; in narrow lanes some come on bikes). Stop near a cop for 2.2 s and you are busted;
+// stay 45 m clear of every cop for 7 s and the heat drops a star (new heat first gives
+// the cops 12 s to get to you, or they would give up while still driving over). Softened on
+// 2026-12-04 (Bunny: cops too strong): slower, slower to bust, quicker to give up. Local to each player.
 
 export const MAX_HEAT = 3;
 const SPAWN_MIN = 140;
 const SPAWN_MAX = 320;
 const DIRECT_M = 30;
-const BUST_M = 7;
-const BUST_SPEED = 4;
-const BUST_S = 1.3;
-const COOL_M = 58;
-const COOL_S = 10;
-const SEARCH_S = 20; // after new heat, cops get this long to reach you before it can cool
+const BUST_M = 5.5;
+const BUST_SPEED = 3;
+const BUST_S = 2.2;
+const COOL_M = 45;
+const COOL_S = 7;
+const SEARCH_S = 12; // after new heat, cops get this long to reach you before it can cool
 const REPLAN_S = 1;
-const TOP = 27; // m/s
+const TOP = 22; // m/s (about 80 km/h: a fast car gets away)
 const COP_COLOUR = 0xf4f1ea;
 const LEAD_MAX_S = 1.5; // 2+ stars: aim this far ahead of you at most
 const RAM_SPEED = 16; // 2+ stars: keep pushing when close instead of slowing
 const BLOCK_AHEAD_M = 160; // 3 stars: roadblock this far ahead on your road
 const BLOCK_LIFE_S = 45;
-const BLOCK_GAP_S = 40;
+const BLOCK_GAP_S = 75;
 const NARROW_W = 7; // roads this narrow or less bring bike cops
 
 export type CopEvent = 'busted' | 'lost' | 'cooler';
@@ -231,8 +232,8 @@ export class Cops {
       c.place(dt, this.world);
       return c.wreck > 0 ? Infinity : d;
     }
-    // 2+ stars: aim where you are going, not where you are.
-    const lead = this.heat >= 2 ? Math.min(LEAD_MAX_S, d / TOP) : 0;
+    // 3 stars: aim where you are going, not where you are.
+    const lead = this.heat >= MAX_HEAT ? Math.min(LEAD_MAX_S, d / TOP) : 0;
     const ax = t.x + Math.sin(t.a) * t.speed * lead;
     const az = t.z + Math.cos(t.a) * t.speed * lead;
     const direct = d < DIRECT_M && this.clearLine(c.px, c.pz, t.x, t.z);
@@ -254,8 +255,8 @@ export class Cops {
     const next: Pt | undefined = c.path[0];
     const bend = next ? Math.abs(angDiff(Math.atan2(next[0] - c.px, next[1] - c.pz), c.a)) : 0;
     let target = TOP * (bend > 0.7 ? 0.35 : 1);
-    // Close up: slow to box you in, or at 2+ stars keep pushing (ramming).
-    if (direct && d < 6) target = this.heat >= 2 ? Math.max(RAM_SPEED, Math.abs(t.speed) + 3) : 3;
+    // Close up: slow to box you in, or at 3 stars keep pushing (ramming).
+    if (direct && d < 6) target = this.heat >= MAX_HEAT ? Math.max(RAM_SPEED, Math.abs(t.speed) + 3) : 3;
     c.speed += Math.max(-26 * dt, Math.min(12 * dt, target - c.speed));
     c.advance(c.speed * dt, () => false);
     c.place(dt, this.world);

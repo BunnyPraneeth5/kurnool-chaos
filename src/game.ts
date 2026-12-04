@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { MapData } from './map/types';
 import { CollisionWorld } from './map/collision';
 import { RoadIndex } from './map/roadIndex';
@@ -9,6 +9,8 @@ import { LookControl } from './player/look';
 import { buzz } from './ui/haptics';
 import { Combat } from './combat/combat';
 import { WEAPONS } from './combat/weapons';
+import type { P3 } from './combat/aim';
+import { Crosshair } from './ui/crosshair';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
 import { setDamageLook } from './vehicles/models';
@@ -95,6 +97,18 @@ export class Game {
   readonly tilt = new Tilt();
   private tiltWarned = false;
   private readonly look: LookControl;
+  /** Task P.1: the crosshair (-1..1 across and up), the mouse on laptops, mouse throws. */
+  private readonly crosshair = new Crosshair();
+  private crossX = 0;
+  private crossY = 0;
+  private mouseX = 0;
+  private mouseY = 0;
+  private mouseSeen = false;
+  private mouseThrowHeld = false;
+  private mouseThrowPressed = false;
+  private throwMode = false;
+  private readonly coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  private readonly v3 = new THREE.Vector3();
   /** Weapons, health, cops on foot, vehicle damage (tasks M.7 to M.12). */
   readonly combat: Combat;
   private readonly wheel = new Wheel();
@@ -136,6 +150,21 @@ export class Game {
     this.free = new FreeCamera(camera, canvas);
     this.free.enabled = false;
     this.look = new LookControl(canvas);
+    // Laptops (P.1): with a throwable out the mouse aims and a left click throws.
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = canvas.getBoundingClientRect();
+      this.mouseX = ((e.clientX - r.left) / r.width) * 2 - 1;
+      this.mouseY = 1 - ((e.clientY - r.top) / r.height) * 2;
+      this.mouseSeen = true;
+    });
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !this.throwMode || this.coarse) return;
+      this.mouseThrowHeld = this.mouseThrowPressed = true;
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0) this.mouseThrowHeld = false;
+    });
     if (settings().steerMode === 'tilt') {
       // iPhones only allow motion access from a tap, so start on the first one.
       const first = (): void => {
@@ -215,8 +244,17 @@ export class Game {
     const unstuck = this.pressed('unstuck');
     const jump = this.pressed('jump');
     const crouch = this.pressed('crouch');
-    const attack = this.pressed('attack');
-    const attackHeld = this.held('attack');
+    // P.1: throwables out on foot: crosshair (phones: the middle; laptops: the mouse).
+    this.throwMode = !this.car && !this.ride && !down && !still && this.combat.weapon.kind === 'throw';
+    const mouseAim = this.throwMode && !this.coarse && this.mouseSeen;
+    this.crossX = mouseAim ? this.mouseX : 0;
+    this.crossY = mouseAim ? this.mouseY : 0.05;
+    this.look.mouseButton = this.throwMode && !this.coarse ? 2 : 0;
+    document.body.classList.toggle('aiming', mouseAim);
+    if (!this.throwMode) this.mouseThrowHeld = this.mouseThrowPressed = false;
+    const attack = this.pressed('attack') || this.mouseThrowPressed;
+    const attackHeld = this.held('attack') || this.mouseThrowHeld;
+    this.mouseThrowPressed = false;
     if (this.pressed('weapon') && !still && !down) this.combat.next();
     if (this.pressed('emote') && !still && !down && !this.car && !this.ride) this.openEmoteWheel();
     const digit = this.keys.consumeDigit();
@@ -290,6 +328,9 @@ export class Game {
     if (moved < 5) stats.distance[this.car ? this.car.type : 'foot'] += moved;
     if (this.car) stats.topSpeed = Math.max(stats.topSpeed, Math.abs(this.car.speed));
     this.combat.update(dt, attack, attackHeld, still);
+    const aim = this.combat.aim;
+    if (aim && this.throwMode) this.crosshair.show(this.crossX, this.crossY, !!aim.lock, this.combat.throwLabel());
+    else this.crosshair.hide();
     this.world.updateBreaks();
     this.updateLife(dt);
     this.updateSound(inp, still);
@@ -303,6 +344,27 @@ export class Game {
       this.refreshLabels();
     }
     this.keys.endFrame();
+  }
+
+  /** P.1: the ray from the camera through the crosshair (and the crosshair, -1..1). */
+  aimRay(): { o: P3; d: P3; nx: number; ny: number } {
+    const cam = this.camera;
+    const v = this.v3.set(this.crossX, this.crossY, 0.5).unproject(cam);
+    const o = cam.position;
+    const dx = v.x - o.x, dy = v.y - o.y, dz = v.z - o.z;
+    const l = Math.hypot(dx, dy, dz) || 1;
+    return { o: { x: o.x, y: o.y, z: o.z }, d: { x: dx / l, y: dy / l, z: dz / l }, nx: this.crossX, ny: this.crossY };
+  }
+
+  /** A point on the screen (-1..1 across and up); `behind` when it is behind the camera. */
+  toScreen(x: number, y: number, z: number): { x: number; y: number; behind: boolean } {
+    const v = this.v3.set(x, y, z).project(this.camera);
+    return { x: v.x, y: v.y, behind: v.z > 1 };
+  }
+
+  /** Screen width over height. */
+  aspect(): number {
+    return this.camera.aspect;
   }
 
   /** The way the camera looks (forward = (sin, cos)): where you aim. */
@@ -915,7 +977,7 @@ export class Game {
     const w = c ? c.weapon : WEAPONS.fists;
     this.touch.setState(
       { mode, near, boosts: this.boostsLeft, steer: settings().steerMode, gun: w.kind === 'gun', down: c?.down },
-      { act, boosts: this.boostsLeft, attack: { icon: w.icon, text: w.verb }, weapon: c ? c.label() : 'Fists', crouched: this.player.crouched },
+      { act, boosts: this.boostsLeft, attack: { icon: w.icon, text: w.kind === 'throw' && c ? c.throwLabel() : w.verb }, weapon: c ? c.label() : 'Fists', crouched: this.player.crouched },
     );
     document.body.classList.toggle('boosts', this.boostsLeft > 0 && !!this.car);
     if (!this.hint) return;

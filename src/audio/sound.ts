@@ -232,6 +232,28 @@ class Sound {
     this.voice('crash', Math.min(0.5, 0.25 * strength + 0.1))?.src.start();
   }
 
+  /**
+   * A splash where a balloon or tomato lands (P.1): the crash recording, short, high and
+   * soft, panned to where it landed.
+   */
+  splash(x: number, z: number): void {
+    const ctx = this.ctx;
+    const p = this.place(x, z);
+    if (!ctx || !this.master || !p) return;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = p.pan;
+    pan.connect(this.master);
+    const level = 0.35 * Math.max(0.25, p.gain);
+    const v = this.voice('crash', level, pan);
+    if (!v) return;
+    const t = ctx.currentTime;
+    v.src.playbackRate.value = 1.9;
+    v.gain.gain.setValueAtTime(level, t + 0.18);
+    v.gain.gain.linearRampToValueAtTime(0, t + 0.3);
+    v.src.start(t);
+    v.src.stop(t + 0.32);
+  }
+
   /** A short beep (getting in or out, a star, boost, busted). */
   cue(which: Cue): void {
     const c = CUES[which];

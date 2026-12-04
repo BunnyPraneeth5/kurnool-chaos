@@ -5,11 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#1c2050" />
     <title>Kurnool Chaos</title>
+    <meta name="description" content="Drive, run and cause chaos across our own Kurnool with your friends. Free in the browser, on phone or laptop." />
+    <!-- Link previews (WhatsApp and others, task P.3): the picture is drawn from our own map. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kurnool Chaos" />
+    <meta property="og:title" content="Kurnool Chaos · కర్నూల్ కేయాస్" />
+    <meta property="og:description" content="Drive, run and cause chaos across Kurnool with your friends. Tap to play in the browser." />
+    <meta property="og:url" content="https://kurnool-chaos.vercel.app/" />
+    <meta property="og:image" content="https://kurnool-chaos.vercel.app/landing/preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Map of Kurnool at dusk: roads, the Tungabhadra and the fort" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" href="/landing/map.svg" as="image" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="gl"></canvas>
-    <div id="status" class="loading"><p>Loading Kurnool…</p></div>
+    <!-- Start screen (task P.3): the flat map shows at once; the 3D fly-over fades in over it. -->
+    <div id="landing"><img src="/landing/map.svg" alt="" draggable="false" /></div>
+    <div id="status" class="lobby">
+      <h1>Kurnool Chaos<span class="te" lang="te">కర్నూల్ కేయాస్</span></h1>
+      <p class="sub">Loading…</p>
+    </div>
     <div id="fps" hidden></div>
     <div id="toast" hidden></div>
     <div id="chaospop"></div>

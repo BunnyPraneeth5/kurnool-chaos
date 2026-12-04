@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PICKUP_WEAPONS, WEAPONS, WEAPON_IDS, nextWeapon, pickUp, refill, spend, startInventory, throwDistance, throwVelocity, usable, weaponLabel,
+  PICKUP_WEAPONS, WEAPONS, WEAPON_IDS, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
 } from '../src/combat/weapons';
 import { Health, MAX_HP, REGEN_AFTER, DOWN_S, crashDamage } from '../src/combat/health';
 import { EMOTE_IDS, NO_ACTS, decodeActs, encodeActs, type Acts } from '../src/net/acts';
@@ -50,17 +50,6 @@ describe('weapons', () => {
     inv.current = 'shotgun';
     expect(spend(inv, 'shotgun')).toBe(false);
     expect(weaponLabel(inv)).toBe('Shotgun 0');
-  });
-
-  it('a longer hold throws farther, never past the weapon reach; the launch lands there', () => {
-    const w = WEAPONS.balloon;
-    expect(throwDistance(w, 0)).toBeCloseTo(w.reach * 0.35);
-    expect(throwDistance(w, 5)).toBeCloseTo(w.reach);
-    const d = 15;
-    const g = 20;
-    const v = throwVelocity(d, g);
-    // Flight on flat ground: up and back down in 2 up / g seconds.
-    expect(v.h * ((2 * v.up) / g)).toBeCloseTo(d);
   });
 
   it('every weapon has sane numbers', () => {
