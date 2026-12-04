@@ -2,6 +2,17 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-04: Phase P (P.1 to P.4), softer cops, fewer lights (branch `bunny/phase-p`)
+- Softer cops and 27 traffic lights (was 84), as Bunny asked: see DECISIONS.
+- P.2: hospital comeback spots on public roads joined to the city and clear of buildings; a test checks all 84. The General Hospital now brings you back on the road outside.
+- P.1: crosshair throwing, lock-on ring, hold for arc and landing circle, bigger balloon with a trail, splash, puddles, sound; laptop mouse aims and clicks. Checked in the browser: 3 of 3 hits on a friend 10 m away with rough aim.
+- P.3: start screen over our own map (flat SVG at once, then the 3D city fly-over at dusk), English + Telugu title, Play / Create room / Join / How to play, dive to the spawn, link preview tags and picture (`npm run landing:build`). Checked: fly-over, dive lands at the spawn, phone layout at 375x812.
+- P.4: "Start in" for solo (6 areas + whole city); rooms vote in the lobby. Checked: every area starts on a road clear of walls; a 3-tab room vote moved everyone to the winning area.
+- Codex worked in this folder mid-session (branch `codex/phase-5-6`); P.3/P.4 were restored onto `bunny/phase-p` without Codex's race code.
+- 115 tests pass; typecheck and build pass (usual large-chunk warning).
+- Not checked: a real phone (first screen within 2 s, throwing feel), the WhatsApp preview (needs the deploy), the Telugu title spelling.
+- Next: Bunny's checks, then merge into `main` on request, then P.5 friends playtest.
+
 ## 2026-12-03: Get-in fix and bus flagging (after Phase S merged)
 - Phase S merged into `main` (PR #1) at Bunny's request, with no browser test before: the branch preview had no Supabase keys, and the Vercel connector had no access to the project's team.
 - Fix (PR #2, merged): pressing E next to any traffic vehicle crashed. `isGhostCar` checked for a `ghost` field, which our own traffic also has (a timer). It now uses `instanceof GhostCar`. Checked by getting into a bus and driving it in the local game.

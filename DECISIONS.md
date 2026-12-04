@@ -2,6 +2,13 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-04 | Cops softer: bust needs 2.2 s within 5.5 m below 3 m/s; they give up after 7 s out of sight beyond 45 m; top speed 22; road blocks every 75 s; leading and ramming only at top heat; at most 2 officers on foot, slower, weaker shots | Bunny: police too powerful |
+| 2026-12-04 | Traffic lights only where 2 or more trunk/primary roads meet, at least 450 m apart (busiest first, the two traffic policemen kept): 84 down to 27 | Bunny: too many signals |
+| 2026-12-04 | P.2: comeback spots picked in game from public, non-service roads in the main road network, clear of walls, within 250 m of the hospital | The General Hospital spot was on an inside lane boxed in by buildings |
+| 2026-12-04 | P.1: a throw lands where the crosshair points (phones: middle of the screen; laptops: the mouse, left click throws, right drag turns), or on the target locked on near it; the arc is solved to hit that point | Nobody could tell where a hold-to-charge throw would land |
+| 2026-12-04 | P.3: landing map and link preview picture are drawn from our own kurnool.json by `npm run landing:build` (no packages, no tiles); the 3D city is built behind the start screen and flies over the fort, then dives to the spawn | No Google tiles; the flat SVG shows at once on phones while the 3D loads |
+| 2026-12-04 | P.4: six rough areas around landmarks plus "Whole city" (a random main road); rooms vote, everyone moves once all present voted (the host can go early); a tie goes to the first area in the list | Real area list comes in Phase V |
+| 2026-12-04 | Round state keep-alive also sent in the lobby | A lost lobby message left a friend without the voted area |
 | 2026-12-03 | Buses stop for a player standing still at the roadside up to 40 m ahead (within 7 m of the bus's path), wait 10 s, then not again for 15 s | Bunny could not get into a traffic bus: they only stop 6 s every 300 m. Standing still, not walking, so buses do not stop for everyone walking along a road |
 | 2026-12-03 | S.2: a thing changes hands only when another player is more than 40 m nearer than its owner; ties go to the earlier joiner; network ids are slot x 2^20 + a counter starting at a random point | The margin stops things flipping between two phones as friends walk side by side; ids never change, so a hand-over looks like nothing on screen |
 | 2026-12-03 | S.3: friends' things are drawn about one send interval in the past in the sender's clock, like players; crashes, knocks and hits on them are sent as reports to the phone that runs them, which applies them | One phone decides each thing's state, so screens cannot disagree for long |
