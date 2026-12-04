@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05 (evening): full city map, waypoints, classic HUD (same branch, PR #8)
+- Minimap tap or M opens the full city map (`src/ui/fullmap.ts`): labels on top of the places (`src/ui/places.ts`), drag/zoom/pinch, keyboard (arrows, +/-, C centre, Esc or M close), legend, waypoint with distance, dashed edge of the mapped city, OSM credit.
+- Minimap: points to the waypoint and the game target at the rim when they are off the radar; waypoint distance under it; sharp at any css size.
+- HUD: weapon box with ammo (laptop top right beside health, chaos, stars; phone chip under health), weapon name on a switch, place name popup (English + Telugu) on arriving at a landmark, vehicle name on getting in; laptop radar bottom left, speedo bottom right; smaller sizes for short laptop windows.
+- Guide and start page mention M and the full map. New test `tests/places.test.ts` (123 tests pass); typecheck and build pass.
+- Checked in the browser: 1280x800 (map, waypoint, Esc closes the map not the menu, weapon box, place popup at the fort), 375x812 phone (weapon chip, map from a tap), 812x375 short window.
+- Not checked: a real phone (pinch zoom), a room with friends on the map.
+
 ## 2026-12-05 (later): Phase U laptop redo after the PR #8 preview
 - Bunny tested the preview: phone fine, laptop cramped and not professional. Chosen: a website-style start page on laptops and a centred pause window.
 - Start page on laptops: sticky top bar (logo, Features, Game modes, How to play, Play now), hero (title, tagline, the Play card, the live 3D city on the right, data credit in the corner), sections for features, the 5 game modes and how to play (laptop keys from the real key map, phone tips, Open the full guide), footer with credits. Phones keep the one-screen menu from the same HTML.

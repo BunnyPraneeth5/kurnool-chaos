@@ -32,7 +32,7 @@ export const KEYS: Record<Action, readonly string[]> = {
 };
 
 /** Keys handled by the menus and chat, not the game (listed so nothing clashes with them). */
-export const UI_KEYS: readonly string[] = ['Escape', 'KeyG', 'KeyT', 'Enter'];
+export const UI_KEYS: readonly string[] = ['Escape', 'KeyG', 'KeyT', 'Enter', 'KeyM'];
 
 const BY_CODE = new Map<string, Action>();
 for (const a of ACTIONS) for (const code of KEYS[a]) BY_CODE.set(code, a);

@@ -63,14 +63,14 @@ const LAPTOP_KEYS: [string, string][] = [
   [keys('act'), 'Get in or out of a vehicle'],
   [keys('hand'), 'Run, or drift in a vehicle'],
   [keys('attack'), 'Punch, shoot or throw (or click)'],
-  [keys('map'), 'Map view of the whole city'],
+  ['M', 'Full city map with place names'],
   ['Esc', 'Menu and settings'],
 ];
 const PHONE_TIPS: [string, string][] = [
   ['Left thumb', 'Joystick: walk, drive and steer'],
   ['Right thumb', 'Round buttons that change with what you are doing'],
   ['Gold button', 'Get in, when a vehicle or a friend is close'],
-  ['Map', 'Tap the minimap to see the whole city'],
+  ['Map', 'Tap the minimap for the full city map'],
 ];
 
 function section(id: string, eyebrow: string, title: string, lead: string): HTMLElement {

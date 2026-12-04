@@ -28,6 +28,7 @@ import type { Pose } from './net/interp';
 import { Life } from './ai/life';
 import type { TrafficCar } from './ai/traffic';
 import { Minimap } from './ui/minimap';
+import { PlaceTracker } from './ui/places';
 import { nearestStation } from './map/police';
 import { settings, STEER_SCALE } from './ui/settings';
 import { stats } from './ui/stats';
@@ -91,6 +92,8 @@ export class Game {
   /** Traffic, cops and heat (local to this screen). */
   readonly life: Life;
   readonly minimap: Minimap;
+  /** Announces the place you walk or drive into. */
+  private readonly places: PlaceTracker;
   private mapView = false;
   private readonly keys = new Keyboard();
   readonly touch = new TouchControls();
@@ -180,6 +183,7 @@ export class Game {
     this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
     this.minimap = new Minimap(map, camera);
+    this.places = new PlaceTracker(this.minimap.places);
     this.combat = new Combat(this, scene, !!opts.low);
     this.combat.onHurt = (ang, splash) => this.hud.hurt(ang === null ? null : ang - this.aimYaw(), splash);
     this.combat.onHitMark = () => this.hud.hitMark();
@@ -337,6 +341,9 @@ export class Game {
     this.updateSound(inp, still);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null);
+    this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
+    const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
+    if (here) this.hud.place(here.en, here.te);
     this.hud.update(dt);
     // Labels that follow the weapon, its ammo and crouching.
     const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}`;
@@ -513,11 +520,10 @@ export class Game {
         this.vehicles.splice(i, 1);
       }
     }
-    if (settings().minimap) {
-      const friends = this.extraCops();
-      this.minimap.draw(me.x, me.z, friends.length ? [...this.life.cops.cops, ...friends] : this.life.cops.cops);
-    }
+    // Always fed: the full city map (M) works with the minimap switched off too.
     this.minimap.setVisible(settings().minimap);
+    const friendCops = this.extraCops();
+    this.minimap.draw(me.x, me.z, friendCops.length ? [...this.life.cops.cops, ...friendCops] : this.life.cops.cops);
   }
 
   /**

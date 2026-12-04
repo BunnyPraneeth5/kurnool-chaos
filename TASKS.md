@@ -214,6 +214,9 @@ Goal: the game looks and feels professional on phone and laptop. Bunny's picks: 
   - Accept: on foot and driving, portrait and landscape, no button overlaps another or the minimap; Edit controls still works.
   - Built 2026-12-05; accept checked in the browser and by the layout test. Waiting for the Bunny check.
   - **Bunny check:** buttons feel right under the thumbs on the phone.
+- [ ] **U.6 City map and classic HUD (Bunny, 2026-12-05).** A tap on the minimap or M opens a full city map with place names and waypoints; weapon box with ammo, place and vehicle name popups, classic laptop layout (radar bottom left, status top right).
+  - Accept: map opens and closes (tap, M, Esc), labels readable and not overlapping, a waypoint shows on the minimap with its distance; weapon box shows the weapon and ammo; arriving at a landmark shows its name.
+  - Built 2026-12-05; checked in the browser. **Bunny check:** map and HUD on the phone (pinch), and in a room.
 - [x] **U.5 Menu.** A real pause menu: big Resume, then Guide, Settings, Stats, About as tiles, Exit set apart; guide pages easier to read; same style as the start screen.
   - Accept: every page readable at 375x812; Esc and the menu button open and close it.
   - Redo (Bunny 2026-12-05): a centred window on laptops over the dimmed game; click outside closes; keyboard focus stays inside.

@@ -267,7 +267,14 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   }
   // Solo play pauses while the menu is open; in a room the world goes on but you stand still.
   const solo = !room;
-  menu.onToggle = (open) => (game.isHeld = open);
+  // The pause menu and the full city map both hold the player still (rooms keep running).
+  const fullMap = game.minimap.full;
+  menu.onToggle = (open) => {
+    if (open) fullMap.close();
+    game.isHeld = open || fullMap.isOpen;
+  };
+  fullMap.onToggle = (open) => (game.isHeld = open || menu.isOpen);
+  fullMap.canOpen = () => !menu.isOpen;
 
   // The dive (task P.3): from the fly-over down to where you start, then the chase camera
   // takes over. The game was placed (and its camera snapped) above, so that is the end pose.
