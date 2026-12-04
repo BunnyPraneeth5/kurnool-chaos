@@ -3,7 +3,7 @@ import type { RoadIndex } from '../map/roadIndex';
 
 // Game rounds (TASKS Phase G): shapes shared by the round flow and the modes.
 
-export type ModeId = 'hunt' | 'chor' | 'chaos' | 'climb';
+export type ModeId = 'hunt' | 'chor' | 'chaos' | 'climb' | 'fortRun' | 'stationRun';
 export type Phase = 'lobby' | 'countdown' | 'playing' | 'results';
 export const ROUND_MINUTES = [3, 5, 10] as const;
 

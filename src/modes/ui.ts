@@ -1,3 +1,4 @@
+import { finishTime, isRace, raceClock } from './streetRace';
 import * as THREE from 'three';
 import type { Room } from '../net/room';
 import type { RoundController } from './round';
@@ -239,7 +240,14 @@ export class GameUi {
   private resultsRows(s: RoundState): HTMLElement[] {
     const c = this.ctrl;
     const rows: HTMLElement[] = [el('h3', '', `Round over: ${c.mode.name}`)];
-    const ranked = [...s.players].sort((a, b) => (s.scores[b] ?? 0) - (s.scores[a] ?? 0));
+    const race = isRace(s.mode);
+    const ranked = [...s.players].sort((a, b) => {
+      if (race) {
+        const timeA = finishTime(s, a) ?? Infinity, timeB = finishTime(s, b) ?? Infinity;
+        if (timeA !== timeB) return timeA - timeB;
+      }
+      return (s.scores[b] ?? 0) - (s.scores[a] ?? 0);
+    });
     const ol = el('ul');
     ranked.forEach((id, i) => {
       const li = el('li');
@@ -247,7 +255,9 @@ export class GameUi {
       const role = s.roles[id] ? el('span', 'tag', s.roles[id]) : null;
       li.append(name);
       if (role) li.append(role);
-      li.append(el('b', '', String(s.scores[id] ?? 0)));
+      const time = finishTime(s, id);
+      const value = race ? (time === undefined ? 'DNF' : raceClock(time)) : String(s.scores[id] ?? 0);
+      li.append(el('b', '', value));
       ol.append(li);
     });
     rows.push(ol, el('p', 'wait', 'Back to the lobby in a few seconds'));

@@ -334,7 +334,7 @@ export class Game {
     this.world.updateBreaks();
     this.updateLife(dt);
     this.updateSound(inp, still);
-    this.hud.speed(!!this.car, this.car ? this.car.speed : 0);
+    this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null);
     this.hud.update(dt);
     // Labels that follow the weapon, its ammo and crouching.

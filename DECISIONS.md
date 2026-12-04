@@ -3,6 +3,7 @@
 | Date | Decision | Why |
 |---|---|---|
 | 2026-12-04 | Keep the surveyed landmark pins and collision footprints. Align the bus shelter to the mapped approach lane. | The footprint and access geometry are available. Model heights, bay spacing and facade treatments are visual approximations until local photos are reviewed. |
+| 2026-12-04 | Offer two provisional street races as lobby modes. Use the host clock to time each finish. | All racers share one clock and the existing round flow handles countdowns, host changes and spectators. Final route selection awaits playtesting. |
 | 2026-12-04 | Cops softer: bust needs 2.2 s within 5.5 m below 3 m/s; they give up after 7 s out of sight beyond 45 m; top speed 22; road blocks every 75 s; leading and ramming only at top heat; at most 2 officers on foot, slower, weaker shots | Bunny: police too powerful |
 | 2026-12-04 | Traffic lights only where 2 or more trunk/primary roads meet, at least 450 m apart (busiest first, the two traffic policemen kept): 84 down to 27 | Bunny: too many signals |
 | 2026-12-04 | P.2: comeback spots picked in game from public, non-service roads in the main road network, clear of walls, within 250 m of the hospital | The General Hospital spot was on an inside lane boxed in by buildings |
