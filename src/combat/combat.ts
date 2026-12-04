@@ -9,7 +9,7 @@ import type { GhostCar, GhostOfficer, GhostPed } from '../net/sharedWorld';
 import { THROWN_IDS, type Report, type ThrownId, type WireThrow } from '../net/worldWire';
 import type { Agent } from '../ai/agent';
 import type { Ped } from '../ai/pedestrians';
-import { nearestHospital } from '../map/hospitals';
+import { nearestComeback } from '../map/hospitals';
 import { nearestStation } from '../map/police';
 import { sound } from '../audio/sound';
 import { buzz } from '../ui/haptics';
@@ -261,7 +261,7 @@ export class Combat {
     g.player.setDown(true);
     g.chaos.knockedOut();
     sound.cue('busted');
-    const h = nearestHospital(g.map, g.player.x, g.player.z);
+    const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
     g.toast(h ? `Knocked out! Getting up at ${h.name}` : 'Knocked out!', 'bad');
     this.holdT = -1;
     this.effects.showArc(null);
@@ -270,7 +270,7 @@ export class Combat {
   private getUp(): void {
     const g = this.game;
     g.player.setDown(false);
-    const h = nearestHospital(g.map, g.player.x, g.player.z);
+    const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
     g.life.cops.clear();
     this.officers.clear();
     if (h) g.toFoot(h.x, h.z, h.a);
