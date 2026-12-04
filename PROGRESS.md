@@ -2,6 +2,11 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-04: Phase 5 driving HUD and Phase 6 street races
+- Driving HUD shows the vehicle name, speed and reverse indicator. The room lobby scrolls on short screens.
+- Fort Run and Station Sprint follow the built road graph. Each has an eight-car grid, ordered checkpoints, a finish clock, and standings with DNF for unfinished racers. Each finishing client submits its host-confirmed time to Supabase.
+- Both courses passed a simulated two-racer test on the shipped map. Live two-device racing, the database migration and access checks, final route selection, and thumbs-only driving remain open.
+
 ## 2026-12-04: Phase P (P.1 to P.4), softer cops, fewer lights (branch `bunny/phase-p`)
 - Softer cops and 27 traffic lights (was 84), as Bunny asked: see DECISIONS.
 - P.2: hospital comeback spots on public roads joined to the city and clear of buildings; a test checks all 84. The General Hospital now brings you back on the road outside.

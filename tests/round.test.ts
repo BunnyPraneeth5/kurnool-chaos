@@ -8,7 +8,8 @@ import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
 import { ctx } from './helpers';
 
-const modes = { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(null) };
+import { streetRace } from '../src/modes/streetRace';
+const modes = { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(null), fortRun: streetRace('fortRun', null), stationRun: streetRace('stationRun', null) };
 
 function fakeRoom(myId: string, host: string) {
   const sent: Record<string, unknown>[] = [];

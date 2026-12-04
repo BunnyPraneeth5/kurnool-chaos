@@ -19,6 +19,7 @@ export class Hud {
   private readonly pop = el('chaospop');
   private lastChaos = -1;
   private toastT = 0;
+  private readonly driveLabel = el('drive-label');
   private lastKmh = -1;
   // Fighting (tasks M.7 to M.12): health bar, hit direction, hit marker, splash.
   private readonly bar = document.createElement('div');
@@ -81,9 +82,11 @@ export class Hud {
     this.markT = 0.18;
   }
 
-  speed(inVehicle: boolean, metresPerSecond: number): void {
-    this.spd.hidden = !inVehicle;
-    if (!inVehicle) return;
+  speed(vehicle: string | null, metresPerSecond: number): void {
+    this.spd.hidden = !vehicle;
+    if (!vehicle) return;
+    const label = metresPerSecond < -0.5 ? vehicle + ' · REV' : vehicle;
+    if (this.driveLabel.textContent !== label) this.driveLabel.textContent = label;
     const v = Math.round(Math.abs(metresPerSecond) * 3.6);
     if (v !== this.lastKmh) {
       this.lastKmh = v;

@@ -215,6 +215,12 @@ const SECTIONS: Section[] = [
         'Follow the arrow, the light pillar and the gold ring on the minimap. First to get within 30 m scores a point, then everyone heads for the next one. Everyone riding in the same vehicle scores.',
         'Challenges: at Rajvihar Centre pass the 3 checkpoints round the circle in order first; at Konda Reddy Fort coming in through the blue ring on the approach road scores a bonus point.',
       ]),
+      h('h3', '', 'Street races'),
+      LIST([
+        'In the room lobby, choose Fort Run for Raj Vihar to Konda Reddy Fort, or Station Sprint for the bus stand to the railway station.',
+        'Drive through the marked checkpoints in order. Follow the arrow and minimap to the next one. The final checkpoint stops your clock.',
+        'Fastest finish wins. Racers who leave or run out of time show as DNF on the results board.',
+      ]),
       h('h3', '', 'Hill climb'),
       LIST([
         'Everyone starts in a line on the road at the foot of Jagannatha Gattu and races about 2 km up to the summit plaza.',
