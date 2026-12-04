@@ -26,6 +26,19 @@ export const ICONS = {
   crouch: svg('<circle cx="12" cy="7" r="2"/><path d="M8 20l2-5 4 1 2 4M9 13l3-3 4 2"/>'),
   swap: svg('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
   emote: svg('<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5a4 4 0 0 0 7 0M9 9.5v.5M15 9.5v.5"/>'),
+  // Start screen and menu (Phase U).
+  car: svg('<path d="M4 16h16v-3l-2-5H6l-2 5v3zM4 13h16M7 16v2M17 16v2"/><circle cx="7.5" cy="13" r=".6"/><circle cx="16.5" cy="13" r=".6"/>'),
+  star: svg('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>'),
+  people: svg('<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.3c3 .1 5.5 2.3 5.5 5.7"/>'),
+  flag: svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  play: svg('<path d="M7 4.5v15l12-7.5-12-7.5z"/>'),
+  book: svg('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h13"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
+  chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>'),
+  info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
+  exit: svg('<path d="M10 4H5v16h5M9 12h12M17 8l4 4-4 4"/>'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

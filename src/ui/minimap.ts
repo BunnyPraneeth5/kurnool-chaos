@@ -67,15 +67,15 @@ export class Minimap {
     if (!g) throw new Error('2D canvas not available for the minimap');
     const px = (x: number): number => (x - b.minX) / M_PER_PX;
     const pz = (z: number): number => (z - b.minZ) / M_PER_PX;
-    g.fillStyle = '#2b2740';
+    g.fillStyle = '#161616';
     g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#35603f';
+    g.fillStyle = '#22452f';
     for (const p of this.map.parks) {
       g.beginPath();
       p.pts.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
       g.fill();
     }
-    g.fillStyle = '#3f5fa8';
+    g.fillStyle = '#1f4f78';
     for (const w of this.map.water) {
       g.beginPath();
       for (const ring of [w.pts, ...(w.holes ?? [])]) {
@@ -89,7 +89,7 @@ export class Minimap {
     // Small roads first, main roads on top and lighter.
     const order = [...this.map.roads].sort((a, b2) => a.width - b2.width);
     for (const r of order) {
-      g.strokeStyle = r.width >= 11 ? '#d8c9a8' : r.width >= 9 ? '#a99db6' : '#7c7290';
+      g.strokeStyle = r.width >= 11 ? '#ffd21f' : r.width >= 9 ? '#8a8270' : '#4a4a4a';
       g.lineWidth = Math.max(1, r.width / M_PER_PX + (r.width >= 11 ? 1 : 0));
       g.beginPath();
       r.pts.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
@@ -99,7 +99,7 @@ export class Minimap {
     g.save();
     g.translate(px(rw.x), pz(rw.z));
     g.rotate(-rw.heading);
-    g.fillStyle = '#9a96a8';
+    g.fillStyle = '#6a6a6a';
     g.fillRect(-rw.w / M_PER_PX / 2, -rw.len / M_PER_PX / 2, rw.w / M_PER_PX, rw.len / M_PER_PX);
     g.restore();
     return c;
@@ -115,7 +115,7 @@ export class Minimap {
     g.beginPath();
     g.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
     g.clip();
-    g.fillStyle = '#2b2740';
+    g.fillStyle = '#161616';
     g.fillRect(0, 0, S, S);
 
     // World metres -> canvas px, centred on us (close) or on the whole city.
@@ -146,19 +146,19 @@ export class Minimap {
     for (const l of this.map.landmarks) {
       if (l.id === 'river') continue;
       const lx = toX(l.x), lz = toZ(l.z);
-      g.fillStyle = '#ffc247';
+      g.fillStyle = '#ffd21f';
       g.fillRect(lx - 2.5 * this.dpr, lz - 2.5 * this.dpr, 5 * this.dpr, 5 * this.dpr);
       if (!this.whole) {
         g.save();
         g.translate(lx, lz);
         g.rotate(-rot);
-        g.fillStyle = '#fff3e0';
+        g.fillStyle = '#f5f1e6';
         g.fillText(l.nameEn.replace(/^Kurnool |^Govt\. /, ''), 0, -5 * this.dpr);
         g.restore();
       }
     }
     if (this.target) {
-      g.strokeStyle = '#ffc247';
+      g.strokeStyle = '#ffd21f';
       g.lineWidth = 2.5 * this.dpr;
       g.beginPath();
       g.arc(toX(this.target.x), toZ(this.target.z), 6 * this.dpr, 0, Math.PI * 2);
@@ -176,14 +176,14 @@ export class Minimap {
       g.fill();
     }
     for (const f of this.friends) dot(f.x, f.z, 3.5, f.colour);
-    for (const c of cops) dot(c.x, c.z, 3.5, '#ff4d3d');
+    for (const c of cops) dot(c.x, c.z, 3.5, '#e8452c');
 
     // Us: an arrow pointing the way the camera looks.
     g.translate(toX(x), toZ(z));
     g.rotate(-yaw + Math.PI);
     const s = this.dpr;
-    g.fillStyle = '#fff3e0';
-    g.strokeStyle = '#1c1a3a';
+    g.fillStyle = '#f5f1e6';
+    g.strokeStyle = '#1d1800';
     g.lineWidth = 2 * s;
     g.beginPath();
     g.moveTo(0, -9 * s);

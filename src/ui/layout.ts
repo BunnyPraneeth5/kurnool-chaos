@@ -62,39 +62,42 @@ const PORTRAIT_TOP = { unstuck: s(30, 212, 46), map: s(84, 212, 46) };
 const LANDSCAPE_TOP = { unstuck: s(30, 140, 44), map: s(82, 140, 44) };
 const UNUSED = s(60, 400, 50);
 
+// U.4 (Bunny, 2026-12-04): the main action sits where the right thumb rests (Attack on foot,
+// Drift or Gas driving); the next most used ones ring round it; rarely used ones (Emote,
+// weapon swap, Get out) are smaller and further out.
 const DEFAULTS: Record<LayoutKey, Layout> = {
   'portrait-foot': {
-    stick: s(84, 90, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, horn: UNUSED, boost: UNUSED,
-    attack: s(62, 80, 88), jump: s(166, 56, 64), hand: s(156, 140, 58), crouch: s(62, 186, 62),
-    act: s(156, 222, 60), weapon: s(62, 268, 56), emote: s(62, 334, 48),
+    stick: s(84, 96, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, horn: UNUSED, boost: UNUSED,
+    attack: s(72, 92, 92), jump: s(180, 100, 66), hand: s(152, 176, 60), act: s(76, 206, 66),
+    crouch: s(224, 198, 52), weapon: s(164, 254, 52), emote: s(86, 284, 44),
     ...PORTRAIT_TOP,
   },
   'portrait-stick': {
-    stick: s(84, 90, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
-    hand: s(62, 80, 84), act: s(62, 186, 72), horn: s(158, 50, 58), boost: s(156, 128, 60), attack: s(150, 215, 60),
+    stick: s(84, 96, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
+    hand: s(72, 92, 90), boost: s(180, 100, 64), horn: s(152, 176, 56), attack: s(76, 206, 62), act: s(64, 292, 54),
     ...PORTRAIT_TOP,
   },
   'portrait-pedals': {
-    stick: UNUSED, left: s(50, 70, 76), right: s(134, 70, 76), jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
-    gas: s(62, 80, 88), brake: s(160, 60, 70), hand: s(150, 150, 62), act: s(62, 190, 64),
-    horn: s(150, 230, 54), boost: s(62, 278, 56), attack: s(150, 310, 56),
+    stick: UNUSED, left: s(46, 74, 72), right: s(124, 74, 72), jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
+    gas: s(72, 92, 92), brake: s(178, 98, 66), hand: s(152, 176, 58), horn: s(76, 206, 54),
+    act: s(150, 300, 52), boost: s(60, 288, 54), attack: s(240, 180, 54),
     ...PORTRAIT_TOP,
   },
   'landscape-foot': {
-    stick: s(90, 86, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, horn: UNUSED, boost: UNUSED,
-    attack: s(70, 76, 90), jump: s(178, 58, 70), hand: s(180, 152, 60), crouch: s(270, 56, 60),
-    act: s(70, 184, 62), weapon: s(270, 136, 54), emote: s(352, 60, 46),
+    stick: s(100, 100, 140), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, horn: UNUSED, boost: UNUSED,
+    attack: s(84, 88, 96), jump: s(196, 72, 70), hand: s(184, 166, 60), act: s(72, 182, 58),
+    crouch: s(292, 64, 56), weapon: s(278, 150, 52), emote: s(374, 62, 46),
     ...LANDSCAPE_TOP,
   },
   'landscape-stick': {
-    stick: s(90, 86, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
-    hand: s(70, 70, 84), act: s(176, 62, 70), horn: s(70, 168, 56), boost: s(162, 148, 58), attack: s(254, 90, 60),
+    stick: s(100, 100, 140), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
+    hand: s(84, 86, 92), boost: s(194, 70, 66), horn: s(184, 162, 58), attack: s(286, 84, 62), act: s(72, 182, 56),
     ...LANDSCAPE_TOP,
   },
   'landscape-pedals': {
-    stick: UNUSED, left: s(60, 70, 84), right: s(160, 70, 84), jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
-    gas: s(70, 76, 90), brake: s(178, 60, 72), hand: s(180, 150, 62), act: s(70, 180, 60),
-    horn: s(270, 56, 54), boost: s(270, 130, 54), attack: s(350, 90, 60),
+    stick: UNUSED, left: s(66, 76, 88), right: s(170, 76, 88), jump: UNUSED, crouch: UNUSED, weapon: UNUSED, emote: UNUSED,
+    gas: s(84, 86, 92), brake: s(194, 70, 72), hand: s(186, 162, 60), act: s(72, 182, 56),
+    horn: s(288, 62, 54), boost: s(284, 140, 54), attack: s(372, 88, 58),
     ...LANDSCAPE_TOP,
   },
 };
