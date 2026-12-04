@@ -4,6 +4,8 @@ One task at a time. Tick it only when every acceptance check passes. Bunny check
 
 Order: core game first (map, driving, playing together), extras after. If time runs out, extras get cut, not the core.
 
+Now (2026-12-04): Phases S and P are in `main` and wait for Bunny's checks on phones; then P.5 (friends playtest), then Phase B, Phase V last. Races (Phase 6) are being built by Codex on its own branch.
+
 ## Phase 1: Setup
 - [x] **1.1 Scaffold.** Vite + TypeScript + Three.js, `npm run dev`, `build`, `typecheck` scripts, `.gitignore`, `.env.example`. git init, first commit.
   - Accept: `npm run dev -- --host` shows a spinning cube on laptop and phone. Build and typecheck pass.
@@ -107,7 +109,7 @@ Goal: proper dividers on the main roads, raised edges where Kurnool has them, an
   - Accept: the borders are visible where you hit them; no invisible walls left along roads by the water; the Tungabhadra bridge has railings.
 - [x] **R.6 Barricades and cones.** Orange and white plastic barricades and cones: at the lit junctions and traffic police stands (channelling turns), at a few made-up road-works spots on main roads (one lane closed, a dug patch), at police checkposts (at the stations and where the highways enter the city), and closing some divider openings. (None round the traffic police stands: they blocked the junction.) They fly away when hit and come back with the R.1 timer (shared with friends).
   - Accept: barricades in all four kinds of places; hitting one knocks it away on both tabs; back after 2 min.
-- [ ] **R.7 Phone check and guide.** Moved on 2026-11-28: performance into M.13, guide pages into M.14.
+- **R.7 Phone check and guide.** Moved on 2026-11-28: performance into M.13, guide pages into M.14. (Not a task any more.)
 - Ghats: two on the Tungabhadra near the old city and one on the Handri (Bunny OK'd the proposal).
 
 ## Phase M: Phone controls, moves and fighting (Bunny, 2026-11-28; its own branch)
@@ -152,6 +154,8 @@ Goal: the game feels made for phones (icon buttons that change with what you are
 
 ## Phase S: Shared world (Bunny, 2026-12-02; its own branch)
 Goal: everyone in a room sees and plays in the same world: the same traffic, people, cops, throws and blasts. Found in the first friends playtest: only the wanted player saw their cops, and only the thrower saw a water balloon. Design (DECISIONS 2026-12-02): bubbles. Each player's phone runs the life around them (vehicles 300 m, people 150 m); the nearest player runs each car or person; the chased player runs their own cops; it rides on the state message `s` (no extra messages), sent only to friends within about 450 m. ARCHITECTURE gets a "Shared world" section when S.2 starts. Order: S.1 and S.2 first, then S.3 to S.6, S.7 and S.8 last.
+- Status: S.1 to S.8 built (2026-12-03) and merged into `main` (PR #1), plus friends' traffic borrowing and carjacking, and scares on every screen. Not ticked: none of S.1 to S.7 is browser-tested with two tabs or phones yet (budget measured, see ARCHITECTURE "Shared world").
+- **Bunny check (all of Phase S):** two tabs or phones in one room: same traffic and people, crashes, knocks, chases and throws seen by both; meeting from 1 km apart and closing the host tab; phone fps.
 - [ ] **S.1 Room limit 6.** `ROOM_CAP` 6 (was 8), the room-full message and the guide say so.
   - Accept: a seventh tab gets the room-full message; message budget in ARCHITECTURE redone for 6.
 - [ ] **S.2 Who runs what.** One pure, tested module decides who runs each vehicle, person and cop: the nearest player; hand-over when someone moves away or leaves; the earlier joiner wins ties; ids that stay the same across hand-overs.
@@ -167,25 +171,33 @@ Goal: everyone in a room sees and plays in the same world: the same traffic, peo
 - [ ] **S.7 Merging and hand-over.** When friends meet, two bubbles become one with no vehicles doubling or vanishing; a merged group keeps about one bubble's worth of traffic. When the host or anyone leaves, their part of the world carries on with the next player, no reset.
   - Accept: 2 tabs drive towards each other from 1 km apart with no doubled or popping cars; closing the host tab mid-chase keeps the cops chasing.
 - [ ] **S.8 Budget and phone check.** Messages per second and message size measured with 4 and 6 players; phone fps no worse than before Phase S.
-  - Built (2026-12-03, branch `bunny/phase-s`), S.1 to S.8 not ticked: budget measured (ARCHITECTURE "Shared world"); none of S.1 to S.7 is browser-tested yet.
-  - **Bunny check:** two tabs or phones in one room: same traffic and people, crashes, knocks, chases and throws seen by both; meeting from 1 km apart and closing the host tab; phone fps.
   - Accept: numbers in PROGRESS.md and ARCHITECTURE stay inside the free plan (2 million a month, 100 a second); tested with 2 to 4 tabs.
   - **Bunny check:** a room with friends on phones: everyone sees the same cops, traffic and throws.
 
 ## Phase P: Playtest fixes (Bunny, 2026-12-02; after Phase S)
+- Status: P.1 to P.4 built (2026-12-04) and merged into `main` (PR #4). P.2 and P.4 ticked; P.1 and P.3 wait for the phone and WhatsApp checks.
 Goal: fix what the first friends playtest showed, then play again.
-- [x] **P.1 Throwing rework.** Bunny could not tell where or what they were throwing. Crosshair while a throwable is out; the item big in hand and its icon, name and count on the button ("🎈 Water balloon ×5"). Laptop: the mouse aims, a click throws. Phone: the camera aims, a tap throws at the crosshair. A friend, car or person near the crosshair gets a lock-on ring. Hold to see the arc and a landing circle, release to throw. Bigger balloon with a trail, big splash with droplets, a puddle that stays a while, a sound.
+- [ ] **P.1 Throwing rework.** Bunny could not tell where or what they were throwing. Crosshair while a throwable is out; the item big in hand and its icon, name and count on the button ("🎈 Water balloon ×5"). Laptop: the mouse aims, a click throws. Phone: the camera aims, a tap throws at the crosshair. A friend, car or person near the crosshair gets a lock-on ring. Hold to see the arc and a landing circle, release to throw. Bigger balloon with a trail, big splash with droplets, a puddle that stays a while, a sound.
   - Accept: on phone and laptop, a first-time player hits a friend 10 m away within three tries; everyone in the room sees the throw (S.6).
   - **Bunny check:** throwing feels clear on phone and laptop.
+  - Built (2026-12-04), not ticked: on a laptop 3 of 3 throws hit a friend 10 m away; not tried on a phone or by a first-time player; the room-wide throw (S.6) is not tested with two tabs.
 - [x] **P.2 Hospital comeback spot.** At the General Hospital you come back inside the campus, boxed in by buildings (the spot uses the nearest road to the campus centre, an inside lane). Use only public roads (the main gate if OSM has one), check each spot is clear of buildings and walls and joined to the city's roads; in game, move a blocked spot to the nearest open road.
   - Accept: all 84 hospital spots checked by a test or script; at the General Hospital you come back on the road outside.
-- [x] **P.3 Landing page.** Our own Kurnool map from above at dusk (from `kurnool.json`, no Google), a slow fly-over of the fort and the Tungabhadra, title in English and Telugu. Buttons: Play, Create room, Join with code, How to play. On Play the camera dives down to your spawn and hands over to the chase camera (hides the loading). Phones get a light flat map first and the 3D one fades in. A link preview (picture and text) for WhatsApp.
+  - Done (2026-12-04): `tests/hospitals.test.ts` checks all 84; 35 spots moved; GGH now on the primary road outside.
+- [ ] **P.3 Landing page.** Our own Kurnool map from above at dusk (from `kurnool.json`, no Google), a slow fly-over of the fort and the Tungabhadra, title in English and Telugu. Buttons: Play, Create room, Join with code, How to play. On Play the camera dives down to your spawn and hands over to the chase camera (hides the loading). Phones get a light flat map first and the 3D one fades in. A link preview (picture and text) for WhatsApp.
   - Accept: first screen within 2 s on a phone; the dive lands on the spawn; the room link shows a preview in WhatsApp.
   - **Bunny check:** looks professional on phone and laptop; the Telugu title spelling (కర్నూల్ కేయాస్); the WhatsApp preview once deployed.
+  - Built (2026-12-04), not ticked: the dive lands at the spawn and the layout fits 375x812 in the browser; not checked: first screen within 2 s on a real phone, the WhatsApp preview (needs the live deploy). Pictures come from `npm run landing:build`.
 - [x] **P.4 Choosing where to start.** Solo: pick an area or the whole city. Rooms: everyone votes in the lobby, and the room starts in the winning area. A few rough areas for now; the real list comes in Phase V.
   - Accept: solo start in each area works; a 3-tab vote starts everyone in the winning area.
+  - Done (2026-12-04): areas are Raj Vihar, Old city & fort, Station, Bus stand, C-Camp, Tungabhadra bridge, or the whole city; each starts on a road clear of walls; a 3-tab room (two votes for Bus stand, the host for C-Camp) all started at the Bus stand.
 - [ ] **P.5 Fresh friends playtest.** Bunny and friends play again; the new list goes into PROGRESS.md.
   - **Bunny check:** collect the new list.
+- Also done, outside the plan (Bunny's requests):
+  - [x] Getting into traffic with E crashed: fixed (2026-12-03, PR #2).
+  - [x] Bus flagging: stand still at the roadside and a bus pulls in and waits 10 s (2026-12-03, PR #3). Bunny check: on a phone and with friends.
+  - [x] Softer cops: slower to bust, quicker to give up, slower cars, fewer road blocks, at most 2 weaker officers (2026-12-04, in PR #4).
+  - [x] Fewer traffic lights: 84 down to 27, only where big roads meet, at least 450 m apart (2026-12-04, in PR #4).
 
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.
@@ -215,6 +227,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
   - **Bunny check:** play on the phone with thumbs only.
 
 ## Phase 6: Races (secondary)
+- Status (2026-12-04): Codex is building two checkpoint races, timed standings and the results table on branch `codex/phase-5-6`. Not pushed or in `main` yet; Codex brings it in (it needs updating to the new `main` first, and `supabase/schema.sql` run in Supabase).
 - [ ] **6.1 Pick race routes.** Propose 2 or 3 preset routes from the built map.
   - **Bunny check:** Bunny picks the routes.
 - [ ] **6.2 Results table.** Run `supabase/schema.sql`.
@@ -223,7 +236,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
   - Accept: 2-player race on a preset route finishes and saves both times.
 
 ## Phase 7: Ship
-- [ ] **7.1 Performance pass.** Moved into M.13 on 2026-11-28.
+- **7.1 Performance pass.** Moved into M.13 on 2026-11-28. (Not a task any more.)
 - [ ] **7.2 Friends play-test.** Bunny plus 3 or more friends, 20 minutes.
   - **Bunny check:** collect bugs into PROGRESS.md and fix the top ones.
 - [ ] **7.3 README + credits.** What it is, how to play, how to run locally, how sync works, OSM credit.
