@@ -31,6 +31,8 @@ import { Menu } from './ui/menu';
 import { guidePage } from './ui/guide';
 import { aboutPage, settingsPage, statsPage } from './ui/menuPages';
 import type { MapData } from './map/types';
+import { Flyover, hideFlatMap } from './ui/landing';
+import { areaStart } from './world/areas';
 
 // Boot: renderer, sky, map meshes, then the game loop (see game.ts).
 
@@ -65,8 +67,6 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     return;
   }
   if (linkCode && !netConfigOrError()) return;
-
-  showLoading('Loading Kurnool…');
 
   let renderer: THREE.WebGLRenderer;
   try {
@@ -107,17 +107,60 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // The sound files download meanwhile; any that fail are named on screen.
   sound.load();
 
-  // Download the map while the player types a nickname.
+  // Download the map and build the city while the player is on the start screen (task P.3):
+  // once it is built a fly-over over the fort replaces the flat map behind the buttons.
   let lobbyOpen = true;
   let lastBytes = 0;
   const mapP = loadMap(mapUrl, (bytes) => {
     lastBytes = bytes;
     if (!lobbyOpen) showLoading(`Loading Kurnool… ${(bytes / 1e6).toFixed(1)} MB`);
-  }).then(
-    (m) => {
-      mapForGuide = m;
-      return { ok: true as const, m };
-    },
+  });
+  const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  let flyover: Flyover | null = null;
+  const cityP = (async () => {
+    const map = await mapP;
+    mapForGuide = map;
+    setTerrain(await loadTerrain(mapUrl, map.terrain));
+    if (!lobbyOpen) showLoading('Building the city…');
+    // One piece at a time, so the start screen keeps answering taps in between.
+    const parts: (() => THREE.Object3D)[] = [
+      () => buildGround(map),
+      () => buildWater(map),
+      () => buildWaterways(map),
+      () => buildRail(map),
+      () => buildRoads(map),
+      () => buildParks(map, quality),
+      () => buildBuildings(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
+      () => buildProps(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
+      () => buildPoliceStations(map),
+      () => buildHospitals(map),
+    ];
+    for (const build of parts) {
+      await pause();
+      scene.add(build());
+    }
+    const junctionScene = new JunctionScenery(map);
+    scene.add(junctionScene.group);
+    flyover = new Flyover(map, camera);
+    if (lobbyOpen) {
+      // The fly-over behind the start screen.
+      const clock = new THREE.Timer();
+      let first = true;
+      renderer.setAnimationLoop((ts) => {
+        clock.update(ts);
+        flyover!.update(Math.min(clock.getDelta(), 1 / 20));
+        junctionScene.update(Date.now());
+        sky.update(camera);
+        renderer.render(scene, camera);
+        if (first) {
+          first = false;
+          hideFlatMap();
+        }
+      });
+    }
+    return { map, junctionScene };
+  })().then(
+    (c) => ({ ok: true as const, ...c }),
     (e: unknown) => ({ ok: false as const, e }),
   );
 
@@ -142,44 +185,22 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     joinP = import('./net/room').then(({ Room }) => Room.join(cfg, roomCode, choice.nick, myId));
     joinP.catch(() => {}); // handled below, after the city is built
   }
-  showLoading(`Loading Kurnool… ${(lastBytes / 1e6).toFixed(1)} MB`);
 
-  const loaded = await mapP;
-  let map;
-  try {
-    if (!loaded.ok) throw loaded.e;
-    map = loaded.m;
-  } catch (err) {
+  // Still loading: say how far it got (the fly-over, if running, keeps going behind).
+  let cityReady = false;
+  void cityP.then(() => (cityReady = true));
+  await pause();
+  if (!cityReady) showLoading(`Loading Kurnool… ${(lastBytes / 1e6).toFixed(1)} MB`);
+  else document.getElementById('status')?.classList.add('leaving');
+
+  const city = await cityP;
+  if (!city.ok) {
+    const err = city.e;
     const detail = err instanceof MapLoadError ? err.message : `Unexpected error: ${String(err)}`;
     showError('Could not load the map', detail);
     return;
   }
-
-  try {
-    setTerrain(await loadTerrain(mapUrl, map.terrain));
-  } catch (err) {
-    const detail = err instanceof MapLoadError ? err.message : `Unexpected error: ${String(err)}`;
-    showError('Could not load the map', detail);
-    return;
-  }
-
-  // Let the message paint before the heavy, blocking mesh build.
-  showLoading('Building the city…');
-  await new Promise((r) => setTimeout(r, 30));
-
-  scene.add(buildGround(map));
-  scene.add(buildWater(map));
-  scene.add(buildWaterways(map));
-  scene.add(buildRail(map));
-  scene.add(buildRoads(map));
-  scene.add(buildParks(map, quality));
-  const anisotropy = quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
-  scene.add(buildBuildings(map, quality, anisotropy));
-  scene.add(buildProps(map, quality, anisotropy));
-  scene.add(buildPoliceStations(map));
-  scene.add(buildHospitals(map));
-  const junctionScene = new JunctionScenery(map);
-  scene.add(junctionScene.group);
+  const { map, junctionScene } = city;
 
   let room: Room | null = null;
   let beforeUpdate: (dt: number) => void = () => {};
@@ -199,7 +220,17 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     }
   }
 
+  // Where the fly-over camera is now: the dive starts here.
+  const flyPos = camera.position.clone();
+  const flyQuat = camera.quaternion.clone();
+  if (!flyover) throw new Error('City built without its fly-over');
+  const fly: Flyover = flyover;
   const game = new Game(map, scene, camera, gl, room ? playerColour(room.self.slot) : undefined, { traffic: quality.traffic, shadows: quality.vehicleShadows, pedestrians: quality.pedestrians, low: quality.level === 'low' });
+  if (choice.kind === 'solo') {
+    // Solo start area (task P.4).
+    const sp = areaStart(map, game.roads, choice.area, 0, Date.now() & 0xffff);
+    game.placeAt(sp.x, sp.z, sp.heading);
+  }
   // Roads and borders (Phase R): drawn from the same data as the collision world's borders.
   const borderMeshes = new BorderMeshes(map, game.world, quality);
   scene.add(borderMeshes.group);
@@ -235,7 +266,25 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // Solo play pauses while the menu is open; in a room the world goes on but you stand still.
   const solo = !room;
   menu.onToggle = (open) => (game.isHeld = open);
+
+  // The dive (task P.3): from the fly-over down to where you start, then the chase camera
+  // takes over. The game was placed (and its camera snapped) above, so that is the end pose.
+  renderer.setAnimationLoop(null);
+  const toPos = camera.position.clone();
+  const toQuat = camera.quaternion.clone();
+  if (flyPos.lengthSq() < 1) fly.update(0); // Play was pressed before the city was built
+  else {
+    camera.position.copy(flyPos);
+    camera.quaternion.copy(flyQuat);
+  }
   hideStatus();
+  hideFlatMap();
+  await fly.dive(toPos, toQuat, () => {
+    junctionScene.update(Date.now());
+    borderMeshes.update();
+    sky.update(camera);
+    renderer.render(scene, camera);
+  });
 
   if (import.meta.env.DEV) {
     // __frame(dt) runs one game step by hand (background tabs get no animation frames in tests).
