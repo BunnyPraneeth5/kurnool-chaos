@@ -19,7 +19,7 @@ export interface Weapon {
   damage: number;
   /** damage to a vehicle per hit or pellet */
   carDamage: number;
-  /** melee: reach in metres; guns: range; throwables: the farthest throw */
+  /** melee: reach in metres; guns: range; throwables: the farthest throw (aimed with the crosshair, P.1) */
   reach: number;
   /** melee: half the swing's width in radians */
   arc?: number;
@@ -53,19 +53,6 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 
 /** Which weapons pickups around the city give (the rest you start with). */
 export const PICKUP_WEAPONS: readonly WeaponId[] = WEAPON_IDS.filter((id) => !WEAPONS[id].start);
-
-/** Throw speed for a throwable held for `holdS` seconds (longer hold, farther throw). */
-export function throwDistance(w: Weapon, holdS: number): number {
-  const t = Math.max(0, Math.min(1, holdS / 0.8));
-  return w.reach * (0.35 + 0.65 * t);
-}
-
-/** A launch speed (horizontal and up) that lands `dist` metres away on flat ground with gravity g. */
-export function throwVelocity(dist: number, g = 20): { h: number; up: number } {
-  // 45 degrees: h = up = sqrt(d g / 2)
-  const v = Math.sqrt((Math.max(0.5, dist) * g) / 2);
-  return { h: v, up: v };
-}
 
 export interface Inventory {
   /** weapons you have, in wheel order */

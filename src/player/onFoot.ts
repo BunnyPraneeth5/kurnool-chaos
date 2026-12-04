@@ -274,6 +274,8 @@ export class OnFootPlayer {
     this.held = weaponModel(id);
     if (this.held) {
       this.held.position.set(0, -0.62, 0.05);
+      // Throwables big in the hand, so you can see what you are about to throw (P.1).
+      if (id === 'balloon' || id === 'tomato' || id === 'cracker') this.held.scale.setScalar(1.9);
       this.armR.add(this.held);
     }
   }

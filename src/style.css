@@ -1344,3 +1344,61 @@ body.mapview #hpbar {
 #splash.tomato {
   background: radial-gradient(circle at 55% 40%, rgba(216, 52, 44, 0.6), rgba(216, 52, 44, 0.3) 40%, transparent 72%);
 }
+
+/* Throw crosshair (task P.1): a ring, gold when locked on, with the item under it. */
+#crosshair {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  pointer-events: none;
+  will-change: transform;
+}
+#crosshair[hidden] {
+  display: none;
+}
+#crosshair i {
+  position: absolute;
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s, border-color 0.12s;
+}
+#crosshair i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.5);
+}
+#crosshair.locked i {
+  border-color: #ffc83a;
+  transform: scale(1.25);
+}
+#crosshair.locked i::after {
+  background: #ffc83a;
+}
+#crosshair span {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(10, 12, 30, 0.6);
+}
+body.aiming #gl {
+  cursor: none;
+}

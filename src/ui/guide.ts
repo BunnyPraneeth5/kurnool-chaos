@@ -69,7 +69,7 @@ const SECTIONS: Section[] = [
         [k('hand'), 'Run (on foot), handbrake and drift (in a vehicle)'],
         [k('jump'), 'Jump (on foot; jump at a vehicle to climb onto its roof), handbrake in a vehicle'],
         [k('crouch'), 'Crouch or stand up; while running: a dodge roll'],
-        [k('attack'), 'Punch, swing, shoot or throw (hold to throw farther)'],
+        [k('attack'), 'Punch, swing, shoot or throw (throws go to the crosshair; laptops can also click)'],
         [k('weapon'), 'Next weapon (1 to 9 pick from the weapon wheel when it is open)'],
         [k('emote'), 'Emote wheel: wave, dance, point, namaste (1 to 4)'],
         [k('horn'), 'Horn (in a vehicle)'],
@@ -128,7 +128,7 @@ const SECTIONS: Section[] = [
         list,
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
-          'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim. Throwables: hold Attack, the arc shows where it lands, let go to throw.',
+          'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',
           'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose some chaos points and get up at the nearest hospital (white HOSPITAL signs, ఆసుపత్రి) with full health.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',
           'Police: hitting people or traffic gives a star, hitting cops two. At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',

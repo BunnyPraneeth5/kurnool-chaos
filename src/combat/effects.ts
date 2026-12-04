@@ -8,24 +8,33 @@ interface Live {
   obj: THREE.Mesh | THREE.Line;
   t: number;
   life: number;
-  kind: 'tracer' | 'flash' | 'splat' | 'blast' | 'puff';
+  kind: 'tracer' | 'flash' | 'splat' | 'blast' | 'puff' | 'drop';
   vy: number;
+  /** droplets: sideways speed and they fall */
+  vx: number;
+  vz: number;
   grow: number;
   base: number;
 }
 
-const POOLS = { tracer: 24, flash: 16, splat: 24, blast: 6, puff: 60 } as const;
+const POOLS = { tracer: 24, flash: 40, splat: 24, blast: 6, puff: 60, drop: 48 } as const;
 /** Low quality (phones): fewer of each, so a fight costs fewer draw calls (task M.13). */
-const POOLS_LOW = { tracer: 12, flash: 8, splat: 12, blast: 4, puff: 24 } as const;
+const POOLS_LOW = { tracer: 12, flash: 20, splat: 12, blast: 4, puff: 24, drop: 24 } as const;
 
 export class Effects {
   private readonly group = new THREE.Group();
-  private readonly free: Record<Live['kind'], Live[]> = { tracer: [], flash: [], splat: [], blast: [], puff: [] };
+  private readonly free: Record<Live['kind'], Live[]> = { tracer: [], flash: [], splat: [], blast: [], puff: [], drop: [] };
   private readonly live: Live[] = [];
   private readonly arc: THREE.Line;
   private readonly arcPos: Float32Array;
   private readonly things: THREE.Mesh[] = [];
   private readonly blastPuffs: number;
+  /** P.1: the ring on a locked-on target and the circle where a held throw will land */
+  private readonly lockRing: THREE.Mesh;
+  private readonly landRing: THREE.Mesh;
+  private readonly landDisc: THREE.Mesh;
+  private spin = 0;
+  private lockR = 1;
 
   constructor(scene: THREE.Scene, low = false) {
     const POOL = low ? POOLS_LOW : POOLS;
@@ -44,6 +53,18 @@ export class Effects {
     for (let i = 0; i < POOL.splat; i++) this.add('splat', new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: 0x4fa8e8, transparent: true, depthWrite: false })));
     for (let i = 0; i < POOL.blast; i++) this.add('blast', new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, depthWrite: false })));
     for (let i = 0; i < POOL.puff; i++) this.add('puff', new THREE.Mesh(dot, new THREE.MeshLambertMaterial({ color: 0x55525e, transparent: true, depthWrite: false })));
+    for (let i = 0; i < POOL.drop; i++) this.add('drop', new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: 0x4fa8e8, transparent: true, depthWrite: false })));
+    // Lock-on ring (gold, spins) and landing circle (white ring on a faint disc).
+    const ringGeo = new THREE.RingGeometry(0.82, 1, 32).rotateX(-Math.PI / 2);
+    this.lockRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide }));
+    this.landRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
+    this.landDisc = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
+    for (const m of [this.lockRing, this.landRing, this.landDisc]) {
+      m.visible = false;
+      m.frustumCulled = false;
+      m.renderOrder = 5;
+      this.group.add(m);
+    }
     // Throw arc preview: 24 points.
     const ag = new THREE.BufferGeometry();
     this.arcPos = new Float32Array(24 * 3);
@@ -66,7 +87,7 @@ export class Effects {
     obj.visible = false;
     obj.frustumCulled = false;
     this.group.add(obj);
-    this.free[kind].push({ obj, t: 0, life: 1, kind, vy: 0, grow: 0, base: 1 });
+    this.free[kind].push({ obj, t: 0, life: 1, kind, vy: 0, vx: 0, vz: 0, grow: 0, base: 1 });
   }
 
   private take(kind: Live['kind'], life: number): Live | null {
@@ -79,7 +100,7 @@ export class Effects {
     }
     e.t = 0;
     e.life = life;
-    e.vy = 0;
+    e.vy = e.vx = e.vz = 0;
     e.grow = 0;
     e.obj.visible = true;
     this.live.push(e);
@@ -97,8 +118,8 @@ export class Effects {
     (line.material as THREE.LineBasicMaterial).color.setHex(colour);
   }
 
-  flash(x: number, y: number, z: number, size = 0.18, colour = 0xffd36b): void {
-    const e = this.take('flash', 0.08);
+  flash(x: number, y: number, z: number, size = 0.18, colour = 0xffd36b, life = 0.08): void {
+    const e = this.take('flash', life);
     if (!e) return;
     e.obj.position.set(x, y, z);
     e.base = size;
@@ -106,8 +127,8 @@ export class Effects {
     ((e.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(colour);
   }
 
-  splat(x: number, y: number, z: number, radius: number, colour: number): void {
-    const e = this.take('splat', 6);
+  splat(x: number, y: number, z: number, radius: number, colour: number, life = 6): void {
+    const e = this.take('splat', life);
     if (!e) return;
     e.obj.position.set(x, y + 0.22, z);
     e.base = radius;
@@ -136,6 +157,54 @@ export class Effects {
     ((e.obj as THREE.Mesh).material as THREE.MeshLambertMaterial).color.setHex(kind === 'fire' ? 0xff7a2a : kind === 'dark' ? 0x2a2830 : 0x77737f);
   }
 
+  /**
+   * A big splash (P.1): a quick burst ring, droplets flying out and falling, and a puddle
+   * that stays `puddleS` seconds.
+   */
+  splash(x: number, y: number, z: number, radius: number, colour: number, puddleS: number): void {
+    this.splat(x, y, z, radius, colour, puddleS);
+    const burst = this.take('blast', 0.3);
+    if (burst) {
+      burst.obj.position.set(x, y + 0.4, z);
+      burst.base = radius * 0.2;
+      burst.grow = radius * 0.9;
+      ((burst.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(colour);
+    }
+    const n = this.free.drop.length > 20 ? 14 : 8;
+    for (let i = 0; i < n; i++) {
+      const d = this.take('drop', 0.7 + Math.random() * 0.3);
+      if (!d) break;
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      const sp = 2.5 + Math.random() * 3;
+      d.obj.position.set(x, y + 0.3, z);
+      d.vx = Math.sin(a) * sp;
+      d.vz = Math.cos(a) * sp;
+      d.vy = 3 + Math.random() * 3;
+      d.base = 0.07 + Math.random() * 0.06;
+      d.obj.scale.setScalar(d.base);
+      ((d.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(colour);
+    }
+  }
+
+  /** The gold lock-on ring round a target (null hides it). */
+  showLock(at: { x: number; y: number; z: number } | null, r = 1): void {
+    this.lockRing.visible = !!at;
+    if (!at) return;
+    this.lockRing.position.set(at.x, at.y + 0.08, at.z);
+    this.lockR = r;
+    this.lockRing.scale.setScalar(r);
+  }
+
+  /** The circle where a held throw will land, as big as its splash (null hides it). */
+  showLanding(at: { x: number; y: number; z: number } | null, r = 1): void {
+    this.landRing.visible = this.landDisc.visible = !!at;
+    if (!at) return;
+    this.landRing.position.set(at.x, at.y + 0.1, at.z);
+    this.landDisc.position.set(at.x, at.y + 0.09, at.z);
+    this.landRing.scale.setScalar(r);
+    this.landDisc.scale.setScalar(r);
+  }
+
   /** Draw the throw arc from a start point with a launch velocity (or hide it with null). */
   showArc(start: { x: number; y: number; z: number } | null, vx = 0, vy = 0, vz = 0, g = 20, groundY = 0): void {
     if (!start) {
@@ -155,16 +224,22 @@ export class Effects {
   }
 
   /** Show thrown thing number i at a point (or hide it). */
-  thing(i: number, at: { x: number; y: number; z: number } | null, colour = 0xffffff): void {
+  thing(i: number, at: { x: number; y: number; z: number } | null, colour = 0xffffff, size = 0.14): void {
     const m = this.things[i];
     if (!m) return;
     m.visible = !!at;
     if (!at) return;
     m.position.set(at.x, at.y, at.z);
+    m.scale.setScalar(size);
     (m.material as THREE.MeshLambertMaterial).color.setHex(colour);
   }
 
   update(dt: number): void {
+    this.spin += dt;
+    if (this.lockRing.visible) {
+      this.lockRing.rotation.y = this.spin * 2;
+      this.lockRing.scale.setScalar(this.lockR * (1 + Math.sin(this.spin * 8) * 0.06));
+    }
     for (let i = this.live.length - 1; i >= 0; i--) {
       const e = this.live[i];
       e.t += dt;
@@ -176,9 +251,15 @@ export class Effects {
         continue;
       }
       const mat = e.obj.material as THREE.Material & { opacity: number };
-      if (e.kind === 'splat') mat.opacity = k < 0.7 ? 0.85 : 0.85 * (1 - (k - 0.7) / 0.3);
+      if (e.kind === 'splat') mat.opacity = k < 0.8 ? 0.85 : 0.85 * (1 - (k - 0.8) / 0.2);
+      else if (e.kind === 'drop') mat.opacity = 0.95;
       else mat.opacity = 1 - k;
       if (e.grow) e.obj.scale.setScalar(e.base + e.grow * k);
+      if (e.kind === 'drop') {
+        e.vy -= 18 * dt;
+        e.obj.position.x += e.vx * dt;
+        e.obj.position.z += e.vz * dt;
+      }
       if (e.vy) e.obj.position.y += e.vy * dt;
     }
   }

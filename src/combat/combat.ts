@@ -18,8 +18,9 @@ import { Effects } from './effects';
 import { Health, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
 import { Pickups } from './pickups';
+import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
 import {
-  WEAPONS, nextWeapon, pickUp, refill, spend, startInventory, throwDistance, throwVelocity, usable, weaponLabel,
+  WEAPONS, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
   type Weapon, type WeaponId,
 } from './weapons';
 
@@ -36,6 +37,15 @@ const CARJACK_SPEED = 4;
 const STATION_REFILL_M = 8;
 const WRECK_BLAST = { radius: 5, damage: 40 };
 const SPLAT_COLOUR: Partial<Record<WeaponId, number>> = { balloon: 0x4fa8e8, tomato: 0xd8342c };
+/** P.1: how long a puddle or tomato mess stays, and the size of the thing in the air. */
+const PUDDLE_S: Partial<Record<WeaponId, number>> = { balloon: 20, tomato: 12 };
+const THING_SIZE: Partial<Record<WeaponId, number>> = { balloon: 0.3, tomato: 0.22, cracker: 0.18 };
+/** Hold a throw this long before the arc and landing circle show (a tap just throws). */
+const PREVIEW_AFTER_S = 0.15;
+/** Lock-on: targets this close to the crosshair on screen (fraction of the screen height). */
+const LOCK_TOUCH = 0.16;
+const LOCK_MOUSE = 0.1;
+const THROW_RAY_M = 90;
 /** Shared parked vehicles come back where they live this long after being wrecked. */
 export const WRECK_BACK_MS = 120000;
 
@@ -132,6 +142,9 @@ export class Combat {
   private smokeT = 0;
   private dotsT = 0;
   private readonly touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  /** P.1: where a throw would land now, and the target locked on (null when no throwable is out) */
+  aim: { at: P3; lock: Target | null } | null = null;
+  private trailT = 0;
 
   constructor(
     private readonly game: Game,
@@ -157,12 +170,19 @@ export class Combat {
     return weaponLabel(this.inv);
   }
 
+  /** P.1: what you are throwing, for the Attack button and the crosshair ("🎈 Water balloon ×5"). */
+  throwLabel(): string {
+    const w = this.weapon;
+    return `${w.symbol} ${w.name} ×${this.inv.ammo[w.id] ?? 0}`;
+  }
+
   select(id: WeaponId): void {
     if (!usable(this.inv, id)) return;
     this.inv.current = id;
     this.game.player.setWeapon(id);
     this.holdT = -1;
     this.effects.showArc(null);
+    this.effects.showLanding(null);
   }
 
   next(): void {
@@ -205,19 +225,29 @@ export class Combat {
     const w = this.weapon;
     const canUse = !still && !this.down && (onFoot || w.kind === 'gun');
     if (canUse && w.kind === 'throw' && onFoot) {
+      this.aim = this.throwAim(w);
+      this.effects.showLock(this.aim.lock ? { x: this.aim.at.x, y: this.aim.at.y, z: this.aim.at.z } : null, this.aim.lock ? this.aim.lock.r + 0.5 : 1);
       if ((attack || held) && this.holdT < 0 && this.cd <= 0) this.holdT = 0;
       if (this.holdT >= 0) {
         if (held) {
           this.holdT += dt;
-          this.previewThrow();
+          if (this.holdT >= PREVIEW_AFTER_S) this.previewThrow();
         } else {
-          this.throwIt(this.holdT);
+          this.throwIt();
           this.holdT = -1;
           this.effects.showArc(null);
+          this.effects.showLanding(null);
         }
       }
     } else {
-      if (this.holdT >= 0) this.effects.showArc(null);
+      if (this.aim) {
+        this.aim = null;
+        this.effects.showLock(null);
+      }
+      if (this.holdT >= 0) {
+        this.effects.showArc(null);
+        this.effects.showLanding(null);
+      }
       this.holdT = -1;
       if (canUse && (attack || (held && w.kind === 'gun')) && this.cd <= 0) {
         if (w.kind === 'melee') this.melee(w);
@@ -265,6 +295,7 @@ export class Combat {
     g.toast(h ? `Knocked out! Getting up at ${h.name}` : 'Knocked out!', 'bad');
     this.holdT = -1;
     this.effects.showArc(null);
+    this.effects.showLanding(null);
   }
 
   private getUp(): void {
@@ -458,25 +489,65 @@ export class Combat {
 
   // --- throwing (M.10) ----------------------------------------------------------------------
 
-  private launch(holdS: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
+  /** Where a throw starts: just in front of your hand, at shoulder height. */
+  private launchFrom(): P3 {
     const p = this.game.player;
     const aim = this.game.aimYaw();
-    const v = throwVelocity(throwDistance(this.weapon, holdS), GRAVITY);
-    return { x: p.x + Math.sin(aim) * 0.5, y: p.y + 1.7, z: p.z + Math.cos(aim) * 0.5, vx: Math.sin(aim) * v.h, vy: v.up, vz: Math.cos(aim) * v.h };
+    return { x: p.x + Math.sin(aim) * 0.5, y: p.y + 1.7, z: p.z + Math.cos(aim) * 0.5 };
+  }
+
+  /**
+   * P.1: where the crosshair points. A ray from the camera through the crosshair stops at the
+   * ground or a wall; a friend, person or vehicle near the crosshair on screen is locked on
+   * and aimed at instead (moving vehicles a little ahead). Kept within the item's reach.
+   */
+  private throwAim(w: Weapon): { at: P3; lock: Target | null } {
+    const g = this.game;
+    const p = g.player;
+    const ray = g.aimRay();
+    const hitAt = marchRay(ray.o, ray.d, THROW_RAY_M, (x, z, y) => g.world.heightAt(x, z, y), (x, z, y) => g.world.collide(x, z, 0.1, y).hit);
+    const list = this.targets(p.x, p.z, w.reach + 2).filter((t) => t.kind !== 'friend' || this.canHitFriend(t.friend!.id));
+    const cands = list.map((t) => {
+      const s2 = g.toScreen(t.x, t.y, t.z);
+      return { sx: s2.x, sy: s2.y, behind: s2.behind, d: Math.hypot(t.x - p.x, t.z - p.z) };
+    });
+    // Screen units: fractions of the screen height (x is stretched by the aspect).
+    const i = pickLock(cands, ray.nx, ray.ny, (this.touch ? LOCK_TOUCH : LOCK_MOUSE) * 2, g.aspect(), w.reach);
+    if (i >= 0) {
+      const t = list[i];
+      const body = t.agent;
+      const lead = body ? Math.min(1.2, Math.hypot(t.x - p.x, t.z - p.z) * 0.035 + 0.4) : 0;
+      const x = t.x + (body ? Math.sin(body.a) * body.speed * lead : 0);
+      const z = t.z + (body ? Math.cos(body.a) * body.speed * lead : 0);
+      return { at: { x, y: g.world.heightAt(x, z, t.y), z }, lock: t };
+    }
+    return { at: clampReach(p.x, p.z, hitAt, w.reach), lock: null };
+  }
+
+  private launch(): P3 & { vx: number; vy: number; vz: number } {
+    const from = this.launchFrom();
+    const at = this.aim?.at ?? { x: from.x, y: this.game.player.y, z: from.z };
+    const v = solveThrow(from, at, GRAVITY);
+    return { ...from, vx: v.vx, vy: v.vy, vz: v.vz };
   }
 
   private previewThrow(): void {
-    const l = this.launch(this.holdT);
+    const l = this.launch();
     this.game.player.a = this.game.aimYaw();
-    this.effects.showArc({ x: l.x, y: l.y, z: l.z }, l.vx, l.vy, l.vz, GRAVITY, this.game.player.y);
+    const at = this.aim?.at;
+    this.effects.showArc({ x: l.x, y: l.y, z: l.z }, l.vx, l.vy, l.vz, GRAVITY, at ? at.y : this.game.player.y);
+    this.effects.showLanding(at ?? null, this.weapon.radius ?? 2);
   }
 
-  private throwIt(holdS: number): void {
+  private throwIt(): void {
     const w = this.weapon;
     if (!spend(this.inv, w.id)) return;
     this.cd = w.cooldown;
+    // Face the throw.
+    const at = this.aim?.at;
+    if (at) this.game.player.a = Math.atan2(at.x - this.game.player.x, at.z - this.game.player.z);
     this.game.player.swing();
-    const l = this.launch(holdS);
+    const l = this.launch();
     const used = new Set(this.thrown.map((t) => t.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
@@ -496,6 +567,8 @@ export class Combat {
 
   private updateThrown(dt: number): void {
     const g = this.game;
+    const trail = this.trailT <= 0;
+    this.trailT = trail ? 0.03 : this.trailT - dt;
     for (const t of [...this.thrown]) {
       if (t.fuse >= 0) {
         // A firecracker on the ground, fizzing.
@@ -514,7 +587,10 @@ export class Combat {
       t.x = nx;
       t.z = nz;
       t.y = ny;
-      this.effects.thing(t.slot, t, t.w.id === 'balloon' ? 0x4fa8e8 : t.w.id === 'tomato' ? 0xd8342c : 0xd13b32);
+      const colour = t.w.id === 'balloon' ? 0x4fa8e8 : t.w.id === 'tomato' ? 0xd8342c : 0xd13b32;
+      this.effects.thing(t.slot, t, colour, THING_SIZE[t.w.id] ?? 0.14);
+      // A trail of small dots behind it, so the throw is easy to follow.
+      if (trail) this.effects.flash(t.x, t.y, t.z, 0.09, t.w.id === 'cracker' ? 0xffe08a : colour, 0.35);
       if (ny > ground && !wall) continue;
       t.y = Math.max(ny, ground);
       if (t.w.id === 'cracker') {
@@ -536,8 +612,8 @@ export class Combat {
   private splash(t: Thrown): void {
     const g = this.game;
     const r = t.w.radius ?? 2;
-    this.effects.splat(t.x, t.y, t.z, r * 0.6, SPLAT_COLOUR[t.w.id] ?? 0xffffff);
-    sound.thud(0.15);
+    this.effects.splash(t.x, t.y, t.z, r * 0.8, SPLAT_COLOUR[t.w.id] ?? 0xffffff, PUDDLE_S[t.w.id] ?? 6);
+    sound.splash(t.x, t.z);
     g.life.peds.scare(t.x, t.z, r + 4);
     // A friend's throw: their screen decides who got wet (it comes as a hit).
     if (t.remote) return;
