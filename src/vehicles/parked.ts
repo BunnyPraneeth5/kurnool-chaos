@@ -1,3 +1,5 @@
+import type { MapData } from '../map/types';
+import { busShelter } from '../map/busShelter';
 import type { CollisionWorld } from '../map/collision';
 import type { RoadIndex } from '../map/roadIndex';
 import { Vehicle } from './vehicle';
@@ -17,7 +19,8 @@ const GAP = 2.5; // m of clear road between two parked vehicles
 const KEEP_CLEAR = 12; // m around the spawn point and road ends (junctions)
 const WIDE_HW = 4.5; // buses and lorries only park on roads at least this wide each side
 
-export function spawnParkedVehicles(spawnX: number, spawnZ: number, roads: RoadIndex, world: CollisionWorld): Vehicle[] {
+export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: CollisionWorld): Vehicle[] {
+  const { x: spawnX, z: spawnZ } = map.spawn;
   type Spot = { x: number; z: number; ux: number; uz: number; hw: number; d: number };
   const spots: Spot[] = [];
   for (const s of roads.segs) {
@@ -61,5 +64,17 @@ export function spawnParkedVehicles(spawnX: number, spawnZ: number, roads: RoadI
     }
   }
   if (out.length < LIST.length) console.warn(`Only ${out.length} of ${LIST.length} parked vehicles fit near the start`);
+  const terminal = busShelter(map);
+  if (terminal) {
+    for (const bay of [-12, 12]) {
+      const [x, z] = terminal.point(bay, 10);
+      const bus = new Vehicle('bus', vehicleColour('bus', counts.get('bus') ?? 0), x, z, terminal.angle + .18);
+      if (bus.pushOut(world)) continue;
+      bus.settle(world);
+      bus.sync();
+      out.push(bus);
+      counts.set('bus', (counts.get('bus') ?? 0) + 1);
+    }
+  }
   return out;
 }

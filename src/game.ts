@@ -138,7 +138,7 @@ export class Game {
     this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, shirt);
     scene.add(this.player.figure);
     this.shirt = shirt ?? 0xffc247;
-    this.vehicles = spawnParkedVehicles(map.spawn.x, map.spawn.z, this.roads, this.world);
+    this.vehicles = spawnParkedVehicles(map, this.roads, this.world);
     this.shared = this.vehicles.slice();
     for (const v of this.vehicles) {
       scene.add(v.mesh);

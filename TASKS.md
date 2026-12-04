@@ -207,6 +207,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 
 ## Phase 4: Kurnool feel
 - [ ] **4.1 Landmarks.** Fort, Tungabhadra bridge, station, bus stand, GGH + KMC, junction markers at Rajvihar and C-Camp, Abdullah Khan Estate sign. Low-poly models based on 2 or 3 photos per landmark from Bunny, so they look like the real ones.
+  - [x] First recognisability pass on the fort, APSRTC stand, Kurnool City station and GGH. The remaining locations and local photo review are open.
   - Accept: each landmark visible, in the right place, and recognizable to Bunny.
 - [ ] **4.2 Signboards.** English + Telugu boards at the 10 landmarks, using Noto Sans Telugu. Wait for the font to load before drawing.
   - Accept: Telugu renders correctly (no boxes or broken conjuncts) on phone and laptop.

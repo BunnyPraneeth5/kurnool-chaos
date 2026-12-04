@@ -1,3 +1,4 @@
+import { fortBuilding } from './landmarkModels';
 import * as THREE from 'three';
 import type { Building, MapData, Pt } from './types';
 import type { QualitySettings } from '../world/quality';
@@ -420,7 +421,9 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
     return mb;
   };
 
+  const fort = fortBuilding(map);
   map.buildings.forEach((b, i) => {
+    if (b === fort) return;
     if (b.pts.length < 3) return;
     const [x, z] = b.pts[0];
     addBuilding(chunkFor(x, z), b, i);
