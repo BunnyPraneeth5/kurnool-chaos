@@ -8,22 +8,23 @@ import { Health } from './health';
 // foot near a chasing cop car, it stops and an officer gets out and runs after you. Officers
 // bust you if they reach you while you stand still, lose you faster when you crouch out of
 // sight, and at 3 stars shoot (cartoon tracers; a roll dodges, cover blocks). Hit them and
-// they go down for a while. Local to each player, like the cops.
+// they go down for a while. Local to each player, like the cops. Softened on 2026-12-04
+// (Bunny: cops too strong): 2 officers at most, slower, rarer and weaker shots, slower busts.
 
-const MAX_OFFICERS = 3;
+const MAX_OFFICERS = 2;
 const GET_OUT_M = 30;
-const RUN = 6.2; // m/s (you walk 5, run 9)
+const RUN = 5.6; // m/s (you walk 5, run 9)
 const SEE_M = 45;
 const SEE_CROUCHED_M = 14;
-const GIVE_UP_S = 4;
+const GIVE_UP_S = 3;
 const GIVE_UP_CROUCHED_S = 2;
 const BUST_M = 1.5;
 const BUST_SPEED = 2.5;
-const BUST_S = 1.2;
+const BUST_S = 2;
 const SHOOT_M = 30;
-const SHOOT_EVERY = 1.4;
-const SHOT_DAMAGE = 8;
-const OFFICER_HP = 60;
+const SHOOT_EVERY = 2.2;
+const SHOT_DAMAGE = 5;
+const OFFICER_HP = 45;
 const OFFICER_DOWN_S = 10;
 const KHAKI = 0xc8a165;
 

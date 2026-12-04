@@ -14,7 +14,7 @@ import { IdSource } from '../net/owners';
 // In a room each phone runs the life around its own player and friends draw copies of it
 // (Phase S, src/net/sharedWorld.ts).
 
-const CRIME_COOLDOWN_S = 3;
+const CRIME_COOLDOWN_S = 5;
 
 export class Life {
   readonly graph: RoadGraph;
@@ -125,7 +125,7 @@ export class Life {
     return (this.traffic.cars as Bumper[]).includes(b);
   }
 
-  /** A crime: raise the heat (at most once every 3 s). True if it counted. */
+  /** A crime: raise the heat (at most once every 5 s). True if it counted. */
   crime(n: number, at: { x: number; z: number }): boolean {
     if (this.calm || this.crimeCd > 0) return false;
     this.crimeCd = CRIME_COOLDOWN_S;

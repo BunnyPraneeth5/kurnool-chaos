@@ -2,7 +2,9 @@ import type { MapData, Pt } from '../map/types';
 import { RoadGraph, type Arc } from './graph';
 
 // Controlled junctions (task H.6): traffic lights at the busiest junctions (4+ ways, 3+ of
-// them trunk, primary or secondary, one trunk or primary) and a traffic policeman at Raj Vihar and C-Camp.
+// them trunk, primary or secondary, two of them trunk or primary, and at least 450 m from the
+// next lit junction; Bunny asked for fewer lights on 2026-12-04, 84 were too many) and a
+// traffic policeman at Raj Vihar and C-Camp.
 // Found from the road graph, so every screen has the same ones; the light cycle runs from
 // the clock, so friends see (about) the same colours.
 
@@ -10,6 +12,7 @@ const MAJOR = /^(trunk|primary|secondary)(_link)?$/;
 const MERGE_M = 25; // junction nodes this close are one junction (dual carriageways, small circles)
 const POLICE_AT = ['rajvihar', 'ccamp'];
 const POLICE_RANGE = 90; // m from the landmark pin
+const SPACING_M = 450; // lit junctions at least this far apart (the busiest one wins)
 
 /** Seconds: green, amber, all red, for each of the two directions in turn. */
 export const GREEN_S = 12;
@@ -107,31 +110,31 @@ export class Junctions {
     }
     const policeSpots = POLICE_AT.map((id) => map.landmarks.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => !!l);
 
+    const found: { j: Junction; score: number }[] = [];
     for (const g of groups) {
       const set = new Set(g);
       // Roads leading in from outside the junction.
       const arrive: Arc[] = [];
       const external = new Set<number>();
       const majorEdges = new Set<number>();
-      let big = false;
+      let bigArms = 0;
       for (const n of g) {
         for (const out of graph.out[n]) {
           if (set.has(out.to) || !roadOk(out.road)) continue;
           external.add(out.edge);
           const kind = map.roads[out.road].kind;
           if (MAJOR.test(kind)) majorEdges.add(out.edge);
-          if (/^(trunk|primary)/.test(kind)) big = true;
+          if (/^(trunk|primary)/.test(kind)) bigArms++;
           // The reverse arc arrives here; keep it if traffic may drive that way.
           const back = graph.out[out.to].find((a) => a.edge === out.edge && a.to === n);
           if (back && back.legal && graph.length(back.edge) > 20) arrive.push(back);
         }
       }
-      // Busy junctions only: 4+ ways, 3+ of them main roads, one trunk or primary.
-      if (external.size < 4 || majorEdges.size < 3 || !big || arrive.length < 3) continue;
+      // Busy junctions only: 4+ ways, 3+ of them main roads, two trunk or primary.
+      if (external.size < 4 || majorEdges.size < 3 || bigArms < 2 || arrive.length < 3) continue;
       const x = g.reduce((s, n) => s + nodes[n][0], 0) / g.length;
       const z = g.reduce((s, n) => s + nodes[n][1], 0) / g.length;
-      const j: Junction = { id: this.list.length, x, z, nodes: set, approaches: [], police: false, offset: 0 };
-      j.offset = (j.id * 7.3) % CYCLE_S;
+      const j: Junction = { id: 0, x, z, nodes: set, approaches: [], police: false, offset: 0 };
       // Approaches, grouped by direction: opposite ways share a group.
       arrive.sort((p, q) => map.roads[q.road].width - map.roads[p.road].width);
       let axis = 0;
@@ -150,10 +153,23 @@ export class Junctions {
         const pole: Pt = [b[0] + Math.cos(heading) * out, b[1] - Math.sin(heading) * out];
         const ap: Approach = { edge: arc.edge, from: arc.from, stop: b, heading, hw, group, pole };
         j.approaches.push(ap);
-        this.byArc.set(`${arc.edge}:${arc.from}`, { j, a: ap });
       });
+      const nearPin = policeSpots.some((l) => Math.hypot(l.x - x, l.z - z) < POLICE_RANGE);
+      found.push({ j, score: (nearPin ? 1000 : 0) + majorEdges.size * 10 + bigArms * 3 + j.approaches.length });
+    }
+    // Keep the busiest, then drop any within SPACING_M of one already kept.
+    found.sort((p, q) => q.score - p.score);
+    for (const { j } of found) {
+      if (this.list.some((k) => Math.hypot(k.x - j.x, k.z - j.z) < SPACING_M)) continue;
       this.list.push(j);
     }
+    // Same order on every screen: west to east, then by z.
+    this.list.sort((p, q) => p.x - q.x || p.z - q.z);
+    this.list.forEach((j, i) => {
+      j.id = i;
+      j.offset = (i * 7.3) % CYCLE_S;
+      for (const ap of j.approaches) this.byArc.set(`${ap.edge}:${ap.from}`, { j, a: ap });
+    });
     // Traffic police at the named junctions (the controlled junction nearest each pin).
     for (const l of policeSpots) {
       let best: Junction | null = null;
