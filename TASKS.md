@@ -216,6 +216,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 
 ## Phase 6: Races (secondary)
 - [ ] **6.1 Pick race routes.** Propose 2 or 3 preset routes from the built map.
+  - Proposed and playable: Fort Run (Raj Vihar to Konda Reddy Fort) and Station Sprint (bus stand to railway station).
   - **Bunny check:** Bunny picks the routes.
 - [ ] **6.2 Results table.** Run `supabase/schema.sql`.
   - Accept: insert and select on `race_results` work with the publishable key. Update and delete are refused.
