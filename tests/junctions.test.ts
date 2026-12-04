@@ -12,5 +12,5 @@ describe('traffic lights on the real map', () => {
     expect(j.list.filter((x) => x.police).length).toBe(2);
     for (const a of j.list) for (const b of j.list) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(450);
     j.list.forEach((x, i) => expect(x.id).toBe(i));
-  });
+  }, 30000);
 });

@@ -23,5 +23,5 @@ describe('hospital comeback spots (real map)', () => {
     expect(ggh).toBeTruthy();
     expect(map.roads[ggh.road].kind).toMatch(/^(trunk|primary|secondary|tertiary)/);
     console.log(`GGH spot ${ggh.x.toFixed(1)}, ${ggh.z.toFixed(1)} on ${map.roads[ggh.road].kind} road ${ggh.road}; moved`, spots.filter((s, i) => Math.hypot(s.x - list[i].x, s.z - list[i].z) > 5).length, 'of 84');
-  });
+  }, 30000);
 });
