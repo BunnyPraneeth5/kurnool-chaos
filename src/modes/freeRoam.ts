@@ -41,6 +41,8 @@ export interface FreeRoamFields {
   ko?: [string, number];
   /** host only: [round id, ms left, minutes, cheats on 1/0] */
   frh?: [number, number, number, number];
+  /** F.11: a cheat everyone sees (big heads): [cheat id, number] */
+  cx?: [string, number];
 }
 
 export interface ResultLine {
@@ -106,10 +108,14 @@ export class FreeRoam {
   onKo: (victim: string) => void = () => {};
   /** The host turned cheats on or off. */
   onCheats: (on: boolean) => void = () => {};
+  /** A friend used a cheat that shows on every screen (F.11). */
+  onFriendCheat: (from: string, id: string) => void = () => {};
 
   private lastFriend: { id: string; at: number } | null = null;
   private koOut: { by: string; n: number; at: number } | null = null;
   private koSeq = 0;
+  private cheatOut: { id: string; n: number; at: number } | null = null;
+  private readonly cheatSeen = new Set<string>();
   private readonly koSeen = new Set<string>();
   private chaseS = 0;
   private held: RoundResults | null = null;
@@ -143,6 +149,7 @@ export class FreeRoam {
       this.me.chase = Math.max(this.me.chase, this.chaseS);
     } else this.chaseS = 0;
     if (this.koOut && now - this.koOut.at > KEEP_MS) this.koOut = null;
+    if (this.cheatOut && now - this.cheatOut.at > KEEP_MS) this.cheatOut = null;
     if (this.isHost()) {
       if (!this.endsAt) this.next(now, false);
       else if (now >= this.endsAt) this.next(now, true);
@@ -167,6 +174,12 @@ export class FreeRoam {
     if (!this.isHost() || on === this.cheatsOn) return;
     this.cheatsOn = on;
     this.onCheats(on);
+  }
+
+  /** F.11: tell friends about a cheat that shows on their screens too. */
+  shareCheat(id: string, now = Date.now()): void {
+    // The time is the report's number: unique, also after a reload.
+    this.cheatOut = { id, n: now % 1_000_000_000, at: now };
   }
 
   /** Time left in ms (0 before the first round). */
@@ -205,17 +218,18 @@ export class FreeRoam {
   pack(): FreeRoamFields {
     const out: FreeRoamFields = { fr: packStats(this.me) };
     if (this.koOut) out.ko = [this.koOut.by, this.koOut.n];
+    if (this.cheatOut) out.cx = [this.cheatOut.id, this.cheatOut.n];
     if (this.isHost() && this.endsAt) out.frh = [this.roundId, Math.round(this.left()), this.minutes, this.cheatsOn ? 1 : 0];
     return out;
   }
 
   /** Changes worth a message now (sync compares it with the last one sent). */
   get sig(): string {
-    return `${packStats(this.me).join(',')}|${this.koOut?.n ?? 0}|${this.cheatsOn ? 1 : 0}|${this.minutes}|${this.roundId}`;
+    return `${packStats(this.me).join(',')}|${this.koOut?.n ?? 0}|${this.cheatOut?.n ?? 0}|${this.cheatsOn ? 1 : 0}|${this.minutes}|${this.roundId}`;
   }
 
   get busy(): boolean {
-    return !!this.koOut;
+    return !!this.koOut || !!this.cheatOut;
   }
 
   /** A friend's state message. */
@@ -240,6 +254,13 @@ export class FreeRoam {
           this.rampaging.add('');
           this.onRampage('');
         }
+      }
+    }
+    if (f.cx) {
+      const key = `${from}:${f.cx[1]}`;
+      if (!this.cheatSeen.has(key)) {
+        this.cheatSeen.add(key);
+        this.onFriendCheat(from, f.cx[0]);
       }
     }
     if (f.frh && from === this.hostId() && !this.isHost()) {
@@ -275,6 +296,7 @@ export function parseFreeRoam(o: Record<string, unknown>): FreeRoamFields {
     out.fr = fr.map((n) => Math.round(n as number)) as NonNullable<FreeRoamFields['fr']>;
   }
   if (Array.isArray(o.ko) && typeof o.ko[0] === 'string' && fin(o.ko[1], 1e9)) out.ko = [o.ko[0].slice(0, 32), o.ko[1]];
+  if (Array.isArray(o.cx) && typeof o.cx[0] === 'string' && fin(o.cx[1], 1e9)) out.cx = [o.cx[0].slice(0, 12), o.cx[1]];
   const h = o.frh;
   if (Array.isArray(h) && fin(h[0], 1e9) && fin(h[1], 3_600_000) && fin(h[2], 60) && (h[3] === 0 || h[3] === 1)) out.frh = [h[0], h[1], h[2], h[3]];
   return out;

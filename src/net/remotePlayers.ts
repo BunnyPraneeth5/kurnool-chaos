@@ -261,6 +261,11 @@ export class RemotePlayers {
     return out;
   }
 
+  /** F.11 big heads cheat: on every friend's figure too. */
+  setBigHeads(on: boolean): void {
+    for (const v of this.views.values()) v.figure.setBigHead(on);
+  }
+
   /** Who else claims this seat, and when they joined (the earlier joiner keeps it). */
   seatRivals(driver: string, seat: number, except: string): PlayerInfo[] {
     const out: PlayerInfo[] = [];

@@ -144,6 +144,19 @@ export function startRoomSession(
   fr.hostId = () => r.hostId;
   fr.nickOf = (id) => byId(id)?.nick ?? nicks.get(id) ?? 'Someone';
   fr.quiet = () => rounds.inRound;
+  // Cheats (F.11): off in a room until the host turns them on; big heads show on every screen.
+  fr.cheatsOn = false;
+  fr.onCheats = (on) => {
+    const msg = on ? 'The host turned cheats on: Phone → Maayalu' : 'The host turned cheats off';
+    chat.notice(msg);
+    game.toast(msg);
+  };
+  game.cheats.onShare = (id) => fr.shareCheat(id);
+  fr.onFriendCheat = (from, id) => {
+    if (id !== 'heads') return;
+    game.cheats.friend('heads');
+    game.toast(`${byId(from)?.nick ?? 'A friend'} typed a cheat: big heads for everyone!`);
+  };
   // F.9: a friend wrecked a cop hunting us (their hit counts on both screens, Phase S).
   world.onFriendCop = (from) => game.toast(`${byId(from)?.nick ?? 'A friend'} wrecked a cop that was after you!`);
   const showMoney = game.econ.wallet.onChange;
@@ -433,6 +446,7 @@ export function startRoomSession(
       world.update(dt, now);
       checkRide();
       game.extraCars = [...remotes.carColliders, ...world.carBumpers];
+      remotes.setBigHeads(game.cheats.headsT > 0);
     },
     after: () => sync.update(performance.now()),
   };

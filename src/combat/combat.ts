@@ -626,6 +626,11 @@ export class Combat {
     if ((THROWN_IDS as readonly string[]).includes(w.id) && this.pendingThrows.length < 4) this.pendingThrows.push({ w: w.id as ThrownId, ...l });
   }
 
+  /** F.11 tomato rain: something falls from the sky here (friends see it fall too). */
+  dropFromSky(id: WeaponId, x: number, y: number, z: number): void {
+    this.launchThing(WEAPONS[id], { x, y, z, vx: 0, vy: -2, vz: 0 });
+  }
+
   /** A friend threw something (task S.6): fly the same arc here from the same start. */
   remoteThrow(t: WireThrow): void {
     const used = new Set(this.thrown.map((q) => q.slot));

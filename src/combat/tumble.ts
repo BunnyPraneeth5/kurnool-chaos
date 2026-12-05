@@ -18,6 +18,8 @@ export const MAX_FORCE = 18;
 
 export class Tumble {
   active = false;
+  /** F.11 low gravity cheat: less than 1 floats */
+  gravityMul = 1;
   /** metres above the ground the hip rises (beyond lying height) */
   h = 0;
   vx = 0;
@@ -63,7 +65,7 @@ export class Tumble {
   step(dt: number): { dx: number; dz: number } {
     if (!this.active) return { dx: 0, dz: 0 };
     this.t += dt;
-    this.vy -= GRAVITY * dt;
+    this.vy -= GRAVITY * this.gravityMul * dt;
     this.h += this.vy * dt;
     let grounded = false;
     if (this.h <= 0) {

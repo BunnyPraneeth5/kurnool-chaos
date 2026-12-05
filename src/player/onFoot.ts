@@ -167,6 +167,9 @@ export class OnFootPlayer {
   /** F.6: walking and running speed multiplier (natukodi pulusu). */
   speedMul = 1;
   private red = false;
+  /** F.11 low gravity cheat: less than 1 jumps higher and floats (hits too). */
+  gravityMul = 1;
+  private bigHead: THREE.Mesh | null = null;
   private swingT = 0;
   private fireT = 0;
   /** every third punch is a kick */
@@ -236,6 +239,23 @@ export class OnFootPlayer {
     this.vy = 0;
   }
 
+  /** F.11 big heads cheat: a huge head over the normal one, or back. */
+  setBigHead(on: boolean): void {
+    if (on === !!this.bigHead) return;
+    if (!on) {
+      this.body.remove(this.bigHead!);
+      this.bigHead = null;
+      return;
+    }
+    const k = 2.3;
+    const geo = merged('bighead', () => [
+      colouredBox(0.38 * k, 0.38 * k, 0.38 * k, 0, 1.74 - HIP + 0.19 * (k - 1), 0, 0xd9a07c),
+      colouredBox(0.4 * k, 0.12 * k, 0.4 * k, 0, 1.74 - HIP + 0.19 * (k - 1) + 0.23 * k, 0, 0x241c2e),
+    ]);
+    this.bigHead = new THREE.Mesh(geo, this.red ? redMat : vertexMat);
+    this.body.add(this.bigHead);
+  }
+
   /** F.6: turn the whole figure red (natukodi pulusu) or back. */
   setRed(on: boolean): void {
     if (on === this.red) return;
@@ -249,6 +269,7 @@ export class OnFootPlayer {
     this.t += dt;
     this.swingT = Math.max(0, this.swingT - dt);
     this.fireT = Math.max(0, this.fireT - dt);
+    this.tumble.gravityMul = this.gravityMul;
     if (this.tumble.active) {
       this.updateTumble(dt, world);
       return;
@@ -298,7 +319,7 @@ export class OnFootPlayer {
     const roof = ex.roofAt?.(this.x, this.z, this.y);
     if (roof != null && roof > surface) surface = roof;
     if (this.air) {
-      this.vy -= GRAVITY * dt;
+      this.vy -= GRAVITY * this.gravityMul * dt;
       this.y += this.vy * dt;
       if (this.y <= surface) {
         this.y = surface;
