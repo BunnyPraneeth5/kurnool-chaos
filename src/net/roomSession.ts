@@ -131,10 +131,23 @@ export function startRoomSession(
     openChat: () => chat.open(),
     openRoom: () => exits.menu.open('room'),
     toast: (m) => game.toast(m),
+    moneyOf: (id) => (id === r.myId ? game.econ.wallet.money : (moneyOf.get(id) ?? null)),
   });
+  // Money, delivery riders and robbing them (F.5).
+  const moneyOf = new Map<string, number>();
+  game.econ.myId = r.myId;
+  game.econ.nickOf = (id) => byId(id)?.nick ?? 'a friend';
+  const showMoney = game.econ.wallet.onChange;
+  game.econ.wallet.onChange = (m, d) => {
+    showMoney(m, d);
+    if (exits.menu.isOpen) hud.redraw();
+  };
 
   // The room page of the menu, and Leave in the menu.
-  exits.menu.add({ id: 'room', title: `Room ${r.code}`, render: () => hud.panel }, 'stats');
+  exits.menu.add({ id: 'room', title: `Room ${r.code}`, render: () => {
+    hud.redraw(); // money may have changed while it was closed
+    return hud.panel;
+  } }, 'stats');
   exits.menu.addAction({ id: 'chat', title: 'Chat', icon: 'chat', run: () => chat.open() });
   exits.menu.start({ label: 'Leave room', armed: 'Leave?', run: () => void r.leave().then(exits.onLeave) });
 
@@ -298,7 +311,11 @@ export function startRoomSession(
       else if (before !== nick) chat.notice(`${before} is now ${nick}`);
     }
     for (const [id, nick] of known) if (!now.has(id) && !removed.has(id)) chat.notice(`${nick} left`);
-    for (const id of known.keys()) if (!now.has(id)) world.forget(id);
+    for (const id of known.keys()) if (!now.has(id)) {
+      world.forget(id);
+      game.econ.forget(id);
+      moneyOf.delete(id);
+    }
     const arrived = [...now.keys()].some((id) => !known.has(id));
     known = now;
     if (arrived) {
@@ -321,9 +338,15 @@ export function startRoomSession(
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
     world.receive(st.id, st.t, st.world, recv);
-    const { world: _w, ...pose } = st;
+    const { world: _w, econ, ...pose } = st;
     void _w;
     remotes.push(pose, recv);
+    const blocked = hud.isBlocked(st.id);
+    game.econ.receive(st.id, blocked ? {} : (econ ?? {}), remotes.posOf(st.id));
+    if (econ?.m !== undefined && moneyOf.get(st.id) !== econ.m) {
+      moneyOf.set(st.id, econ.m);
+      if (exits.menu.isOpen) hud.redraw();
+    }
     if (!st.hits || hud.isBlocked(st.id)) return;
     if (st.t <= (lastHitT.get(st.id) ?? -Infinity)) return;
     lastHitT.set(st.id, st.t);

@@ -12,6 +12,8 @@ export interface MenuPage {
   title: string;
   /** Build the page each time it is shown (stats change, the room list changes). */
   render(): HTMLElement | HTMLElement[];
+  /** A dot on the app icon (news waiting, such as the garage after a knock-out). */
+  badge?(): boolean;
 }
 
 /** An app that does something instead of showing a page (the city map, chat). */
@@ -39,6 +41,8 @@ export function btn(text: string, cls = '', onClick?: () => void): HTMLButtonEle
 /** App icon, its Telugu name and colour for each page or action; unknown ones get the info icon. */
 const APP_INFO: Record<string, { icon: IconName; te: string; tint: string }> = {
   map: { icon: 'map', te: 'మ్యాప్', tint: 'green' },
+  shop: { icon: 'bag', te: 'షాప్', tint: 'red' },
+  garage: { icon: 'garage', te: 'గ్యారేజ్', tint: 'green' },
   chat: { icon: 'chat', te: 'మాటలు', tint: 'green' },
   room: { icon: 'people', te: 'గది', tint: 'yellow' },
   stats: { icon: 'chart', te: 'స్కోరు', tint: 'yellow' },
@@ -240,9 +244,9 @@ export class Menu {
   }
 
   private drawHome(): void {
-    type App = { id: string; title: string; run: () => void };
+    type App = { id: string; title: string; run: () => void; badge?: boolean };
     const apps: App[] = [
-      ...this.pages.map((p) => ({ id: p.id, title: p.title, run: () => this.show(p.id) })),
+      ...this.pages.map((p) => ({ id: p.id, title: p.title, run: () => this.show(p.id), badge: p.badge?.() })),
       ...this.actions.map((a) => ({
         id: a.id,
         title: a.title,
@@ -262,7 +266,9 @@ export class Menu {
       const info = APP_INFO[app.id] ?? { icon: action?.icon ?? ('info' as IconName), te: '', tint: 'cream' };
       // Room pages are called "Room K7MPQ2": the app is just "Room".
       const name = app.id === 'room' ? 'Room' : app.title;
-      return this.appButton(name, info.te, info.icon, info.tint, app.run);
+      const b = this.appButton(name, info.te, info.icon, info.tint, app.run);
+      if (app.badge) b.classList.add('news');
+      return b;
     });
     if (this.leave) tiles.push(this.leaveButton(this.leave));
     this.tabs.replaceChildren(...tiles);

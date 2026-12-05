@@ -74,7 +74,15 @@ export interface HitOut {
   k: WeaponId | 'blast';
 }
 
-type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost' | 'ghostPed' | 'ghostOfficer';
+/** Something else that can be hit, such as a delivery rider (F.5). */
+export interface ExtraTarget {
+  x: number;
+  y: number;
+  z: number;
+  hit(from: { x: number; z: number }, force: number): void;
+}
+
+type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost' | 'ghostPed' | 'ghostOfficer' | 'extra';
 interface Target {
   kind: TargetKind;
   x: number;
@@ -92,6 +100,7 @@ interface Target {
   ghostPed?: GhostPed;
   /** a cop on foot from a friend's chase (task S.5) */
   ghostOfficer?: GhostOfficer;
+  extra?: ExtraTarget;
 }
 
 interface Thrown {
@@ -333,6 +342,7 @@ export class Combat {
     refill(this.inv);
     refill(this.inv, false);
     g.toast(h ? `Back on your feet at ${h.name}` : 'Back on your feet');
+    g.econ.afterRespawn();
   }
 
   // --- aiming ------------------------------------------------------------------------------
@@ -355,6 +365,7 @@ export class Combat {
     for (const c of g.life.cops.cops) if (near(c.x, c.z) && !c.blown) out.push({ kind: 'cop', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, agent: c });
     for (const v of g.vehicles) if (v !== g.car && v.mesh.visible && near(v.x, v.z) && !v.blown) out.push({ kind: 'parked', x: v.x, y: v.y + 1, z: v.z, r: v.t.w / 2 + 0.3, vehicle: v });
     for (const c of this.ghosts()) if (near(c.x, c.z) && !c.info.blown) out.push({ kind: 'ghost', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, ghost: c });
+    for (const e of g.econ.targets()) if (near(e.x, e.z)) out.push({ kind: 'extra', x: e.x, y: e.y, z: e.z, r: 0.6, extra: e });
     return out;
   }
 
@@ -714,7 +725,7 @@ export class Combat {
     // F.2: how hard this throws a person (blasts: the fake weapon carries the reduced damage).
     const full = WEAPONS[w.id].damage;
     const force = knockForce(w.knock, damage, full);
-    const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || (t.kind === 'friend' && t.friend!.type === 'foot');
+    const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || t.kind === 'extra' || (t.kind === 'friend' && t.friend!.type === 'foot');
     if (person && damage > 0 && w.kind !== 'throw') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
     else if (person && damage > 0 && kind === 'cracker') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
     if (person && force >= BIG_HIT) g.bigHit(Math.min(1, force / MAX_BIG));
@@ -738,6 +749,11 @@ export class Combat {
         this.officers.hit(t.officer!, damage, from, force);
         g.life.crime(2, from);
         g.chaos.add(CHAOS.hit, 'Hit a cop');
+        break;
+      case 'extra':
+        if (damage <= 0) break; // a tomato does not knock a rider off
+        t.extra!.hit(from, force);
+        if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
         break;
       case 'friend': {
         const f = t.friend!;

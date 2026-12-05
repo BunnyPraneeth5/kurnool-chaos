@@ -38,6 +38,7 @@ import type { ModeId } from './modes/types';
 import { BOOSTS } from './modes/chorPolice';
 import { TouchControls } from './ui/touch';
 import { Hud } from './ui/hud';
+import { Economy } from './economy/economy';
 
 // Local game state: walking or driving, getting in and out, unstuck, map view.
 
@@ -97,6 +98,8 @@ export class Game {
   private nearFriend: Bumper | null = null;
   /** Traffic, cops and heat (local to this screen). */
   readonly life: Life;
+  /** Money, the shop, delivery riders, the garage (task F.5). */
+  readonly econ: Economy;
   readonly minimap: Minimap;
   /** Announces the place you walk or drive into. */
   private readonly places: PlaceTracker;
@@ -139,7 +142,7 @@ export class Game {
 
   constructor(
     readonly map: MapData,
-    private readonly scene: THREE.Scene,
+    readonly scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
     canvas: HTMLCanvasElement,
     shirt: number | undefined,
@@ -201,6 +204,11 @@ export class Game {
       else this.chase.shake(0.2);
     };
     this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
+    this.econ = new Economy(this);
+    // F.5: chaos points become money (one Kasu a point; the losses too until F.3).
+    this.chaos.onPoints = (d) => this.econ.wallet.add(d);
+    this.econ.wallet.onChange = (m) => this.hud.money(m);
+    this.hud.money(this.econ.wallet.money);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
     this.minimap = new Minimap(map, camera);
     this.places = new PlaceTracker(this.minimap.places);
@@ -359,6 +367,7 @@ export class Game {
     if (moved < 5) stats.distance[this.car ? this.car.type : 'foot'] += moved;
     if (this.car) stats.topSpeed = Math.max(stats.topSpeed, Math.abs(this.car.speed));
     this.combat.update(dt, attack, attackHeld, still);
+    this.econ.update(dt);
     const aim = this.combat.aim;
     if (aim && this.throwMode) this.crosshair.show(this.crossX, this.crossY, !!aim.lock, this.combat.throwLabel());
     else this.crosshair.hide();
@@ -550,7 +559,7 @@ export class Game {
     // Vehicles taken from traffic and left far behind.
     for (let i = this.vehicles.length - 1; i >= this.shared.length; i--) {
       const v = this.vehicles[i];
-      if (v !== this.car && Math.hypot(v.x - me.x, v.z - me.z) > ABANDON_M) {
+      if (v !== this.car && !this.econ.garage.includes(v) && Math.hypot(v.x - me.x, v.z - me.z) > ABANDON_M) {
         this.scene.remove(v.mesh);
         this.vehicles.splice(i, 1);
       }
@@ -576,11 +585,41 @@ export class Game {
       return;
     }
     this.toFoot(st.x, st.z, st.a);
-    if (c && !this.shared.includes(c)) {
+    if (c && !this.shared.includes(c) && !this.econ.garage.includes(c)) {
       this.scene.remove(c.mesh);
       this.vehicles.splice(this.vehicles.indexOf(c), 1);
     }
     this.hud.toast(`Busted! Taken to ${st.name}`, 'bad');
+  }
+
+  /** A bought vehicle (F.5), left on a road near you; null if there is no road close by. */
+  spawnBought(type: VehicleType): Vehicle | null {
+    const c = new Vehicle(type, vehicleColour(type, Math.floor(Math.random() * 8)), 0, 0, 0);
+    if (!this.placeNearMe(c)) return null;
+    this.vehicles.push(c);
+    this.scene.add(c.mesh);
+    return c;
+  }
+
+  /** Put a vehicle on the road 10 to 25 m ahead of you, by the kerb, stopped. */
+  placeNearMe(c: Vehicle): boolean {
+    const me = this.car ?? this.player;
+    const fx = Math.sin(me.a), fz = Math.cos(me.a);
+    let p = null as ReturnType<RoadIndex['nearest']>;
+    for (const ahead of [14, 24, 6, -10]) {
+      p = this.roads.nearest(me.x + fx * ahead, me.z + fz * ahead, me.a, 50);
+      if (p) break;
+    }
+    if (!p) return false;
+    // India drives on the left: the kerb on the left of the road's heading (-x is the right).
+    const side = Math.max(0, p.hw - c.t.w / 2 - 0.4);
+    c.x = p.x + Math.cos(p.heading) * side;
+    c.z = p.z - Math.sin(p.heading) * side;
+    c.a = c.va = p.heading;
+    c.speed = 0;
+    c.settle(this.world);
+    c.sync();
+    return true;
   }
 
   toast(msg: string, kind?: 'bad'): void {

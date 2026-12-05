@@ -1,4 +1,5 @@
 import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
+import type { EconomyFields } from '../economy/economy';
 import { parseWorld, type WorldFields } from './worldWire';
 
 // Send rate and interpolation of remote players (ARCHITECTURE: Multiplayer).
@@ -61,6 +62,8 @@ export interface NetState {
   hits?: [string, number, string][];
   /** the shared world this player runs and what they did to friends' things (Phase S) */
   world?: WorldFields;
+  /** money, delivery riders, robs and hand-overs (task F.5) */
+  econ?: EconomyFields;
 }
 
 export interface Pose {
@@ -178,8 +181,10 @@ export class SnapshotBuffer {
 }
 
 /** The optional fighting and shared-world fields of a state message, checked (tasks M.6 to M.12, Phase S). */
-function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' | 'world'> {
-  const out: Pick<NetState, 'a' | 'vd' | 'hits' | 'world'> = {};
+function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ'> {
+  const out: Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ'> = {};
+  const econ = parseEconomy(o);
+  if (Object.keys(econ).length) out.econ = econ;
   const world = parseWorld(o);
   if (Object.keys(world).length) out.world = world;
   if (typeof o.a === 'number' && Number.isInteger(o.a) && o.a >= 0 && o.a <= 0xffff) out.a = o.a;
@@ -192,6 +197,28 @@ function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' 
       }
     }
     if (hits.length) out.hits = hits;
+  }
+  return out;
+}
+
+const fin = (n: unknown, max: number): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= max;
+
+/** The shop fields of a state message (task F.5), checked; anything malformed is dropped. */
+export function parseEconomy(o: Record<string, unknown>): EconomyFields {
+  const out: EconomyFields = {};
+  if (fin(o.m, 1e7) && o.m >= 0) out.m = Math.round(o.m);
+  if (Array.isArray(o.dl)) {
+    const dl: [number, number, number, number][] = [];
+    for (const r of o.dl.slice(0, 3)) if (Array.isArray(r) && fin(r[0], 1e9) && fin(r[1], 1e5) && fin(r[2], 1e5) && fin(r[3], 100)) dl.push([r[0], r[1], r[2], r[3]]);
+    if (dl.length) out.dl = dl;
+  }
+  if (Array.isArray(o.rob) && typeof o.rob[0] === 'string' && fin(o.rob[1], 1e9)) out.rob = [o.rob[0].slice(0, 32), o.rob[1]];
+  if (Array.isArray(o.gv)) {
+    const gv: [string, number, string, number][] = [];
+    for (const r of o.gv.slice(0, 4)) {
+      if (Array.isArray(r) && typeof r[0] === 'string' && fin(r[1], 1e9) && typeof r[2] === 'string' && fin(r[3], 99) && r[3] >= 0) gv.push([r[0].slice(0, 32), r[1], r[2].slice(0, 12), Math.round(r[3])]);
+    }
+    if (gv.length) out.gv = gv;
   }
   return out;
 }

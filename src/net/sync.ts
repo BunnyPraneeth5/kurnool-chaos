@@ -11,7 +11,7 @@ const MOVE_EPS = 0.05; // m
 const TURN_EPS = 0.01; // rad
 const SPEED_EPS = 0.1; // m/s
 
-type Body = ReturnType<Game['netState']>;
+type Body = ReturnType<Game['netState']> & { m?: number };
 
 function round(n: number, digits: number): number {
   const f = 10 ** digits;
@@ -70,6 +70,8 @@ export class NetSync {
       l.vd !== s.vd ||
       busy ||
       this.wasBusy ||
+      this.game.econ.busy ||
+      l.m !== this.game.econ.wallet.money ||
       this.game.combat.pendingHits.length > 0;
     const since = nowMs - this.lastAt;
     let send = false;
@@ -100,7 +102,9 @@ export class NetSync {
     if (pending.length) msg.hits = pending.slice(0, 8).map((h) => [h.to, h.d, h.k]);
     // So does the shared world: what we run near friends, and what we did to theirs.
     const fields = this.world ? this.world.pack() : null;
-    const payload = fields ? { ...msg, ...packWorld(fields) } : msg;
+    // Money, riders, robs and hand-overs (F.5).
+    const econ = this.game.econ.pack();
+    const payload = fields ? { ...msg, ...econ, ...packWorld(fields) } : { ...msg, ...econ };
     if (!this.room.send(payload)) {
       if (fields) this.world!.unpack(fields); // reconnecting: keep reports for the next try
       return;
@@ -112,7 +116,7 @@ export class NetSync {
     this.sent++;
     this.force = false;
     this.idle = !changed;
-    this.last = s;
+    this.last = { ...s, m: econ.m };
     this.lastAt = nowMs;
   }
 }

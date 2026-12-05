@@ -31,6 +31,7 @@ import { runLobby } from './ui/lobby';
 import { Menu } from './ui/menu';
 import { guidePage } from './ui/guide';
 import { aboutPage, settingsPage, statsPage } from './ui/menuPages';
+import { garagePage, shopPage } from './ui/shopPages';
 import type { MapData } from './map/types';
 import { Flyover, hideFlatMap } from './ui/landing';
 import { areaStart } from './world/areas';
@@ -248,6 +249,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     'about',
   );
   menu.add(statsPage(() => game.chaos), 'about');
+  menu.add(shopPage(game, () => menu.refresh('shop')));
+  menu.add({ ...garagePage(game, () => menu.refresh('garage')), badge: () => game.econ.garageNews });
   showPlace = (x, z) => {
     menu.close();
     game.viewPlace(x, z);

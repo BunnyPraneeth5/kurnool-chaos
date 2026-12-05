@@ -15,6 +15,8 @@ export interface RoomHudActions {
   /** Open the menu at the room page. */
   openRoom(): void;
   toast(msg: string): void;
+  /** A player's money (F.5), or null if not heard yet. */
+  moneyOf(id: string): number | null;
 }
 
 function h3(text: string): HTMLParagraphElement {
@@ -120,6 +122,11 @@ export class RoomHud {
     this.banner.hidden = s === 'online';
   }
 
+  /** Draw the list again (a player's money changed, F.5). */
+  redraw(): void {
+    this.render();
+  }
+
   private render(): void {
     const host = this.act.hostId();
     if (this.menuFor !== this.myId) this.selfMenuEl = null;
@@ -138,6 +145,8 @@ export class RoomHud {
       if (this.blocked.has(p.id)) text += ' (blocked)';
       name.textContent = text;
       row.append(dot, name);
+      const money = this.act.moneyOf(p.id);
+      if (money !== null) row.append(Object.assign(document.createElement('em'), { textContent: `🪙 ${money}`, className: 'money' }));
       const badge = this.badges[p.id];
       if (badge) row.append(Object.assign(document.createElement('em'), { textContent: badge, className: 'badge' }));
       if (p.id === host) row.append(Object.assign(document.createElement('b'), { textContent: 'HOST', className: 'host' }));

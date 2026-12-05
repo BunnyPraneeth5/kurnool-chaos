@@ -4,6 +4,7 @@
 // and stars, the name of the place you drive into, and the vehicle's name as you get in.
 
 import type { Weapon } from '../combat/weapons';
+import { moneyName } from '../economy/wallet';
 import { ICONS } from './icons';
 
 function el(id: string): HTMLElement {
@@ -23,6 +24,9 @@ export class Hud {
   private readonly chaosNum = this.chaosEl.querySelector('b') as HTMLElement;
   private readonly pop = el('chaospop');
   private lastChaos = -1;
+  private readonly moneyEl = el('money');
+  private readonly moneyNum = this.moneyEl.querySelector('b') as HTMLElement;
+  private readonly moneyName = this.moneyEl.querySelector('span') as HTMLElement;
   private toastT = 0;
   private readonly driveLabel = el('drive-label');
   private lastKmh = -1;
@@ -177,6 +181,13 @@ export class Hud {
     this.lastChaos = total;
     this.chaosEl.hidden = total <= 0;
     this.chaosNum.textContent = String(total);
+  }
+
+  /** Money (F.5): the two names, Kasu and Dabbulu, swap at random as it changes. */
+  money(n: number): void {
+    this.moneyEl.hidden = false;
+    this.moneyNum.textContent = String(n);
+    this.moneyName.textContent = moneyName();
   }
 
   /** A short "+15 Near miss" that floats up and fades. */
