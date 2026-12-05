@@ -24,7 +24,7 @@ export function shopPage(game: Game, refresh: () => void): MenuPage {
       const out: HTMLElement[] = [];
       const top = h('div', 'shoptop');
       const wallet = h('p', 'wallet');
-      wallet.append(h('span', '', 'Wallet'), h('b', '', `🪙 ${game.econ.wallet.money} ${moneyName()}`));
+      wallet.append(h('span', '', 'Wallet'), h('b', '', `🪙 ${game.econ.wallet.money} ${moneyName(game.econ.wallet.money)}`));
       top.append(wallet);
       const me = game.car ?? game.player;
       const away = game.econ.deliveries.nearestOnWay(me.x, me.z);

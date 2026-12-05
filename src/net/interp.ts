@@ -1,5 +1,6 @@
 import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
 import type { EconomyFields } from '../economy/economy';
+import { parseFreeRoam, type FreeRoamFields } from '../modes/freeRoam';
 import { parseWorld, type WorldFields } from './worldWire';
 
 // Send rate and interpolation of remote players (ARCHITECTURE: Multiplayer).
@@ -64,6 +65,8 @@ export interface NetState {
   world?: WorldFields;
   /** money, delivery riders, robs and hand-overs (task F.5) */
   econ?: EconomyFields;
+  /** free roam round, knock-down reports and the host's round clock (task F.8) */
+  fround?: FreeRoamFields;
 }
 
 export interface Pose {
@@ -181,10 +184,12 @@ export class SnapshotBuffer {
 }
 
 /** The optional fighting and shared-world fields of a state message, checked (tasks M.6 to M.12, Phase S). */
-function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ'> {
-  const out: Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ'> = {};
+function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ' | 'fround'> {
+  const out: Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ' | 'fround'> = {};
   const econ = parseEconomy(o);
   if (Object.keys(econ).length) out.econ = econ;
+  const fround = parseFreeRoam(o);
+  if (Object.keys(fround).length) out.fround = fround;
   const world = parseWorld(o);
   if (Object.keys(world).length) out.world = world;
   if (typeof o.a === 'number' && Number.isInteger(o.a) && o.a >= 0 && o.a <= 0xffff) out.a = o.a;

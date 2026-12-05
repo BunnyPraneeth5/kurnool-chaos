@@ -35,7 +35,7 @@ export class ChatUi {
     }
     const row = document.createElement('div');
     row.className = 'row';
-    Object.assign(this.input, { type: 'text', maxLength: CHAT_MAX, placeholder: 'Say something…', autocomplete: 'off', enterKeyHint: 'send' });
+    Object.assign(this.input, { type: 'text', maxLength: CHAT_MAX, placeholder: 'Kaburulu… say something', autocomplete: 'off', enterKeyHint: 'send' });
     this.input.setAttribute('aria-label', 'Chat message');
     this.input.spellcheck = false;
     const send = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Send' });

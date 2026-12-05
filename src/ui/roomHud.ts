@@ -76,8 +76,8 @@ export class RoomHud {
     const label = Object.assign(document.createElement('span'), { textContent: `Room ${code}` });
     const share = button('Share');
     share.addEventListener('click', () => void this.share());
-    const chat = button('Chat');
-    chat.title = 'Chat (T or Enter)';
+    const chat = button('Kaburulu');
+    chat.title = 'Kaburulu (Chat): T or Enter';
     chat.addEventListener('click', () => act.openChat());
     head.append(label, share, chat);
     this.panel.append(head, h3('Tap a player for Go to, Block or Kick; tap yourself to rename.'), this.list);
@@ -85,7 +85,7 @@ export class RoomHud {
     this.pill.id = 'roompill';
     this.pillCount.type = 'button';
     this.pillCount.addEventListener('click', () => act.openRoom());
-    const pillChat = button('Chat');
+    const pillChat = button('Kaburulu');
     pillChat.addEventListener('click', () => act.openChat());
     this.pill.append(this.pillCount, pillChat);
     this.banner.id = 'netbanner';

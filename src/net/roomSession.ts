@@ -137,6 +137,13 @@ export function startRoomSession(
   const moneyOf = new Map<string, number>();
   game.econ.myId = r.myId;
   game.econ.nickOf = (id) => byId(id)?.nick ?? 'a friend';
+  // Free roam rounds (F.8): the host keeps the clock; a Phase G round holds the results card.
+  const fr = game.freeRound;
+  fr.myId = r.myId;
+  fr.isHost = () => r.isHost;
+  fr.hostId = () => r.hostId;
+  fr.nickOf = (id) => byId(id)?.nick ?? nicks.get(id) ?? 'Someone';
+  fr.quiet = () => rounds.inRound;
   const showMoney = game.econ.wallet.onChange;
   game.econ.wallet.onChange = (m, d) => {
     showMoney(m, d);
@@ -148,7 +155,7 @@ export function startRoomSession(
     hud.redraw(); // money may have changed while it was closed
     return hud.panel;
   } }, 'stats');
-  exits.menu.addAction({ id: 'chat', title: 'Chat', icon: 'chat', run: () => chat.open() });
+  exits.menu.addAction({ id: 'chat', title: 'Kaburulu (Chat)', icon: 'chat', run: () => chat.open() });
   exits.menu.start({ label: 'Leave room', armed: 'Leave?', run: () => void r.leave().then(exits.onLeave) });
 
   // Game rounds (Phase G). Between rounds everyone is back on the Jagannatha Gattu plaza.
@@ -314,6 +321,7 @@ export function startRoomSession(
     for (const id of known.keys()) if (!now.has(id)) {
       world.forget(id);
       game.econ.forget(id);
+      game.freeRound.forget(id);
       moneyOf.delete(id);
     }
     const arrived = [...now.keys()].some((id) => !known.has(id));
@@ -338,8 +346,9 @@ export function startRoomSession(
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
     world.receive(st.id, st.t, st.world, recv);
-    const { world: _w, econ, ...pose } = st;
+    const { world: _w, econ, fround, ...pose } = st;
     void _w;
+    if (fround) game.freeRound.receive(st.id, fround);
     remotes.push(pose, recv);
     const blocked = hud.isBlocked(st.id);
     game.econ.receive(st.id, blocked ? {} : (econ ?? {}), remotes.posOf(st.id));
@@ -352,7 +361,7 @@ export function startRoomSession(
     lastHitT.set(st.id, st.t);
     for (const [to, d, k] of st.hits) {
       if (to !== r.myId || !canHit(st.id)) continue;
-      game.combat.takeFriendHit(remotes.posOf(st.id), d, k);
+      game.combat.takeFriendHit(remotes.posOf(st.id), d, k, st.id);
     }
   };
   /** May these two players hit each other now? Free roam yes; in rounds the mode decides. */
@@ -414,7 +423,7 @@ export function startRoomSession(
       for (const p of r.players) {
         if (p.id === r.myId) continue;
         const pose = remotes.poseOf(p.id);
-        if (pose) game.minimap.friends.push({ x: pose.x, z: pose.z, colour: colourOf(p) });
+        if (pose) game.minimap.friends.push({ x: pose.x, z: pose.z, colour: colourOf(p), rampage: fr.isRampage(p.id) });
       }
       gameUi.update();
       document.body.classList.toggle('inround', rounds.inRound);

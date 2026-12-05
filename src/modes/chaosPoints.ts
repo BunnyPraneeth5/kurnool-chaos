@@ -27,8 +27,8 @@ export class ChaosPoints {
   best = 0;
   /** A gain or loss to show on screen. */
   onChange: (delta: number, label: string) => void = () => {};
-  /** Every gain or loss, shown or not (F.5: points become money). */
-  onPoints: (delta: number) => void = () => {};
+  /** Every gain or loss, shown or not (F.5: points become money; F.8: the round's score). */
+  onPoints: (delta: number, label: string) => void = () => {};
   private heatAcc = 0;
 
   add(points: number, label: string): void {
@@ -37,7 +37,7 @@ export class ChaosPoints {
     this.total += p;
     this.round += p;
     this.best = Math.max(this.best, this.round);
-    this.onPoints(p);
+    this.onPoints(p, label);
     if (label) this.onChange(p, label);
   }
 
@@ -48,7 +48,7 @@ export class ChaosPoints {
     this.total -= loss;
     this.round -= roundLoss;
     if (loss > 0) this.onChange(-loss, 'Busted');
-    this.onPoints(-loss);
+    this.onPoints(-loss, 'Busted');
     return loss;
   }
 
@@ -58,7 +58,7 @@ export class ChaosPoints {
     this.total -= loss;
     this.round = Math.max(0, this.round - loss);
     if (loss > 0) this.onChange(-loss, 'Knocked out');
-    this.onPoints(-loss);
+    this.onPoints(-loss, 'Knocked out');
     return loss;
   }
 

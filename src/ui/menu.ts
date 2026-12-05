@@ -2,7 +2,8 @@
 // button, Esc or P opens it; it never pauses the game (the world, cops and friends go on, you
 // stand still while you look at it). A home screen of apps: pages (guide, settings, room,
 // stats, about) are added by whoever owns them, action apps (map, chat) run something and
-// close the phone, and Exit/Leave is the last app. English with Telugu touches. All text is
+// close the phone, and Exit/Leave is the last app. Round 2 (2026-12-06): a real smartphone home
+// screen (clock, Telugu date, widgets, app grid, a dock) with native Telugu app names. All text is
 // set with textContent.
 
 import { ICONS, type IconName } from './icons';
@@ -38,28 +39,39 @@ export function btn(text: string, cls = '', onClick?: () => void): HTMLButtonEle
   return b;
 }
 
-/** App icon, its Telugu name and colour for each page or action; unknown ones get the info icon. */
-const APP_INFO: Record<string, { icon: IconName; te: string; tint: string }> = {
-  map: { icon: 'map', te: 'మ్యాప్', tint: 'green' },
-  shop: { icon: 'bag', te: 'షాప్', tint: 'red' },
-  garage: { icon: 'garage', te: 'గ్యారేజ్', tint: 'green' },
-  chat: { icon: 'chat', te: 'మాటలు', tint: 'green' },
+/**
+ * App icon, Telugu name (native words, not English written in Telugu: Bunny, 2026-12-06) and
+ * colour for each page or action; unknown ones get the info icon.
+ */
+export const APP_INFO: Record<string, { icon: IconName; te: string; tint: string }> = {
+  map: { icon: 'map', te: 'పటం', tint: 'green' },
+  chat: { icon: 'chat', te: 'కబుర్లు', tint: 'green' },
+  shop: { icon: 'bag', te: 'అంగడి', tint: 'red' },
+  camera: { icon: 'camera', te: 'బొమ్మ తీయి', tint: 'ink' },
+  gallery: { icon: 'photos', te: 'బొమ్మలు', tint: 'blue' },
+  garage: { icon: 'garage', te: 'బండ్ల గూడు', tint: 'green' },
+  scores: { icon: 'trophy', te: 'పోటీ పట్టిక', tint: 'yellow' },
   room: { icon: 'people', te: 'గది', tint: 'yellow' },
-  stats: { icon: 'chart', te: 'స్కోరు', tint: 'yellow' },
-  guide: { icon: 'book', te: 'గైడ్', tint: 'cream' },
-  settings: { icon: 'gear', te: 'సెట్టింగ్స్', tint: 'cream' },
+  cheats: { icon: 'wand', te: 'మాయలు', tint: 'purple' },
+  stats: { icon: 'chart', te: 'నా లెక్కలు', tint: 'yellow' },
+  guide: { icon: 'book', te: 'సహాయం', tint: 'cream' },
+  settings: { icon: 'gear', te: 'అమరికలు', tint: 'cream' },
   about: { icon: 'info', te: 'గురించి', tint: 'cream' },
 };
+/** The dock at the bottom of the home screen: the first four of these that exist. */
+const DOCK = ['map', 'chat', 'shop', 'camera', 'garage'];
 /** Home screen order; apps not listed come after these. */
-const APP_ORDER = ['map', 'chat', 'shop', 'garage', 'room', 'stats', 'guide', 'settings', 'about'];
+const APP_ORDER = ['scores', 'room', 'garage', 'gallery', 'cheats', 'stats', 'guide', 'settings', 'about'];
 
 /** Things the phone says under the clock, picked at random each time it opens. */
 const TAGLINES = [
-  'Namaskaram! Kandana-proof since forever.',
+  'నమస్కారం! Kandana-proof since forever.',
   'Seema signal: full. Battery: full of karam.',
   'Made in Kurnool. Survives a lorry, mostly.',
-  'Bagunnara? The city does not wait for you.',
+  'బాగున్నారా? The city does not wait for you.',
 ];
+
+const WEEKDAYS = ['ఆదివారం', 'సోమవారం', 'మంగళవారం', 'బుధవారం', 'గురువారం', 'శుక్రవారం', 'శనివారం'];
 
 function iconEl(name: IconName): HTMLElement {
   const i = h('span', 'ic');
@@ -72,6 +84,18 @@ function clock(): string {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** "శనివారం · 6/12" */
+function today(): string {
+  const d = new Date();
+  return `${WEEKDAYS[d.getDay()]} · ${d.getDate()}/${d.getMonth() + 1}`;
+}
+
+/** "Kaburulu (Chat)" → name "Kaburulu", note "(Chat)" for an app tile. */
+function splitName(title: string): [string, string] {
+  const m = /^(.*?)\s*(\(.+\))$/.exec(title);
+  return m ? [m[1], m[2]] : [title, ''];
+}
+
 export class Menu {
   readonly root = h('div');
   /** A light shade behind the phone on wide screens; a click on it closes the phone. */
@@ -80,15 +104,21 @@ export class Menu {
   private readonly frame = h('div', 'pframe');
   private readonly time = h('b', 'ptime');
   private readonly homeEl = h('div', 'phome');
+  private readonly big = h('b', 'pbig');
+  private readonly date = h('span', 'pdate');
   private readonly tagline = h('p', 'ptag');
+  private readonly widgetsEl = h('div', 'pwidgets');
   private readonly tabs = h('nav', 'tabs papps');
+  private readonly dock = h('nav', 'pdock');
   private readonly main = h('div', 'mmain');
   private readonly title = h('h2', 'mtitle');
+  private readonly titleTe = h('span', 'mte');
   private readonly body = h('div', 'mbody');
   private readonly pages: MenuPage[] = [];
   private readonly actions: PhoneAction[] = [];
   private current = '';
   private clockTimer = 0;
+  private widgets: () => HTMLElement[] = () => [];
   private readonly openBtn = btn('Phone', '', () => this.open());
   /** Changes when the phone opens or closes. */
   onToggle: (open: boolean) => void = () => {};
@@ -110,16 +140,24 @@ export class Menu {
     this.openBtn.title = 'SeemaFonu (P or Esc)';
     this.openBtn.hidden = true; // shown once the game is running
 
+    // Status bar: time, the camera hole with the brand, signal and battery.
     const status = h('div', 'pstatus');
-    const brand = h('span', 'pbrand', 'SeemaFonu');
+    const island = h('span', 'pisland');
+    island.append(h('i'), h('span', 'pbrand', 'SeemaFonu'));
+    const right = h('span', 'pright');
+    right.setAttribute('aria-hidden', 'true');
     const bars = h('span', 'pbars');
-    bars.setAttribute('aria-hidden', 'true');
-    bars.append(h('i'), h('i'), h('i'), h('i'), h('span', '', '4G'));
-    status.append(this.time, brand, bars);
+    bars.append(h('i'), h('i'), h('i'), h('i'));
+    const batt = h('span', 'pbatt');
+    batt.append(h('i'));
+    right.append(bars, h('span', 'pnet', '4G'), batt);
+    status.append(this.time, island, right);
 
     const top = h('div', 'phead');
-    top.append(h('b', 'pbig', ''), this.tagline);
-    this.homeEl.append(top, this.tabs);
+    top.append(this.big, this.date, this.tagline);
+    this.tabs.setAttribute('aria-label', 'Apps');
+    this.dock.setAttribute('aria-label', 'Favourite apps');
+    this.homeEl.append(top, this.widgetsEl, this.tabs);
 
     const bar = h('div', 'mbar');
     const back = btn('', 'back', () => this.home());
@@ -128,7 +166,9 @@ export class Menu {
     const x = btn('', 'x', () => this.close());
     x.append(iconEl('close'));
     x.setAttribute('aria-label', 'Put the phone away (Esc)');
-    bar.append(back, this.title, x);
+    const titles = h('div', 'mt');
+    titles.append(this.title, this.titleTe);
+    bar.append(back, titles, x);
     this.main.append(bar, this.body);
 
     const nav = h('div', 'pnav');
@@ -136,14 +176,14 @@ export class Menu {
     homeBtn.setAttribute('aria-label', 'Home screen');
     nav.append(homeBtn);
 
-    this.frame.append(status, this.homeEl, this.main, nav);
+    this.frame.append(status, this.homeEl, this.dock, this.main, nav);
     this.root.append(this.frame);
     document.body.append(this.openBtn, this.backdrop, this.root);
     window.addEventListener('keydown', (e) => {
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
       if (e.code === 'Escape' || (e.code === 'KeyP' && !e.repeat)) {
-        if (document.body.classList.contains('fullmapopen')) return; // the map closes itself
+        if (document.body.classList.contains('fullmapopen') || document.body.classList.contains('photomode')) return; // they close themselves
         e.preventDefault();
         if (this.isOpen) this.close();
         else this.open();
@@ -162,13 +202,31 @@ export class Menu {
     const i = before ? this.pages.findIndex((p) => p.id === before) : -1;
     if (i >= 0) this.pages.splice(i, 0, page);
     else this.pages.push(page);
-    if (this.isOpen && this.root.classList.contains('home')) this.drawHome();
+    this.redrawHome();
   }
 
   /** An app that runs something (and puts the phone away) instead of showing a page. */
   addAction(action: PhoneAction): void {
     this.actions.push(action);
+    this.redrawHome();
+  }
+
+  /** Cards under the clock on the home screen (wallet, the round), built each time it shows. */
+  setWidgets(fn: () => HTMLElement[]): void {
+    this.widgets = fn;
+    this.redrawHome();
+  }
+
+  /** The home screen is showing and its data changed (money, round time). */
+  redrawHome(): void {
     if (this.isOpen && this.root.classList.contains('home')) this.drawHome();
+  }
+
+  /** Only the widgets changed (the round clock ticks): keeps focus on the apps. */
+  redrawWidgets(): void {
+    if (!this.isOpen || !this.root.classList.contains('home')) return;
+    this.widgetsEl.replaceChildren(...this.widgets());
+    this.widgetsEl.hidden = !this.widgetsEl.childElementCount;
   }
 
   /** The game is running: show the Phone button and the Leave/Exit app. */
@@ -214,10 +272,15 @@ export class Menu {
     if (this.isOpen && !this.root.classList.contains('home') && (!id || id === this.current)) this.show(this.current);
   }
 
+  /** The page showing now ('' on the home screen or when closed). */
+  get page(): string {
+    return this.isOpen && !this.root.classList.contains('home') ? this.current : '';
+  }
+
   private tick(): void {
     this.time.textContent = clock();
-    const big = this.homeEl.querySelector('.pbig');
-    if (big) big.textContent = clock();
+    this.big.textContent = clock();
+    this.date.textContent = today();
   }
 
   /** The home screen with all the apps. */
@@ -226,21 +289,30 @@ export class Menu {
     this.drawHome();
     this.body.replaceChildren();
     this.title.textContent = '';
+    this.titleTe.textContent = '';
   }
 
   show(id: string): void {
     const page = this.pages.find((p) => p.id === id) ?? this.pages[0];
     if (!page) return;
+    const was = this.root.classList.contains('home');
     this.current = page.id;
     this.root.classList.remove('home');
     this.title.textContent = page.title;
+    this.titleTe.textContent = APP_INFO[page.id]?.te ?? '';
     const out = page.render();
     const list = Array.isArray(out) ? out : [out];
     // The bar already shows the page title: drop a heading that only repeats it.
     const first = list[0];
     if (first instanceof HTMLHeadingElement && first.textContent?.trim() === page.title) list.shift();
     this.body.replaceChildren(...list);
-    this.body.scrollTop = 0;
+    if (was) {
+      this.body.scrollTop = 0;
+      // Opening an app: a short zoom in (none with reduced motion, see the CSS).
+      this.main.classList.remove('opening');
+      void this.main.offsetWidth;
+      this.main.classList.add('opening');
+    }
   }
 
   private drawHome(): void {
@@ -256,38 +328,44 @@ export class Menu {
         },
       })),
     ];
+    const tile = (app: App): HTMLButtonElement => {
+      const action = this.actions.find((a) => a.id === app.id);
+      const info = APP_INFO[app.id] ?? { icon: action?.icon ?? ('info' as IconName), te: '', tint: 'cream' };
+      // Room pages are called "Room K7MPQ2": the app is just "Room".
+      const b = this.appButton(app.id === 'room' ? 'Room' : app.title, info.te, info.icon, info.tint, app.run);
+      if (app.badge) b.classList.add('news');
+      return b;
+    };
+    const docked = DOCK.filter((id) => apps.some((a) => a.id === id)).slice(0, 4);
     const rank = (id: string): number => {
       const i = APP_ORDER.indexOf(id);
       return i < 0 ? APP_ORDER.length : i;
     };
-    apps.sort((a, b) => rank(a.id) - rank(b.id));
-    const tiles = apps.map((app) => {
-      const action = this.actions.find((a) => a.id === app.id);
-      const info = APP_INFO[app.id] ?? { icon: action?.icon ?? ('info' as IconName), te: '', tint: 'cream' };
-      // Room pages are called "Room K7MPQ2": the app is just "Room".
-      const name = app.id === 'room' ? 'Room' : app.title;
-      const b = this.appButton(name, info.te, info.icon, info.tint, app.run);
-      if (app.badge) b.classList.add('news');
-      return b;
-    });
+    const rest = apps.filter((a) => !docked.includes(a.id)).sort((a, b) => rank(a.id) - rank(b.id));
+    const tiles = rest.map(tile);
     if (this.leave) tiles.push(this.leaveButton(this.leave));
     this.tabs.replaceChildren(...tiles);
+    this.dock.replaceChildren(...docked.map((id) => tile(apps.find((a) => a.id === id)!)));
+    this.widgetsEl.replaceChildren(...this.widgets());
+    this.widgetsEl.hidden = !this.widgetsEl.childElementCount;
   }
 
-  private appButton(name: string, te: string, icon: IconName, tint: string, run: () => void): HTMLButtonElement {
+  private appButton(title: string, te: string, icon: IconName, tint: string, run: () => void): HTMLButtonElement {
     const b = btn('', `app t-${tint}`, run);
+    const [name, note] = splitName(title);
     const label = h('span', 'an');
-    label.append(h('b', '', name));
-    if (te) label.append(h('span', 'te', te));
+    // Telugu first (Bunny, 2026-12-06), the English name under it so everyone can read it.
+    if (te) label.append(h('b', 'te', te));
+    label.append(h('span', 'en', note ? `${name} ${note}` : name));
     b.append(iconEl(icon), label);
-    b.setAttribute('aria-label', name);
+    b.setAttribute('aria-label', te ? `${title}, ${te}` : title);
     return b;
   }
 
   private leaveButton(leave: { label: string; armed: string; run: () => void }): HTMLButtonElement {
     const b = this.appButton(leave.label, 'బయటకు', 'exit', 'red', () => {});
     b.classList.add('leave');
-    const text = b.querySelector('b')!;
+    const text = b.querySelector('.en')!;
     let timer = 0;
     b.addEventListener('click', () => {
       if (b.classList.contains('armed')) {

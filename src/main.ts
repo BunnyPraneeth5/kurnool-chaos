@@ -32,6 +32,8 @@ import { Menu } from './ui/menu';
 import { guidePage } from './ui/guide';
 import { aboutPage, settingsPage, statsPage } from './ui/menuPages';
 import { garagePage, shopPage } from './ui/shopPages';
+import { phoneWidgets } from './ui/phoneWidgets';
+import { wireFreeRoam } from './ui/roundUi';
 import type { MapData } from './map/types';
 import { Flyover, hideFlatMap } from './ui/landing';
 import { areaStart } from './world/areas';
@@ -251,6 +253,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   menu.add(statsPage(() => game.chaos), 'about');
   menu.add(shopPage(game, () => menu.refresh('shop')));
   menu.add({ ...garagePage(game, () => menu.refresh('garage')), badge: () => game.econ.garageNews });
+  // Round 2: home-screen widgets and the free roam round (F.8).
+  menu.setWidgets(phoneWidgets(game, menu));
+  wireFreeRoam(game, menu);
   showPlace = (x, z) => {
     menu.close();
     game.viewPlace(x, z);

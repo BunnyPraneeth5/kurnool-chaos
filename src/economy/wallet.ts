@@ -1,20 +1,25 @@
-// Money (task F.5, design: docs/design/free-roam.md section 2). Called Kasu and Dabbulu, the
-// two names shown at random. Per session only, never saved: everyone starts with 200 when
+// Money (task F.5, design: docs/design/free-roam.md section 2). Called Kasu or Dabbu, the
+// two names shown at random, plural Kasulu or Dabbulu (Bunny, 2026-12-06). Per session only, never saved: everyone starts with 200 when
 // they join. Earned with the chaos points (each point gained is one Kasu); the shop spends
 // it. Never below 0. The full earning and loss table (friend knock-downs, fines, GGH bills)
 // comes with task F.3; until then the chaos-point losses (busted, knocked out) apply.
 
 export const START_MONEY = 200;
-export const MONEY_NAMES = ['Kasu', 'Dabbulu'] as const;
+/** [singular, plural] for each of the two names. */
+export const MONEY_NAMES = [
+  ['Kasu', 'Kasulu'],
+  ['Dabbu', 'Dabbulu'],
+] as const;
 
-/** One of the two names, at random (`rnd` is for tests). */
-export function moneyName(rnd: () => number = Math.random): string {
-  return MONEY_NAMES[rnd() < 0.5 ? 0 : 1];
+/** One of the two names at random, singular for 1 and plural otherwise (`rnd` is for tests). */
+export function moneyName(n = 2, rnd: () => number = Math.random): string {
+  return MONEY_NAMES[rnd() < 0.5 ? 0 : 1][Math.abs(Math.round(n)) === 1 ? 0 : 1];
 }
 
-/** "120 Kasu" or "120 Dabbulu". */
+/** "1 Kasu", "120 Kasulu", "120 Dabbulu". */
 export function price(n: number, rnd: () => number = Math.random): string {
-  return `${Math.round(n)} ${moneyName(rnd)}`;
+  const r = Math.round(n);
+  return `${r} ${moneyName(r, rnd)}`;
 }
 
 export class Wallet {

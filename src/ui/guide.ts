@@ -80,7 +80,7 @@ const SECTIONS: Section[] = [
         [k('unstuck'), 'Unstuck: back to the nearest road'],
         [k('map'), 'Map view (fly over the city), again to go back'],
         ['Mouse drag', 'Look around (swings back behind you while driving)'],
-        ['T / Enter', 'Chat (in a room)'],
+        ['T / Enter', 'Kaburulu (Chat), in a room'],
         ['M', 'Full city map (tap to set a waypoint)'],
         ['P / Esc', 'SeemaFonu phone (map, chat, settings, guide). The game keeps going'],
         ['G', 'This guide'],

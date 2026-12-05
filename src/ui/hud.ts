@@ -183,11 +183,11 @@ export class Hud {
     this.chaosNum.textContent = String(total);
   }
 
-  /** Money (F.5): the two names, Kasu and Dabbulu, swap at random as it changes. */
+  /** Money (F.5): the two names, Kasu and Dabbu (plural Kasulu, Dabbulu), swap at random as it changes. */
   money(n: number): void {
     this.moneyEl.hidden = false;
     this.moneyNum.textContent = String(n);
-    this.moneyName.textContent = moneyName();
+    this.moneyName.textContent = moneyName(n);
   }
 
   /** A short "+15 Near miss" that floats up and fades. */

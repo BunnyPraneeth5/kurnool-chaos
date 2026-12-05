@@ -39,6 +39,7 @@ import { BOOSTS } from './modes/chorPolice';
 import { TouchControls } from './ui/touch';
 import { Hud } from './ui/hud';
 import { Economy } from './economy/economy';
+import { FreeRoam } from './modes/freeRoam';
 
 // Local game state: walking or driving, getting in and out, unstuck, map view.
 
@@ -100,6 +101,8 @@ export class Game {
   readonly life: Life;
   /** Money, the shop, delivery riders, the garage (task F.5). */
   readonly econ: Economy;
+  /** Free roam rounds, scoreboard and rampage (task F.8). */
+  readonly freeRound = new FreeRoam();
   readonly minimap: Minimap;
   /** Announces the place you walk or drive into. */
   private readonly places: PlaceTracker;
@@ -206,7 +209,11 @@ export class Game {
     this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
     this.econ = new Economy(this);
     // F.5: chaos points become money (one Kasu a point; the losses too until F.3).
-    this.chaos.onPoints = (d) => this.econ.wallet.add(d);
+    // F.8: and they are the round's score.
+    this.chaos.onPoints = (d, label) => {
+      this.econ.wallet.add(d);
+      this.freeRound.points(d, label);
+    };
     this.econ.wallet.onChange = (m) => this.hud.money(m);
     this.hud.money(this.econ.wallet.money);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
@@ -541,6 +548,7 @@ export class Game {
       this.chaos.add(CHAOS.escapePerStar, ev === 'lost' ? 'Cops lost' : 'Escaped a star');
     }
     this.chaos.heat(dt, this.life.cops.heat);
+    this.freeRound.update(dt, this.life.cops.heat);
     this.hud.chaos(this.chaos.total);
     if (ev === 'busted') {
       sound.cue('busted');

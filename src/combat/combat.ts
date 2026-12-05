@@ -343,6 +343,7 @@ export class Combat {
     g.bigHit(0.8);
     g.player.setDown(true);
     g.chaos.knockedOut();
+    g.freeRound.knockedOut();
     sound.cue('busted');
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
     g.toast(h ? `Knocked out! Getting up at ${h.name}` : 'Knocked out!', 'bad');
@@ -1073,7 +1074,8 @@ export class Combat {
   }
 
   /** A friend's hit arrived (from their state message). */
-  takeFriendHit(from: { x: number; z: number } | null, d: number, k: string): void {
+  takeFriendHit(from: { x: number; z: number } | null, d: number, k: string, by = ''): void {
+    if (by && !this.health.isDown) this.game.freeRound.friendHit(by);
     const splash = k === 'balloon' || k === 'tomato' ? (k as WeaponId) : null;
     const dmg = splash ? 0 : Math.min(60, Math.max(0, d));
     // F.2: thrown as hard as the weapon would throw a person (a blast: like a firecracker).

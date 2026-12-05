@@ -403,7 +403,17 @@ export class FullMap {
       drawPin(g, x, y);
     }
     if (s) {
-      for (const f of s.friends) this.dot(f.x, f.z, 6, f.colour);
+      for (const f of s.friends) {
+        if (f.rampage) {
+          const [rx, ry] = this.toScreen(f.x, f.z);
+          g.strokeStyle = '#ff3b2f';
+          g.lineWidth = 3;
+          g.beginPath();
+          g.arc(rx, ry, 12 + 3 * Math.sin(performance.now() / 160), 0, Math.PI * 2);
+          g.stroke();
+        }
+        this.dot(f.x, f.z, 6, f.colour);
+      }
       for (const c of s.cops) this.dot(c.x, c.z, 6, '#e8452c');
       const [x, y] = this.toScreen(s.x, s.z);
       g.save();

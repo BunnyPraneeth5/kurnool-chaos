@@ -18,10 +18,13 @@ describe('Wallet (F.5)', () => {
     expect(w.money).toBe(0);
   });
 
-  it('calls the money Kasu or Dabbulu at random', () => {
-    expect(moneyName(() => 0.1)).toBe('Kasu');
-    expect(moneyName(() => 0.9)).toBe('Dabbulu');
-    expect(price(120, () => 0.1)).toBe('120 Kasu');
+  it('calls the money Kasu/Kasulu or Dabbu/Dabbulu at random, by count', () => {
+    expect(moneyName(1, () => 0.1)).toBe('Kasu');
+    expect(moneyName(5, () => 0.1)).toBe('Kasulu');
+    expect(moneyName(1, () => 0.9)).toBe('Dabbu');
+    expect(moneyName(0, () => 0.9)).toBe('Dabbulu');
+    expect(price(120, () => 0.1)).toBe('120 Kasulu');
+    expect(price(1, () => 0.9)).toBe('1 Dabbu');
   });
 });
 

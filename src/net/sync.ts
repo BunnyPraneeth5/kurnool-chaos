@@ -11,7 +11,7 @@ const MOVE_EPS = 0.05; // m
 const TURN_EPS = 0.01; // rad
 const SPEED_EPS = 0.1; // m/s
 
-type Body = ReturnType<Game['netState']> & { m?: number };
+type Body = ReturnType<Game['netState']> & { m?: number; fr?: string };
 
 function round(n: number, digits: number): number {
   const f = 10 ** digits;
@@ -72,6 +72,8 @@ export class NetSync {
       this.wasBusy ||
       this.game.econ.busy ||
       l.m !== this.game.econ.wallet.money ||
+      l.fr !== this.game.freeRound.sig ||
+      this.game.freeRound.busy ||
       this.game.combat.pendingHits.length > 0;
     const since = nowMs - this.lastAt;
     let send = false;
@@ -104,7 +106,9 @@ export class NetSync {
     const fields = this.world ? this.world.pack() : null;
     // Money, riders, robs and hand-overs (F.5).
     const econ = this.game.econ.pack();
-    const payload = fields ? { ...msg, ...econ, ...packWorld(fields) } : { ...msg, ...econ };
+    // The free roam round: score, knock-downs, the host's clock (F.8).
+    const fround = this.game.freeRound.pack();
+    const payload = fields ? { ...msg, ...econ, ...fround, ...packWorld(fields) } : { ...msg, ...econ, ...fround };
     if (!this.room.send(payload)) {
       if (fields) this.world!.unpack(fields); // reconnecting: keep reports for the next try
       return;
@@ -116,7 +120,7 @@ export class NetSync {
     this.sent++;
     this.force = false;
     this.idle = !changed;
-    this.last = { ...s, m: econ.m };
+    this.last = { ...s, m: econ.m, fr: this.game.freeRound.sig };
     this.lastAt = nowMs;
   }
 }

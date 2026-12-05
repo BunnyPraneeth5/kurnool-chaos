@@ -2496,9 +2496,17 @@ body.driving #ctl .b-hand {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
 }
 
-/* ---- SeemaFonu (F.4): the in-game phone replaced the pause menu. Phones: full screen.
-   Wide screens: a phone in the right half, the game still running beside it. ---- */
+/* ---- SeemaFonu (F.4, redesigned in round 2, 2026-12-06): a real smartphone. Phones: full
+   screen, the game on hold behind it. Laptops and tablets: a phone held at the right, the game
+   still running beside it. Home screen: clock and Telugu date, widgets, app grid, dock. ---- */
 #menu {
+  --ph-bg: #0e0f0c;
+  --ph-card: rgb(var(--cream-rgb) / 0.07);
+  --ph-card-2: rgb(var(--cream-rgb) / 0.11);
+  --ph-edge: rgb(var(--cream-rgb) / 0.1);
+  --ph-pad: max(18px, env(safe-area-inset-left));
+  --ph-pad-r: max(18px, env(safe-area-inset-right));
+  --te-font: 'Noto Sans Telugu', 'Nirmala UI', 'Gautami', var(--font-ui);
   display: block;
   padding: 0;
   background: transparent;
@@ -2516,9 +2524,14 @@ body.driving #ctl .b-hand {
   flex-direction: column;
   overflow: hidden;
   background:
-    radial-gradient(120% 60% at 50% 0%, rgb(255 210 31 / 0.16), transparent 60%),
-    linear-gradient(180deg, #1b1b14 0%, #101010 55%, #0d1a12 100%);
+    radial-gradient(90% 45% at 85% 0%, rgb(255 210 31 / 0.22), transparent 70%),
+    radial-gradient(80% 40% at 0% 100%, rgb(30 143 78 / 0.28), transparent 70%),
+    linear-gradient(170deg, #1d1b12 0%, var(--ph-bg) 45%, #0b130e 100%);
   color: var(--cream);
+  animation: ph-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ph-up {
+  from { transform: translateY(24px); opacity: 0; }
 }
 #menu .ic svg {
   display: block;
@@ -2532,27 +2545,56 @@ body.driving #ctl .b-hand {
   color: var(--cream);
   font: 600 14px var(--font-ui);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+#menu .te,
+#menu .mte {
+  font-family: var(--te-font);
+}
+/* Status bar. */
 #menu .pstatus {
   flex: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 6px max(18px, env(safe-area-inset-left));
+  min-height: 28px;
+  padding: max(6px, env(safe-area-inset-top)) var(--ph-pad-r) 4px var(--ph-pad);
   font: 700 13px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+#menu .pisland {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 12px 0 8px;
+  border-radius: 99px;
+  background: #000;
+}
+#menu .pisland i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #4a5a7a, #0a0d14 70%);
+  box-shadow: 0 0 0 1.5px #1a1a1a;
 }
 #menu .pbrand {
-  font: 800 13px / 1 var(--font-display);
-  letter-spacing: 0.04em;
+  font: 800 12px / 1 var(--font-display);
+  letter-spacing: 0.05em;
   color: var(--yellow);
+}
+#menu .pright {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 #menu .pbars {
   display: inline-flex;
   align-items: flex-end;
   gap: 2px;
-  height: 12px;
-  font-size: 11px;
+  height: 11px;
 }
 #menu .pbars i {
   display: block;
@@ -2562,43 +2604,153 @@ body.driving #ctl .b-hand {
 }
 #menu .pbars i:nth-child(1) { height: 4px; }
 #menu .pbars i:nth-child(2) { height: 6px; }
-#menu .pbars i:nth-child(3) { height: 9px; }
-#menu .pbars i:nth-child(4) { height: 12px; }
-#menu .pbars span {
-  margin-left: 4px;
+#menu .pbars i:nth-child(3) { height: 8.5px; }
+#menu .pbars i:nth-child(4) { height: 11px; }
+#menu .pnet {
+  font-size: 11px;
   line-height: 1;
+}
+#menu .pbatt {
+  position: relative;
+  width: 22px;
+  height: 11px;
+  padding: 1.5px;
+  border: 1.5px solid rgb(var(--cream-rgb) / 0.8);
+  border-radius: 3.5px;
+}
+#menu .pbatt::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  top: 2.5px;
+  width: 2px;
+  height: 3.5px;
+  border-radius: 0 1px 1px 0;
+  background: rgb(var(--cream-rgb) / 0.8);
+}
+#menu .pbatt i {
+  display: block;
+  width: 80%;
+  height: 100%;
+  border-radius: 1.5px;
+  background: var(--green-2);
 }
 /* Home screen. */
 #menu .phome {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
+  overscroll-behavior: contain;
+  padding: 8px var(--ph-pad-r) 14px var(--ph-pad);
+  scrollbar-width: none;
 }
 #menu:not(.home) .phome,
+#menu:not(.home) .pdock,
 #menu.home .mmain {
   display: none;
 }
 #menu .phead {
-  padding: 10px 2px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 2px 16px;
   text-align: center;
 }
 #menu .pbig {
-  display: block;
-  font: 800 54px / 1 var(--font-display);
+  font: 700 64px / 0.95 var(--font-display);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--cream);
+}
+#menu .pdate {
+  margin-top: 4px;
+  font: 700 15px var(--te-font);
+  color: var(--yellow);
 }
 #menu .ptag {
   margin: 6px 0 0;
-  font: 600 13px var(--font-ui);
+  font: 600 12.5px var(--te-font);
   color: var(--muted);
 }
+/* Widgets: wallet, round, heat. */
+#menu .pwidgets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+#menu .pwidgets[hidden] {
+  display: none;
+}
+#menu .pw {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ph-edge);
+  border-radius: 20px;
+  background: var(--ph-card);
+  backdrop-filter: blur(10px);
+  text-align: left;
+}
+#menu button.pw {
+  font: inherit;
+  border-radius: 20px;
+  background: var(--ph-card);
+}
+#menu button.pw:active {
+  background: var(--ph-card-2);
+}
+#menu .pw.wide {
+  grid-column: 1 / -1;
+}
+#menu .pw small {
+  opacity: 1;
+  font: 700 11px var(--te-font);
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+#menu .pw b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 22px / 1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+#menu .pw span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+#menu .pw.money b { color: var(--green-2); }
+#menu .pw.round b { color: var(--yellow); }
+#menu .pw.hot b { color: var(--red-2); }
+/* App grid and dock. */
 #menu .papps {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px 10px;
+  gap: 18px 8px;
   padding: 0;
   overflow: visible;
+}
+#menu .pdock {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
+  padding: 10px 8px 8px;
+  border: 1px solid var(--ph-edge);
+  border-radius: 28px;
+  background: rgb(var(--cream-rgb) / 0.09);
+  backdrop-filter: blur(16px);
+}
+#menu .pdock:empty {
+  display: none;
 }
 #menu button.app {
   display: flex;
@@ -2611,24 +2763,33 @@ body.driving #ctl .b-hand {
   white-space: normal;
 }
 #menu button.app .ic {
+  position: relative;
   display: grid;
   place-items: center;
   width: 58px;
   height: 58px;
-  border-radius: 18px;
-  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  border-radius: 17px;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -2px 0 rgb(0 0 0 / 0.18);
+  transition: transform 0.12s ease;
 }
 #menu button.app .ic svg {
   width: 28px;
   height: 28px;
 }
-#menu button.app.t-yellow .ic { background: var(--yellow); color: var(--on-yellow); }
-#menu button.app.t-green .ic { background: var(--green); color: #fff; }
-#menu button.app.t-red .ic { background: var(--red); color: #fff; }
-#menu button.app.t-cream .ic { background: var(--cream); color: var(--ink); }
+#menu button.app.t-yellow .ic { background: linear-gradient(160deg, #ffe066, #f5b800); color: var(--on-yellow); }
+#menu button.app.t-green .ic { background: linear-gradient(160deg, #3cc274, #157a40); color: #fff; }
+#menu button.app.t-red .ic { background: linear-gradient(160deg, #ff7a5e, #c9321b); color: #fff; }
+#menu button.app.t-cream .ic { background: linear-gradient(160deg, #fffaf0, #ddd6c4); color: var(--ink); }
+#menu button.app.t-blue .ic { background: linear-gradient(160deg, #7cc4f5, #2f7fc2); color: #fff; }
+#menu button.app.t-purple .ic { background: linear-gradient(160deg, #b388ff, #6a3fc7); color: #fff; }
+#menu button.app.t-ink .ic { background: linear-gradient(160deg, #3b3b3b, #121212); color: var(--yellow); box-shadow: 0 6px 14px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.14); }
 #menu button.app:active .ic {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+  transform: scale(0.92);
+}
+@media (hover: hover) {
+  #menu button.app:hover .ic {
+    transform: translateY(-2px);
+  }
 }
 #menu button.app:focus-visible {
   outline: none;
@@ -2643,18 +2804,29 @@ body.driving #ctl .b-hand {
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  line-height: 1.15;
+  line-height: 1.2;
 }
-#menu button.app b {
-  font: 700 12.5px var(--font-ui);
+#menu button.app .an > * {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
 }
-#menu button.app .te {
-  font: 700 10px 'Noto Sans Telugu', var(--font-ui);
+#menu button.app .an b.te {
+  font: 700 12.5px var(--te-font);
+  color: var(--cream);
+}
+#menu button.app .an .en {
+  font: 600 10.5px var(--font-ui);
   color: var(--muted);
+}
+#menu .pdock button.app .ic {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+}
+#menu .pdock button.app .an .en {
+  display: none;
 }
 #menu button.app.leave,
 #menu button.app.armed {
@@ -2665,11 +2837,9 @@ body.driving #ctl .b-hand {
   background: #fff;
   color: var(--red);
 }
-#menu button.app.armed b {
+#menu button.app.armed .en {
   color: var(--red-2);
-}
-#menu button.app .ic {
-  position: relative;
+  font-weight: 800;
 }
 #menu button.app.news .ic::after {
   content: '';
@@ -2682,79 +2852,6 @@ body.driving #ctl .b-hand {
   border-radius: 50%;
   background: var(--red);
 }
-/* Shop and Garage (F.5). */
-#menu .shoptop {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-#menu .wallet {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: rgb(60 194 116 / 0.14);
-  border: 1px solid rgb(60 194 116 / 0.4);
-}
-#menu .wallet b {
-  font: 800 22px var(--font-display);
-  color: var(--green-2);
-}
-#menu .onway,
-#menu .shopmsg {
-  margin: 0;
-  font-weight: 700;
-  color: var(--yellow);
-}
-#menu .shopmsg.bad {
-  color: var(--red-2);
-}
-#menu h3 .te {
-  font: 700 12px 'Noto Sans Telugu', var(--font-ui);
-  color: var(--muted);
-}
-#menu ul.shoplist {
-  list-style: none;
-  margin: 0 0 8px;
-  padding: 0;
-}
-#menu li.shopitem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-#menu .si {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-#menu .si span {
-  font-size: 12.5px;
-  color: var(--muted);
-}
-#menu .mbody button.buy {
-  flex: none;
-  min-width: 96px;
-  background: var(--yellow);
-  color: var(--on-yellow);
-  font-weight: 800;
-}
-#menu .mbody button.buy:disabled {
-  background: rgb(var(--cream-rgb) / 0.1);
-  color: var(--muted);
-  cursor: default;
-}
-#room em.money {
-  font-style: normal;
-  color: var(--green-2);
-  margin-left: auto;
-}
 /* An open app. */
 #menu .mmain {
   flex: 1;
@@ -2762,44 +2859,79 @@ body.driving #ctl .b-hand {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: rgb(var(--ink-rgb) / 0.92);
+  background: linear-gradient(180deg, #151513, #0f0f0e);
+}
+#menu .mmain.opening {
+  animation: ph-app 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ph-app {
+  from { transform: scale(0.94); opacity: 0; }
 }
 #menu .mbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px max(12px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  padding: 4px var(--ph-pad-r) 10px max(10px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
 }
-#menu .mtitle {
+#menu .mt {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#menu .mtitle {
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 800 22px / 1.1 var(--font-display);
+  font: 800 21px / 1.1 var(--font-display);
   color: var(--cream);
+}
+#menu .mte {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--yellow);
+}
+#menu .mte:empty {
+  display: none;
 }
 #menu button.back,
 #menu button.x {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: 42px;
+  height: 42px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 50%;
+  background: var(--ph-card-2);
 }
 #menu .mbody {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100%;
   box-sizing: border-box;
-  padding: 12px max(14px, env(safe-area-inset-right)) 16px max(14px, env(safe-area-inset-left));
+  padding: 14px var(--ph-pad-r) 18px var(--ph-pad);
 }
 #menu .mbody h2 {
   font: 800 22px var(--font-display);
+  color: var(--yellow);
+}
+#menu .mbody h3 {
+  margin: 18px 0 8px;
+  font: 800 15px var(--font-display);
+  letter-spacing: 0.02em;
+  color: var(--cream);
+}
+#menu .mbody h3:first-child {
+  margin-top: 4px;
+}
+#menu h3 .te {
+  font: 700 12px var(--te-font);
   color: var(--yellow);
 }
 #menu .gtabs {
@@ -2823,8 +2955,14 @@ body.driving #ctl .b-hand {
   color: var(--ink);
 }
 #menu .mbody button {
-  min-height: 36px;
+  min-height: 38px;
   padding: 0 14px;
+  border-radius: 12px;
+}
+#menu .mbody button.primary {
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 800;
 }
 #menu kbd {
   border-color: rgb(var(--cream-rgb) / 0.3);
@@ -2836,36 +2974,128 @@ body.driving #ctl .b-hand {
   flex-direction: column;
   align-items: flex-start;
 }
+/* Cards and lists inside apps (shop, garage, scores, cheats, gallery). */
+#menu .card {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--ph-edge);
+  border-radius: 18px;
+  background: var(--ph-card);
+}
+#menu .shoptop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+#menu .wallet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgb(60 194 116 / 0.28), rgb(30 143 78 / 0.12));
+  border: 1px solid rgb(60 194 116 / 0.4);
+}
+#menu .wallet span {
+  font: 700 12px var(--te-font);
+  color: var(--muted);
+}
+#menu .wallet b {
+  font: 800 24px var(--font-display);
+  color: var(--green-2);
+}
+#menu .onway,
+#menu .shopmsg {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgb(255 210 31 / 0.1);
+  font-weight: 700;
+  color: var(--yellow);
+}
+#menu .shopmsg.bad {
+  background: rgb(232 69 44 / 0.12);
+  color: var(--red-2);
+}
+#menu ul.shoplist {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 1px solid var(--ph-edge);
+  border-radius: 18px;
+  background: var(--ph-card);
+  overflow: hidden;
+}
+#menu li.shopitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+#menu li.shopitem:last-child {
+  border-bottom: 0;
+}
+#menu .si {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#menu .si span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+#menu .mbody button.buy {
+  flex: none;
+  min-width: 92px;
+  border-radius: 99px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 800;
+}
+#menu .mbody button.buy:disabled {
+  background: rgb(var(--cream-rgb) / 0.1);
+  color: var(--muted);
+  cursor: default;
+}
+#room em.money {
+  font-style: normal;
+  color: var(--green-2);
+  margin-left: auto;
+}
 /* The home bar at the bottom: home screen, or put the phone away from home. */
 #menu .pnav {
   flex: none;
   display: flex;
   justify-content: center;
-  padding: 6px 0 max(8px, env(safe-area-inset-bottom));
+  padding: 4px 0 max(8px, env(safe-area-inset-bottom));
 }
 #menu button.phomebtn {
-  width: 120px;
-  height: 18px;
+  position: relative;
+  width: 140px;
+  height: 20px;
   padding: 0;
   background: transparent;
-  position: relative;
 }
 #menu button.phomebtn::after {
   content: '';
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 6px;
+  left: 4px;
+  right: 4px;
+  top: 7px;
   height: 5px;
   border-radius: 3px;
-  background: rgb(var(--cream-rgb) / 0.7);
+  background: rgb(var(--cream-rgb) / 0.75);
 }
 /* Wide screens: a light shade (click it to put the phone away) and a phone on the right. */
 #menuback {
   position: fixed;
   inset: 0;
   z-index: 19;
-  background: rgb(0 0 0 / 0.18);
+  background: rgb(0 0 0 / 0.22);
 }
 #menuback[hidden] {
   display: none;
@@ -2876,44 +3106,91 @@ body.driving #ctl .b-hand {
   }
 }
 @media (min-width: 820px) and (min-height: 560px) {
+  #menu {
+    --ph-pad: 20px;
+    --ph-pad-r: 20px;
+  }
   #menu .pframe {
     inset: auto;
     top: 50%;
     right: max(40px, 6vw);
-    width: 400px;
-    height: min(800px, calc(100dvh - 48px));
-    border: 10px solid #050505;
-    border-radius: 42px;
-    box-shadow: 0 0 0 2px #3a3a3a, 0 30px 90px rgb(0 0 0 / 0.6);
+    width: 390px;
+    height: min(820px, calc(100dvh - 48px));
+    border: 11px solid #060606;
+    border-radius: 50px;
+    box-shadow:
+      0 0 0 2px #48463f,
+      0 0 0 4px #1a1a18,
+      0 40px 100px rgb(0 0 0 / 0.65);
     transform: translateY(-50%);
+    animation-name: ph-up-wide;
+  }
+  @keyframes ph-up-wide {
+    from { transform: translateY(calc(-50% + 30px)); opacity: 0; }
   }
   #menu .pstatus {
-    padding: 12px 22px 6px;
+    padding: 10px 24px 4px;
   }
-  #menu .phome {
-    padding: 12px 20px;
+  #menu .pdock {
+    margin: 0 12px 4px;
   }
   #menu .mbar {
-    padding: 6px 12px 8px 10px;
-  }
-  #menu .mbody {
-    padding: 12px 16px 16px;
+    padding: 4px 14px 10px 12px;
   }
 }
-/* A landscape phone: two rows of apps fit without scrolling. */
+/* A landscape phone: clock and widgets on the left, apps on the right, no dock row. */
 @media (max-height: 559px) and (orientation: landscape) {
-  #menu .papps {
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  #menu .phome {
+    display: grid;
+    grid-template-columns: minmax(200px, 34%) 1fr;
+    grid-template-rows: auto 1fr;
+    column-gap: 24px;
+    align-content: start;
   }
   #menu .phead {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 12px;
-    padding: 0 0 10px;
+    grid-column: 1;
+    padding: 4px 0 10px;
+  }
+  #menu .pwidgets {
+    grid-column: 1;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #menu .papps {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    align-content: start;
+    padding-top: 6px;
   }
   #menu .pbig {
-    font-size: 32px;
+    font-size: 44px;
+  }
+  #menu .pw {
+    padding: 8px 12px;
+  }
+  #menu .pw b {
+    font-size: 18px;
+  }
+  #menu .pdock {
+    margin-bottom: 2px;
+    padding: 6px 8px;
+  }
+  #menu .pdock button.app .an {
+    display: none;
+  }
+  #menu .pdock button.app .ic {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu .pframe,
+  #menu .mmain.opening {
+    animation: none;
+  }
+  #menu button.app .ic {
+    transition: none;
   }
 }
 
@@ -3585,5 +3862,264 @@ body:not(.touch) #place.show {
   }
   body:not(.touch) #place {
     bottom: calc(max(4px, env(safe-area-inset-bottom)) + 120px);
+  }
+}
+
+/* ---- Free roam rounds (F.8): rampage banner, results card, Scoreboard app. ---- */
+#rampage {
+  position: fixed;
+  top: max(70px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(92vw, 520px);
+  padding: 10px 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #e8452c, #a3200d);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 0 0 2px rgb(255 210 31 / 0.6);
+  color: #fff;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: rp-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+#rampage[hidden] {
+  display: none;
+}
+#rampage b {
+  font: 800 24px / 1.1 var(--font-display);
+  letter-spacing: 0.03em;
+}
+#rampage span {
+  font: 600 13px var(--font-ui);
+  opacity: 0.92;
+}
+@keyframes rp-in {
+  from { transform: translateX(-50%) scale(0.6); opacity: 0; }
+}
+#roundres {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgb(0 0 0 / 0.35);
+  color: var(--cream);
+}
+#roundres[hidden] {
+  display: none;
+}
+#roundres .rr {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px;
+  border: 1px solid rgb(var(--cream-rgb) / 0.12);
+  border-radius: 26px;
+  background: linear-gradient(170deg, #22201a, #121211);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  animation: ph-app 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#roundres .te {
+  font-family: 'Noto Sans Telugu', 'Nirmala UI', 'Gautami', var(--font-ui);
+}
+#roundres .rrhead small {
+  color: var(--yellow);
+  font-weight: 700;
+}
+#roundres h2 {
+  margin: 0;
+  font: 800 30px / 1.1 var(--font-display);
+}
+#roundres .rrwin {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 18px;
+}
+#roundres .rrwin em {
+  margin-left: auto;
+  font-style: normal;
+  color: var(--yellow);
+  font-weight: 800;
+}
+#roundres .rraw {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#roundres .rra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgb(var(--cream-rgb) / 0.07);
+}
+#roundres .rri {
+  font-size: 24px;
+}
+#roundres .rra div {
+  flex: 1;
+  min-width: 0;
+}
+#roundres .rra small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+#roundres .rra b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#roundres .rra em,
+#roundres .rrlist em {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--yellow);
+}
+#roundres .rrlist {
+  margin: 0;
+  padding: 0 0 0 22px;
+}
+#roundres .rrlist li {
+  padding: 4px 0;
+}
+#roundres .rrlist li > * {
+  margin-right: 8px;
+}
+#roundres .rrlist li span {
+  color: var(--muted);
+  font-size: 13px;
+}
+#roundres .rrlist li.me b {
+  color: var(--yellow);
+}
+#roundres .rrnote {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+#roundres button.primary {
+  min-height: 46px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font: 800 16px var(--font-ui);
+  cursor: pointer;
+}
+#menu .scclock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, rgb(255 210 31 / 0.2), rgb(255 210 31 / 0.05));
+  border-color: rgb(255 210 31 / 0.35);
+}
+#menu .scclock small,
+#menu .sclen small,
+#menu .scmine small {
+  display: block;
+  opacity: 1;
+  font-size: 12px;
+  color: var(--muted);
+}
+#menu .scclock b {
+  font: 800 38px / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--yellow);
+}
+#menu .scround {
+  font: 800 15px var(--font-display);
+  color: var(--muted);
+}
+#menu .sclen .choices {
+  margin-top: 6px;
+}
+#menu .sclen .choices button {
+  flex: 1;
+}
+#menu .sclen .note {
+  margin: 6px 0 0;
+}
+#menu ol.sclist {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 1px solid var(--ph-edge);
+  border-radius: 18px;
+  background: var(--ph-card);
+  overflow: hidden;
+}
+#menu ol.sclist li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+#menu ol.sclist li:last-child {
+  border-bottom: 0;
+}
+#menu ol.sclist li.me {
+  background: rgb(255 210 31 / 0.08);
+}
+#menu .scrank {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgb(var(--cream-rgb) / 0.12);
+  font: 800 13px var(--font-display);
+}
+#menu ol.sclist li:first-child .scrank {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+#menu .scname {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#menu .scname b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#menu .scname span {
+  font-size: 12px;
+  color: var(--muted);
+}
+#menu ol.sclist em {
+  font: 800 20px var(--font-display);
+  font-style: normal;
+  color: var(--yellow);
+}
+#menu .scmine {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+#menu .scmine b {
+  font: 800 20px var(--font-display);
+}
+@media (prefers-reduced-motion: reduce) {
+  #rampage,
+  #roundres .rr {
+    animation: none;
   }
 }

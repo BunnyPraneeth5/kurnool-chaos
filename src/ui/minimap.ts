@@ -17,6 +17,8 @@ export interface MapDot {
   x: number;
   z: number;
   colour: string;
+  /** F.8: on a rampage (3 knock-downs in a row): a pulsing red ring on everyone's map */
+  rampage?: boolean;
 }
 
 function el<T extends HTMLElement>(id: string): T {
@@ -228,7 +230,16 @@ export class Minimap {
       g.closePath();
       g.fill();
     }
-    for (const f of this.friends) dot(f.x, f.z, 3.5, f.colour);
+    for (const f of this.friends) {
+      if (f.rampage) {
+        g.strokeStyle = '#ff3b2f';
+        g.lineWidth = 2.5 * this.dpr;
+        g.beginPath();
+        g.arc(toX(f.x), toZ(f.z), (7 + 2 * Math.sin(performance.now() / 160)) * this.dpr, 0, Math.PI * 2);
+        g.stroke();
+      }
+      dot(f.x, f.z, 3.5, f.colour);
+    }
     for (const c of cops) dot(c.x, c.z, 3.5, '#e8452c');
 
     // Us: an arrow pointing the way the camera looks.
