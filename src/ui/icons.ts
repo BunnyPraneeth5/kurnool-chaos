@@ -42,6 +42,10 @@ export const ICONS = {
   keyboard: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
   phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>'),
   down: svg('<path d="M6 9l6 6 6-6"/>'),
+  // SeemaFonu apps (Phase F).
+  chat: svg('<path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+  bag: svg('<path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+  garage: svg('<path d="M3 10l9-6 9 6v10H3V10z"/><path d="M7 20v-7h10v7M7 16h10"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

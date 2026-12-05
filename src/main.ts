@@ -265,10 +265,10 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   } else {
     menu.start({ label: 'Exit', armed: 'Exit?', run: goToStart });
   }
-  // Solo play pauses while the menu is open; in a room the world goes on but you stand still.
-  const solo = !room;
-  // The pause menu and the full city map both hold the player still (rooms keep running).
+  // SeemaFonu (F.4) never pauses: the world goes on and you stand still while you look at it.
+  // The full city map also holds the player still.
   const fullMap = game.minimap.full;
+  menu.addAction({ id: 'map', title: 'Map', icon: 'map', run: () => fullMap.open() });
   menu.onToggle = (open) => {
     if (open) fullMap.close();
     game.isHeld = open || fullMap.isOpen;
@@ -326,7 +326,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     resize();
     // Next time it loads on low (only if it was Auto).
     if (currentSettings().quality === null && quality.level === 'high') saveSettings({ quality: 'low' });
-    game.toast('Running slowly: graphics lowered. Menu → Settings → Graphics quality to change');
+    game.toast('Running slowly: graphics lowered. Phone → Settings → Graphics quality to change');
   };
   renderer.setAnimationLoop((ts) => {
     timer.update(ts);
@@ -335,7 +335,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     // Capped so a stalled frame never teleports anything; vehicles also sub-step.
     const dt = Math.min(raw, 1 / 30);
     beforeUpdate(dt);
-    if (!(solo && menu.isOpen)) game.update(dt);
+    game.update(dt);
     afterUpdate();
     junctionScene.update(Date.now());
     borderMeshes.update();

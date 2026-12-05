@@ -2472,55 +2472,34 @@ body.driving #ctl .b-hand {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
 }
 
-/* ---- Menu (U.5): a pause menu. Wide screens: tiles on the left, the page on the right.
-   Phones: the tiles first; a page opens on its own with a back button. ---- */
+/* ---- SeemaFonu (F.4): the in-game phone replaced the pause menu. Phones: full screen.
+   Wide screens: a phone in the right half, the game still running beside it. ---- */
 #menu {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 0;
+  display: block;
   padding: 0;
-  background: rgb(var(--ink-rgb) / 0.9);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: transparent;
   font: 15px/1.5 var(--font-ui);
+  pointer-events: none;
 }
 #menu[hidden] {
   display: none;
 }
-#menu .ic svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-}
-#menu .mside {
+#menu .pframe {
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  overflow-y: auto;
-  padding: max(18px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: rgb(var(--ink-rgb) / 0.75);
-  border-right: 1px solid var(--line);
+  overflow: hidden;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgb(255 210 31 / 0.16), transparent 60%),
+    linear-gradient(180deg, #1b1b14 0%, #101010 55%, #0d1a12 100%);
+  color: var(--cream);
 }
-#menu .mbrand {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 0 4px 4px;
-}
-#menu .mbrand b {
-  font: 800 24px / 1 var(--font-display);
-  color: var(--yellow);
-}
-#menu .mbrand span {
-  font: 700 11px var(--font-ui);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-#menu:not(.playing) .mbrand span,
-#menu:not(.playing) button.resume {
-  display: none;
+#menu .ic svg {
+  display: block;
+  width: 22px;
+  height: 22px;
 }
 #menu button {
   border: 0;
@@ -2530,141 +2509,183 @@ body.driving #ctl .b-hand {
   font: 600 14px var(--font-ui);
   cursor: pointer;
 }
-#menu button.resume {
+#menu .pstatus {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 56px;
-  border-radius: var(--radius);
-  background: var(--yellow);
-  color: var(--on-yellow);
-  font: 800 22px / 1 var(--font-display);
-  box-shadow: 0 4px 0 #b38f00;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 6px max(18px, env(safe-area-inset-left));
+  font: 700 13px var(--font-ui);
 }
-#menu button.resume .ic svg {
-  width: 22px;
-  height: 22px;
-  fill: currentColor;
+#menu .pbrand {
+  font: 800 13px / 1 var(--font-display);
+  letter-spacing: 0.04em;
+  color: var(--yellow);
 }
-#menu button.resume:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #b38f00;
+#menu .pbars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  font-size: 11px;
 }
-#menu .tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 4px 0 0;
+#menu .pbars i {
+  display: block;
+  width: 3px;
+  border-radius: 1px;
+  background: var(--cream);
+}
+#menu .pbars i:nth-child(1) { height: 4px; }
+#menu .pbars i:nth-child(2) { height: 6px; }
+#menu .pbars i:nth-child(3) { height: 9px; }
+#menu .pbars i:nth-child(4) { height: 12px; }
+#menu .pbars span {
+  margin-left: 4px;
+  line-height: 1;
+}
+/* Home screen. */
+#menu .phome {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
+}
+#menu:not(.home) .phome,
+#menu.home .mmain {
+  display: none;
+}
+#menu .phead {
+  padding: 10px 2px 18px;
+  text-align: center;
+}
+#menu .pbig {
+  display: block;
+  font: 800 54px / 1 var(--font-display);
+  color: var(--cream);
+}
+#menu .ptag {
+  margin: 6px 0 0;
+  font: 600 13px var(--font-ui);
+  color: var(--muted);
+}
+#menu .papps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 10px;
+  padding: 0;
   overflow: visible;
 }
-#menu button.tile {
+#menu button.app {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  text-align: left;
-  border: 1px solid transparent;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
   background: transparent;
   white-space: normal;
 }
-#menu button.tile .ic {
-  flex: none;
+#menu button.app .ic {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgb(var(--cream-rgb) / 0.08);
-  color: var(--yellow);
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
-#menu button.tile .tt {
+#menu button.app .ic svg {
+  width: 28px;
+  height: 28px;
+}
+#menu button.app.t-yellow .ic { background: var(--yellow); color: var(--on-yellow); }
+#menu button.app.t-green .ic { background: var(--green); color: #fff; }
+#menu button.app.t-red .ic { background: var(--red); color: #fff; }
+#menu button.app.t-cream .ic { background: var(--cream); color: var(--ink); }
+#menu button.app:active .ic {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+}
+#menu button.app:focus-visible {
+  outline: none;
+}
+#menu button.app:focus-visible .ic {
+  outline: 3px solid var(--yellow);
+  outline-offset: 3px;
+}
+#menu button.app .an {
   display: flex;
   flex-direction: column;
+  align-items: center;
   min-width: 0;
+  max-width: 100%;
+  line-height: 1.15;
 }
-#menu button.tile b {
-  font: 700 15px var(--font-ui);
+#menu button.app b {
+  font: 700 12.5px var(--font-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
-#menu button.tile .tt span {
-  font-size: 12px;
+#menu button.app .te {
+  font: 700 10px 'Noto Sans Telugu', var(--font-ui);
   color: var(--muted);
 }
-#menu button.tile:hover {
-  background: rgb(var(--cream-rgb) / 0.06);
-}
-#menu button.tile.on {
-  border-color: rgb(255 210 31 / 0.4);
-  background: rgb(255 210 31 / 0.1);
-  color: var(--cream);
-}
-#menu button.tile.on .ic {
-  background: var(--yellow);
-  color: var(--on-yellow);
-}
-#menu .mleave {
-  margin-top: auto;
-  padding-top: 8px;
-}
-#menu button.leave {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  height: 44px;
+#menu button.app.leave,
+#menu button.app.armed {
   margin: 0;
-  border: 1px solid rgb(232 69 44 / 0.5);
   background: transparent;
+}
+#menu button.app.armed .ic {
+  background: #fff;
+  color: var(--red);
+}
+#menu button.app.armed b {
   color: var(--red-2);
-  font-weight: 700;
 }
-#menu button.leave.armed {
-  background: var(--red);
-  border-color: var(--red);
-  color: #fff;
-}
+/* An open app. */
 #menu .mmain {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  background: rgb(var(--ink-rgb) / 0.92);
 }
 #menu .mbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px 24px;
+  gap: 8px;
+  padding: 6px max(12px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
 }
 #menu .mtitle {
   flex: 1;
+  min-width: 0;
   margin: 0;
-  font: 800 26px / 1.1 var(--font-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 22px / 1.1 var(--font-display);
   color: var(--cream);
 }
 #menu button.back,
 #menu button.x {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 12px;
-}
-#menu button.back {
-  display: none;
 }
 #menu .mbody {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  max-width: 780px;
   width: 100%;
   box-sizing: border-box;
-  align-self: stretch;
-  padding: 14px 24px max(24px, env(safe-area-inset-bottom));
+  padding: 12px max(14px, env(safe-area-inset-right)) 16px max(14px, env(safe-area-inset-left));
 }
 #menu .mbody h2 {
   font: 800 22px var(--font-display);
@@ -2673,6 +2694,7 @@ body.driving #ctl .b-hand {
 #menu .gtabs {
   gap: 6px;
   padding: 0 0 10px;
+  flex-wrap: wrap;
 }
 #menu .gtabs button {
   height: 32px;
@@ -2699,42 +2721,40 @@ body.driving #ctl .b-hand {
   color: var(--yellow);
   font: 700 12px var(--font-ui);
 }
-@media (max-width: 819px) {
-  #menu {
-    grid-template-columns: 1fr;
-  }
-  #menu .mside {
-    padding-right: max(16px, env(safe-area-inset-right));
-    border-right: 0;
-    background: transparent;
-  }
-  #menu:not(.home) .mside,
-  #menu.home .mmain {
-    display: none;
-  }
-  #menu button.back {
-    display: grid;
-  }
-  #menu .mbar {
-    padding-left: max(12px, env(safe-area-inset-left));
-  }
-  #menu .mbody {
-    padding: 12px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-  }
-  #menu button.tile {
-    padding: 12px;
-    border-color: var(--line);
-    background: rgb(var(--cream-rgb) / 0.04);
-  }
+#menu .vcard {
+  flex-direction: column;
+  align-items: flex-start;
 }
-/* Wide screens (Bunny 2026-12-05): a centred window over the dimmed game, not the whole screen. */
+/* The home bar at the bottom: home screen, or put the phone away from home. */
+#menu .pnav {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 max(8px, env(safe-area-inset-bottom));
+}
+#menu button.phomebtn {
+  width: 120px;
+  height: 18px;
+  padding: 0;
+  background: transparent;
+  position: relative;
+}
+#menu button.phomebtn::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 6px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(var(--cream-rgb) / 0.7);
+}
+/* Wide screens: a light shade (click it to put the phone away) and a phone on the right. */
 #menuback {
   position: fixed;
   inset: 0;
   z-index: 19;
-  background: rgb(0 0 0 / 0.55);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: rgb(0 0 0 / 0.18);
 }
 #menuback[hidden] {
   display: none;
@@ -2745,53 +2765,45 @@ body.driving #ctl .b-hand {
   }
 }
 @media (min-width: 820px) and (min-height: 560px) {
-  #menu {
+  #menu .pframe {
     inset: auto;
     top: 50%;
-    left: 50%;
-    width: min(1040px, calc(100vw - 64px));
-    height: min(700px, calc(100dvh - 64px));
-    grid-template-columns: 280px minmax(0, 1fr);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    overflow: hidden;
-    background: rgb(var(--ink-rgb) / 0.97);
-    box-shadow: 0 30px 90px rgb(0 0 0 / 0.6);
-    transform: translate(-50%, -50%);
-    font-size: 16px;
+    right: max(40px, 6vw);
+    width: 400px;
+    height: min(800px, calc(100dvh - 48px));
+    border: 10px solid #050505;
+    border-radius: 42px;
+    box-shadow: 0 0 0 2px #3a3a3a, 0 30px 90px rgb(0 0 0 / 0.6);
+    transform: translateY(-50%);
   }
-  #menu .mside {
-    padding: 20px 16px;
-    background: #141414;
+  #menu .pstatus {
+    padding: 12px 22px 6px;
+  }
+  #menu .phome {
+    padding: 12px 20px;
   }
   #menu .mbar {
-    padding: 18px 20px 14px 28px;
+    padding: 6px 12px 8px 10px;
   }
   #menu .mbody {
-    max-width: none;
-    padding: 18px 28px 28px;
-  }
-  #menu .mbody > * {
-    max-width: 68ch;
-  }
-  #menu .mbody > table,
-  #menu .mbody > .gtabs,
-  #menu .mbody > div {
-    max-width: none;
-  }
-  #menu .gtabs {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-  #menu .mbody p,
-  #menu .mbody li {
-    max-width: 72ch;
+    padding: 12px 16px 16px;
   }
 }
-/* Before the game starts (guide from the start screen) there are no tiles to go back to. */
-#menu:not(.playing) .mside .tabs,
-#menu:not(.playing) .mleave {
-  display: flex;
+/* A landscape phone: two rows of apps fit without scrolling. */
+@media (max-height: 559px) and (orientation: landscape) {
+  #menu .papps {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
+  #menu .phead {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 12px;
+    padding: 0 0 10px;
+  }
+  #menu .pbig {
+    font-size: 32px;
+  }
 }
 
 /* ---- Smaller screens (U.3/U.5): round card and bar, results, chat, wheel, editor, room panel.

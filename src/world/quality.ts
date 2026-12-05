@@ -1,6 +1,6 @@
 // Quality setting (ARCHITECTURE: Rendering). Low = pixel ratio 1, shorter fog,
 // fewer trees, no lit windows, less traffic. Phones default to low, laptops to high.
-// Menu → Settings can pick one (saved); ?quality=low or ?quality=high overrides for a test.
+// Phone → Settings can pick one (saved); ?quality=low or ?quality=high overrides for a test.
 
 import { settings } from '../ui/settings';
 

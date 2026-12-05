@@ -8,7 +8,7 @@ import {
 } from './layout';
 
 // Touch controls (tasks M.2 to M.5): a joystick and round icon buttons that change with what
-// you are doing, placed from a layout you can edit (Menu → Settings → Edit controls).
+// you are doing, placed from a layout you can edit (Phone → Settings → Edit controls).
 // Shown on touch devices (coarse pointer, or after the first touch). Buttons feed actions.
 
 const STORE = 'kc.controls';
@@ -174,7 +174,7 @@ export class TouchControls {
     if (!this.editing) this.show();
   }
 
-  /** Open the layout editor (Menu → Settings → Edit controls). */
+  /** Open the layout editor (Phone → Settings → Edit controls). */
   startEdit(onEnd: () => void): void {
     if (this.editing) return;
     this.onEditEnd = onEnd;

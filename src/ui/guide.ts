@@ -81,7 +81,7 @@ const SECTIONS: Section[] = [
         ['Mouse drag', 'Look around (swings back behind you while driving)'],
         ['T / Enter', 'Chat (in a room)'],
         ['M', 'Full city map (tap to set a waypoint)'],
-        ['Esc', 'Menu'],
+        ['P / Esc', 'SeemaFonu phone (map, chat, settings, guide). The game keeps going'],
         ['G', 'This guide'],
       ];
       const table = h('table', 'keys');
@@ -103,12 +103,12 @@ const SECTIONS: Section[] = [
           'On foot and driving have their own button layouts.',
           'Drag anywhere on the right side of the screen to look around. While driving the view swings back behind you a moment after you let go.',
           'Small buttons under the minimap: Unstuck and Map view (Back returns from it).',
-          'Phone steering (Menu → Settings): the joystick, arrow buttons (left and right on the left, Gas and Brake on the right), or tilting the phone like a steering wheel. Tilt centres itself each time you get in.',
-          'Edit controls (Menu → Settings): drag buttons and the joystick where you like, pinch or use Size to resize, change the opacity. On foot and driving, portrait and landscape are saved separately.',
+          'Phone steering (Phone → Settings): the joystick, arrow buttons (left and right on the left, Gas and Brake on the right), or tilting the phone like a steering wheel. Tilt centres itself each time you get in.',
+          'Edit controls (Phone → Settings): drag buttons and the joystick where you like, pinch or use Size to resize, change the opacity. On foot and driving, portrait and landscape are saved separately.',
           'Android phones buzz on presses and crashes (Vibration setting).',
-          'Menu button top left; tap the minimap for the full city map.',
+          'Phone button top left opens SeemaFonu (the game keeps going); tap the minimap for the full city map.',
         ]),
-        P('The Steering setting (Menu → Settings) makes turning gentler or quicker.'),
+        P('The Steering setting (Phone → Settings) makes turning gentler or quicker.'),
       ];
     },
   },
@@ -284,12 +284,12 @@ const SECTIONS: Section[] = [
       ]),
       h('h3', '', 'Phones'),
       LIST([
-        'Phones use low quality automatically; change it in Menu → Settings.',
+        'Phones use low quality automatically; change it in Phone → Settings.',
         'If the game runs slowly for 10 seconds it lowers the graphics by itself (sharpness first, then fewer cars and people) and says so. Picking High in Settings turns this off.',
-        'Sound starts after your first tap; turn it off or down in Menu → Settings.',
+        'Sound starts after your first tap; turn it off or down in Phone → Settings.',
         'After the phone sleeps, the game reconnects to your room by itself.',
       ]),
-      P('Credits and data licences are under Menu → About.'),
+      P('Credits and data licences are under Phone → About.'),
     ],
   },
 ];

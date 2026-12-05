@@ -135,6 +135,7 @@ export function startRoomSession(
 
   // The room page of the menu, and Leave in the menu.
   exits.menu.add({ id: 'room', title: `Room ${r.code}`, render: () => hud.panel }, 'stats');
+  exits.menu.addAction({ id: 'chat', title: 'Chat', icon: 'chat', run: () => chat.open() });
   exits.menu.start({ label: 'Leave room', armed: 'Leave?', run: () => void r.leave().then(exits.onLeave) });
 
   // Game rounds (Phase G). Between rounds everyone is back on the Jagannatha Gattu plaza.

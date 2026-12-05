@@ -258,7 +258,7 @@ export class Game {
     const tiltOn = !!this.car && settings().steerMode === 'tilt';
     if (tiltOn && this.tilt.failed && !this.tiltWarned) {
       this.tiltWarned = true;
-      this.hud.toast('Tilt steering gets no motion data here. Pick another in Menu → Settings → Steering', 'bad');
+      this.hud.toast('Tilt steering gets no motion data here. Pick another in Phone → Settings → Steering', 'bad');
     }
     const raw: MoveInput = moveFrom({ held: (a) => this.held(a), stick: this.touch.stick, tilt: tiltOn ? this.tilt.steer() : 0 });
     raw.steer *= STEER_SCALE[settings().steering];
