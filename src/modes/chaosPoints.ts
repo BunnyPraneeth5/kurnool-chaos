@@ -9,6 +9,7 @@ export const CHAOS = {
   driftPerS: 10,
   heatPerStarS: 2,
   escapePerStar: 50,
+  escapeBonusPerStar: 60, // F.9: losing the cops completely, per highest star of the chase
   redLight: 10,
   smash: 5, // per railing, fence panel or barricade (Phase R)
   hit: 5, // a hit on a person (task M.8)

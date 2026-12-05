@@ -165,14 +165,16 @@ export class Hud {
     }
   }
 
-  heat(level: number, bust: number): void {
+  heat(level: number, bust: number, hide = 0): void {
     if (level !== this.lastHeat) {
       this.lastHeat = level;
       this.stars.forEach((s, i) => s.classList.toggle('on', i < level));
-      this.heatEl.setAttribute('aria-label', `Police heat ${level} of 3`);
+      this.heatEl.setAttribute('aria-label', `Police heat ${level} of ${this.stars.length}`);
       this.heatEl.classList.toggle('hot', level > 0);
     }
     this.heatEl.classList.toggle('bust', bust > 0.15);
+    // F.9: out of their sight the stars blink while they cool.
+    this.heatEl.classList.toggle('hiding', hide > 0.05 && bust <= 0.15);
   }
 
   /** Chaos points counter beside the stars. */

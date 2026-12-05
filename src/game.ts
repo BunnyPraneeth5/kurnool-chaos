@@ -546,6 +546,9 @@ export class Game {
     if (ev === 'lost' || ev === 'cooler') {
       stats.copsEscaped++;
       this.chaos.add(CHAOS.escapePerStar, ev === 'lost' ? 'Cops lost' : 'Escaped a star');
+      // F.9: a clean escape pays a bonus for the highest star of the chase.
+      const peak = this.life.cops.lastPeak;
+      if (ev === 'lost' && peak > 0) this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`);
     }
     this.chaos.heat(dt, this.life.cops.heat);
     this.freeRound.update(dt, this.life.cops.heat);
@@ -563,7 +566,7 @@ export class Game {
       this.onRanRed?.(red.seen);
     } else if (ev === 'lost') this.hud.toast('Cops lost');
     else if (ev === 'cooler') this.hud.toast('Heat dropping');
-    this.hud.heat(this.life.cops.heat, Math.max(this.life.cops.bustLevel, this.combat.officers.bustLevel));
+    this.hud.heat(this.life.cops.heat, Math.max(this.life.cops.bustLevel, this.combat.officers.bustLevel), this.life.cops.hideLevel);
     // Vehicles taken from traffic and left far behind.
     for (let i = this.vehicles.length - 1; i >= this.shared.length; i--) {
       const v = this.vehicles[i];

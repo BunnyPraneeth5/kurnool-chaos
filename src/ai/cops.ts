@@ -6,6 +6,7 @@ import { Agent, angDiff } from './agent';
 import { stats } from '../ui/stats';
 import { sound } from '../audio/sound';
 import { pointAlong, type RoadGraph } from './graph';
+import { LADDER, MAX_HEAT, SIGHT_M, coolSeconds, type Rung } from './ladder';
 
 // Cops and heat (TASKS 5.3), ported from the demo onto the road graph. Heat 1 to 3 brings
 // that many cops. They spawn on the roads 140 to 320 m away, follow the shortest road path
@@ -15,25 +16,30 @@ import { pointAlong, type RoadGraph } from './graph';
 // stay 45 m clear of every cop for 7 s and the heat drops a star (new heat first gives
 // the cops 12 s to get to you, or they would give up while still driving over). Softened on
 // 2026-12-04 (Bunny: cops too strong): slower, slower to bust, quicker to give up. Local to each player.
+//
+// F.9 (design: docs/design/free-roam.md section 7): five stars, a ladder. 1 star is one bike
+// cop; at 2 cars join; at 3 roadblocks and ramming start; 4 brings more; 5 is the all-out
+// chase (more cops, faster, roadblocks often). Escaping is a skill: the stars only cool while
+// no chasing cop can see you (break their line of sight) and none is close (hide), and losing
+// them all pays a bonus for the highest star you reached (game.ts).
 
-export const MAX_HEAT = 3;
+export { MAX_HEAT, LADDER, SIGHT_M, coolSeconds, type Rung };
+const SIGHT_EVERY_S = 0.3;
 const SPAWN_MIN = 140;
 const SPAWN_MAX = 320;
 const DIRECT_M = 30;
 const BUST_M = 5.5;
 const BUST_SPEED = 3;
 const BUST_S = 2.2;
-const COOL_M = 45;
-const COOL_S = 7;
+const COOL_M = 35;
 const SEARCH_S = 12; // after new heat, cops get this long to reach you before it can cool
 const REPLAN_S = 1;
 const TOP = 22; // m/s (about 80 km/h: a fast car gets away)
 const COP_COLOUR = 0xf4f1ea;
-const LEAD_MAX_S = 1.5; // 2+ stars: aim this far ahead of you at most
-const RAM_SPEED = 16; // 2+ stars: keep pushing when close instead of slowing
-const BLOCK_AHEAD_M = 160; // 3 stars: roadblock this far ahead on your road
+const LEAD_MAX_S = 1.5; // 3+ stars: aim this far ahead of you at most
+const RAM_SPEED = 16; // 3+ stars: keep pushing when close instead of slowing
+const BLOCK_AHEAD_M = 160; // 3+ stars: roadblock this far ahead on your road
 const BLOCK_LIFE_S = 45;
-const BLOCK_GAP_S = 75;
 const NARROW_W = 7; // roads this narrow or less bring bike cops
 
 export type CopEvent = 'busted' | 'lost' | 'cooler';
@@ -62,6 +68,15 @@ export class Cops {
   private coolT = 0;
   /** 0..1 while a bust is building up (for the HUD). */
   bustLevel = 0;
+  /** 0..1 while the stars cool (out of sight), for the HUD; 0 while they can see you. */
+  hideLevel = 0;
+  /** A chasing cop can see you now. */
+  seen = false;
+  /** The highest stars of this chase (the escape bonus). */
+  peak = 0;
+  /** The highest stars of the chase just escaped (read on 'lost'). */
+  lastPeak = 0;
+  private sightT = 0;
   private blockCd = 0;
 
   constructor(
@@ -77,21 +92,29 @@ export class Cops {
     stats.stars += Math.min(n, MAX_HEAT - this.heat);
     if (this.heat < MAX_HEAT) sound.cue('star');
     this.heat = Math.min(MAX_HEAT, this.heat + n);
+    this.peak = Math.max(this.peak, this.heat);
     this.coolT = -SEARCH_S;
-    for (let tries = 0; this.chasers() < this.heat && tries < 40; tries++) this.spawn(target);
+    this.seen = true;
+    for (let tries = 0; this.chasers() < LADDER[this.heat].chasers && tries < 40; tries++) this.spawn(target);
   }
 
-  private chasers(): number {
+  private chasers(bikes = false): number {
     let n = 0;
-    for (const c of this.cops) if (!c.block && c.wreck <= 0) n++;
+    for (const c of this.cops) if (!c.block && c.wreck <= 0 && (!bikes || c.type === 'bike')) n++;
     return n;
+  }
+
+  /** The rung of the ladder we are on. */
+  get rung(): Rung {
+    return LADDER[this.heat];
   }
 
   clear(): void {
     for (const c of this.cops) this.scene.remove(c.mesh);
     this.cops.length = 0;
     this.heat = 0;
-    this.bustT = this.coolT = this.bustLevel = 0;
+    this.bustT = this.coolT = this.bustLevel = this.hideLevel = this.peak = 0;
+    this.seen = false;
   }
 
   /**
@@ -160,20 +183,27 @@ export class Cops {
   /** Move the cops after `target` (the player). Returns what happened, if anything. */
   update(dt: number, target: Target): CopEvent | null {
     if (this.heat === 0) return null;
-    // Top up (a spawn may have failed on a quiet road).
-    if (this.chasers() < this.heat) this.spawn(target);
-    // 3 stars: a roadblock ahead now and then; old ones are cleared away.
+    const rung = this.rung;
+    // Top up (a spawn may have failed on a quiet road, or a cop was wrecked).
+    if (this.chasers() < rung.chasers) this.spawn(target);
+    // 3+ stars: a roadblock ahead now and then; old ones are cleared away.
     this.blockCd -= dt;
     for (const c of [...this.cops]) {
       if (!c.block) continue;
       c.age += dt;
-      if (c.age > BLOCK_LIFE_S || this.heat < MAX_HEAT || Math.hypot(c.x - target.x, c.z - target.z) > 400) this.remove(c);
+      if (c.age > BLOCK_LIFE_S || !rung.blocks || Math.hypot(c.x - target.x, c.z - target.z) > 400) this.remove(c);
     }
     // Burnt-out cop cars are towed away once you are far off.
     for (const c of [...this.cops]) if (c.wreck > 30 && Math.hypot(c.x - target.x, c.z - target.z) > 150) this.remove(c);
-    if (this.heat >= MAX_HEAT && this.blockCd <= 0 && !this.cops.some((c) => c.block) && Math.abs(target.speed) > 5) {
-      this.blockCd = BLOCK_GAP_S;
+    if (rung.blocks && this.blockCd <= 0 && !this.cops.some((c) => c.block) && Math.abs(target.speed) > 5) {
+      this.blockCd = rung.blockGap;
       this.roadblock(target);
+    }
+    // Can a chasing cop see you? (A clear line within SIGHT_M; checked a few times a second.)
+    this.sightT -= dt;
+    if (this.sightT <= 0) {
+      this.sightT = SIGHT_EVERY_S;
+      this.seen = this.cops.some((c) => !c.block && c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < SIGHT_M && this.clearLine(c.px, c.pz, target.x, target.z));
     }
     let nearest = Infinity;
     for (const c of this.cops) nearest = Math.min(nearest, c.block ? Math.hypot(target.x - c.x, target.z - c.z) : this.drive(c, dt, target));
@@ -187,29 +217,41 @@ export class Cops {
     } else this.bustT = Math.max(0, this.bustT - dt * 0.5);
     this.bustLevel = this.bustT / BUST_S;
 
-    if (nearest > COOL_M) {
+    // Out of sight and nobody close: the stars cool, one at a time.
+    const need = coolSeconds(this.heat);
+    if (nearest > COOL_M && !this.seen) {
       this.coolT += dt;
-      if (this.coolT > COOL_S) {
+      this.hideLevel = Math.max(0, this.coolT / need);
+      if (this.coolT > need) {
         this.coolT = 0;
+        this.hideLevel = 0;
         this.heat--;
-        // The furthest cop gives up.
-        let far: Cop | null = null;
-        let fd = -1;
-        for (const c of this.cops) {
-          const d = Math.hypot(c.x - target.x, c.z - target.z);
-          if (d > fd) {
-            fd = d;
-            far = c;
+        // The furthest cops give up, down to the new level.
+        while (this.chasers() > LADDER[this.heat].chasers) {
+          let far: Cop | null = null;
+          let fd = -1;
+          for (const c of this.cops) {
+            if (c.block) continue;
+            const d = Math.hypot(c.x - target.x, c.z - target.z);
+            if (d > fd) {
+              fd = d;
+              far = c;
+            }
           }
+          if (!far) break;
+          this.remove(far);
         }
-        if (far) this.remove(far);
         if (this.heat === 0) {
+          this.lastPeak = this.peak;
           this.clear();
           return 'lost';
         }
         return 'cooler';
       }
-    } else this.coolT = 0;
+    } else {
+      this.coolT = Math.min(this.coolT, 0);
+      this.hideLevel = 0;
+    }
     return null;
   }
 
@@ -232,8 +274,9 @@ export class Cops {
       c.place(dt, this.world);
       return c.wreck > 0 ? Infinity : d;
     }
-    // 3 stars: aim where you are going, not where you are.
-    const lead = this.heat >= MAX_HEAT ? Math.min(LEAD_MAX_S, d / TOP) : 0;
+    // 3+ stars: aim where you are going, not where you are.
+    const rung = this.rung;
+    const lead = rung.blocks ? Math.min(LEAD_MAX_S, d / TOP) : 0;
     const ax = t.x + Math.sin(t.a) * t.speed * lead;
     const az = t.z + Math.cos(t.a) * t.speed * lead;
     const direct = d < DIRECT_M && this.clearLine(c.px, c.pz, t.x, t.z);
@@ -254,9 +297,9 @@ export class Cops {
     }
     const next: Pt | undefined = c.path[0];
     const bend = next ? Math.abs(angDiff(Math.atan2(next[0] - c.px, next[1] - c.pz), c.a)) : 0;
-    let target = TOP * (bend > 0.7 ? 0.35 : 1);
-    // Close up: slow to box you in, or at 3 stars keep pushing (ramming).
-    if (direct && d < 6) target = this.heat >= MAX_HEAT ? Math.max(RAM_SPEED, Math.abs(t.speed) + 3) : 3;
+    let target = TOP * rung.speed * (bend > 0.7 ? 0.35 : 1);
+    // Close up: slow to box you in, or at 3+ stars keep pushing (ramming).
+    if (direct && d < 6) target = rung.blocks ? Math.max(RAM_SPEED, Math.abs(t.speed) + 3) : 3;
     c.speed += Math.max(-26 * dt, Math.min(12 * dt, target - c.speed));
     c.advance(c.speed * dt, () => false);
     c.place(dt, this.world);
@@ -285,10 +328,11 @@ export class Cops {
       const road = this.graph.map.roads[this.graph.map.graph.edges[p.edge].road];
       if (road.id === -1) continue;
       const y = this.world.heightAt(p.x, p.z, road.lift || road.bridge ? 1e9 : this.world.heightAt(p.x, p.z, -1e9) + 0.5);
-      // In narrow lanes (old city) half the cops come on bikes.
+      // The ladder's bike cops first (1 star is one bike cop); in narrow lanes (old city)
+      // half the rest come on bikes too.
       const here = this.graph.nearest(t.x, t.z, 30);
       const narrow = !!here && this.graph.map.roads[this.graph.map.graph.edges[here.edge].road].width <= NARROW_W;
-      const type = narrow && Math.random() < 0.5 ? 'bike' : 'car';
+      const type = this.chasers(true) < this.rung.bikes || (narrow && Math.random() < 0.5) ? 'bike' : 'car';
       const c = new Cop(type, COP_COLOUR, p.x, p.z, Math.atan2(t.x - p.x, t.z - p.z), y, this.shadows);
       c.nid = this.nextId();
       setPoliceLook(c.mesh, true);

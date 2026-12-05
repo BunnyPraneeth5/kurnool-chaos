@@ -4123,3 +4123,17 @@ body:not(.touch) #place.show {
     animation: none;
   }
 }
+
+/* ---- Cops by stars (F.9): out of their sight the stars blink while they cool. ---- */
+#heat.hiding i.on {
+  animation: heathide 0.8s ease-in-out infinite alternate;
+}
+@keyframes heathide {
+  to { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #heat.hiding i.on {
+    animation: none;
+    opacity: 0.5;
+  }
+}

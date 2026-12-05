@@ -384,6 +384,9 @@ export class SharedWorld {
   }
 
   /** Something we did to a friend's thing, sent with our next message. */
+  /** A friend wrecked one of our cops (F.9: friends fight together). */
+  onFriendCop: (from: string) => void = () => {};
+
   report(r: Report): void {
     if (this.reports.length < 32) this.reports.push(r);
   }
@@ -747,7 +750,13 @@ export class SharedWorld {
       const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id);
       if (!a) return;
       if (r.k === 'shove') a.shove(r.dx, r.dz);
-      else this.game.combat.damageAgent(a, r.n, life.isCop(a), false);
+      else {
+        const cop = life.isCop(a);
+        const was = a.wreck;
+        this.game.combat.damageAgent(a, r.n, cop, false);
+        // F.9: a friend wrecked a cop that was hunting us.
+        if (cop && was <= 0 && a.wreck > 0) this.onFriendCop(from);
+      }
     } else if (r.k === 'knock') {
       const p = life.peds.peds.find((q) => q.nid === r.id);
       if (p) life.peds.knock(p, r.x, r.z);

@@ -144,6 +144,8 @@ export function startRoomSession(
   fr.hostId = () => r.hostId;
   fr.nickOf = (id) => byId(id)?.nick ?? nicks.get(id) ?? 'Someone';
   fr.quiet = () => rounds.inRound;
+  // F.9: a friend wrecked a cop hunting us (their hit counts on both screens, Phase S).
+  world.onFriendCop = (from) => game.toast(`${byId(from)?.nick ?? 'A friend'} wrecked a cop that was after you!`);
   const showMoney = game.econ.wallet.onChange;
   game.econ.wallet.onChange = (m, d) => {
     showMoney(m, d);
