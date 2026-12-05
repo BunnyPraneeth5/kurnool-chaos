@@ -1,4 +1,5 @@
 import { KEYS, keyLabel, type Action } from '../player/actions';
+import { FOODS, type FoodId } from '../combat/food';
 import { WEAPONS, WEAPON_IDS } from '../combat/weapons';
 import * as THREE from 'three';
 import { btn, h, type MenuPage } from './menu';
@@ -120,14 +121,23 @@ const SECTIONS: Section[] = [
       for (const id of WEAPON_IDS) {
         const w = WEAPONS[id];
         const card = h('div', 'place');
-        const nums = w.kind === 'throw' ? (w.damage ? `blast ${w.damage}` : 'no damage') : `${w.damage}${w.pellets ? ` x ${w.pellets}` : ''} damage`;
-        card.append(h('b', '', `${w.symbol} ${w.name}`), h('small', '', `${w.start ? 'You start with it' : 'Pickup'} · ${nums}${w.ammo ? ` · ${w.ammo} ${w.kind === 'gun' ? 'rounds' : 'to throw'}` : ''}. ${w.about}`));
+        const nums = w.kind === 'throw' ? (w.damage ? `${w.lands === 'impact' ? 'hit' : 'blast'} ${w.damage}` : 'no damage') : `${w.damage}${w.pellets ? ` x ${w.pellets}` : ''} damage`;
+        card.append(h('b', '', `${w.symbol} ${w.name}`), h('small', '', `${w.start ? 'You start with it' : w.shopOnly ? 'SeemaFonu shop' : 'Pickup or shop'} · ${nums}${w.ammo ? ` · ${w.ammo} ${w.kind === 'gun' ? 'rounds' : 'to throw'}` : ''}. ${w.about}`));
         list.append(card);
+      }
+      const food = h('div', 'places');
+      for (const id of Object.keys(FOODS) as FoodId[]) {
+        const f = FOODS[id];
+        const card = h('div', 'place');
+        card.append(h('b', '', `${id === 'ragi' ? '🍚' : '🍲'} ${f.name}`), h('small', '', `SeemaFonu shop · ${f.about}`));
+        food.append(card);
       }
       return [
         h('h2', '', 'Fighting'),
-        P('Cartoon style: no blood. Everyone starts with fists, a cricket bat and a pistol.'),
+        P('Cartoon style with a little blood, no gore. Everyone starts with fists, a cricket bat and a pistol; buy the rest in the SeemaFonu Shop (Phone → Shop), brought by a delivery rider anyone can rob.'),
         list,
+        h('h3', '', 'Food'),
+        food,
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
           'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',

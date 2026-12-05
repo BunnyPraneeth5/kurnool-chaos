@@ -1403,6 +1403,10 @@ body.mapview #hpbar {
 #splash.tomato {
   background: radial-gradient(circle at 55% 40%, rgb(232 69 44 / 0.6), rgb(232 69 44 / 0.3) 40%, transparent 72%);
 }
+/* F.6: inside a karam cloud, eyes water. */
+#splash.karam {
+  background: radial-gradient(circle at 50% 50%, transparent 30%, rgb(216 52 28 / 0.35) 65%, rgb(160 20 10 / 0.6));
+}
 
 /* Throw crosshair (task P.1): a ring, gold when locked on, with the item under it. */
 #crosshair {

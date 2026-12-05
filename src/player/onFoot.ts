@@ -37,6 +37,8 @@ type Limb = THREE.Group;
 // Draw calls (task M.13): the torso, head and hair are one mesh, each limb one mesh, a held
 // weapon one mesh, all with shared vertex-colour materials. Geometries are cached.
 const vertexMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** F.6 natukodi pulusu: the same colours, flushed red. */
+const redMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xff5a46, emissive: 0x3a0800 });
 const shadowGeo = new THREE.CircleGeometry(0.55, 14).rotateX(-Math.PI / 2);
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -96,6 +98,36 @@ function weaponModel(id: WeaponId): THREE.Object3D | null {
       part(0.07, 0.07, 0.26, 0xd13b32, 0.08);
       part(0.02, 0.02, 0.08, 0xf2e3a0, 0.24);
       break;
+    // F.6
+    case 'rifle':
+      part(0.08, 0.14, 0.34, 0x6b4a2a, -0.08);
+      part(0.07, 0.08, 0.7, 0x2e3a26, 0.42, 0.03);
+      part(0.04, 0.06, 0.14, 0x1a1a1a, 0.2, 0.09);
+      break;
+    case 'rocket':
+      part(0.16, 0.16, 1.0, 0x5a6b4a, 0.2, 0.08);
+      part(0.12, 0.12, 0.12, 0xd8342c, 0.74, 0.08);
+      part(0.06, 0.14, 0.08, 0x232833, 0.05, -0.04);
+      break;
+    case 'slipper':
+      part(0.11, 0.03, 0.26, 0x3d8fd6, 0.08);
+      part(0.1, 0.04, 0.03, 0xf2f2f2, 0.12, 0.03);
+      break;
+    case 'coconut':
+      part(0.22, 0.22, 0.24, 0x7a5a32, 0.06);
+      break;
+    case 'grease':
+      part(0.16, 0.2, 0.16, 0x1a1a1a, 0.05);
+      part(0.17, 0.04, 0.17, 0xffd21f, 0.05, 0.06);
+      break;
+    case 'karam':
+      part(0.17, 0.17, 0.17, 0xc8201c, 0.05);
+      part(0.05, 0.06, 0.05, 0x2f7a2a, 0.05, 0.11);
+      break;
+    case 'grenade':
+      part(0.14, 0.17, 0.14, 0x3f5a2a, 0.05);
+      part(0.05, 0.05, 0.06, 0x9a9a9a, 0.05, 0.1);
+      break;
     default:
       return null;
   }
@@ -132,6 +164,9 @@ export class OnFootPlayer {
   private downAnim = 0;
   /** F.2: thrown by a hit: flying, bouncing, lying (floppy body). */
   readonly tumble = new Tumble();
+  /** F.6: walking and running speed multiplier (natukodi pulusu). */
+  speedMul = 1;
+  private red = false;
   private swingT = 0;
   private fireT = 0;
   /** every third punch is a kick */
@@ -201,6 +236,15 @@ export class OnFootPlayer {
     this.vy = 0;
   }
 
+  /** F.6: turn the whole figure red (natukodi pulusu) or back. */
+  setRed(on: boolean): void {
+    if (on === this.red) return;
+    this.red = on;
+    this.figure.traverse((o) => {
+      if (o instanceof THREE.Mesh && (o.material === vertexMat || o.material === redMat)) o.material = on ? redMat : vertexMat;
+    });
+  }
+
   update(dt: number, inp: MoveInput, world: CollisionWorld, ex: FootExtras = { jump: false, crouch: false }): void {
     this.t += dt;
     this.swingT = Math.max(0, this.swingT - dt);
@@ -232,7 +276,7 @@ export class OnFootPlayer {
       this.rollT = Math.max(0, this.rollT - dt);
       sp = ROLL_SPEED;
     } else {
-      sp = (this.crouched ? CROUCH : inp.hand ? RUN : WALK) * inp.thr;
+      sp = (this.crouched ? CROUCH : inp.hand ? RUN : WALK) * inp.thr * this.speedMul;
       if (sp < 0) sp *= 0.5;
       this.a -= inp.steer * TURN * dt;
     }

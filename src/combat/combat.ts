@@ -17,7 +17,10 @@ import { CHAOS } from '../modes/chaosPoints';
 import { Effects } from './effects';
 import { Health, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
-import { Pickups } from './pickups';
+import { Pickups, PICKUP_COLOUR } from './pickups';
+import { Hazards } from './hazards';
+import { Food, type FoodId } from './food';
+import { MAX_HP } from './health';
 import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
 import { knockForce } from './tumble';
 import {
@@ -40,7 +43,11 @@ const WRECK_BLAST = { radius: 5, damage: 40 };
 const SPLAT_COLOUR: Partial<Record<WeaponId, number>> = { balloon: 0x4fa8e8, tomato: 0xd8342c };
 /** P.1: how long a puddle or tomato mess stays, and the size of the thing in the air. */
 const PUDDLE_S: Partial<Record<WeaponId, number>> = { balloon: 20, tomato: 12 };
-const THING_SIZE: Partial<Record<WeaponId, number>> = { balloon: 0.3, tomato: 0.22, cracker: 0.18 };
+const THING_SIZE: Partial<Record<WeaponId, number>> = { balloon: 0.3, tomato: 0.22, cracker: 0.18, slipper: 0.2, coconut: 0.3, grease: 0.24, karam: 0.24, grenade: 0.2, rocket: 0.22 };
+/** F.6: rocket speed (m/s) and the karam cloud's sting (health per second). */
+const ROCKET_SPEED = 45;
+const KARAM_DPS = 4;
+const GREASE_SPIN = 2.6;
 /** Hold a throw this long before the arc and landing circle show (a tap just throws). */
 const PREVIEW_AFTER_S = 0.15;
 /** Lock-on: targets this close to the crosshair on screen (fraction of the screen height). */
@@ -116,6 +123,8 @@ interface Thrown {
   slot: number;
   /** thrown by a friend (task S.6): looks the same, but only what we run is hit here */
   remote?: boolean;
+  /** seconds in the air (rockets give up after their range) */
+  age?: number;
 }
 
 export class Combat {
@@ -124,6 +133,13 @@ export class Combat {
   readonly effects: Effects;
   readonly officers: Officers;
   readonly pickups: Pickups;
+  /** F.6: grease puddles and karam clouds. */
+  readonly hazards: Hazards;
+  /** F.6: ragi sangati healing and the natukodi pulusu boost. */
+  readonly food = new Food();
+  private steamT = 0;
+  private karamT = 0;
+  private slipCd = 0;
   /** Friends near us (set by the room code). */
   friends: () => FriendBody[] = () => [];
   /** May we hit this friend now (free roam yes; rounds by mode)? Set by the room code. */
@@ -171,6 +187,7 @@ export class Combat {
     this.effects = new Effects(scene, low);
     this.officers = new Officers(scene, game.world, () => game.life.newId());
     this.pickups = new Pickups(game.map, game.world, scene, low ? 6 : 12);
+    this.hazards = new Hazards(scene);
     game.player.setWeapon(this.inv.current);
   }
 
@@ -272,6 +289,8 @@ export class Combat {
       }
     }
     this.updateThrown(dt);
+    this.updateHazards(dt);
+    this.updateFood(dt);
     this.updateOfficers(dt);
     this.updateVehicles(dt);
   }
@@ -408,7 +427,7 @@ export class Combat {
     const help = this.assist(list, p.x, p.z, p.a, w.reach + 0.6, (w.arc ?? 0.9) + 0.4, { y: p.y + 1.1 });
     if (help) p.a = Math.atan2(help.x - p.x, help.z - p.z);
     const kick = p.swing();
-    const damage = kick ? 20 : w.damage;
+    const damage = (kick ? 20 : w.damage) * this.food.damageMul;
     sound.cue('getOut');
     let hits = 0;
     for (const t of list) {
@@ -479,6 +498,16 @@ export class Combat {
     }
     const muzzle = { x: from.x + Math.sin(aim) * 0.6, y: from.y, z: from.z + Math.cos(aim) * 0.6 };
     this.effects.flash(muzzle.x, muzzle.y, muzzle.z, 0.16);
+    if (w.rocket) {
+      // F.6: a rocket flies (on friends' screens too) and blows up where it hits.
+      const cp = Math.cos(pitch);
+      const l = { x: muzzle.x, y: muzzle.y, z: muzzle.z, vx: Math.sin(aim) * cp * ROCKET_SPEED, vy: Math.sin(pitch) * ROCKET_SPEED, vz: Math.cos(aim) * cp * ROCKET_SPEED };
+      this.launchThing(w, l);
+      sound.thud(0.6);
+      buzz(40);
+      g.shake(0.25);
+      return;
+    }
     sound.thud(0.25);
     buzz(15);
     // Gunfire scares people around.
@@ -583,12 +612,16 @@ export class Combat {
     const at = this.aim?.at;
     if (at) this.game.player.a = Math.atan2(at.x - this.game.player.x, at.z - this.game.player.z);
     this.game.player.swing();
-    const l = this.launch();
+    this.launchThing(w, this.launch());
+  }
+
+  /** Something flies from here (a throw or a rocket); friends see it fly too (task S.6). */
+  private launchThing(w: Weapon, l: P3 & { vx: number; vy: number; vz: number }): void {
     const used = new Set(this.thrown.map((t) => t.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
     if (slot >= 8) return;
-    this.thrown.push({ w, ...l, fuse: -1, slot });
+    this.thrown.push({ w, ...l, fuse: -1, slot, age: 0 });
     if ((THROWN_IDS as readonly string[]).includes(w.id) && this.pendingThrows.length < 4) this.pendingThrows.push({ w: w.id as ThrownId, ...l });
   }
 
@@ -598,7 +631,7 @@ export class Combat {
     let slot = 0;
     while (used.has(slot)) slot++;
     if (slot >= 8) return;
-    this.thrown.push({ w: WEAPONS[t.w], x: t.x, y: t.y, z: t.z, vx: t.vx, vy: t.vy, vz: t.vz, fuse: -1, slot, remote: true });
+    this.thrown.push({ w: WEAPONS[t.w], x: t.x, y: t.y, z: t.z, vx: t.vx, vy: t.vy, vz: t.vz, fuse: -1, slot, remote: true, age: 0 });
   }
 
   private updateThrown(dt: number): void {
@@ -611,9 +644,14 @@ export class Combat {
         t.fuse -= dt;
         if (Math.random() < 0.5) this.effects.flash(t.x, t.y + 0.15, t.z, 0.06, 0xffe08a);
         if (t.fuse <= 0) {
-          this.blast(t.x, t.y, t.z, t.w.radius ?? 4, t.w.damage, t.w.carDamage, 'cracker', !!t.remote);
+          this.blast(t.x, t.y, t.z, t.w.radius ?? 4, t.w.damage, t.w.carDamage, 'cracker', !!t.remote, t.w);
           this.drop(t);
         }
+        continue;
+      }
+      t.age = (t.age ?? 0) + dt;
+      if (t.w.rocket) {
+        if (this.rocketStep(t, dt, trail)) this.drop(t);
         continue;
       }
       t.vy -= GRAVITY * dt;
@@ -623,18 +661,24 @@ export class Combat {
       t.x = nx;
       t.z = nz;
       t.y = ny;
-      const colour = t.w.id === 'balloon' ? 0x4fa8e8 : t.w.id === 'tomato' ? 0xd8342c : 0xd13b32;
+      const colour = t.w.id === 'cracker' ? 0xd13b32 : PICKUP_COLOUR[t.w.id];
       this.effects.thing(t.slot, t, colour, THING_SIZE[t.w.id] ?? 0.14);
       // A trail of small dots behind it, so the throw is easy to follow.
       if (trail) this.effects.flash(t.x, t.y, t.z, 0.09, t.w.id === 'cracker' ? 0xffe08a : colour, 0.35);
       if (ny > ground && !wall) continue;
       t.y = Math.max(ny, ground);
-      if (t.w.id === 'cracker') {
-        t.fuse = 0.8;
+      const lands = t.w.lands ?? 'splash';
+      if (lands === 'fuse') {
+        t.fuse = t.w.fuse ?? 0.8;
         t.vx = t.vz = t.vy = 0;
         continue;
       }
-      this.splash(t);
+      if (lands === 'impact') this.impact(t);
+      else if (lands === 'grease' || lands === 'karam') {
+        this.hazards.add(lands, t.x, t.y, t.z, t.w.radius ?? 3);
+        sound.splash(t.x, t.z);
+        g.life.peds.scare(t.x, t.z, (t.w.radius ?? 3) + 4);
+      } else this.splash(t);
       this.drop(t);
     }
   }
@@ -642,6 +686,132 @@ export class Combat {
   private drop(t: Thrown): void {
     this.effects.thing(t.slot, null);
     this.thrown.splice(this.thrown.indexOf(t), 1);
+  }
+
+  /** One step of a rocket in flight; true when it blew up (or ran out of range). */
+  private rocketStep(t: Thrown, dt: number, trail: boolean): boolean {
+    const g = this.game;
+    const nx = t.x + t.vx * dt, ny = t.y + t.vy * dt, nz = t.z + t.vz * dt;
+    this.effects.thing(t.slot, t, PICKUP_COLOUR.rocket, THING_SIZE.rocket);
+    if (trail) this.effects.puff(t.x, t.y, t.z, 'smoke', 0.35);
+    const ground = g.world.heightAt(nx, nz, t.y);
+    const wall = g.world.collide(nx, nz, 0.15, ny).hit;
+    // A body in the way (only what we run blows it up on a friend's rocket, but all stop it).
+    let body = false;
+    for (const q of this.targets(nx, nz, 2)) {
+      if (q.kind === 'friend' && !this.canHitFriend(q.friend!.id)) continue;
+      if (this.reach(q, nx, nz) < 0.6 && Math.abs(q.y - ny) < 2) {
+        body = true;
+        break;
+      }
+    }
+    const away = (t.age ?? 0) * ROCKET_SPEED > t.w.reach;
+    t.x = nx;
+    t.y = Math.max(ny, ground);
+    t.z = nz;
+    if (!(ny <= ground || wall || body || away)) return false;
+    this.blast(t.x, t.y, t.z, t.w.radius ?? 7, t.w.damage, t.w.carDamage, 'cracker', !!t.remote, t.w);
+    return true;
+  }
+
+  /** A slipper or coconut lands: it hits whoever is right there (our own throws only). */
+  private impact(t: Thrown): void {
+    const g = this.game;
+    this.effects.puff(t.x, t.y + 0.3, t.z, 'dark', 0.3);
+    sound.thud(0.35);
+    if (t.remote) return; // the thrower's screen decides what it hit
+    const r = t.w.radius ?? 1.3;
+    let best: Target | null = null;
+    let bd = r;
+    for (const q of this.targets(t.x, t.z, r)) {
+      if (q.kind === 'friend' && !this.canHitFriend(q.friend!.id)) continue;
+      const d = this.reach(q, t.x, t.z);
+      if (d < bd) {
+        bd = d;
+        best = q;
+      }
+    }
+    // From where it came (the way it flew).
+    const from = { x: t.x - t.vx * 0.2, z: t.z - t.vz * 0.2 };
+    if (best) {
+      this.hit(best, t.w.damage * this.food.damageMul, t.w, from);
+      this.onHitMark();
+    }
+    if (t.w.id === 'slipper' && Math.hypot(g.player.x - t.x, g.player.z - t.z) < 30) g.toast('Slipper thrown! The shop gives it back free');
+  }
+
+  /** Grease and karam (F.6): what they do to us, our traffic and our people. */
+  private updateHazards(dt: number): void {
+    const g = this.game;
+    this.hazards.update(dt);
+    this.slipCd = Math.max(0, this.slipCd - dt);
+    if (!this.hazards.list.length) return;
+    const p = g.player;
+    const c = g.car;
+    // Our vehicle in grease spins out; in karam it wobbles (watering eyes).
+    if (c && Math.abs(c.speed) > 3) {
+      if (this.hazards.inside('grease', c.x, c.z, c.y)) {
+        const dir = (c.speed > 0 ? 1 : -1) * (Math.sin(performance.now() / 300) > 0 ? 1 : -1);
+        c.a += dir * GREASE_SPIN * dt * Math.min(1, Math.abs(c.speed) / 10);
+        c.speed *= Math.max(0, 1 - dt * 0.6);
+        if (this.slipCd <= 0) {
+          this.slipCd = 3;
+          g.toast('Kandana grease! Spinning out');
+          g.shake(0.25);
+        }
+      } else if (this.hazards.inside('karam', c.x, c.z, c.y)) c.a += Math.sin(performance.now() / 140) * dt * 1.4;
+    }
+    // On foot: grease throws you over, karam stings.
+    if (!c && !g.ride && !this.down) {
+      if (this.slipCd <= 0 && p.speed > 2 && this.hazards.inside('grease', p.x, p.z, p.y)) {
+        this.slipCd = 3;
+        p.knock(Math.sin(p.a), Math.cos(p.a), 5);
+        g.toast('Slipped on kandana grease!');
+      }
+    }
+    const meX = (c ?? p).x, meZ = (c ?? p).z;
+    if (!g.ride && this.hazards.inside('karam', meX, meZ, p.y)) {
+      this.karamT -= dt;
+      if (this.karamT <= 0) {
+        this.karamT = 0.5;
+        this.onHurt(null, 'karam');
+        if (!c) this.hurt(KARAM_DPS * 0.5, null);
+      }
+    }
+    // Traffic: grease swings it sideways; people slip in grease and run from karam.
+    for (const a of g.life.traffic.cars) {
+      if (Math.abs(a.speed) > 3 && this.hazards.inside('grease', a.x, a.z) && Math.random() < dt * 3) a.shove(Math.cos(a.a) * 3 * (Math.random() < 0.5 ? 1 : -1), -Math.sin(a.a) * 3);
+    }
+    for (const h of this.hazards.list) {
+      if (h.kind === 'karam' && Math.random() < dt * 2) g.life.peds.scare(h.x, h.z, h.r + 2);
+      if (h.kind !== 'grease') continue;
+      for (const q of g.life.peds.peds) {
+        if (q.down <= 0 && Math.hypot(q.x - h.x, q.z - h.z) < h.r && Math.random() < dt * 1.5) g.life.peds.knock(q, q.x - 0.5, q.z - 0.5, 4);
+      }
+    }
+  }
+
+  /** Food (F.6): slow healing, and the spicy boost: faster, stronger, red, steaming ears. */
+  private updateFood(dt: number): void {
+    const g = this.game;
+    const add = this.food.update(dt, this.health.hp, MAX_HP);
+    if (add > 0 && !this.health.isDown) this.health.hp = Math.min(MAX_HP, this.health.hp + add);
+    const p = g.player;
+    p.speedMul = this.food.speedMul;
+    p.setRed(this.food.boosted);
+    if (!this.food.boosted || g.car) return;
+    this.steamT -= dt;
+    if (this.steamT <= 0) {
+      this.steamT = 0.12;
+      // Steam from both ears.
+      const side = Math.random() < 0.5 ? 1 : -1;
+      this.effects.puff(p.x + Math.cos(p.a) * 0.22 * side, p.y + 1.85, p.z - Math.sin(p.a) * 0.22 * side, 'smoke', 0.18);
+    }
+  }
+
+  /** Eat food the rider brought. */
+  eat(id: FoodId): void {
+    this.food.eat(id, MAX_HP);
   }
 
   /** A balloon or tomato lands: a splat, people run, friends in range get a wet or red screen. */
@@ -671,7 +841,7 @@ export class Combat {
    * our own things, with no points or heat for us. A wreck blows up on one screen only, so
    * it reaches friends' things through reports.
    */
-  blast(x: number, y: number, z: number, radius: number, damage: number, carDamage: number, cause: 'cracker' | 'wreck', remote = false): void {
+  blast(x: number, y: number, z: number, radius: number, damage: number, carDamage: number, cause: 'cracker' | 'wreck', remote = false, w: Weapon = WEAPONS.cracker): void {
     const g = this.game;
     this.effects.blast(x, y, z, radius);
     sound.thud(1);
@@ -698,13 +868,13 @@ export class Combat {
       if (everywhere && (t.kind === 'ghost' || t.kind === 'ghostOfficer')) continue;
       if (remote) {
         // Only what we run; the thrower's screen did friends and shared parked vehicles.
-        if (t.kind === 'ped') g.life.peds.knock(t.ped!, x, z, knockForce(WEAPONS.cracker.knock, k, 1));
-        else if (t.kind === 'officer') this.officers.hit(t.officer!, damage * k, { x, z }, knockForce(WEAPONS.cracker.knock, k, 1));
+        if (t.kind === 'ped') g.life.peds.knock(t.ped!, x, z, knockForce(w.knock, k, 1));
+        else if (t.kind === 'officer') this.officers.hit(t.officer!, damage * k, { x, z }, knockForce(w.knock, k, 1));
         else if (t.kind === 'traffic' || t.kind === 'cop') this.damageAgent(t.agent!, carDamage * k, t.kind === 'cop', false);
         continue;
       }
-      const fake: Weapon = { ...WEAPONS.cracker, damage: damage * k, carDamage: carDamage * k };
-      this.hit(t, damage * k, fake, { x, z }, cause === 'cracker' ? 'cracker' : 'blast');
+      const fake: Weapon = { ...w, damage: damage * k, carDamage: carDamage * k };
+      this.hit(t, damage * k, fake, { x, z }, cause === 'cracker' ? w.id : 'blast');
     }
     // Traffic swerves away (friends' too when only this screen has the blast: the shove is sent to them).
     for (const c of everywhere ? g.life.traffic.cars : [...g.life.traffic.cars, ...this.ghosts()]) {
@@ -714,7 +884,7 @@ export class Combat {
     // Us (a friend's cracker hurts us through their hit, not here).
     if (!remote && dm < radius + 0.5) {
       const k = 1 - dm / (radius + 0.5);
-      this.hurt(damage * k, { x, z }, null, knockForce(WEAPONS.cracker.knock, k, 1));
+      this.hurt(damage * k, { x, z }, null, knockForce(w.knock, k, 1));
     }
   }
 
@@ -727,7 +897,7 @@ export class Combat {
     const force = knockForce(w.knock, damage, full);
     const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || t.kind === 'extra' || (t.kind === 'friend' && t.friend!.type === 'foot');
     if (person && damage > 0 && w.kind !== 'throw') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
-    else if (person && damage > 0 && kind === 'cracker') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
+    else if (person && damage > 0 && (kind === 'cracker' || kind === 'grenade' || kind === 'rocket' || kind === 'coconut' || kind === 'slipper')) this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
     if (person && force >= BIG_HIT) g.bigHit(Math.min(1, force / MAX_BIG));
     switch (t.kind) {
       case 'ped':

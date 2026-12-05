@@ -24,6 +24,13 @@ export const PICKUP_COLOUR: Record<WeaponId, number> = {
   balloon: 0x4fa8e8,
   tomato: 0xd8342c,
   cracker: 0xe0762c,
+  rifle: 0x4a5a3a,
+  rocket: 0x5a6b4a,
+  slipper: 0x3d8fd6,
+  coconut: 0x7a5a32,
+  grease: 0x1a1a1a,
+  karam: 0xc8201c,
+  grenade: 0x3f5a2a,
 };
 
 export interface Pickup {

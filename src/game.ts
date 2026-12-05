@@ -1066,13 +1066,13 @@ export class Game {
     if (this.mapView) {
       setKeyHint(this.hint, 'Map view: drag to move · right-drag to turn · scroll to zoom · C to go back');
     } else if (this.ride) {
-      setKeyHint(this.hint, 'Riding with a friend · E get out · Esc menu · G guide');
+      setKeyHint(this.hint, 'Riding with a friend · E get out · P phone · G guide');
     } else if (inCar) {
       // Laptop hints (U.3, Bunny 2026-12-05): only what matters now; G opens the guide with every key.
-      setKeyHint(this.hint, `W/S gas, brake · A/D steer · Space drift · ${this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · Esc menu · G guide`);
+      setKeyHint(this.hint, `W/S gas, brake · A/D steer · Space drift · ${this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · P phone · G guide`);
     } else {
       const hint = this.nearFriend && this.nearFriendIsClosest() ? 'E ride along · ' : this.nearCar ? 'E get in · ' : '';
-      setKeyHint(this.hint, `${hint}W/A/S/D move · Shift run · Space jump · F ${w.verb.toLowerCase()} · Esc menu · G guide`);
+      setKeyHint(this.hint, `${hint}W/A/S/D move · Shift run · Space jump · F ${w.verb.toLowerCase()} · P phone · G guide`);
     }
   }
 }

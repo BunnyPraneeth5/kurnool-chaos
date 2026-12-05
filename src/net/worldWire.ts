@@ -65,7 +65,7 @@ export type Report =
   | { k: 'scare'; x: number; z: number; r: number }
   | { k: 'take'; id: number };
 
-export const THROWN_IDS = ['balloon', 'tomato', 'cracker'] as const;
+export const THROWN_IDS = ['balloon', 'tomato', 'cracker', 'slipper', 'coconut', 'grease', 'karam', 'grenade', 'rocket'] as const;
 export type ThrownId = (typeof THROWN_IDS)[number];
 
 /** A throw (task S.6): every screen flies the same arc from the same start. */

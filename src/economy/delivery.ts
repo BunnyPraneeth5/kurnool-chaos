@@ -5,6 +5,7 @@ import type { CollisionWorld } from '../map/collision';
 import { buildVehicleMesh, seatedFigure, setRider } from '../vehicles/models';
 import { Tumble } from '../combat/tumble';
 import type { WeaponId } from '../combat/weapons';
+import type { FoodId } from '../combat/food';
 
 // The delivery rider (task F.5): weapons bought on SeemaFonu come on a green scooter that rides
 // the roads to you, ghosting through traffic (it never gets stuck). It hands the parcel over
@@ -14,7 +15,9 @@ import type { WeaponId } from '../combat/weapons';
 // our state message (pack/ghost riders below), so they can chase and rob them.
 
 export interface Parcel {
-  weapon: WeaponId;
+  /** a weapon (with `count` shots), or food */
+  weapon?: WeaponId;
+  food?: FoodId;
   count: number;
   /** what the player bought, for toasts */
   label: string;

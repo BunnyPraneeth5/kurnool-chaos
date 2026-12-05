@@ -4,12 +4,13 @@
 
 import type { Game } from '../game';
 import { btn, h, type MenuPage } from './menu';
-import { SHOP, cannotBuy, type ShopKind } from '../economy/shop';
+import { SHOP, cannotBuy, priceFor, type ShopKind } from '../economy/shop';
 import { moneyName, price } from '../economy/wallet';
 
 const SECTIONS: { kind: ShopKind; title: string; te: string; note: string }[] = [
   { kind: 'weapon', title: 'Weapons', te: 'ఆయుధాలు', note: 'A rider on a green scooter brings them. Anyone can knock the rider off and take your parcel.' },
   { kind: 'ammo', title: 'Ammo', te: 'తూటాలు', note: '' },
+  { kind: 'food', title: 'Food', te: 'భోజనం', note: 'Hot from the stall, by the same rider.' },
   { kind: 'vehicle', title: 'Vehicles', te: 'వాహనాలు', note: 'Left on the road ahead of you. Yours until it blows up.' },
 ];
 
@@ -41,7 +42,8 @@ export function shopPage(game: Game, refresh: () => void): MenuPage {
           const text = h('div', 'si');
           text.append(h('b', '', item.name), h('span', '', item.about));
           const why = cannotBuy(item, game.econ.wallet.money, game.combat.inv);
-          const buy = btn(price(item.price), 'buy', () => {
+          const cost = priceFor(item, game.combat.inv);
+          const buy = btn(cost ? price(cost) : 'Free', 'buy', () => {
             const r = game.econ.buy(item);
             msg = r.msg;
             bad = !r.ok;
