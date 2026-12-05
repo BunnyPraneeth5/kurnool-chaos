@@ -110,7 +110,7 @@ export class Officers {
       const f = o.fig;
       const up = o.hp.update(dt);
       if (up) f.setDown(false);
-      if (o.hp.isDown) {
+      if (o.hp.isDown || f.tumbling) {
         f.update(dt, { thr: 0, steer: 0, hand: false }, this.world);
         continue;
       }
@@ -171,12 +171,17 @@ export class Officers {
     return { shots, busted };
   }
 
-  /** Hit an officer; true when this put them down. */
-  hit(o: Officer, damage: number): boolean {
+  /**
+   * Hit an officer; true when this put them down. F.2: a hit from `from` with `force` m/s
+   * (5 or more) throws them; being knocked out always does.
+   */
+  hit(o: Officer, damage: number, from: { x: number; z: number } | null = null, force = 0): boolean {
     const down = o.hp.damage(damage);
+    const f = o.fig;
+    if (from && (force >= 5 || down)) f.knock(f.x - from.x, f.z - from.z, Math.max(force, 5));
     if (down) {
       o.hp.down = OFFICER_DOWN_S;
-      o.fig.setDown(true);
+      f.setDown(true);
     }
     return down;
   }

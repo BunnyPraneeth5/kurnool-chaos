@@ -5,6 +5,7 @@ import type { Pt } from '../map/types';
 import { VEHICLES } from '../vehicles/params';
 import { hullDistance, type Bumper } from '../vehicles/hull';
 import { pointAlong, type Arc, type RoadGraph } from './graph';
+import { Tumble, runOverForce } from '../combat/tumble';
 
 // Pedestrians (task H.8): people walking along the road edges around the player (fewer on
 // low quality), sometimes crossing at the end of a road. They jump out of the way of anything
@@ -52,6 +53,8 @@ export interface Ped {
   flee: number;
   fx: number;
   fz: number;
+  /** F.2: thrown by a hit or a vehicle (floppy body), made on the first knock */
+  tum?: Tumble;
 }
 
 const FLEE_SPEED = 5;
@@ -69,6 +72,10 @@ export interface DrawnPed {
   shirt: number;
 }
 const KNOCK_DOWN_S = 2.5;
+/** F.2: the person's hip height in the model (they tumble round it). */
+const PED_HIP = 0.85;
+/** F.2: the player's vehicle runs someone over at this speed or more (m/s). */
+const RUN_OVER_SPEED = 5;
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number, colour?: number): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -102,6 +109,11 @@ export class Pedestrians {
   extra: readonly DrawnPed[] = [];
   /** Friends' people in our bubble: they count towards `count` (Phase S, merged bubbles do not double). */
   extraNear = 0;
+  /** F.2: the player's vehicle ran someone over (points, heat, effects in the game). */
+  onRunOver: (p: Ped, speed: number) => void = () => {};
+  private readonly axis = new THREE.Vector3();
+  private readonly q2 = new THREE.Quaternion();
+  private readonly hipOff = new THREE.Vector3();
   /** Friends' positions: a person is removed only when far from all of us (Phase S). */
   others: readonly { x: number; z: number }[] = [];
   private readonly tint = new THREE.Color();
@@ -151,7 +163,7 @@ export class Pedestrians {
     this.scared = false;
     for (const p of this.peds) {
       this.walk(p, dt);
-      this.dodge(p, dt, vehicles);
+      if (p.down <= 0) this.dodge(p, dt, vehicles, player);
       if (player && Math.abs(player.speed) > 12 && hullDistance(player.b, p.x, p.z).d < 1.6 && p.cross === 0) this.scared = true;
     }
     this.draw(dt);
@@ -163,9 +175,16 @@ export class Pedestrians {
     if (i >= 0) this.peds.splice(i, 1);
   }
 
-  /** Knocked over by a hit from (fx, fz): lie down a moment, then get up and run away. */
-  knock(p: Ped, fromX: number, fromZ: number): void {
-    p.down = KNOCK_DOWN_S;
+  /**
+   * Knocked over by a hit from (fromX, fromZ): thrown `force` m/s away from it (F.2 floppy
+   * body), lie a moment, then get up and run away. A friend's report uses the default force.
+   */
+  knock(p: Ped, fromX: number, fromZ: number, force = 5): void {
+    p.down = KNOCK_DOWN_S + (force > 0 ? 1 : 0);
+    if (force > 0) {
+      p.tum ??= new Tumble();
+      p.tum.launch(p.x - fromX, p.z - fromZ, force);
+    }
     this.runFrom(p, fromX, fromZ, 4);
   }
 
@@ -246,8 +265,24 @@ export class Pedestrians {
 
   private walk(p: Ped, dt: number): void {
     if (p.down > 0) {
-      // Lying where they fell.
+      // Flying, then lying where they fell (F.2).
       p.down -= dt;
+      const tum = p.tum;
+      if (tum?.active) {
+        const d = tum.step(dt);
+        if (d.dx !== 0 || d.dz !== 0) {
+          const wx = p.x + d.dx, wz = p.z + d.dz;
+          const r = this.world.collide(wx, wz, 0.35);
+          if (Math.abs(r.x - wx) > 1e-3 || Math.abs(r.z - wz) > 1e-3) tum.stopSliding();
+          // The walking offset takes the flight, so they get up where they landed.
+          p.ex += r.x - p.x;
+          p.ez += r.z - p.z;
+          p.x = r.x;
+          p.z = r.z;
+          p.y = this.world.heightAt(p.x, p.z, p.y);
+        }
+        if (p.down <= 0) tum.end();
+      }
       this.inRoad.push({ x: p.x, z: p.z, a: p.a, type: 'bike' });
       this.inRoadPeds.push(p);
       return;
@@ -331,11 +366,20 @@ export class Pedestrians {
   }
 
   /** Jump out of the way of anything coming; never end up inside a vehicle. */
-  private dodge(p: Ped, dt: number, vehicles: readonly { b: Bumper; speed: number }[]): void {
+  private dodge(p: Ped, dt: number, vehicles: readonly { b: Bumper; speed: number }[], player: { b: Bumper; speed: number } | null): void {
     for (const { b, speed } of vehicles) {
       const dx = p.x - b.x, dz = p.z - b.z;
       if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
       const near = hullDistance(b, p.x, p.z);
+      const mine = player !== null && b === player.b;
+      if (mine && near.d < 0.45 && Math.abs(speed) >= RUN_OVER_SPEED) {
+        // F.2: run over by the player: thrown ahead and to the side of the vehicle.
+        const fx = Math.sin(b.a) * Math.sign(speed), fz = Math.cos(b.a) * Math.sign(speed);
+        const side = (dx * fz - dz * fx) >= 0 ? 1 : -1;
+        this.knock(p, p.x - (fx + fz * side * 0.6), p.z - (fz - fx * side * 0.6), runOverForce(speed));
+        this.onRunOver(p, speed);
+        return;
+      }
       if (near.d < 0.45) {
         // Already touching: step clear at once.
         const d = Math.hypot(p.x - near.cx, p.z - near.cz) || 1;
@@ -346,7 +390,8 @@ export class Pedestrians {
       const fx = Math.sin(b.a) * Math.sign(speed), fz = Math.cos(b.a) * Math.sign(speed);
       const fw = dx * fx + dz * fz;
       const lat = dx * fz - dz * fx;
-      const reach = Math.min(14, 3 + Math.abs(speed) * 0.7);
+      // F.2: people see the player's vehicle late when it is fast, so fast drivers can hit them.
+      const reach = mine ? Math.min(7, 2 + Math.abs(speed) * 0.3) : Math.min(14, 3 + Math.abs(speed) * 0.7);
       if (fw < 0 || fw > reach || Math.abs(lat) > VEHICLES[b.type].w / 2 + 1.2) continue;
       // Jump sideways, away from the vehicle's line.
       const away = lat >= 0 ? 1 : -1;
@@ -409,10 +454,16 @@ export class Pedestrians {
     const cap = this.shirts.instanceMatrix.count;
     let k = 0;
     // Shirts follow the person, not the slot, so friends see the same colours (Phase S).
-    const put = (x: number, y: number, z: number, a: number, phase: number, down: boolean, shirt: number): void => {
+    const put = (x: number, y: number, z: number, a: number, phase: number, down: boolean, shirt: number, tum?: Tumble): void => {
       const bob = Math.abs(Math.sin(phase)) * 0.06;
       this.q.setFromAxisAngle(this.up, a);
-      if (down) {
+      if (tum?.active) {
+        // F.2: tumbling round the hip, across the way they were thrown.
+        this.q2.setFromAxisAngle(this.axis.set(Math.cos(tum.heading), 0, -Math.sin(tum.heading)), tum.flip);
+        this.q.setFromAxisAngle(this.up, a + tum.twist).premultiply(this.q2);
+        this.hipOff.set(0, -PED_HIP, 0).applyQuaternion(this.q);
+        this.m.compose(this.p.set(x + this.hipOff.x, y + 0.12 + tum.hipHeight(PED_HIP) + this.hipOff.y, z + this.hipOff.z), this.q, this.one);
+      } else if (down) {
         // Lying on their back: tip over round the feet.
         this.q.multiply(this.lie);
         this.m.compose(this.p.set(x, y + 0.3, z), this.q, this.one);
@@ -424,7 +475,7 @@ export class Pedestrians {
     };
     for (let i = 0; i < n && k < cap; i++) {
       const p = this.peds[i];
-      put(p.x, p.y, p.z, p.a, p.phase, p.down > 0, p.shirt);
+      put(p.x, p.y, p.z, p.a, p.phase, p.down > 0, p.shirt, p.tum);
     }
     for (const p of this.extra) {
       if (k >= cap) break;

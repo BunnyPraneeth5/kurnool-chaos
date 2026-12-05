@@ -1,6 +1,6 @@
 import type { IconName } from '../ui/icons';
 
-// Weapons (tasks M.8 to M.10): cartoon style, no blood. Numbers in one place so the guide
+// Weapons (tasks M.8 to M.10; F.2 floppy-body knock): a slight blood splash on hits (Bunny 2026-12-06). Numbers in one place so the guide
 // and the game agree. Damage is against 100 health (people) or 100 vehicle health.
 
 export const WEAPON_IDS = ['fists', 'bat', 'lathi', 'pistol', 'shotgun', 'balloon', 'tomato', 'cracker'] as const;
@@ -25,6 +25,8 @@ export interface Weapon {
   arc?: number;
   /** seconds between attacks */
   cooldown: number;
+  /** F.2: how hard a full hit throws a person (m/s; 0 = does not knock over) */
+  knock: number;
   /** shotgun: pellets per shot and their spread (radians) */
   pellets?: number;
   spread?: number;
@@ -41,14 +43,14 @@ export interface Weapon {
 }
 
 export const WEAPONS: Record<WeaponId, Weapon> = {
-  fists: { id: 'fists', name: 'Fists', symbol: '👊', kind: 'melee', verb: 'Punch', icon: 'fist', damage: 12, carDamage: 1, reach: 1.6, arc: 0.9, cooldown: 0.38, start: true, about: 'Punch, punch, kick: every third hit is a kick for more.' },
-  bat: { id: 'bat', name: 'Cricket bat', symbol: '🏏', kind: 'melee', verb: 'Swing', icon: 'bat', damage: 30, carDamage: 9, reach: 2.1, arc: 1.0, cooldown: 0.7, start: true, about: 'A big swing that knocks people over.' },
-  lathi: { id: 'lathi', name: 'Lathi', symbol: '🦯', kind: 'melee', verb: 'Swing', icon: 'bat', damage: 24, carDamage: 7, reach: 2.6, arc: 0.8, cooldown: 0.55, start: false, about: 'Longer reach than the bat, quicker, a bit less damage. Pick one up around the city.' },
-  pistol: { id: 'pistol', name: 'Pistol', symbol: '🔫', kind: 'gun', verb: 'Shoot', icon: 'gun', damage: 18, carDamage: 8, reach: 60, cooldown: 0.32, ammo: 36, maxAmmo: 72, start: true, about: 'Toy-looking pistol with a bright tracer. Aim assist picks the target in front on phones.' },
-  shotgun: { id: 'shotgun', name: 'Shotgun', symbol: '💥', kind: 'gun', verb: 'Shoot', icon: 'gun', damage: 9, carDamage: 5, reach: 25, cooldown: 0.9, pellets: 6, spread: 0.18, ammo: 12, maxAmmo: 24, start: false, about: 'Six pellets at short range. Pick one up around the city.' },
-  balloon: { id: 'balloon', name: 'Water balloon', symbol: '🎈', kind: 'throw', verb: 'Throw', icon: 'throwIt', damage: 0, carDamage: 0, reach: 22, cooldown: 0.6, radius: 2.5, ammo: 5, maxAmmo: 10, start: false, about: 'Splash! No damage; a friend’s screen gets wet for 2 seconds.' },
-  tomato: { id: 'tomato', name: 'Tomato', symbol: '🍅', kind: 'throw', verb: 'Throw', icon: 'throwIt', damage: 0, carDamage: 0, reach: 24, cooldown: 0.5, radius: 1.8, ammo: 5, maxAmmo: 10, start: false, about: 'Splat. No damage; makes people look round and friends see red for 2 seconds.' },
-  cracker: { id: 'cracker', name: 'Firecracker', symbol: '🧨', kind: 'throw', verb: 'Throw', icon: 'throwIt', damage: 35, carDamage: 40, reach: 20, cooldown: 0.9, radius: 4.5, ammo: 3, maxAmmo: 6, start: false, about: 'Small blast after a short fuse: knocks people over and scares traffic.' },
+  fists: { id: 'fists', name: 'Fists', symbol: '👊', kind: 'melee', verb: 'Punch', icon: 'fist', damage: 12, carDamage: 1, reach: 1.6, arc: 0.9, cooldown: 0.38, knock: 4, start: true, about: 'Punch, punch, kick: every third hit is a kick for more.' },
+  bat: { id: 'bat', name: 'Cricket bat', symbol: '🏏', kind: 'melee', verb: 'Swing', icon: 'bat', damage: 30, carDamage: 9, reach: 2.1, arc: 1.0, cooldown: 0.7, knock: 8, start: true, about: 'A big swing that knocks people over.' },
+  lathi: { id: 'lathi', name: 'Lathi', symbol: '🦯', kind: 'melee', verb: 'Swing', icon: 'bat', damage: 24, carDamage: 7, reach: 2.6, arc: 0.8, cooldown: 0.55, knock: 7, start: false, about: 'Longer reach than the bat, quicker, a bit less damage. Pick one up around the city.' },
+  pistol: { id: 'pistol', name: 'Pistol', symbol: '🔫', kind: 'gun', verb: 'Shoot', icon: 'gun', damage: 18, carDamage: 8, reach: 60, cooldown: 0.32, knock: 3, ammo: 36, maxAmmo: 72, start: true, about: 'Toy-looking pistol with a bright tracer. Aim assist picks the target in front on phones.' },
+  shotgun: { id: 'shotgun', name: 'Shotgun', symbol: '💥', kind: 'gun', verb: 'Shoot', icon: 'gun', damage: 9, carDamage: 5, reach: 25, cooldown: 0.9, knock: 3, pellets: 6, spread: 0.18, ammo: 12, maxAmmo: 24, start: false, about: 'Six pellets at short range. Pick one up around the city.' },
+  balloon: { id: 'balloon', name: 'Water balloon', symbol: '🎈', kind: 'throw', verb: 'Throw', icon: 'throwIt', damage: 0, carDamage: 0, reach: 22, cooldown: 0.6, knock: 0, radius: 2.5, ammo: 5, maxAmmo: 10, start: false, about: 'Splash! No damage; a friend’s screen gets wet for 2 seconds.' },
+  tomato: { id: 'tomato', name: 'Tomato', symbol: '🍅', kind: 'throw', verb: 'Throw', icon: 'throwIt', damage: 0, carDamage: 0, reach: 24, cooldown: 0.5, knock: 0, radius: 1.8, ammo: 5, maxAmmo: 10, start: false, about: 'Splat. No damage; makes people look round and friends see red for 2 seconds.' },
+  cracker: { id: 'cracker', name: 'Firecracker', symbol: '🧨', kind: 'throw', verb: 'Throw', icon: 'throwIt', damage: 35, carDamage: 40, reach: 20, cooldown: 0.9, knock: 12, radius: 4.5, ammo: 3, maxAmmo: 6, start: false, about: 'Small blast after a short fuse: knocks people over and scares traffic.' },
 };
 
 /** Which weapons pickups around the city give (the rest you start with). */

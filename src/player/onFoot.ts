@@ -4,6 +4,7 @@ import type { CollisionWorld } from '../map/collision';
 import type { MoveInput } from './input';
 import { NO_ACTS, type Acts, type EmoteId } from '../net/acts';
 import type { WeaponId } from '../combat/weapons';
+import { Tumble } from '../combat/tumble';
 
 // On-foot player ported from the demo: box figure with swinging limbs, tank-style controls
 // (forward/back walks, left/right turns), Shift to run. Task M.6 adds jumping (onto vehicle
@@ -24,6 +25,12 @@ const ROLL_SPEED = 10;
 const EMOTE_S = 3;
 /** The body pivots at the waist (rolls and falls turn round it). */
 const HIP = 0.9;
+/** F.2: after a knock that did not knock you out, lie this long before getting up. */
+const GET_UP_S = 0.9;
+const UP = new THREE.Vector3(0, 1, 0);
+const axis = new THREE.Vector3();
+const qa = new THREE.Quaternion();
+const qb = new THREE.Quaternion();
 
 type Limb = THREE.Group;
 
@@ -123,6 +130,8 @@ export class OnFootPlayer {
   /** lying down (health ran out, task M.7) */
   down = false;
   private downAnim = 0;
+  /** F.2: thrown by a hit: flying, bouncing, lying (floppy body). */
+  readonly tumble = new Tumble();
   private swingT = 0;
   private fireT = 0;
   /** every third punch is a kick */
@@ -176,10 +185,30 @@ export class OnFootPlayer {
     return this.rollT > 0;
   }
 
+  /** F.2: flying or lying after a hit (no control until back up). */
+  get tumbling(): boolean {
+    return this.tumble.active;
+  }
+
+  /** F.2: thrown along (dirX, dirZ) at `force` m/s by a hit, a blast or a vehicle. */
+  knock(dirX: number, dirZ: number, force: number): void {
+    if (force <= 0) return;
+    this.tumble.launch(dirX, dirZ, force);
+    this.crouched = false;
+    this.emote = null;
+    this.rollT = 0;
+    this.air = false;
+    this.vy = 0;
+  }
+
   update(dt: number, inp: MoveInput, world: CollisionWorld, ex: FootExtras = { jump: false, crouch: false }): void {
     this.t += dt;
     this.swingT = Math.max(0, this.swingT - dt);
     this.fireT = Math.max(0, this.fireT - dt);
+    if (this.tumble.active) {
+      this.updateTumble(dt, world);
+      return;
+    }
     if (this.down) {
       inp = { thr: 0, steer: 0, hand: false };
       ex = { ...ex, jump: false, crouch: false };
@@ -244,6 +273,25 @@ export class OnFootPlayer {
     this.sync();
   }
 
+  /** F.2: fly, bounce and slide with the tumble, then get up (unless knocked out). */
+  private updateTumble(dt: number, world: CollisionWorld): void {
+    const d = this.tumble.step(dt);
+    if (d.dx !== 0 || d.dz !== 0) {
+      const wx = this.x + d.dx, wz = this.z + d.dz;
+      const r = world.collide(wx, wz, PLAYER_RADIUS, this.y + 0.3);
+      if (Math.abs(r.x - wx) > 1e-3 || Math.abs(r.z - wz) > 1e-3) this.tumble.stopSliding();
+      this.x = r.x;
+      this.z = r.z;
+    }
+    const ground = world.heightAt(this.x, this.z, this.y, true);
+    if (Math.abs(ground - this.y) > 3) this.y = ground;
+    else this.y += (ground - this.y) * Math.min(1, dt * 12);
+    this.speed = 0;
+    if (!this.down && this.tumble.rest > GET_UP_S) this.tumble.end();
+    this.pose(dt, 0);
+    this.sync();
+  }
+
   /** Start an emote (stops when you move). */
   startEmote(id: EmoteId): void {
     if (this.down || this.air) return;
@@ -284,6 +332,7 @@ export class OnFootPlayer {
   setDown(down: boolean): void {
     if (down === this.down) return;
     this.down = down;
+    if (!down) this.tumble.end();
     this.crouched = false;
     this.emote = null;
     this.rollT = 0;
@@ -294,7 +343,7 @@ export class OnFootPlayer {
     return {
       crouch: this.crouched,
       roll: this.rollT > 0,
-      down: this.down,
+      down: this.down || this.tumble.active,
       emote: this.emote,
       weapon: this.weapon,
       swing: this.swingT > 0,
@@ -307,6 +356,8 @@ export class OnFootPlayer {
     this.crouched = a.crouch;
     if (a.roll && this.rollT <= 0) this.rollT = ROLL_S;
     if (!a.roll && this.rollT > 0.1) this.rollT = 0.1;
+    // F.2: a friend going down tumbles here too (their position carries the flight).
+    if (a.down && !this.down && !this.tumble.active) this.tumble.launch(-Math.sin(this.a), -Math.cos(this.a), 6);
     this.setDown(a.down);
     if (a.emote !== this.emote) {
       this.emote = a.emote;
@@ -335,6 +386,28 @@ export class OnFootPlayer {
     this.legR.rotation.set(-walk, 0, 0);
     this.armL.rotation.set(-walk, 0, 0);
     this.armR.rotation.set(walk, 0, 0);
+    // F.2: thrown by a hit: spin round the axis across the throw, limbs flailing in the air.
+    if (this.tumble.active) {
+      const tb = this.tumble;
+      const rh = tb.heading - this.a;
+      qa.setFromAxisAngle(axis.set(Math.cos(rh), 0, -Math.sin(rh)), tb.flip);
+      qb.setFromAxisAngle(UP, tb.twist);
+      b.quaternion.copy(qa).multiply(qb);
+      b.position.y = tb.hipHeight(HIP);
+      if (tb.rest > 0) {
+        this.armL.rotation.set(0, 0, 1.1);
+        this.armR.rotation.set(0, 0, -1.1);
+        this.legL.rotation.set(0, 0, 0.3);
+        this.legR.rotation.set(0, 0, -0.3);
+      } else {
+        const t = tb.t;
+        this.armL.rotation.set(Math.sin(t * 19) * 0.8, 0, 1.3 + Math.sin(t * 23) * 0.5);
+        this.armR.rotation.set(Math.cos(t * 21) * 0.8, 0, -1.3 - Math.sin(t * 17) * 0.5);
+        this.legL.rotation.set(Math.sin(t * 17) * 0.9, 0, 0.2);
+        this.legR.rotation.set(-Math.sin(t * 15) * 0.9, 0, -0.2);
+      }
+      return;
+    }
     // Falling down and lying there.
     this.downAnim = this.down ? Math.min(1, this.downAnim + dt * 3) : Math.max(0, this.downAnim - dt * 2);
     if (this.downAnim > 0) {
@@ -406,6 +479,8 @@ export class OnFootPlayer {
   /** Friends' figures do not run update(): advance their timers here. */
   private tick(dt: number): void {
     this.t += dt;
+    // F.2: friends' tumbles play in place (their position comes over the network).
+    if (this.tumble.active) this.tumble.step(dt);
     if (this.rollT > 0) this.rollT = Math.max(0, this.rollT - dt);
     this.swingT = Math.max(0, this.swingT - dt);
     this.fireT = Math.max(0, this.fireT - dt);

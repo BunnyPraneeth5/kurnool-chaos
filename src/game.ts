@@ -46,6 +46,12 @@ const MAX_EXIT_SPEED = 4; // m/s
 const PLAYER_GAP = 0.7; // m; on foot, you cannot walk into a vehicle
 const ABANDON_M = 400; // vehicles taken from traffic and left this far behind are tidied away
 const CLIMB_M = 3.4; // jump against a vehicle this much lower than its roof and you climb up (task M.6)
+/** F.2: big hits slow the game to this speed for this long, at most once every few seconds. */
+const SLOW_SCALE = 0.35;
+const SLOW_S = 0.45;
+const SLOW_EVERY = 4;
+/** F.2: running someone over at this speed or more is a big hit. */
+const BIG_RUN_OVER = 12;
 
 export class Game {
   readonly world: CollisionWorld;
@@ -127,6 +133,9 @@ export class Game {
   private readonly onFootBody: Bumper;
   /** Vehicles cast shadows (quality); the shared world draws friends' traffic the same way. */
   readonly shadows: boolean;
+  /** F.2: slow motion left (real seconds), and the wait before the next one. */
+  private slowT = 0;
+  private slowCd = 0;
 
   constructor(
     readonly map: MapData,
@@ -180,6 +189,17 @@ export class Game {
     this.life = new Life(map, scene, this.world, opts.traffic, opts.shadows, opts.pedestrians);
     this.life.traffic.onFlag = () => this.hud.toast('Bus stopping for you');
     this.life.traffic.onHonk = (c) => sound.honkAt(c.x, c.z, c.type);
+    // F.2: running someone over throws them (pedestrians.ts); points, heat and a splash here.
+    this.life.peds.onRunOver = (p, speed) => {
+      const c = this.car;
+      if (c) this.combat.effects.blood(p.x, p.y + 0.9, p.z, p.y, Math.sin(c.a) * Math.sign(speed), Math.cos(c.a) * Math.sign(speed));
+      this.chaos.add(CHAOS.hit, 'Run over');
+      if (this.life.crime(1, p)) this.hud.toast('Hit and run', 'bad');
+      sound.thud(0.6);
+      buzz(40);
+      if (Math.abs(speed) >= BIG_RUN_OVER) this.bigHit(Math.min(1, Math.abs(speed) / 20));
+      else this.chase.shake(0.2);
+    };
     this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
     this.minimap = new Minimap(map, camera);
@@ -221,6 +241,12 @@ export class Game {
   }
 
   update(dt: number): void {
+    // F.2: slow motion after a big hit (the whole local game, briefly).
+    this.slowCd = Math.max(0, this.slowCd - dt);
+    if (this.slowT > 0) {
+      this.slowT -= dt;
+      dt *= SLOW_SCALE;
+    }
     if (this.pressed('map')) this.toggleMapView();
     if (this.mapView) {
       this.free.update(dt);
@@ -383,6 +409,15 @@ export class Game {
 
   shake(n: number): void {
     this.chase.shake(n);
+  }
+
+  /** F.2: a big hit near us (0..1): a strong shake and, for the biggest, a short slow motion. */
+  bigHit(strength: number): void {
+    this.chase.shake(0.3 + 0.5 * strength);
+    if (strength >= 0.75 && this.slowCd <= 0) {
+      this.slowT = SLOW_S;
+      this.slowCd = SLOW_EVERY;
+    }
   }
 
   /** Top of a vehicle under (x, z) that someone at height y could stand on (task M.6). */

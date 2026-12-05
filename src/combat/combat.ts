@@ -19,6 +19,7 @@ import { Health, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
 import { Pickups } from './pickups';
 import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
+import { knockForce } from './tumble';
 import {
   WEAPONS, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
   type Weapon, type WeaponId,
@@ -46,6 +47,11 @@ const PREVIEW_AFTER_S = 0.15;
 const LOCK_TOUCH = 0.16;
 const LOCK_MOUSE = 0.1;
 const THROW_RAY_M = 90;
+/** F.2: a hit on you throws you when it is at least this hard (m/s); a knock-out always does. */
+const PLAYER_KNOCK_MIN = 5;
+/** F.2: a big hit (slow motion and a strong shake) at this force or more. */
+const BIG_HIT = 9;
+const MAX_BIG = 14;
 /** Shared parked vehicles come back where they live this long after being wrecked. */
 export const WRECK_BACK_MS = 120000;
 
@@ -145,6 +151,8 @@ export class Combat {
   /** P.1: where a throw would land now, and the target locked on (null when no throwable is out) */
   aim: { at: P3; lock: Target | null } | null = null;
   private trailT = 0;
+  /** F.2: where the last hit on us came from (a knock-out throws us away from it). */
+  private lastFrom: { x: number; z: number } | null = null;
 
   constructor(
     private readonly game: Game,
@@ -223,7 +231,7 @@ export class Combat {
 
     // Attacks.
     const w = this.weapon;
-    const canUse = !still && !this.down && (onFoot || w.kind === 'gun');
+    const canUse = !still && !this.down && !g.player.tumbling && (onFoot || w.kind === 'gun');
     if (canUse && w.kind === 'throw' && onFoot) {
       this.aim = this.throwAim(w);
       this.effects.showLock(this.aim.lock ? { x: this.aim.at.x, y: this.aim.at.y, z: this.aim.at.z } : null, this.aim.lock ? this.aim.lock.r + 0.5 : 1);
@@ -269,8 +277,11 @@ export class Combat {
     if (up && wasDown) this.getUp();
   }
 
-  /** Take a hit (cops' shots, blasts, friends). `from` is where it came from, for the HUD. */
-  hurt(damage: number, from: { x: number; z: number } | null, splash: WeaponId | null = null): void {
+  /**
+   * Take a hit (cops' shots, blasts, friends). `from` is where it came from, for the HUD;
+   * `knock` (F.2) how hard it throws you on foot, in m/s.
+   */
+  hurt(damage: number, from: { x: number; z: number } | null, splash: WeaponId | null = null, knock = 0): void {
     const g = this.game;
     const me = g.car ?? g.player;
     const ang = from ? Math.atan2(from.x - me.x, from.z - me.z) : null;
@@ -283,11 +294,25 @@ export class Combat {
     }
     if (g.ride) return; // riders are safe in a friend's vehicle
     buzz(40);
+    if (from) this.lastFrom = { x: from.x, z: from.z };
+    const p = g.player;
+    if (from && knock >= PLAYER_KNOCK_MIN && !this.health.isDown) {
+      p.knock(p.x - from.x, p.z - from.z, knock);
+      this.effects.blood(p.x, p.y + 1.1, p.z, p.y, p.x - from.x, p.z - from.z);
+      if (knock >= BIG_HIT) g.bigHit(1);
+    }
     if (this.health.damage(damage)) this.knockedOut();
   }
 
   private knockedOut(): void {
     const g = this.game;
+    const p = g.player;
+    // F.2: thrown away from the last hit, if that hit did not throw us already.
+    if (!p.tumbling) {
+      const f = this.lastFrom;
+      p.knock(f ? p.x - f.x : -Math.sin(p.a), f ? p.z - f.z : -Math.cos(p.a), 6);
+    }
+    g.bigHit(0.8);
     g.player.setDown(true);
     g.chaos.knockedOut();
     sound.cue('busted');
@@ -662,8 +687,8 @@ export class Combat {
       if (everywhere && (t.kind === 'ghost' || t.kind === 'ghostOfficer')) continue;
       if (remote) {
         // Only what we run; the thrower's screen did friends and shared parked vehicles.
-        if (t.kind === 'ped') g.life.peds.knock(t.ped!, x, z);
-        else if (t.kind === 'officer') this.officers.hit(t.officer!, damage * k);
+        if (t.kind === 'ped') g.life.peds.knock(t.ped!, x, z, knockForce(WEAPONS.cracker.knock, k, 1));
+        else if (t.kind === 'officer') this.officers.hit(t.officer!, damage * k, { x, z }, knockForce(WEAPONS.cracker.knock, k, 1));
         else if (t.kind === 'traffic' || t.kind === 'cop') this.damageAgent(t.agent!, carDamage * k, t.kind === 'cop', false);
         continue;
       }
@@ -676,16 +701,26 @@ export class Combat {
       if (d < 14 && d > 0.1) c.shove(((c.x - x) / d) * 2.5, ((c.z - z) / d) * 2.5);
     }
     // Us (a friend's cracker hurts us through their hit, not here).
-    if (!remote && dm < radius + 0.5) this.hurt(damage * (1 - dm / (radius + 0.5)), { x, z });
+    if (!remote && dm < radius + 0.5) {
+      const k = 1 - dm / (radius + 0.5);
+      this.hurt(damage * k, { x, z }, null, knockForce(WEAPONS.cracker.knock, k, 1));
+    }
   }
 
   // --- what a hit does ----------------------------------------------------------------------
 
   private hit(t: Target, damage: number, w: Weapon, from: { x: number; z: number }, kind: WeaponId | 'blast' = w.id): void {
     const g = this.game;
+    // F.2: how hard this throws a person (blasts: the fake weapon carries the reduced damage).
+    const full = WEAPONS[w.id].damage;
+    const force = knockForce(w.knock, damage, full);
+    const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || (t.kind === 'friend' && t.friend!.type === 'foot');
+    if (person && damage > 0 && w.kind !== 'throw') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
+    else if (person && damage > 0 && kind === 'cracker') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
+    if (person && force >= BIG_HIT) g.bigHit(Math.min(1, force / MAX_BIG));
     switch (t.kind) {
       case 'ped':
-        g.life.peds.knock(t.ped!, from.x, from.z);
+        g.life.peds.knock(t.ped!, from.x, from.z, force);
         if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
         g.chaos.add(CHAOS.hit, 'Hit');
         break;
@@ -700,7 +735,7 @@ export class Combat {
         g.chaos.add(CHAOS.hit, 'Hit a cop');
         break;
       case 'officer':
-        this.officers.hit(t.officer!, damage);
+        this.officers.hit(t.officer!, damage, from, force);
         g.life.crime(2, from);
         g.chaos.add(CHAOS.hit, 'Hit a cop');
         break;
@@ -854,7 +889,11 @@ export class Combat {
   /** A friend's hit arrived (from their state message). */
   takeFriendHit(from: { x: number; z: number } | null, d: number, k: string): void {
     const splash = k === 'balloon' || k === 'tomato' ? (k as WeaponId) : null;
-    this.hurt(splash ? 0 : Math.min(60, Math.max(0, d)), from, splash);
+    const dmg = splash ? 0 : Math.min(60, Math.max(0, d));
+    // F.2: thrown as hard as the weapon would throw a person (a blast: like a firecracker).
+    const w = k in WEAPONS ? WEAPONS[k as WeaponId] : k === 'blast' ? WEAPONS.cracker : null;
+    const knock = w && !splash ? knockForce(w.knock, dmg, w.damage) : 0;
+    this.hurt(dmg, from, splash, knock);
   }
 
   /** A friend fired: draw their tracer from their hand (no hit; their screen decides hits). */

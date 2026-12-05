@@ -17,6 +17,7 @@ interface Live {
   base: number;
 }
 
+const BLOOD = 0x8a1414;
 const POOLS = { tracer: 24, flash: 40, splat: 24, blast: 6, puff: 60, drop: 48 } as const;
 /** Low quality (phones): fewer of each, so a fight costs fewer draw calls (task M.13). */
 const POOLS_LOW = { tracer: 12, flash: 20, splat: 12, blast: 4, puff: 24, drop: 24 } as const;
@@ -183,6 +184,28 @@ export class Effects {
       d.base = 0.07 + Math.random() * 0.06;
       d.obj.scale.setScalar(d.base);
       ((d.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(colour);
+    }
+  }
+
+  /**
+   * F.2: a slight blood splash (Bunny 2026-12-06): a small dark-red mark on the ground that
+   * fades, and a few drops sprayed along the hit. No gore.
+   */
+  blood(x: number, y: number, z: number, groundY: number, dirX: number, dirZ: number): void {
+    const l = Math.hypot(dirX, dirZ) || 1;
+    const fx = dirX / l, fz = dirZ / l;
+    this.splat(x + fx * 0.5, groundY, z + fz * 0.5, 0.28 + Math.random() * 0.18, BLOOD, 7);
+    for (let i = 0; i < 4; i++) {
+      const d = this.take('drop', 0.45 + Math.random() * 0.25);
+      if (!d) break;
+      const sp = 1.5 + Math.random() * 2;
+      d.obj.position.set(x, y, z);
+      d.vx = (fx + (Math.random() - 0.5) * 0.8) * sp;
+      d.vz = (fz + (Math.random() - 0.5) * 0.8) * sp;
+      d.vy = 1 + Math.random() * 2;
+      d.base = 0.05 + Math.random() * 0.04;
+      d.obj.scale.setScalar(d.base);
+      ((d.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(BLOOD);
     }
   }
 
