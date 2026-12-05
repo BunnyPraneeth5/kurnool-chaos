@@ -122,18 +122,35 @@ const roadWays = main.filter(
   (el) => el.type === 'way' && el.tags?.highway && DRIVABLE.has(el.tags.highway) && el.geometry && el.nodes,
 );
 
+// Reviewed against the corridor imagery in MAP-SPEC. The two sides share a
+// corridor only where the road geometry shows separate opposing carriageways.
+const corridorWays = new Map([
+  ...[[620907578, 9.9], [620907580, 6.6]].map(([id, width]) => [id, { name: 'SH27', width }]),
+  ...[[220215073, 6.6], [377804614, 6.6], [377804621, 6.6], [743349771, 6.6], [743349772, 6.6], [743349770, 6.6]]
+    .map(([id, width]) => [id, { name: 'Railway Station Road', width }]),
+  ...[[279949235, 6.6], [623382577, 6.6], [279965088, 6.6], [743376915, 6.6], [617365832, 6.6], [627138891, 6.6]]
+    .map(([id, width]) => [id, { name: 'Raj Vihar approaches', width }]),
+  ...[[239851256, 6.6], [616321771, 6.6], [239851255, 6.6], [619203160, 6.6], [239851252, 9.9], [620927532, 9.9],
+     [616321812, 9.9], [620927533, 9.9], [239851253, 6.6], [616321813, 9.9], [616321801, 8.4], [627225994, 8.4],
+     [627225996, 8.4], [627225997, 8.4]].map(([id, width]) => [id, { name: 'Raj Vihar – GGH – C-Camp', width }]),
+  ...[481804273, 991873943, 1165444340, 220215072, 1065916794, 1065916832, 1065916834, 1065916835, 279947197,
+    97689917, 377804616, 377804620, 743376914, 620839371, 627225995, 616321763, 616321764, 1436494149]
+    .map((id) => [id, {}]),
+]);
+
 const metres = (value) => {
   const match = /^(\d+(?:\.\d+)?)\s*(?:m)?$/.exec(value || '');
   return match ? Number(match[1]) : 0;
 };
 
-function roadDetails(t) {
+function roadDetails(t, id) {
   const width = metres(t.width);
   const lanes = /^[1-6]$/.test(t.lanes || '') ? Number(t.lanes) : 0;
   const motorway = /^(trunk|primary|secondary)/.test(t.highway);
   const fallback = t.dual_carriageway === 'yes' ? Math.min(7, ROAD_WIDTH[t.highway]) : ROAD_WIDTH[t.highway];
   const estimated = motorway && lanes ? Math.min(24, lanes * 3.3) : fallback;
   const out = { width: r1(width >= 2.5 && width <= 30 ? width : estimated) };
+  if (lanes) out.lanes = lanes;
   const left = t['sidewalk:left'] ?? t['sidewalk:both'];
   const right = t['sidewalk:right'] ?? t['sidewalk:both'];
   const sidewalks = [];
@@ -143,6 +160,12 @@ function roadDetails(t) {
   if (t.junction === 'roundabout' || t.junction === 'circular') out.roundabout = true;
   const corridor = t.ref || t.name;
   if (t.dual_carriageway === 'yes' && corridor) out.carriageway = corridor;
+  const reviewed = corridorWays.get(id);
+  if (reviewed) {
+    out.reviewed = true;
+    if (reviewed.name) out.carriageway = reviewed.name;
+    if (!width && reviewed.width) out.width = reviewed.width;
+  }
   if (/^(yes|kerb|curb|median|barrier)$/.test(t.divider || '')) out.divider = true;
   return out;
 }
@@ -174,7 +197,7 @@ for (const w of roadWays) {
       flush();
       continue;
     }
-    if (!cur) cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, name: t.name || '', street: roadDetails(t), ids: [], xz: [] };
+    if (!cur) cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, name: t.name || '', street: roadDetails(t, w.id), ids: [], xz: [] };
     cur.ids.push(ids[i]);
     cur.xz.push(xz);
   }
@@ -934,15 +957,18 @@ for (const el of detailEls) {
 const station = lmById.station;
 {
   const keep = [];
+  const mappedPlatforms = platforms.slice();
   for (const b of buildings) {
     if (onTracks(b.pts)) {
       stStats.onTracks++;
       continue;
     }
     const c = ringCentroid(b.pts);
-    const host = platforms.find((p) => pointInRing(c[0], c[1], p.pts));
+    const host = mappedPlatforms.find((p) => pointInRing(c[0], c[1], p.pts));
     if (host) {
-      host.roof = true; // a satellite outline on an OSM platform is its shelter
+      const outline = finishRing(orientedBox(b.pts, 0));
+      const long = Math.max(...outline.map((p, i) => Math.hypot(p[0] - outline[(i + 1) % 4][0], p[1] - outline[(i + 1) % 4][1])));
+      if (long >= 10) platforms.push({ pts: outline, roof: true, roofOnly: true });
       stStats.underPlatform++;
       continue;
     }
@@ -1014,6 +1040,12 @@ for (const el of main) {
     flush();
   }
 }
+
+// OSM footbridge and its approach at Kurnool City station. Heights are set from
+// the rail profile in the game because OSM supplies only the plan geometry.
+const stationFootbridgeWay = main.find((el) => el.id === 97689841 && el.tags?.bridge === 'yes');
+const stationFootbridge = stationFootbridgeWay && wayLines(stationFootbridgeWay)[0].map((p) => P(p).map(r1));
+if (!stationFootbridge || stationFootbridge.length < 2) throw new Error('Mapped Kurnool City station footbridge is missing');
 
 function rectRing(cx, cz, ux, uz, w, d) {
   const nx = -uz, nz = ux, hw = w / 2, hd = d / 2;
@@ -1939,6 +1971,7 @@ const map = {
   water,
   parks,
   pedestrianWays,
+  stationFootbridge,
   busStops,
   cityPlaces,
   rail,
@@ -1991,6 +2024,7 @@ function validate(m) {
   });
   m.parks.forEach((p, i) => poly(p.pts, `park ${i}`));
   m.pedestrianWays.forEach((p, i) => p.pts.forEach((p, k) => pt(p, `pedestrian way ${i} point ${k}`)));
+  m.stationFootbridge.forEach((p, i) => pt(p, `station footbridge ${i}`));
   for (const stop of m.busStops) {
     pt([stop.x, stop.z], stop.name);
     if (stop.road !== undefined && !m.roads[stop.road]) err(`${stop.name}: invalid road`);

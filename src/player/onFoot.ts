@@ -215,13 +215,13 @@ export class OnFootPlayer {
     this.x += Math.sin(this.a) * sp * dt;
     this.z += Math.cos(this.a) * sp * dt;
     // Feet this far above the ground clear low walls, dividers and railings.
-    const groundHere = world.heightAt(this.x, this.z, this.y);
+    const groundHere = world.heightAt(this.x, this.z, this.y, true);
     const r = world.collide(this.x, this.z, PLAYER_RADIUS, this.y + 0.3, undefined, this.y - groundHere);
     this.x = r.x;
     this.z = r.z;
     this.speed = sp;
     // Ground: the terrain, a deck, or a vehicle roof we came down on.
-    let surface = world.heightAt(this.x, this.z, this.y);
+    let surface = world.heightAt(this.x, this.z, this.y, true);
     const roof = ex.roofAt?.(this.x, this.z, this.y);
     if (roof != null && roof > surface) surface = roof;
     if (this.air) {

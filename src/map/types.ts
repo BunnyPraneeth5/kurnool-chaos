@@ -21,6 +21,8 @@ export interface Road {
   lift?: number[]; // flyovers and their ramps: metres above the ground at each point
   sidewalks?: (1 | -1)[]; // right = 1, left = -1, relative to game point order
   carriageway?: string; // mapped divided corridor's ref or name
+  lanes?: number;
+  reviewed?: true; // surveyed transport corridor, with no generated gameplay obstructions
   divider?: true;
   roundabout?: true;
 }
@@ -99,7 +101,7 @@ export interface Props {
   worship: Worship[];
   autoStands: number[]; // [x, z, headingDeg, count, ...], autos parked along the heading
   crossings: { x: number; z: number; a: number; hw: number }[]; // OSM level crossings: point, road heading, road half width
-  platforms: { pts: Pt[]; roof: boolean }[]; // railway platforms (roof = with a shelter)
+  platforms: { pts: Pt[]; roof: boolean; roofOnly?: true }[]; // ground platforms and separately mapped shelters
   bumps?: number[]; // speed breakers (R.3): [x, z, headingDeg, halfWidth, ...] in decimetres
 }
 
@@ -114,6 +116,7 @@ export interface MapData {
   water: { pts: Pt[]; holes?: Pt[][] }[]; // holes = islands
   parks: { pts: Pt[]; field?: boolean }[];
   pedestrianWays?: { pts: Pt[]; width: number; kind: 'path' | 'sidewalk' | 'crossing' }[];
+  stationFootbridge?: Pt[]; // OSM Kurnool City railway pedestrian overbridge
   busStops?: { name: string; nameTe?: string; x: number; z: number; road?: number; sign?: { x: number; z: number; a: number; shelter?: true } }[];
   cityPlaces?: { name: string; nameTe?: string; x: number; z: number; kind: 'park' | 'sport' | 'civic' | 'heritage' | 'transit' }[];
   rail: RailRun[];

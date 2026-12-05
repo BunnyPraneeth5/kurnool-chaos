@@ -231,6 +231,10 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 
 - [x] **V.1 Source-backed streets and places.** Use mapped parks, pedestrian paths, bus stops, road widths and carriageways. Add mapped civic and recreation destinations, Abdullah Khan Estate and II Town Police Station. Check the data build and the Places guide in the game.
 - [ ] **V.2 Local accuracy review.** Confirm street furniture where the snapshots have gaps, the other town police station buildings, more landmark façades, and performance on a physical phone.
+- [x] Rebuild the main APSRTC bus terminal, including the passenger hall, boarding bays, courtyard and bus loop.
+- [x] Rebuild Kurnool City railway station, including the entrance canopy, forecourt, platforms and footbridge.
+- [x] Rework lane markings, medians and fixed obstruction placement on the three transport corridors.
+- [ ] Bunny's transport milestone playtest and approval before the next set of city locations.
 
 ## Phase 4: Kurnool feel
 - [ ] **4.1 Landmarks.** Fort, Tungabhadra bridge, station, bus stand, GGH + KMC, junction markers at Rajvihar and C-Camp, Abdullah Khan Estate sign. Low-poly models based on 2 or 3 photos per landmark from Bunny, so they look like the real ones.

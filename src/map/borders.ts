@@ -4,6 +4,7 @@ import { roadY, roadProfile } from './roads';
 import { clipRuns, offsetLine, junctions, PointGrid, kerbLines } from './props';
 import { pointInRing, makeRng } from '../util/rng';
 import { junctionsOf } from '../ai/junctions';
+import { STATION_BRIDGE_WIDTH, stationWalkway } from './stationWalkway';
 
 // Roads and borders (Phase R): dividers, kerbs, footpaths, junction islands, speed breakers,
 // railway walls and fences, canal railings, river embankments and ghats, stone edges by the
@@ -292,8 +293,12 @@ function build(map: MapData): Borders {
   };
   const ring = (l: Pt[], r: Pt[]): Pt[] => [...l, ...r.slice().reverse(), l[0]];
   /** Divider between two edge lines: kerb-like base with a railing, or a solid planter. */
-  const median = (l: Pt[], r: Pt[], y: number, withRail: boolean, centre: Pt[]): void => {
-    out.medians.push({ l, r, y, planter: !withRail });
+  const median = (l: Pt[], r: Pt[], y: number, withRail: boolean, centre: Pt[], concrete = false): void => {
+    out.medians.push({ l, r, y, planter: !withRail && !concrete });
+    if (concrete) {
+      out.kerbs.push(ring(l, r));
+      return;
+    }
     if (withRail) {
       out.kerbs.push(ring(l, r));
       railings(centre, (x, z) => groundY(x, z) + y + MEDIAN_H, true);
@@ -345,9 +350,10 @@ function build(map: MapData): Borders {
     let curL: Pt[] = [], curR: Pt[] = [], curC: Pt[] = [], curGap = 0, partner = -1;
     const flush = (): void => {
       if (curL.length >= 3) {
+        const reviewed = !!(r.reviewed || map.roads[partner]?.reviewed);
         const withRail = BUSY_ROADS.test(r.kind) && curGap / curL.length < TWIN_RAIL_GAP;
-        median(curL, curR, roadY(r.kind, false), withRail, curC);
-        if (curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
+        median(curL, curR, roadY(r.kind, false), !reviewed && withRail, curC, reviewed);
+        if (!reviewed && curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
         out.dividedRoads.add(i);
         if (partner >= 0) out.dividedRoads.add(partner);
       }
@@ -469,6 +475,7 @@ function build(map: MapData): Borders {
   const station = map.landmarks.find((l) => l.id === 'station');
   const crossings = map.props.crossings;
   const platforms = map.props.platforms;
+  const approaches = stationWalkway(map).filter((span) => span.ramp);
   for (const run of map.rail) {
     if (run.bridge && run.overWater) continue;
     const line = densify(run.pts, 3);
@@ -479,6 +486,7 @@ function build(map: MapData): Borders {
         ctx.trackDist(x, z) > FENCE_OFF - 0.8 &&
         !ctx.nearRoad(x, z, 2.5) &&
         !crossings.some((c) => Math.hypot(c.x - x, c.z - z) < c.hw + 5) &&
+        !approaches.some(({ a, b }) => segDist(x, z, a[0], a[1], b[0], b[1]) < STATION_BRIDGE_WIDTH / 2 + 1) &&
         !platforms.some((p) => pointInRing(x, z, p.pts)) &&
         !ctx.inBuilding(x, z) &&
         !ctx.inWater(x, z);
@@ -487,7 +495,10 @@ function build(map: MapData): Borders {
         const nearStation = station && Math.hypot(mid[0] - station.x, mid[1] - station.z) < STATION_R;
         if (nearStation) {
           out.stationWalls.push(r);
-          out.walls.push({ pts: r });
+          for (let i = 1; i < r.length; i++) {
+            const top = Math.max(groundY(...r[i - 1]), groundY(...r[i])) + 2.35;
+            out.walls.push({ pts: [r[i - 1], r[i]], hi: top, top: 2.35 });
+          }
         } else for (const [a, b] of pieces(r, FENCE_PANEL)) addBreak('fence', a, b, groundY((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), true);
       }
     }
@@ -558,8 +569,11 @@ function build(map: MapData): Borders {
 
   /* R.6: barricades and cones. */
   const rng = makeRng(20261127);
+  const nearReviewed = (x: number, z: number): boolean => ctx.roadSegs.some(x, z, 24, (s) =>
+    !!map.roads[s.road].reviewed && segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.hw + 18
+  );
   for (const j of junctionsOf(map).list) {
-    if (j.police) continue; // the stand is enough: barricades round it would block the junction
+    if (j.police || nearReviewed(j.x, j.z)) continue;
     // Channel the widest way in: a short row on its centre line before the stop line.
     const ap = j.approaches.reduce((p, q) => (q.hw > p.hw ? q : p), j.approaches[0]);
     if (!ap) continue;
@@ -574,12 +588,12 @@ function build(map: MapData): Borders {
   }
   // Road works: one lane closed for 24 m.
   const worksSpots: Pt[] = [];
-  const candidates = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => MAJOR.test(r.kind) && !r.oneway && !r.bridge && !r.lift && r.width >= 9 && r.id !== -1 && polyLen(r.pts) > 120);
+  const candidates = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => !r.reviewed && MAJOR.test(r.kind) && !r.oneway && !r.bridge && !r.lift && r.width >= 9 && r.id !== -1 && polyLen(r.pts) > 120);
   for (let tries = 0; tries < 400 && worksSpots.length < WORKS && candidates.length; tries++) {
     const { r } = candidates[Math.floor(rng() * candidates.length)];
     const s = 40 + rng() * (polyLen(r.pts) - 80);
     const [x, z] = pointAt(r.pts, s);
-    if (!ctx.city(x, z) || jGrid.near(x, z) || worksSpots.some((w) => Math.hypot(w[0] - x, w[1] - z) < 800)) continue;
+    if (!ctx.city(x, z) || jGrid.near(x, z) || nearReviewed(x, z) || worksSpots.some((w) => Math.hypot(w[0] - x, w[1] - z) < 800)) continue;
     worksSpots.push([x, z]);
     const h = headingAt(r.pts, s);
     const ux = Math.sin(h), uz = Math.cos(h);
@@ -599,6 +613,7 @@ function build(map: MapData): Borders {
   }
   // Police checkposts: at the stations and where the highways leave the city.
   for (const st of map.police ?? []) {
+    if (nearReviewed(st.x, st.z)) continue;
     for (const t of [-2.5, 2.5]) {
       const x = st.x + Math.cos(st.a) * t, z = st.z - Math.sin(st.a) * t;
       addItem('barrier', x, z, st.a + Math.PI / 2, 1.4, groundY(x, z) + 0.12);
@@ -620,7 +635,7 @@ function build(map: MapData): Borders {
   const posts: typeof exits = [];
   for (const e of exits) {
     if (posts.length >= CHECKPOSTS) break;
-    if (jGrid.near(e.x, e.z) || posts.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < 1000)) continue;
+    if (jGrid.near(e.x, e.z) || nearReviewed(e.x, e.z) || posts.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < 1000)) continue;
     posts.push(e);
   }
   for (const e of posts) {

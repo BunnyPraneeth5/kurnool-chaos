@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
-import { busShelter, busShelterWalls } from '../src/map/busShelter';
+import { bordersOf } from '../src/map/borders';
+import { BUS_BAYS_PER_WING, busParking, busShelter, busShelterWalls } from '../src/map/busShelter';
 import { fortBuilding, landmarkPierWalls, landmarkWallColours } from '../src/map/landmarkModels';
 import { RoadIndex } from '../src/map/roadIndex';
 import { pointInRing } from '../src/util/rng';
 import { CollisionWorld } from '../src/map/collision';
 import { spawnParkedVehicles } from '../src/vehicles/parked';
+import { stationWalkway } from '../src/map/stationWalkway';
 import { loadRealMapWithTerrain } from './realMap';
 
 it('keeps the fort on its collision footprint and the bus stand clear of its access lanes', async () => {
@@ -13,20 +15,50 @@ it('keeps the fort on its collision footprint and the bus stand clear of its acc
   expect(pointInRing(fort.x, fort.z, fortBuilding(map)!.pts)).toBe(true);
   const bus = busShelter(map)!;
   const roads = new RoadIndex(map);
-  for (let x = -22; x <= 22; x += 2) {
-    for (const z of [-4.5, 0, 4.5]) {
-      const [wx, wz] = bus.point(x, z);
-      const road = roads.nearest(wx, wz)!;
-      expect(road.dist - road.hw).toBeGreaterThan(1);
+  const world = new CollisionWorld(map);
+  expect(bus.wings.length * BUS_BAYS_PER_WING).toBe(18);
+  const vehicles = spawnParkedVehicles(map, roads, world);
+  const parking = busParking(map);
+  expect(parking.length).toBeGreaterThan(0);
+  for (const { point: [x, z] } of parking) {
+    expect(vehicles.some(v => v.type === 'bus' && Math.hypot(v.x - x, v.z - z) < 0.1)).toBe(true);
+  }
+  const posts = busShelterWalls(map);
+  for (const post of posts) {
+    expect(post[0]).toEqual(post.at(-1));
+    for (const [x, z] of post) {
+      const road = roads.nearest(x, z)!;
+      expect(road.dist - road.hw).toBeGreaterThan(0);
     }
   }
-  const vehicles = spawnParkedVehicles(map, roads, new CollisionWorld(map));
-  const [centreX, centreZ] = bus.point(0, 10);
-  const terminalBuses = vehicles.filter(v => v.type === 'bus' && Math.hypot(v.x - centreX, v.z - centreZ) < 20);
-  expect(terminalBuses).toHaveLength(2);
-  const posts = busShelterWalls(map);
-  expect(posts).toHaveLength(12);
-  for (const post of posts) expect(post[0]).toEqual(post.at(-1));
+}, 30000);
+
+it('uses mapped footbridge spans as a walkable deck above the tracks', async () => {
+  const map = await loadRealMapWithTerrain();
+  const world = new CollisionWorld(map);
+  const spans = stationWalkway(map);
+  expect(spans.length).toBeGreaterThan(2);
+  for (const { a, b, ya, yb } of spans) {
+    const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, y = (ya + yb) / 2;
+    expect(world.heightAt(x, z, y, true)).toBeCloseTo(y);
+    expect(world.heightAt(x, z, y)).toBeLessThan(y);
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      expect(world.collide(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0.38, ya + (yb - ya) * t).hit).toBe(false);
+    }
+  }
+}, 30000);
+
+it('places at least one median on each main transport corridor', async () => {
+  const map = await loadRealMapWithTerrain();
+  const borders = bordersOf(map);
+  const dividedReviewed = new Set([...borders.dividedRoads]
+    .map((index) => map.roads[index])
+    .filter((road) => road.reviewed)
+    .map((road) => road.carriageway));
+  for (const corridor of ['SH27', 'Railway Station Road', 'Raj Vihar – GGH – C-Camp']) {
+    expect(dividedReviewed.has(corridor), corridor).toBe(true);
+  }
 }, 30000);
 
 it('uses the mapped landmark buildings and keeps the modeled entrance piers off roads', async () => {
@@ -51,7 +83,7 @@ it('uses the mapped landmark buildings and keeps the modeled entrance piers off 
       expect(inBuilding(x, z)).toBe(false);
     }
   }
-  // The full railway crossbeam must clear the adjacent building as well as both piers.
+  // The outer edge of the station canopy clears the adjacent footprint.
   const [left, right] = piers;
   for (const [a, b] of [[left[0], right[1]], [left[3], right[2]]]) {
     for (let j = 0; j <= 28; j++) {

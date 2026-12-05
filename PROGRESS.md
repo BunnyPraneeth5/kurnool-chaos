@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05 — Kurnool transport milestone
+
+- Rebuilt APSRTC New Bus Stand around its forecourt, open hall, central courtyard, three boarding wings and mapped bus loop.
+- Rebuilt the Kurnool City railway station entrance, platform shelters and walkable footbridge. The bridges and ramps use shared geometry for rendering and collision.
+- Added source-backed median treatment and lane paint to the Bellary, Station Road and GGH to C-Camp routes. Disabled generated fixed obstructions near reviewed roads.
+- Launched solo play and inspected both sites using the Places guide. Bunny's playtest is the milestone acceptance check. MAP-SPEC records the visual references and remaining approximations.
+
 ## 2026-12-05: Landmark exteriors from photographs
 - Modeled six low-poly exteriors and entrances using public photographs. The railway station has a tan arrival portal and blue facade bands. The bus station has a ventilated concrete frontage. GGH has its rose window trim and blue outpatient canopy. The museum has its dark entrance pillars. Added the medical college's blue gate and the fort's arrow slits.
 - Checked all six sites in Chrome through free roam and the Places guide. Moved the railway portal clear of a neighboring building after the first visual review. The real-map tests check the access-lane clearance and the portal beam.

@@ -268,6 +268,7 @@ export function buildRoads(map: MapData): THREE.Group {
     return mb;
   };
   const color = new THREE.Color();
+  const lanePaint = new THREE.Color(0xc0beb0);
 
   for (const road of map.roads) {
     if (road.pts.length < 2) continue;
@@ -276,6 +277,8 @@ export function buildRoads(map: MapData): THREE.Group {
     const hw = road.width / 2;
     color.setHex(road.bridge ? BRIDGE_COLOR : st.color);
     const off = offsets(pts);
+    const paintLanes = road.reviewed && road.oneway && (road.lanes ?? 0) > 1 ? road.lanes! : 0;
+    let along = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
       const mb = chunkFor((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
@@ -289,6 +292,28 @@ export function buildRoads(map: MapData): THREE.Group {
       const r1 = mb.vertex(b[0] - off[i + 1][0] * hw, side(b[0] - off[i + 1][0] * hw, b[1] - off[i + 1][1] * hw, yb, b[0], b[1]), b[1] - off[i + 1][1] * hw, color);
       mb.tri(l0, r0, l1);
       mb.tri(r0, r1, l1);
+      if (!paintLanes) continue;
+      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+      if (length < 0.05) continue;
+      for (let start = Math.floor(along / 9) * 9; start < along + length; start += 9) {
+        const lower = Math.max(along, start, 7), upper = Math.min(along + length, start + 3.2);
+        if (upper - lower < 0.15) continue;
+        const vertex = (distance: number, cross: number): number => {
+          const t = (distance - along) / length;
+          const cx = a[0] + t * dx, cz = a[1] + t * dz;
+          const x = cx + cross * (off[i][0] + (off[i + 1][0] - off[i][0]) * t);
+          const z = cz + cross * (off[i][1] + (off[i + 1][1] - off[i][1]) * t);
+          return mb.vertex(x, side(x, z, ya + (yb - ya) * t, cx, cz) + 0.014, z, lanePaint);
+        };
+        for (let lane = 1; lane < paintLanes; lane++) {
+          const stripe = -hw + lane * road.width / paintLanes;
+          const p = vertex(lower, stripe - 0.055), q = vertex(lower, stripe + 0.055);
+          const r = vertex(upper, stripe - 0.055), s = vertex(upper, stripe + 0.055);
+          mb.tri(p, q, r);
+          mb.tri(q, s, r);
+        }
+      }
+      along += length;
     }
   }
 
