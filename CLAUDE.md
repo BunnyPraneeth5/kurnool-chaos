@@ -24,6 +24,10 @@ Browser multiplayer open-city driving game, just for fun with friends. Map is re
 - `TASKS.md` pick the next unchecked task. `PROGRESS.md` last session's state.
 - `reference/port-meridian-demo.html` the original single-file prototype. Reuse its car handling, cops, heat and HUD ideas.
 
+## Helpers (.claude/)
+- Skills: `/playtest-report` after a playtest, `/scope-check <phase>` before starting or merging a phase, `/perf-profile <area>` for phone fps, `/security-audit` before sharing the link widely or after changing `src/net/` or `supabase/`.
+- Agents: `network-programmer` (src/net, Phase S), `game-designer` (how a mechanic should feel, Phase P/B), `technical-artist` (looks vs phone fps, Phase V). Use them for a specific job only; each one costs extra.
+
 ## Rules
 - Stay in scope of the current task. Do not touch unrelated files.
 - No new dependencies without asking Bunny first.
