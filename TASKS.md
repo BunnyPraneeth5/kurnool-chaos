@@ -231,15 +231,15 @@ Goal: free roam is the game (the friends playtest ignored the modes and just fou
 Claude (mechanics, in this order):
 - [ ] **F.1 People and traffic.** People stay on the pavement, cross only at junctions with no fast vehicle near, dive away from the road when scared; traffic no longer stops dead for someone at the edge. Traffic moderate by road size, none on the Jagannatha Gattu hill road, fewer empty roads.
   - Accept: 5 minutes of driving on Bellary Road and in the old city: no person steps in front of a fast car; no traffic on the hill road; main roads never empty; test for the crossing rule.
-- [ ] **F.2 Floppy bodies.** Ragdoll tumble for people and players when hit, run over or blown up; camera shake and a short slow motion on big hits; back up after a few seconds. Network sends only the hit, each screen plays the body.
+- [x] **F.2 Floppy bodies.** Ragdoll tumble for people and players when hit, run over or blown up; camera shake and a short slow motion on big hits; back up after a few seconds. Network sends only the hit, each screen plays the body.
   - Accept: punch, car hit and firecracker each throw a person in the right direction; a friend sees the same fall; phone stays 30+ fps on low with 5 bodies down.
 - [ ] **F.3 Money: Kasu / Dabbulu.** Chaos points become money; per session, 200 at join; money and score kept apart; earning and loss tables, 200 cap, never below 0; stealing 50 from a knocked-down friend; last-hit credit within 10 s; the arrest challan and the GGH bill with officer counts; arrest respawn at the nearest police station, death at the nearest hospital; lose the weapon in hand; 5 s spawn protection.
   - Accept: unit tests for the tables, cap and credit rule; 2 tabs: a knock-down moves 50 between them; an arrest shows the challan and puts you at the nearest station.
-- [ ] **F.4 SeemaFonu.** The in-game phone replaces the pause menu (map, chat, settings, guide, scoreboard, exit), never pauses, one tap on phones, a key on laptops; English with Telugu touches.
+- [x] **F.4 SeemaFonu.** The in-game phone replaces the pause menu (map, chat, settings, guide, scoreboard, exit), never pauses, one tap on phones, a key on laptops; English with Telugu touches.
   - Accept: every old menu page reachable from the phone at 375x812 and 1280x800; the game keeps running while it is open.
-- [ ] **F.5 Shop, delivery and garage.** Buy weapons, food and vehicles with money; a delivery rider brings weapons and food (can be robbed); vehicles spawn on a road near you; the garage notification for a vehicle that survived your death.
+- [x] **F.5 Shop, delivery and garage.** Buy weapons, food and vehicles with money; a delivery rider brings weapons and food (can be robbed); vehicles spawn on a road near you; the garage notification for a vehicle that survived your death.
   - Accept: buy each item type in solo and in a 2-tab room; money changes on both screens; a robbed delivery goes to the robber.
-- [ ] **F.6 Weapons and food.** New: slipper (free to get back), tomatoes 1 kg (random 5 to 10), coconuts, kandana grease, karam bomb, grenades, rifle, rocket launcher; ragi sangati heal, natukodi pulusu boost (red player, steam).
+- [x] **F.6 Weapons and food.** New: slipper (free to get back), tomatoes 1 kg (random 5 to 10), coconuts, kandana grease, karam bomb, grenades, rifle, rocket launcher; ragi sangati heal, natukodi pulusu boost (red player, steam).
   - Accept: each weapon works on foot, hits friends and people, is seen in the room; the guide lists them.
 - [ ] **F.7 Vehicle rebalance.** New speeds and pick-up from the design; lorry and bus as battering rams that break roadblocks; bicycle, bullock cart and white SUV handling (models from FC.2).
   - Accept: a lorry and a bus are fun to drive (Bunny check); a bus pushes through a 3-star roadblock; tests for the collision rule.

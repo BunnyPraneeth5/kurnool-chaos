@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-06 — Phase F round 1: F.2, F.4, F.5, F.6 (branch `bunny/phase-f-round1`, not merged)
+
+- F.2 floppy bodies: people, you, friends and cops tumble when hit, run over or blown up (light tumble, no physics engine), slight blood splash, camera shake and a short slow motion on big hits. Running people over at 5 m/s or more throws them.
+- F.4 SeemaFonu: the phone replaces the pause menu and never pauses (world, cops and friends go on; you stand still while you look). Phone button, P or Esc. Apps: Map, Chat (rooms), Shop, Garage, Room, Stats, Guide, Settings, About, Exit. Telugu names under each app, a random tagline under the clock. Laptops: a phone on the right with the game running beside it; phones: full screen.
+- F.5 money and shop: 200 at join, earned one Kasu per chaos point (losses too until F.3), shown as Kasu or Dabbulu at random. Shop sells weapons, ammo, food and vehicles. A green delivery rider rides the roads to you; knock them off (hit, shot, car) and the parcel drops, or in a room the friend who knocks them off gets it. Bought vehicles are left on the road ahead and stay yours until blown up; Garage brings one to you; after a knock-out a surviving one shows a notice and a red dot on the Garage app. Room page shows everyone's money.
+- F.6: slipper (free back from the shop), coconuts, kandana grease (puddle, vehicles spin), karam bomb (cloud: cough, wobbly steering, sting), grenades, rifle, rocket launcher; ragi sangati (slow full heal), natukodi pulusu (20 s faster and stronger, red, steam from the ears). Shop-only weapons never come from crates or free refills. Guide lists all of them.
+- Checked in the browser: solo and a 2-tab room (buy each type, money on both screens, rob a delivery, garage after knock-out, each new weapon thrown/fired and seen on the other screen, friend hit, person knocked, car spin). Build, typecheck and 151 tests pass.
+- Not done / to check: Bunny's phone test of SeemaFonu and the shop; friends do not see your red pulusu look (only you); bought vehicles parked are not shown to friends until driven. The rest of the money rules (friend knock-down 50, fines, GGH bill) are F.3.
+- Next: wait for Bunny to name the next round (F.8, F.9, F.11, F.12).
+
 ## 2026-12-06 — Phase F planned (free roam chaos)
 
 - Friends playtest result (Bunny): nobody played the modes, everyone fought in free roam; gameplay not intense enough; people walk into the road; animations and mechanics weak; traffic on Jagannatha Gattu but empty roads elsewhere.
