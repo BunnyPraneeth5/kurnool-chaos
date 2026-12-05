@@ -42,6 +42,7 @@ Browser multiplayer open-city driving game, just for fun with friends. Map is re
 ## Current focus
 Phase 3 and Phase K are merged into `main` (2026-11-27). Open: phone check for K.1-K.3 and K.5, K.4 (needs a real correction), G.1 lobby on the real Jagannatha Gattu, G.5. Phase M (phone controls, moves, fighting): M.1-M.14 merged into `main` (2026-11-28); waiting for Bunny's phone test and friends playtest (M.5, M.7, M.9, M.13, M.14 Bunny checks). Track sessions work on their own branches; the coordinator session merges into `main`.
 Next (Bunny, 2026-12-02, after the first friends playtest): Phase S (shared world: bubbles of traffic, people and cops around each player, rooms max 6), then Phase P (throwing rework, hospital comeback spot, landing page, start-area vote, fresh playtest), then Phase B (bank heist), Phase V (realism) last. Research summary: `docs/RESEARCH-NOTES.md`.
+Now (Bunny, 2026-12-06, after the friends playtest): **Phase F, free roam chaos** (`docs/design/free-roam.md`, tasks in `TASKS.md`). Split: Claude builds game mechanics (F.x); Codex builds world, realism and models (FC.x) and keeps Phase V. Phase B after F.
 
 ## Gotchas
 (add repeated mistakes here as rules)

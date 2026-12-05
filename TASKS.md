@@ -6,6 +6,8 @@ Order: core game first (map, driving, playing together), extras after. If time r
 
 Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S, P and U, Codex's races (PR #6) and landmark models (PR #7). Old branches are deleted; only `main` and Codex's `codex/kurnool-landmarks` are left. What is open is mostly Bunny checks on a real phone and with friends (K, M, S, P, U, 5.1, 5.4, 6.x), then P.5 (friends playtest). After that Phase B, Phase V last.
 
+Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
+
 ## Phase 1: Setup
 - [x] **1.1 Scaffold.** Vite + TypeScript + Three.js, `npm run dev`, `build`, `typecheck` scripts, `.gitignore`, `.env.example`. git init, first commit.
   - Accept: `npm run dev -- --host` shows a spinning cube on laptop and phone. Build and typecheck pass.
@@ -222,6 +224,45 @@ Goal: the game looks and feels professional on phone and laptop. Bunny's picks: 
 - [ ] **U.6 City map and classic HUD (Bunny, 2026-12-05).** A tap on the minimap or M opens a full city map with place names and waypoints; weapon box with ammo, place and vehicle name popups, classic laptop layout (radar bottom left, status top right).
   - Accept: map opens and closes (tap, M, Esc), labels readable and not overlapping, a waypoint shows on the minimap with its distance; weapon box shows the weapon and ammo; arriving at a landmark shows its name.
   - Built 2026-12-05; checked in the browser. **Bunny check:** map and HUD on the phone (pinch), and in a room.
+
+## Phase F: Free roam chaos (Bunny, 2026-12-06; next, before Phase B)
+Goal: free roam is the game (the friends playtest ignored the modes and just fought). Make it intense and funny: floppy bodies, money and a shop on our own in-game phone, a live scoreboard, tougher cops to fight together, random events, better vehicles, people who stay off the road. Full design and numbers: `docs/design/free-roam.md`. Claude builds the mechanics (F.x); Codex builds the world and models (FC.x). Each task on its own branch, merged by the coordinator; Bunny phone check with friends after each group.
+
+Claude (mechanics, in this order):
+- [ ] **F.1 People and traffic.** People stay on the pavement, cross only at junctions with no fast vehicle near, dive away from the road when scared; traffic no longer stops dead for someone at the edge. Traffic moderate by road size, none on the Jagannatha Gattu hill road, fewer empty roads.
+  - Accept: 5 minutes of driving on Bellary Road and in the old city: no person steps in front of a fast car; no traffic on the hill road; main roads never empty; test for the crossing rule.
+- [ ] **F.2 Floppy bodies.** Ragdoll tumble for people and players when hit, run over or blown up; camera shake and a short slow motion on big hits; back up after a few seconds. Network sends only the hit, each screen plays the body.
+  - Accept: punch, car hit and firecracker each throw a person in the right direction; a friend sees the same fall; phone stays 30+ fps on low with 5 bodies down.
+- [ ] **F.3 Money: Kasu / Dabbulu.** Chaos points become money; per session, 200 at join; money and score kept apart; earning and loss tables, 200 cap, never below 0; stealing 50 from a knocked-down friend; last-hit credit within 10 s; the arrest challan and the GGH bill with officer counts; arrest respawn at the nearest police station, death at the nearest hospital; lose the weapon in hand; 5 s spawn protection.
+  - Accept: unit tests for the tables, cap and credit rule; 2 tabs: a knock-down moves 50 between them; an arrest shows the challan and puts you at the nearest station.
+- [ ] **F.4 SeemaFonu.** The in-game phone replaces the pause menu (map, chat, settings, guide, scoreboard, exit), never pauses, one tap on phones, a key on laptops; English with Telugu touches.
+  - Accept: every old menu page reachable from the phone at 375x812 and 1280x800; the game keeps running while it is open.
+- [ ] **F.5 Shop, delivery and garage.** Buy weapons, food and vehicles with money; a delivery rider brings weapons and food (can be robbed); vehicles spawn on a road near you; the garage notification for a vehicle that survived your death.
+  - Accept: buy each item type in solo and in a 2-tab room; money changes on both screens; a robbed delivery goes to the robber.
+- [ ] **F.6 Weapons and food.** New: slipper (free to get back), tomatoes 1 kg (random 5 to 10), coconuts, kandana grease, karam bomb, grenades, rifle, rocket launcher; ragi sangati heal, natukodi pulusu boost (red player, steam).
+  - Accept: each weapon works on foot, hits friends and people, is seen in the room; the guide lists them.
+- [ ] **F.7 Vehicle rebalance.** New speeds and pick-up from the design; lorry and bus as battering rams that break roadblocks; bicycle, bullock cart and white SUV handling (models from FC.2).
+  - Accept: a lorry and a bus are fun to drive (Bunny check); a bus pushes through a 3-star roadblock; tests for the collision rule.
+- [ ] **F.8 Scoreboard, rampage, results.** Live scoreboard in free roam; rampage banner and map marker after 3 knock-downs; 5 or 10 minute rounds with a results card, then free roam goes on.
+  - Accept: 3 tabs: knock-downs and rampage show on all; results at the end; score resets, money stays.
+- [ ] **F.9 Cops by stars, fight together.** Star ladder from bike cop to all-out chase; line-of-sight escape with a bonus; friends can ram and knock out cops hunting a friend.
+  - Accept: each star level shows its cops; escaping pays; a friend's hits damage your cops on both screens.
+- [ ] **F.10 Events and modes from the phone.** Random events every few minutes (weapon drop, festival night, cows, most wanted, Sona Masuri lorry, faction convoy, race to the station); existing modes started from SeemaFonu, opt-in, never forcing others out of free roam.
+  - Accept: each event starts, ends and pays in a 2-tab room; a mode proposed on one phone can be joined from the other; a player who does not join keeps free roam.
+- [ ] **F.11 Cheats.** Typed codes in SeemaFonu, host on/off (solo always), each paid: big heads, low gravity, full health, tomato rain, cops forget you.
+  - Accept: each cheat works and costs its price; with the host switch off, codes are refused in the room.
+- [ ] **F.12 Camera and gallery.** Photo mode from the phone; pictures saved on the device; share button.
+  - Accept: a photo is taken, shown in the gallery after a reload, and shared through the phone's share sheet.
+- [ ] **F.13 Driving extras.** Handbrake drift, nitro, ramps and jumps at spots from FC.4, visible car damage before a blast.
+  - Accept: drift and nitro on touch and keys; damage shows in stages; Bunny check: driving feels better.
+
+Codex (world, realism and models; hand over these):
+- [ ] **FC.1 Police stations.** All public Kurnool police stations (I, II, III, IV Town, Taluk, Rural, Traffic, Women) in `map.police` with their roadside spot and heading; remove non-public offices (battalion, SC/ST cell) from the respawn list. Needed by F.3.
+- [ ] **FC.2 New vehicle models.** Bicycle, bullock cart (with bulls) and white SUV, low-poly from references, same style and budget as today's vehicles; parked ones in fitting places (carts in the old city). Needed by F.7.
+- [ ] **FC.3 Food stalls.** Roadside tiffin and meals stalls at real busy spots (bus stand, railway station, old city, Raj Vihar), Telugu and English boards; F.6 makes them sell ragi sangati and natukodi pulusu.
+- [ ] **FC.4 Places for play.** Real spots for events and stunts, as data in the map: a market for the Sona Masuri lorry, a fort drop point, the Bellary Road cow stretch, a few ramps and jumps where they look natural (canal banks, flyover ends). Needed by F.10 and F.13.
+- [ ] **FC.5 Traffic roads.** Mark the Jagannatha Gattu hill road and other roads that should have no traffic in the map data; check road classes so main roads are tagged as main. Needed by F.1.
+- [ ] **FC.6 Rayalaseema look.** People's clothes (lungi, saree, school uniforms), cows and more autos, signboards and hoardings with local food and rice shop names (made up, no real brands).
 
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.

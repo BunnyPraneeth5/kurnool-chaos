@@ -8,6 +8,7 @@ Bunny and friends, up to 6 players in a room (usually 4). Mix of Android phones 
 
 ## Main mode
 Free roam: drive around Kurnool and mess about with friends. Races are a secondary mode.
+Since 2026-12-06 (friends playtest): free roam is the game. Friends fight each other and team up against cops; money (Kasu / Dabbulu) earned by chaos buys weapons, food and vehicles on the in-game phone (SeemaFonu); a live scoreboard and random events keep it busy; the other modes stay, started from the phone. Design: `docs/design/free-roam.md` (Phase F).
 
 ## v1 features
 1. **Real Kurnool map.** OpenStreetMap streets and public spaces, low-poly buildings on mapped footprints, and dusk lighting. Sidewalks, bus stops and divided corridors follow the available map evidence.
@@ -32,7 +33,7 @@ Free roam: drive around Kurnool and mess about with friends. Races are a seconda
 - Pushing other players' vehicles (needs synced physics)
 - Drawing custom race routes on the minimap
 - Synced traffic or synced cops between players
-- Realistic weapons or gore (fighting stays cartoon style, see feature 14)
+- Gore and blood. (Changed 2026-12-06: real weapons such as rifle, grenades and rocket launcher are now in, next to the cartoon ones, with floppy bodies; still no blood or gore, to confirm with Bunny.)
 - Accounts, login, persistent profiles
 - Pedestrians (add later if time allows)
 - Day-night cycle (dusk only)
