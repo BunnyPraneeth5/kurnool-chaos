@@ -35,6 +35,7 @@ import { garagePage, shopPage } from './ui/shopPages';
 import { phoneWidgets } from './ui/phoneWidgets';
 import { wireFreeRoam } from './ui/roundUi';
 import { cheatsPage } from './ui/cheatsPage';
+import { PhotoMode, galleryPage } from './ui/photos';
 import type { MapData } from './map/types';
 import { Flyover, hideFlatMap } from './ui/landing';
 import { areaStart } from './world/areas';
@@ -258,6 +259,15 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   menu.setWidgets(phoneWidgets(game, menu));
   wireFreeRoam(game, menu);
   menu.add(cheatsPage(game, () => menu.refresh('cheats')));
+  // Camera and gallery (F.12).
+  const photo = new PhotoMode(game, menu);
+  const gallery = galleryPage(photo.store, () => menu.refresh('gallery'), () => {
+    menu.close();
+    photo.open();
+  });
+  menu.add(gallery.page);
+  photo.onSaved = gallery.reload;
+  menu.addAction({ id: 'camera', title: 'Camera', icon: 'camera', run: () => photo.open() });
   showPlace = (x, z) => {
     menu.close();
     game.viewPlace(x, z);
@@ -281,10 +291,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   menu.addAction({ id: 'map', title: 'Map', icon: 'map', run: () => fullMap.open() });
   menu.onToggle = (open) => {
     if (open) fullMap.close();
-    game.isHeld = open || fullMap.isOpen;
+    game.isHeld = open || fullMap.isOpen || photo.isOn;
   };
-  fullMap.onToggle = (open) => (game.isHeld = open || menu.isOpen);
-  fullMap.canOpen = () => !menu.isOpen;
+  fullMap.onToggle = (open) => (game.isHeld = open || menu.isOpen || photo.isOn);
+  photo.onToggle = (on) => (game.isHeld = on || menu.isOpen || fullMap.isOpen);
+  fullMap.canOpen = () => !menu.isOpen && !photo.isOn;
 
   // The dive (task P.3): from the fly-over down to where you start, then the chase camera
   // takes over. The game was placed (and its camera snapped) above, so that is the end pose.
@@ -351,6 +362,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     borderMeshes.update();
     sky.update(camera);
     renderer.render(scene, camera);
+    photo.afterRender(renderer.domElement);
     fps.frame(ts);
   });
 }
