@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05 — Civic and campus exteriors
+
+- Added the GGH gate, medical college library, Raj Vihar shelter, II Town police façade, Collectorate courtyards, Municipal Corporation façade, Abdul Wahab Gumbaj, District Court, and stadium exterior work.
+- Rebuilt the offline map with the corrected mausoleum outline, cleared Raj Vihar apron, and a District Court entry in the Places guide.
+- The remaining reference gaps are listed beside each location in MAP-SPEC.
+
 ## 2026-12-05 — Transport playtest corrections
 
 - Cleared imported building footprints from the bus apron and the railway station forecourt and trackside space. The offline map build now checks the rendered edges of street-level road bends when fitting buildings and compound walls.

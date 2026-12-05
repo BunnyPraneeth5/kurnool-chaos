@@ -81,8 +81,7 @@ export async function loadMap(url: string, onProgress?: (bytes: number) => void)
 }
 
 /** Building outlines are stored as decimetre deltas (see docs/ARCHITECTURE.md) to keep the file small. */
-function unpackBuilding(b: PackedBuilding): Building {
-  const p = b.p;
+function unpackBuildingRing(p: number[]): Pt[] {
   if (!Array.isArray(p) || p.length < 6 || p.length % 2) throw new Error('bad outline');
   const pts: Pt[] = [];
   let x = 0;
@@ -92,7 +91,12 @@ function unpackBuilding(b: PackedBuilding): Building {
     z += p[i + 1];
     pts.push([x / 10, z / 10]);
   }
-  const out: Building = { pts, h: b.h, style: b.s ?? 0 };
+  return pts;
+}
+
+function unpackBuilding(b: PackedBuilding): Building {
+  const out: Building = { pts: unpackBuildingRing(b.p), h: b.h, style: b.s ?? 0 };
+  if (b.holes) out.holes = b.holes.map(unpackBuildingRing);
   if (b.k) out.kind = b.k;
   if (b.w !== undefined) out.gate = b.w;
   return out;

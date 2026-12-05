@@ -310,10 +310,10 @@ function gableRoof(mb: SolidMeshBuilder, ring: Pt[], h: number, roof: THREE.Colo
   return true;
 }
 
-function flatRoof(mb: SolidMeshBuilder, ring: Pt[], h: number, c: THREE.Color): void {
-  const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
-  const tris = THREE.ShapeUtils.triangulateShape(contour, []);
-  const idx = ring.map(([x, z]) => mb.vertex(x, h, z, 0, 1, 0, 0, PLAIN_V, c));
+function flatRoof(mb: SolidMeshBuilder, ring: Pt[], h: number, c: THREE.Color, holes: Pt[][] = []): void {
+  const contour = (r: Pt[]) => r.map(([x, z]) => new THREE.Vector2(x, z));
+  const tris = THREE.ShapeUtils.triangulateShape(contour(ring), holes.map(contour));
+  const idx = [...ring, ...holes.flat()].map(([x, z]) => mb.vertex(x, h, z, 0, 1, 0, 0, PLAIN_V, c));
   for (const [p, q, r] of tris) mb.tri(idx[p], idx[q], idx[r]);
 }
 
@@ -407,7 +407,8 @@ function addBuilding(mb: SolidMeshBuilder, b: Building, i: number, landmarkColou
   const body = h >= 6 ? h - PARAPET : h;
   walls(mb, ring, base, 0, body, styleV, uOff, wallC);
   if (body < h) walls(mb, ring, base, body, h, null, 0, bandC);
-  flatRoof(mb, ring, base + h, roofC);
+  for (const courtyard of b.holes ?? []) walls(mb, courtyard, base, 0, h, styleV, uOff, wallC);
+  flatRoof(mb, ring, base + h, roofC, b.holes);
   if (landmarkColour === undefined && rng() < TANK_CHANCE && Math.abs(ringArea(ring)) > 50 && pointInRing(cx, cz, ring)) waterTank(mb, cx, cz, base + h);
 
   const wall = compoundWall(b);

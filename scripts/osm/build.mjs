@@ -584,6 +584,12 @@ for (const el of main) {
   const floors = Number.isFinite(levels) && levels > 0 && levels < 40 ? levels : floorsFor(rng, c[0], c[1], false);
   const b = { pts: fr, h: r1(floors * FLOOR_H), seed: hash32('b', el.type, el.id), real: floors === levels };
   if (t.building !== 'yes') b.kind = t.building;
+  if (el.type === 'relation' && el.id === 10269519) {
+    b.holes = el.members.filter((m) => m.role === 'inner' && m.geometry?.length >= 4)
+      .map((m) => finishRing(m.geometry.map(({ lat, lon }) => project(lat, lon))).reverse())
+      .filter((r) => r.every(([x, z]) => pointInRing(x, z, fr)));
+    if (b.holes.length !== 2) throw new Error('Both Kurnool Collectorate courtyards must lie inside its footprint');
+  }
   buildings.push(b);
   bStats.kept++;
 }
@@ -998,6 +1004,9 @@ for (const el of detailEls) {
 }
 const station = lmById.station;
 let clearedTransportBuildings = 0;
+const tomb = wide.find((e) => e.id === 742784121 && e.tags?.historic === 'memorial');
+const tombOutline = tomb && closedRings(tomb).map(finishRing)[0];
+if (!tombOutline || tombOutline.length < 4 || overlapsRoad(tombOutline)) throw new Error('Kurnool tomb footprint is missing or crosses a road');
 {
   const keep = [];
   const mappedPlatforms = platforms.slice();
@@ -1019,6 +1028,7 @@ let clearedTransportBuildings = 0;
       clearedTransportBuildings++;
       continue;
     }
+    if (ringsTouch(b.pts, tombOutline)) continue;
     if (station && Math.hypot(c[0] - station.x, c[1] - station.z) < 1200 && b.kind !== 'train_station') {
       const box = orientedBox(b.pts, 0);
       const L = Math.hypot(box[1][0] - box[0][0], box[1][1] - box[0][1]);
@@ -1039,6 +1049,7 @@ let clearedTransportBuildings = 0;
   }
   buildings.length = 0;
   buildings.push(...keep);
+  buildings.push({ pts: tombOutline, h: 9.4, seed: hash32('b', 'way', tomb.id), real: true, kind: 'memorial' });
 }
 
 const parks = [];
@@ -1927,7 +1938,7 @@ for (const el of detailEls) {
 const placeTypes = new Map([
   [265429342, 'park'], [617812623, 'park'], [740780066, 'park'], [662317086, 'park'], [220215063, 'park'],
   [613344112, 'sport'], [265157415, 'sport'],
-  [659498636, 'civic'], [10269519, 'civic'], [265416208, 'civic'], [620921173, 'civic'], [627425796, 'civic'],
+  [659498636, 'civic'], [10269519, 'civic'], [265416208, 'civic'], [620921173, 'civic'], [627425796, 'civic'], [620925939, 'civic'],
   [742784121, 'heritage'], [10840265044, 'transit'],
 ]);
 const cityPlaces = [];
@@ -1937,6 +1948,10 @@ for (const el of new Map([...main, ...wide, ...detailEls].filter((e) => placeTyp
   if (!name || !c || !inPA(c[0], c[1])) continue;
   cityPlaces.push({ name, x: r1(c[0]), z: r1(c[1]), kind: placeTypes.get(el.id), ...(el.tags['name:te'] ? { nameTe: el.tags['name:te'] } : {}) });
 }
+// Mappls CB84SC and the district court's public entrance photography.
+const [courtX, courtZ] = project(15.836629, 78.047956);
+if (!buildings.some((b) => pointInRing(courtX, courtZ, b.pts))) throw new Error('Kurnool District Court pin no longer matches a footprint');
+cityPlaces.push({ name: 'Kurnool District Court', nameTe: 'కర్నూలు జిల్లా న్యాయస్థానము', kind: 'civic', x: r1(courtX), z: r1(courtZ) });
 
 // Police stations (task H.5): OSM amenity=police. Each gets a spot at the edge of the nearest
 // road in front of it (busted players are put there) and the way a signboard there faces.
@@ -2063,6 +2078,7 @@ function validate(m) {
   });
   m.buildings.forEach((b, i) => {
     poly(b.pts, `building ${i}`);
+    (b.holes ?? []).forEach((h, k) => poly(h, `building ${i} courtyard ${k}`));
     if (!Number.isFinite(b.h) || b.h <= 0) err(`building ${i}: bad height`);
   });
   m.water.forEach((w, i) => {
@@ -2117,16 +2133,20 @@ function validate(m) {
 validate(map);
 
 // Building outlines go into the file as whole-decimetre deltas (src/map/loadMap.ts unpacks them).
-function packBuilding(b) {
+function packBuildingRing(ring) {
   const p = [];
   let px = 0, pz = 0;
-  for (const [x, z] of b.pts) {
+  for (const [x, z] of ring) {
     const X = Math.round(x * 10), Z = Math.round(z * 10);
     p.push(X - px, Z - pz);
     px = X;
     pz = Z;
   }
-  const o = { p, h: b.h };
+  return p;
+}
+function packBuilding(b) {
+  const o = { p: packBuildingRing(b.pts), h: b.h };
+  if (b.holes?.length) o.holes = b.holes.map(packBuildingRing);
   if (b.kind) o.k = b.kind;
   if (b.style) o.s = b.style;
   if (b.gate !== undefined) o.w = b.gate;

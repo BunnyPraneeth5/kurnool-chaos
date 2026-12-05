@@ -4,7 +4,7 @@ import { groundY } from './terrain';
 import { pointInRing } from '../util/rng';
 import { compoundWall } from './buildingStyle';
 import { busShelterWalls } from './busShelter';
-import { landmarkPierWalls } from './landmarkModels';
+import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
 import { propWalls } from './props';
 import { railWalls } from './rail';
 import { junctionWalls } from '../ai/junctions';
@@ -172,11 +172,11 @@ export class CollisionWorld {
 
     // Buildings.
     for (const b of map.buildings) {
-      const r = b.pts;
-      for (let i = 0; i < r.length; i++) {
-        const p = r[i];
-        const q = r[(i + 1) % r.length];
-        addWall(p[0], p[1], q[0], q[1]);
+      for (const ring of [b.pts, ...(b.holes ?? [])]) {
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i], q = ring[(i + 1) % ring.length];
+          addWall(p[0], p[1], q[0], q[1]);
+        }
       }
       // Compound walls around colony houses (task K.2), open at the gate.
       const wall = compoundWall(b);
@@ -184,7 +184,7 @@ export class CollisionWorld {
     }
 
     // Solid street details (task K.3): poles, tree trunks, hoarding posts, temples, mosques, churches, autos, dividers.
-    for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
+    for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...civicFixtureWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
 
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.
     const borders = bordersOf(map);

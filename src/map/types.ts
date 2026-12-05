@@ -38,6 +38,7 @@ export interface GraphEdge {
 
 export interface Building {
   pts: Pt[];
+  holes?: Pt[][];
   h: number;
   kind?: string;
   style: number; // see STYLE in buildingStyle.ts
@@ -47,6 +48,7 @@ export interface Building {
 /** A building as stored in the file: p = [x0, z0, dx1, dz1, ...] in whole decimetres, k = kind, s = style, w = gate side. */
 export interface PackedBuilding {
   p: number[];
+  holes?: number[][];
   h: number;
   k?: string;
   s?: number;
