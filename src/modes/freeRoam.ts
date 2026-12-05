@@ -234,6 +234,22 @@ export class FreeRoam {
 
   /** A friend's state message. */
   receive(from: string, f: FreeRoamFields, now = Date.now()): void {
+    // The host's round first: a new round ends the old one before the fresh scores land
+    // (the host's message carries both).
+    if (f.frh && from === this.hostId() && !this.isHost()) {
+      const [id, left, minutes, cheats] = f.frh;
+      if (id !== this.roundId) {
+        if (this.roundId !== 0) this.finish();
+        this.roundId = id;
+      }
+      this.endsAt = now + left;
+      if ((ROUND_MINUTES as readonly number[]).includes(minutes)) this.minutes = minutes as RoundMinutes;
+      const on = cheats === 1;
+      if (on !== this.cheatsOn) {
+        this.cheatsOn = on;
+        this.onCheats(on);
+      }
+    }
     if (f.fr) {
       const [score, kos, deaths, streak, crash, chase] = f.fr;
       this.others.set(from, { score, kos, deaths, streak, crash, chase });
@@ -261,20 +277,6 @@ export class FreeRoam {
       if (!this.cheatSeen.has(key)) {
         this.cheatSeen.add(key);
         this.onFriendCheat(from, f.cx[0]);
-      }
-    }
-    if (f.frh && from === this.hostId() && !this.isHost()) {
-      const [id, left, minutes, cheats] = f.frh;
-      if (id !== this.roundId) {
-        if (this.roundId !== 0) this.finish();
-        this.roundId = id;
-      }
-      this.endsAt = now + left;
-      if ((ROUND_MINUTES as readonly number[]).includes(minutes)) this.minutes = minutes as RoundMinutes;
-      const on = cheats === 1;
-      if (on !== this.cheatsOn) {
-        this.cheatsOn = on;
-        this.onCheats(on);
       }
     }
   }

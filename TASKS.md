@@ -243,15 +243,15 @@ Claude (mechanics, in this order):
   - Accept: each weapon works on foot, hits friends and people, is seen in the room; the guide lists them.
 - [ ] **F.7 Vehicle rebalance.** New speeds and pick-up from the design; lorry and bus as battering rams that break roadblocks; bicycle, bullock cart and white SUV handling (models from FC.2).
   - Accept: a lorry and a bus are fun to drive (Bunny check); a bus pushes through a 3-star roadblock; tests for the collision rule.
-- [ ] **F.8 Scoreboard, rampage, results.** Live scoreboard in free roam; rampage banner and map marker after 3 knock-downs; 5 or 10 minute rounds with a results card, then free roam goes on.
+- [x] **F.8 Scoreboard, rampage, results.** Live scoreboard in free roam; rampage banner and map marker after 3 knock-downs; 5 or 10 minute rounds with a results card, then free roam goes on.
   - Accept: 3 tabs: knock-downs and rampage show on all; results at the end; score resets, money stays.
-- [ ] **F.9 Cops by stars, fight together.** Star ladder from bike cop to all-out chase; line-of-sight escape with a bonus; friends can ram and knock out cops hunting a friend.
+- [x] **F.9 Cops by stars, fight together.** Star ladder from bike cop to all-out chase; line-of-sight escape with a bonus; friends can ram and knock out cops hunting a friend.
   - Accept: each star level shows its cops; escaping pays; a friend's hits damage your cops on both screens.
 - [ ] **F.10 Events and modes from the phone.** Random events every few minutes (weapon drop, festival night, cows, most wanted, Sona Masuri lorry, faction convoy, race to the station); existing modes started from SeemaFonu, opt-in, never forcing others out of free roam.
   - Accept: each event starts, ends and pays in a 2-tab room; a mode proposed on one phone can be joined from the other; a player who does not join keeps free roam.
-- [ ] **F.11 Cheats.** Typed codes in SeemaFonu, host on/off (solo always), each paid: big heads, low gravity, full health, tomato rain, cops forget you.
+- [x] **F.11 Cheats.** Typed codes in SeemaFonu, host on/off (solo always), each paid: big heads, low gravity, full health, tomato rain, cops forget you.
   - Accept: each cheat works and costs its price; with the host switch off, codes are refused in the room.
-- [ ] **F.12 Camera and gallery.** Photo mode from the phone; pictures saved on the device; share button.
+- [x] **F.12 Camera and gallery.** Photo mode from the phone; pictures saved on the device; share button.
   - Accept: a photo is taken, shown in the gallery after a reload, and shared through the phone's share sheet.
 - [ ] **F.13 Driving extras.** Handbrake drift, nitro, ramps and jumps at spots from FC.4, visible car damage before a blast.
   - Accept: drift and nitro on touch and keys; damage shows in stages; Bunny check: driving feels better.

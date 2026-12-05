@@ -71,14 +71,21 @@ describe('Free roam rounds (F.8)', () => {
     const ann = room('ann', 'ann');
     const bob = room('bob', 'ann');
     let got = 0;
-    bob.onResults = () => got++;
+    let annScore = -1;
+    bob.onResults = (r) => {
+      got++;
+      annScore = r.table.find((p) => p.id === 'ann')!.stats.score;
+    };
     ann.update(0, 0, 0);
     bob.receive('ann', ann.pack(), 0);
     expect(bob.roundId).toBe(1);
     bob.points(30, 'Drift');
+    ann.points(70, 'Drift');
+    bob.receive('ann', ann.pack(), 1000);
     ann.update(0, 0, 10 * 60_000);
     bob.receive('ann', ann.pack(), 10 * 60_000);
     expect(got).toBe(1);
+    expect(annScore).toBe(70); // the host's last score, not the fresh 0 in the same message
     expect(bob.roundId).toBe(2);
     expect(bob.me.score).toBe(0);
   });
