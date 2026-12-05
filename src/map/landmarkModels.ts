@@ -4,7 +4,8 @@ import type { Building, Landmark, MapData, Pt } from './types';
 import { groundY, lowestGround } from './terrain';
 import { BUS_BAYS_PER_WING, BUS_BENCHES, BUS_HALL_PIERS, BUS_PIER_SIZE, BUS_WING_DEPTH, bayAcross, busShelter } from './busShelter';
 import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
-import { STATION_BRIDGE_WIDTH, stationWalkway } from './stationWalkway';
+import { STATION_BRIDGE_WIDTH, stationRailRange, stationWalkway } from './stationWalkway';
+import grounds from './transportGrounds.json';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 import { makeRng, pointInRing } from '../util/rng';
 
@@ -31,10 +32,13 @@ function board(group: THREE.Group, english: string, telugu: string, w: number, h
     g.strokeRect(10,8,1004,H-16);
     g.fillStyle = ink;
     g.textAlign = 'center';
-    g.font = '700 '+Math.round(H*.35)+'px "'+TELUGU_FONT+'", sans-serif';
-    g.fillText(telugu,512,H*.46,944);
-    g.font = 'bold '+Math.round(H*.32)+'px sans-serif';
-    g.fillText(english,512,H*.85,944);
+    const singleLine = !english || !telugu;
+    g.font = '700 '+Math.round(H*(singleLine ? 0.58 : 0.35))+'px "'+TELUGU_FONT+'", sans-serif';
+    g.fillText(telugu || english,512,H*(singleLine ? 0.72 : 0.46),944);
+    if (!singleLine) {
+      g.font = 'bold '+Math.round(H*.32)+'px sans-serif';
+      g.fillText(english,512,H*.85,944);
+    }
     texture.needsUpdate = true;
   };
   draw();
@@ -281,7 +285,7 @@ function collegeModel(map: MapData, pin: Landmark): THREE.Group | null {
   return group;
 }
 
-function stationModel(b: Building, pin: Landmark): THREE.Group | null {
+function stationModel(b: Building): THREE.Group | null {
   const front = eastFront(b);
   if (!front) return null;
   const group = atFront(b, front);
@@ -300,17 +304,29 @@ function stationModel(b: Building, pin: Landmark): THREE.Group | null {
   const { setback, halfSpan, pier } = STATION_GATE;
   const y = Math.max(...[-halfSpan, halfSpan].map((x) => groundY(...front.point(x, setback)))) - group.position.y;
   const beamY = y + 4.9;
-  const canopyW = 2 * halfSpan + 2;
+  const canopyW = front.width - 1.0;
   for (const x of [-halfSpan, halfSpan]) {
     const foot = groundY(...front.point(x, setback)) - group.position.y - 0.12;
     stone.box(x, (foot + beamY) / 2, setback, pier, beamY - foot, pier, 0xe8e3d9);
     stone.box(x, foot + 0.35, setback, pier + 0.16, 0.7, pier + 0.16, 0x5c6565);
   }
-  stone.box(0, beamY, 2.24, canopyW, 0.15, 4.6, 0x839ea8);
-  for (let x = -halfSpan; x <= halfSpan; x += 2.7) stone.box(x, beamY + 0.09, 2.24, 0.075, 0.07, 4.65, 0xdad7cf);
+  stone.box(0, beamY, 2.24, canopyW, 0.15, 4.6, 0x94b2bc);
+  for (let x = -canopyW / 2 + 0.5; x < canopyW / 2; x += 1.4)
+    stone.box(x, beamY - 0.09, 2.24, 0.085, 0.06, 4.65, 0xdad7cf);
+  for (const z of [0.12, 1.18, 2.24, 3.3, 4.36])
+    stone.box(0, beamY - 0.09, z, canopyW, 0.06, 0.08, 0xdad7cf);
   stone.box(0, beamY + 0.2, 4.5, canopyW, 0.48, 0.22, 0xe3ded0);
+  for (const x of [-canopyW / 2 + 0.5, canopyW / 2 - 0.5])
+    stone.box(x, beamY, 2.25, 0.32, 0.26, 4.6, 0xe3ded0);
+  // The photographed entrance has four separate boards on steel stanchions.
+  const stationNames = ['కర్నూలు సిటీ', 'कर्नूल सिटी', 'KURNOOL-CITY', 'کرنول سٹی'];
+  stationNames.forEach((name, i) => {
+    const x = (i - 1.5) * 7.1;
+    for (const offset of [-1.7, 1.7]) stone.box(x + offset, b.h + 0.38, -0.36, 0.075, 0.88, 0.075, 0x545f64);
+    stone.box(x, b.h + 1.18, -0.36, 5.6, 1.04, 0.12, navy);
+    board(group, '', name, 5.6, 1.04, x, b.h + 1.18, -0.285, '#285070', '#fff8e8');
+  });
   stone.attach(group);
-  board(group, 'KURNOOL CITY', pin.nameTe, 12.6, 1.43, 0, b.h + 0.52, 0.24, '#285070', '#fff8e8');
   return group;
 }
 
@@ -374,35 +390,47 @@ function stationConnections(map: MapData): THREE.Group {
   if (!walkway.length) return group;
   group.name = 'station-forecourt-and-footbridge';
   const paving = new FlatMeshBuilder();
-  const forecourt: Pt[] = [[1373,-2689],[1395,-2692],[1410,-2666],[1418,-2639],[1416,-2618],[1398,-2603],[1360,-2601]];
+  const forecourt = grounds.stationForecourt as Pt[];
   drapePolygon(() => paving, forecourt, [], (x,z) => groundY(x,z)+0.055, new THREE.Color(0xb8ac97), 4);
   group.add(new THREE.Mesh(paving.build(), new THREE.MeshLambertMaterial({ vertexColors: true })));
 
   const masonry = new Masonry();
-  const axis = new THREE.Vector3(1,0,0);
   const blue = 0x47768d, steel = 0xb8c0bd;
   const width = STATION_BRIDGE_WIDTH;
-  for (const { a,b,ya,yb,ramp } of walkway) {
+  // The tall flagpole in the station photographs sits on the mapped forecourt island.
+  const flagX = 1403, flagZ = -2640, flagY = groundY(flagX, flagZ) + 17;
+  masonry.box(flagX, flagY - 8.5, flagZ, 0.18, 17, 0.18, 0xcac9c0);
+  for (const [i, colour] of [0xff9933, 0xfff8e8, 0x138808].entries()) {
+    masonry.box(flagX + 1.5, flagY - 0.3 - 0.6*i, flagZ, 3, 0.6, 0.025, colour);
+  }
+  masonry.add(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 24).rotateX(Math.PI / 2),
+    flagX + 1.5, flagY - 0.9, flagZ, 0x182c69);
+  for (const span of walkway) {
+    const { a,b,ya,yb,ramp } = span;
     const dx=b[0]-a[0], dz=b[1]-a[1], dy=yb-ya;
     const run=Math.hypot(dx,dz);
     const slope = new THREE.Vector3(dx,dy,dz);
     const length = slope.length();
-    const orientation=new THREE.Quaternion().setFromUnitVectors(axis,slope.normalize());
     const nx=-dz/run, nz=dx/run;
-    const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,y=(ya+yb)/2;
-    const strip = (w: number, h: number, d: number, lift: number, side: number, colour: number): void => {
-      masonry.add(new THREE.BoxGeometry(w,h,d).applyQuaternion(orientation),x+nx*side,y+lift,z+nz*side,colour);
+    const lateral = new THREE.Vector3(nx, 0, nz);
+    const along = slope.normalize();
+    const basis = new THREE.Matrix4().makeBasis(along, new THREE.Vector3().crossVectors(lateral, along), lateral);
+    const strip = (thickness: number, across: number, lift: number, side: number, colour: number, from = 0, to = 1): void => {
+      const t = (from + to) / 2;
+      const slab = new THREE.BoxGeometry(length * (to - from) + 0.06, thickness, across).applyMatrix4(basis);
+      masonry.add(slab, a[0]+dx*t+nx*side, ya+dy*t+lift, a[1]+dz*t+nz*side, colour);
     };
-    strip(length+0.06,0.29,width,-0.16,0,0x9b9a8c);
-    if (!ramp) strip(length+0.1,0.27,width+0.46,2.85,0,blue);
-    const count = Math.ceil(run / (ramp ? 1.8 : 3.1));
+    strip(0.29,width,-0.16,0,0x9b9a8c);
+    strip(0.24,width+0.46,2.85,0,blue);
     for (const side of [-1,1]) {
-      strip(length,0.08,0.095,1.08,side*width/2,steel);
-      strip(length,0.06,0.07,0.52,side*width/2,steel);
+      const [from, to] = stationRailRange(span, side);
+      strip(0.08,0.095,1.08,side*width/2,steel,from,to);
+      strip(0.06,0.07,0.52,side*width/2,steel,from,to);
+      const count = Math.ceil(run * (to - from) / (ramp ? 1.8 : 3.1));
       for (let i=0;i<=count;i++) {
-        const t=i/count, px=a[0]+dx*t+nx*side*width/2,pz=a[1]+dz*t+nz*side*width/2;
+        const t=from+(to-from)*i/count, px=a[0]+dx*t+nx*side*width/2,pz=a[1]+dz*t+nz*side*width/2;
         const py=ya+dy*t;
-        const h=ramp?1.12:2.83;
+        const h=2.83;
         masonry.box(px,py+h/2,pz,0.105,h,0.105,steel);
       }
     }
@@ -532,7 +560,7 @@ export function buildLandmarkModels(map: MapData) {
     if(pin.id==='fort' && fort) model=fortModel(pin,fort);
     if (pin.id === 'station' || pin.id === 'ggh') {
       const b = sites.get(pin.id);
-      if (b) model = pin.id === 'station' ? stationModel(b, pin) : hospitalModel(b, pin);
+      if (b) model = pin.id === 'station' ? stationModel(b) : hospitalModel(b, pin);
     }
     if (pin.id === 'kmc') model = collegeModel(map, pin);
     if (pin.id === 'busstand') model = busTerminalModel(map, pin);

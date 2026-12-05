@@ -9,7 +9,7 @@ import { propWalls } from './props';
 import { railWalls } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
-import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationWalkway } from './stationWalkway';
+import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
 
 // Collision world (ARCHITECTURE: Collision): a uniform 32 m hash grid of wall
 // segments. Players and vehicles are circles pushed out of walls.
@@ -152,7 +152,8 @@ export class CollisionWorld {
       }
     }
     const halfWalkway = STATION_BRIDGE_WIDTH / 2;
-    for (const { a, b, ya, yb } of stationWalkway(map)) {
+    for (const span of stationWalkway(map)) {
+      const { a, b, ya, yb } = span;
       const s = { ax: a[0], az: a[1], bx: b[0], bz: b[1], hw: halfWalkway, y: ya, yb, pedestrian: true };
       this.decks.add(s, Math.min(a[0],b[0]) - halfWalkway, Math.min(a[1],b[1]) - halfWalkway,
         Math.max(a[0],b[0]) + halfWalkway, Math.max(a[1],b[1]) + halfWalkway);
@@ -160,8 +161,9 @@ export class CollisionWorld {
       for (const side of [-1, 1]) {
         const ox = -dz / len * halfWalkway * side, oz = dx / len * halfWalkway * side;
         // Split slopes so the railings do not block the ground underneath them.
-        for (let i = 0, n = Math.ceil(len / 2); i < n; i++) {
-          const t = i / n, u = (i + 1) / n;
+        const [from, to] = stationRailRange(span, side);
+        for (let i = 0, n = Math.ceil(len * (to - from) / 2); i < n; i++) {
+          const t = from + (to - from) * i / n, u = from + (to - from) * (i + 1) / n;
           const y0 = ya + (yb - ya) * t, y1 = ya + (yb - ya) * u;
           addWall(a[0]+dx*t+ox,a[1]+dz*t+oz,a[0]+dx*u+ox,a[1]+dz*u+oz,Math.min(y0,y1)-0.2,Math.max(y0,y1)+1.25);
         }

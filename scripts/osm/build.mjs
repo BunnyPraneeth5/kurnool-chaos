@@ -6,6 +6,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { roadOffsets, roadSectionCount } from '../../src/map/roadRibbon.mjs';
 import { BBOX, CENTER, project, unproject, loadEarthEngine, DRIVABLE, loadRaw, loadOverture, loadDetails, loadCorrections, MAP_OUT_PATH, TERRAIN_OUT_PATH, MAP_PREVIEW_PATH } from './common.mjs';
 import {
   wayLines, polygons, centerOf, allNames, uid, polyLen, ringArea, ringCentroid, pointInRing,
@@ -23,6 +24,7 @@ const ROAD_WIDTH = {
 const FLOOR_H = 3.2;
 const MIN_BUILDING_AREA = 12; // m2
 const ROAD_CLEARANCE = 1; // m kept free beyond half the road width
+const transportGrounds = JSON.parse(await readFile(new URL('../../src/map/transportGrounds.json', import.meta.url), 'utf8'));
 const SIMPLIFY_TOL = 1; // m
 const COMMERCIAL_RADIUS = 350; // m around Rajvihar and the bus stand
 const PARK_ROAD_RADIUS = 60; // m either side of Park Road
@@ -360,12 +362,52 @@ for (const [ri, road] of roads.entries()) {
   }
 }
 
-/** True if a ring comes closer than half width + clearance to any drivable road. */
-function overlapsRoad(ring) {
+function ringBounds(ring) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const p of ring) {
     x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]);
     x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]);
+  }
+  return [x0, z0, x1, z1];
+}
+
+function ringsTouch(a, b) {
+  if (a.some(([x, z]) => pointInRing(x, z, b)) || b.some(([x, z]) => pointInRing(x, z, a))) return true;
+  return a.some((p, i) => b.some((q, j) => segSegDist(p, a[(i + 1) % a.length], q, b[(j + 1) % b.length]) < 1e-5));
+}
+
+// Match the actual mesh at bends. A sharp outer corner can extend beyond the
+// centre-line distance used for straight roads and junction caps.
+const pavementCorners = new Grid(32);
+for (const road of roads.filter((r) => !r.bridge && !r.lift)) {
+  const pts = [road.pts[0]];
+  for (let i = 1; i < road.pts.length; i++) {
+    const a = road.pts[i - 1], b = road.pts[i], steps = roadSectionCount(a, b);
+    for (let k = 1; k < steps; k++) pts.push([a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps]);
+    pts.push(b);
+  }
+  const offsets = roadOffsets(pts);
+  const halfWidth = road.width / 2 + 0.25;
+  const edge = (i, side) => pts[i].map((value, axis) => value + offsets[i][axis] * side * halfWidth);
+  for (let i = 1; i < pts.length; i++) {
+    const extent = Math.max(Math.hypot(...offsets[i - 1]), Math.hypot(...offsets[i])) * halfWidth;
+    if (extent <= road.width / 2 + ROAD_CLEARANCE - 0.1) continue;
+    const ring = [edge(i - 1, 1), edge(i - 1, -1), edge(i, -1), edge(i, 1)];
+    pavementCorners.add(ring, ...ringBounds(ring));
+  }
+}
+
+const transportExclusions = new Grid(32);
+for (const [name, ring] of Object.entries(transportGrounds)) {
+  if (name !== 'busApron') transportExclusions.add(ring, ...ringBounds(ring));
+}
+const onTransportGround = (ring) => [...transportExclusions.query(...ringBounds(ring))].some((zone) => ringsTouch(ring, zone));
+
+/** True if a ring runs into a road or its required clearance. */
+function overlapsRoad(ring) {
+  const [x0, z0, x1, z1] = ringBounds(ring);
+  for (const pavement of pavementCorners.query(x0, z0, x1, z1)) {
+    if (ringsTouch(ring, pavement)) return true;
   }
   const m = maxHalfWidth + ROAD_CLEARANCE;
   for (const s of segGrid.query(x0 - m, z0 - m, x1 + m, z1 + m)) {
@@ -955,6 +997,7 @@ for (const el of detailEls) {
   stStats.osmPlatforms++;
 }
 const station = lmById.station;
+let clearedTransportBuildings = 0;
 {
   const keep = [];
   const mappedPlatforms = platforms.slice();
@@ -970,6 +1013,10 @@ const station = lmById.station;
       const long = Math.max(...outline.map((p, i) => Math.hypot(p[0] - outline[(i + 1) % 4][0], p[1] - outline[(i + 1) % 4][1])));
       if (long >= 10) platforms.push({ pts: outline, roof: true, roofOnly: true });
       stStats.underPlatform++;
+      continue;
+    }
+    if (b.kind !== 'train_station' && onTransportGround(b.pts)) {
+      clearedTransportBuildings++;
       continue;
     }
     if (station && Math.hypot(c[0] - station.x, c[1] - station.z) < 1200 && b.kind !== 'train_station') {
@@ -1342,7 +1389,7 @@ buildings.forEach((b) => {
   const area = Math.abs(ringArea(b.pts));
   if (area < 40 || area > 350 || b.pts.length > 8) return;
   const box = orientedBox(b.pts, WALL_GAP);
-  if (box.some((p) => !inPA(p[0], p[1])) || overlapsRoad(box)) return;
+  if (box.some((p) => !inPA(p[0], p[1])) || overlapsRoad(box) || onTransportGround(box)) return;
   let clash = false;
   scanRing(box, (k) => {
     if (clash) return;
@@ -2100,6 +2147,7 @@ const sha = createHash('sha256').update(json).digest('hex').slice(0, 16);
 console.log('\n================ Kurnool map build ================');
 console.log(`Wrote public/map/kurnool.json: ${(json.length / 1e6).toFixed(2)} MB (gzip ${(gzBytes / 1e6).toFixed(2)} MB), sha256 ${sha}`);
 console.log(`Speed breakers (R.3): ${bumps.length / 4}`);
+console.log(`Transport grounds: ${clearedTransportBuildings} conflicting building footprints removed`);
 console.log(`Police stations (H.5): ${police.length} (${police.map((p) => p.name).join(', ')})`);
 console.log(`Hospitals (M.7): ${hospitals.length} (${hospitals.map((p) => p.name).join(', ')})`);
 console.log(`Roads: ${roads.length - 1} from OSM + 1 airport link, graph ${nodes.length} nodes / ${edges.length} edges`);

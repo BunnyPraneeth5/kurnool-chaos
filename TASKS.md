@@ -234,6 +234,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 - [x] Rebuild the main APSRTC bus terminal, including the passenger hall, boarding bays, courtyard and bus loop.
 - [x] Rebuild Kurnool City railway station, including the entrance canopy, forecourt, platforms and footbridge.
 - [x] Rework lane markings, medians and fixed obstruction placement on the three transport corridors.
+- [x] Clear conflicting imported footprints at both transport sites and along street-level road bends. Refine the railway frontage and connect the footbridge to the island platform.
 - [ ] Bunny's transport milestone playtest and approval before the next set of city locations.
 
 ## Phase 4: Kurnool feel

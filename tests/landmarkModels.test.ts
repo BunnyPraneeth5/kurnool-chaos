@@ -3,6 +3,9 @@ import { bordersOf } from '../src/map/borders';
 import { BUS_BAYS_PER_WING, busParking, busShelter, busShelterWalls } from '../src/map/busShelter';
 import { fortBuilding, landmarkPierWalls, landmarkWallColours } from '../src/map/landmarkModels';
 import { RoadIndex } from '../src/map/roadIndex';
+import grounds from '../src/map/transportGrounds.json';
+import type { Pt } from '../src/map/types';
+import { compoundWall } from '../src/map/buildingStyle';
 import { pointInRing } from '../src/util/rng';
 import { CollisionWorld } from '../src/map/collision';
 import { spawnParkedVehicles } from '../src/vehicles/parked';
@@ -37,7 +40,8 @@ it('uses mapped footbridge spans as a walkable deck above the tracks', async () 
   const map = await loadRealMapWithTerrain();
   const world = new CollisionWorld(map);
   const spans = stationWalkway(map);
-  expect(spans.length).toBeGreaterThan(2);
+  expect(spans).toHaveLength(6);
+  expect(spans.filter((span) => span.ramp)).toHaveLength(3);
   for (const { a, b, ya, yb } of spans) {
     const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, y = (ya + yb) / 2;
     expect(world.heightAt(x, z, y, true)).toBeCloseTo(y);
@@ -49,6 +53,22 @@ it('uses mapped footbridge spans as a walkable deck above the tracks', async () 
   }
 }, 30000);
 
+it('keeps imported buildings and their compound walls out of the terminal and station grounds', async () => {
+  const map = await loadRealMapWithTerrain();
+  const clearAreas = [grounds.busClearGround, grounds.stationForecourt, grounds.stationTrackside] as Pt[][];
+  const landmarks = map.landmarks.filter((landmark) => ['station', 'busstand'].includes(landmark.id));
+  const intrusions = map.buildings.filter((b) => {
+    if (b.kind === 'train_station') return false;
+    if (!landmarks.some(({ x, z }) => Math.hypot(x - b.pts[0][0], z - b.pts[0][1]) < 200)) return false;
+    const walls = compoundWall(b) ?? [];
+    return clearAreas.some((ring) =>
+      [...b.pts, ...walls.flat()].some(([x, z]) => pointInRing(x, z, ring)) ||
+      ring.some(([x, z]) => pointInRing(x, z, b.pts))
+    );
+  });
+  expect(intrusions).toEqual([]);
+}, 30000);
+
 it('places at least one median on each main transport corridor', async () => {
   const map = await loadRealMapWithTerrain();
   const borders = bordersOf(map);
@@ -58,6 +78,17 @@ it('places at least one median on each main transport corridor', async () => {
     .map((road) => road.carriageway));
   for (const corridor of ['SH27', 'Railway Station Road', 'Raj Vihar – GGH – C-Camp']) {
     expect(dividedReviewed.has(corridor), corridor).toBe(true);
+  }
+}, 30000);
+
+it('clears the paved outer corner of a sharp turn on a mapped city road', async () => {
+  const map = await loadRealMapWithTerrain();
+  // 98% of the way across the outer miter of OSM way 279686335.
+  const corner: Pt = [3122.64, -2097.99];
+  for (const b of map.buildings.filter((building) => Math.hypot(
+    building.pts[0][0] - corner[0], building.pts[0][1] - corner[1],
+  ) < 30)) {
+    expect(pointInRing(...corner, b.pts)).toBe(false);
   }
 }, 30000);
 

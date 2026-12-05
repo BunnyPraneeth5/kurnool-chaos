@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-05 | Reserve surveyed open ground at both transport sites in the offline footprint build and share the road offsets between the builder and the game. | Imported footprints and generated compound walls need to clear the transport layouts and actual pavement edges in both rendering and collision. |
 | 2026-12-05 | Rebuild the transport sites as connected layouts. Use paired carriageway geometry for dividers on the three reviewed routes and suppress randomly placed fixed obstructions there. | Overhead views establish where people, buses and trains move. The road sources establish divider placement more reliably than fixture details or temporary roadblocks. |
 | 2026-12-05 | Model landmark exteriors from credited public photographs using low-poly geometry and mapped footprints or approaches. | Rooflines, palettes and entrance details identify buildings at street level. Dimensions remain estimates where photos supply no measurements. |
 | 2026-12-05 | Keep real street scale and use source geometry for parks, buildings, pedestrian ways and divided corridors. Generate simplified surfaces and street furniture on that geometry. | The map needs recognizable blocks and local approaches. Empty lots preserve the available geography where source coverage is sparse. |

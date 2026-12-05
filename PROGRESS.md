@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05 — Transport playtest corrections
+
+- Cleared imported building footprints from the bus apron and the railway station forecourt and trackside space. The offline map build now checks the rendered edges of street-level road bends when fitting buildings and compound walls.
+- Extended the railway entrance canopy, reproduced the separate roof signs from the entrance photograph, and added the roof and stairs to the island-platform branch visible in the aerial reference.
+- Remaining realism checks include the latest entrance and drop-off layout, station fixtures, and the bus bay assignments. The original visual references and clearance areas are recorded in MAP-SPEC.
+
 ## 2026-12-05 — Kurnool transport milestone
 
 - Rebuilt APSRTC New Bus Stand around its forecourt, open hall, central courtyard, three boarding wings and mapped bus loop.

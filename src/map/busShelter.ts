@@ -1,4 +1,5 @@
 import type { MapData, Pt } from './types';
+import grounds from './transportGrounds.json';
 
 export interface TerminalSpan {
   x: number;
@@ -21,7 +22,7 @@ export function terminalSpan(a: Pt, b: Pt): TerminalSpan {
 const HALL: Pt[] = [[788,-1746],[803,-1738],[843,-1743],[862,-1751],[878,-1737],[863,-1719],[804,-1714],[773,-1728]];
 const FORECOURT: Pt[] = [[765,-1745],[788,-1759],[862,-1766],[881,-1758],[889,-1735],[855,-1727],[787,-1726]];
 const COURTYARD: Pt[] = [[790,-1703],[813,-1721],[864,-1719],[875,-1697],[851,-1676],[816,-1672]];
-const APRON: Pt[] = [[760,-1744],[771,-1761],[893,-1783],[908,-1725],[895,-1672],[868,-1643],[804,-1640],[771,-1667],[756,-1701]];
+const APRON = grounds.busApron as Pt[];
 const WINGS = [
   terminalSpan([776,-1710], [814,-1670]),
   terminalSpan([814,-1670], [851,-1668]),
