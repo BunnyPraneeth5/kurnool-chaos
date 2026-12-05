@@ -7,7 +7,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Friends playtest result (Bunny): nobody played the modes, everyone fought in free roam; gameplay not intense enough; people walk into the road; animations and mechanics weak; traffic on Jagannatha Gattu but empty roads elsewhere.
 - Agreed design written to `docs/design/free-roam.md`: floppy bodies, money Kasu / Dabbulu (session only, 200 at join), SeemaFonu in-game phone replacing the menu, shop with delivery, penalties capped at 200, new weapons and food, vehicle rebalance, live scoreboard and rampage, cop stars, random events, cheats, camera.
 - Tasks: Phase F in `TASKS.md`, F.1 to F.13 for Claude, FC.1 to FC.6 for Codex. PRD and CLAUDE.md updated. No game code changed.
-- Open for Bunny: what "Kasu and Dabbulu randomly" means exactly, final phone name, no blood or gore with real weapons, opt-in modes from the phone.
+- Bunny confirmed: Kasu and Dabbulu shown at random, phone name SeemaFonu, slight blood splash (no gore), opt-in modes from the phone.
 - Next: F.1 people and traffic.
 
 ## 2026-12-05 — Civic and campus exteriors

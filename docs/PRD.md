@@ -33,7 +33,7 @@ Since 2026-12-06 (friends playtest): free roam is the game. Friends fight each o
 - Pushing other players' vehicles (needs synced physics)
 - Drawing custom race routes on the minimap
 - Synced traffic or synced cops between players
-- Gore and blood. (Changed 2026-12-06: real weapons such as rifle, grenades and rocket launcher are now in, next to the cartoon ones, with floppy bodies; still no blood or gore, to confirm with Bunny.)
+- Gore. (Changed 2026-12-06: real weapons such as rifle, grenades and rocket launcher are now in, next to the cartoon ones, with floppy bodies; a slight blood splash on hits is allowed, no gore, Bunny 2026-12-06.)
 - Accounts, login, persistent profiles
 - Pedestrians (add later if time allows)
 - Day-night cycle (dusk only)

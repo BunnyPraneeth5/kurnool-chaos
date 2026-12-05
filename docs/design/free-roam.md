@@ -25,7 +25,7 @@ Agreed with Bunny in chat, 2026-12-06, after the first friends playtest. This is
 
 ## 2. Money: Kasu / Dabbulu
 
-- The currency is called **Kasu** and **Dabbulu**, used interchangeably (Bunny: "use the two names randomly"). Default plan: the HUD shows a short form, and toasts, the phone and the bills switch between "Kasu" and "Dabbulu" at random. *(Check with Bunny if this is what he meant.)*
+- The currency is called **Kasu** and **Dabbulu**, used interchangeably (Bunny: "use the two names randomly"). The HUD, toasts, the phone and the bills switch between "Kasu" and "Dabbulu" at random (confirmed).
 - Today's chaos points become this money.
 - **Per session only, never saved.** Everyone, solo or in a room, starts with **200** when they join. Joining late also gives 200.
 - **Money and score are separate.** Score is for the round results and resets each round; money carries on through the session. Spending never lowers the score.
@@ -59,7 +59,7 @@ Agreed with Bunny in chat, 2026-12-06, after the first friends playtest. This is
 
 ## 3. SeemaFonu, the in-game smartphone
 
-- Working name **SeemaFonu** (Bunny's idea; final name still Bunny's call). Our own design in the auto-rickshaw palette, a boot screen with a short tagline about the kandana (cart grease) story.
+- Name **SeemaFonu** (Bunny, confirmed). Our own design in the auto-rickshaw palette, a boot screen with a short tagline about the kandana (cart grease) story.
 - It **replaces the pause menu**. It does **not** pause the game: opening it in a fight leaves you open.
 - On phones it fills most of the screen and opens with one tap. Laptop: a key (Tab or P) and the menu button.
 - Language: English with Telugu touches.
@@ -68,7 +68,7 @@ Apps:
 - **Shop**: weapons, food, vehicles (prices below). Weapons and food are brought by a delivery rider on a scooter who rides through traffic to you (can be chased and robbed by others). Vehicles are delivered or spawned near you on a road.
 - **Garage**: a bought vehicle that survived your death shows as a notification: "You still have your car, spawn it here".
 - **Cheats**: typed codes. Only when the host turns cheats on (solo: always allowed), and each cheat still costs money.
-- **Modes and events**: start the existing modes (Chor–Police, Landmark hunt, races) and see the next event. Any player can propose a mode; others accept on their own phone. Modes never interrupt free roam for players who do not join. *(Default chosen here; confirm with Bunny.)*
+- **Modes and events**: start the existing modes (Chor–Police, Landmark hunt, races) and see the next event. Any player can propose a mode; others accept on their own phone. Modes never interrupt free roam for players who do not join. *(Confirmed.)*
 - **Map** (today's full city map), **Chat**, **Camera and Gallery** (photos saved on the device, share button), **Settings**, **Guide**, **Scoreboard**, **Exit**.
 
 ## 4. Shop prices
@@ -179,9 +179,9 @@ Events replace forced modes; the old modes stay available from SeemaFonu.
 - Kurnool from *Kandanavolu*, "place of grease": cart wheels were greased here (local story; use it for flavour text, not as a claim of fact).
 - Voice lines in Telugu: later, recorded by Bunny and friends.
 
-## Open, to confirm with Bunny
+## Confirmed with Bunny (2026-12-06)
 
-1. "Kasu and Dabbulu randomly": the plan in section 2 is a guess.
-2. Final phone name (SeemaFonu is the working name).
-3. Real weapons and "more violence" vs the PRD's cartoon-only rule: plan is real weapons with floppy bodies but still **no blood or gore**.
+1. Kasu and Dabbulu: the two names are shown at random (section 2).
+2. Phone name: **SeemaFonu**.
+3. Real weapons with floppy bodies and a **slight blood splash** on hits (small, short-lived splats); no gore, no body parts.
 4. Any player can propose a mode from the phone and others opt in.
