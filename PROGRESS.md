@@ -2,6 +2,25 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-05 — Civic and campus exteriors
+
+- Added the GGH gate, medical college library, Raj Vihar shelter, II Town police façade, Collectorate courtyards, Municipal Corporation façade, Abdul Wahab Gumbaj, District Court, and stadium exterior work.
+- Rebuilt the offline map with the corrected mausoleum outline, cleared Raj Vihar apron, and a District Court entry in the Places guide.
+- The remaining reference gaps are listed beside each location in MAP-SPEC.
+
+## 2026-12-05 — Transport playtest corrections
+
+- Cleared imported building footprints from the bus apron and the railway station forecourt and trackside space. The offline map build now checks the rendered edges of street-level road bends when fitting buildings and compound walls.
+- Extended the railway entrance canopy, reproduced the separate roof signs from the entrance photograph, and added the roof and stairs to the island-platform branch visible in the aerial reference.
+- Remaining realism checks include the latest entrance and drop-off layout, station fixtures, and the bus bay assignments. The original visual references and clearance areas are recorded in MAP-SPEC.
+
+## 2026-12-05 — Kurnool transport milestone
+
+- Rebuilt APSRTC New Bus Stand around its forecourt, open hall, central courtyard, three boarding wings and mapped bus loop.
+- Rebuilt the Kurnool City railway station entrance, platform shelters and walkable footbridge. The bridges and ramps use shared geometry for rendering and collision.
+- Added source-backed median treatment and lane paint to the Bellary, Station Road and GGH to C-Camp routes. Disabled generated fixed obstructions near reviewed roads.
+- Launched solo play and inspected both sites using the Places guide. Bunny's playtest is the milestone acceptance check. MAP-SPEC records the visual references and remaining approximations.
+
 ## 2026-12-05: Landmark exteriors from photographs
 - Modeled six low-poly exteriors and entrances using public photographs. The railway station has a tan arrival portal and blue facade bands. The bus station has a ventilated concrete frontage. GGH has its rose window trim and blue outpatient canopy. The museum has its dark entrance pillars. Added the medical college's blue gate and the fort's arrow slits.
 - Checked all six sites in Chrome through free roam and the Places guide. Moved the railway portal clear of a neighboring building after the first visual review. The real-map tests check the access-lane clearance and the portal beam.

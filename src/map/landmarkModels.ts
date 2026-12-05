@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building, Landmark, MapData, Pt } from './types';
 import { groundY, lowestGround } from './terrain';
-import { BAY_POSTS, busShelter } from './busShelter';
+import { BUS_BAYS_PER_WING, BUS_BENCHES, BUS_HALL_PIERS, BUS_PIER_SIZE, BUS_WING_DEPTH, bayAcross, busShelter, terminalSpan } from './busShelter';
+import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
+import { STATION_BRIDGE_WIDTH, stationRailRange, stationWalkway } from './stationWalkway';
+import grounds from './transportGrounds.json';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 import { makeRng, pointInRing } from '../util/rng';
 
@@ -29,10 +32,13 @@ function board(group: THREE.Group, english: string, telugu: string, w: number, h
     g.strokeRect(10,8,1004,H-16);
     g.fillStyle = ink;
     g.textAlign = 'center';
-    g.font = '700 '+Math.round(H*.35)+'px "'+TELUGU_FONT+'", sans-serif';
-    g.fillText(telugu,512,H*.46,944);
-    g.font = 'bold '+Math.round(H*.32)+'px sans-serif';
-    g.fillText(english,512,H*.85,944);
+    const singleLine = !english || !telugu;
+    g.font = '700 '+Math.round(H*(singleLine ? 0.58 : 0.35))+'px "'+TELUGU_FONT+'", sans-serif';
+    g.fillText(telugu || english,512,H*(singleLine ? 0.72 : 0.46),944);
+    if (!singleLine) {
+      g.font = 'bold '+Math.round(H*.32)+'px sans-serif';
+      g.fillText(english,512,H*.85,944);
+    }
     texture.needsUpdate = true;
   };
   draw();
@@ -146,7 +152,18 @@ function fortModel(pin: Landmark, b: Building) {
   return group;
 }
 
-type FacadeId = 'station' | 'ggh' | 'museum';
+const CIVIC_PINS = {
+  'college-library': [2110.8, -1302.1],
+  'ii-town-police': [2692.6, -2787.1],
+  'collectorate': [2369.2, -971.2],
+  'municipal-office': [2219.4, -3071.7],
+  'abdul-wahab-gumbaj': [2846.8, -2023.3],
+  'district-court': [2995.1, -3057.3],
+  'indoor-stadium': [1671.1, 5542.6],
+} satisfies Record<string, Pt>;
+
+type CivicFacade = keyof typeof CIVIC_PINS;
+type FacadeId = 'station' | 'ggh' | 'museum' | CivicFacade;
 
 const facadeCache = new WeakMap<MapData, Map<FacadeId, Building>>();
 
@@ -166,23 +183,34 @@ function facadeBuildings(map: MapData): Map<FacadeId, Building> {
     pointInRing(museum.x + 12, museum.z, b.pts)
   );
   if (building) sites.set('museum', building);
+  for (const id of Object.keys(CIVIC_PINS) as CivicFacade[]) {
+    const [x, z] = CIVIC_PINS[id];
+    const shell = map.buildings.find((b) => Math.hypot(b.pts[0][0] - x, b.pts[0][1] - z) < 140 &&
+      pointInRing(x, z, b.pts) && (id !== 'abdul-wahab-gumbaj' || b.kind === 'memorial'));
+    if (shell) sites.set(id, shell);
+  }
   facadeCache.set(map, sites);
   return sites;
 }
 
 /** Building colours for the modeled exteriors. Generic texture windows are omitted on these shells. */
 export function landmarkWallColours(map: MapData): Map<Building, number> {
-  const colours: Record<FacadeId, number> = { station: 0xe0d9c2, ggh: 0xf1d9aa, museum: 0xe6d49a };
+  const colours: Record<FacadeId, number> = {
+    station: 0xe0d9c2, ggh: 0xf1d9aa, museum: 0xe6d49a,
+    'college-library': 0xe2d9bb, 'ii-town-police': 0xe4d6c9, collectorate: 0xc9bb9b,
+    'municipal-office': 0x40576b, 'abdul-wahab-gumbaj': 0xa69b87,
+    'district-court': 0xe0d6c7, 'indoor-stadium': 0xe1d7c9,
+  };
   return new Map([...facadeBuildings(map)].map(([id, b]) => [b, colours[id]]));
 }
 
-function eastFront(b: Building, nearZ?: number) {
+function buildingFront(b: Building, direction: Pt, nearZ?: number) {
   const edges = b.pts.map((p, i) => {
     const q = b.pts[(i + 1) % b.pts.length];
     const dx = q[0] - p[0], dz = q[1] - p[1];
     const x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2;
     return { x, z, dx, dz, width: Math.hypot(dx, dz) };
-  }).filter((edge) => edge.dz > 8 && edge.dz / edge.width > 0.8);
+  }).filter((edge) => edge.width > 8 && (direction[0] * edge.dz - direction[1] * edge.dx) / edge.width > 0.74);
   const edge = edges.sort((a, b) => nearZ === undefined
     ? b.width - a.width : Math.abs(a.z - nearZ) - Math.abs(b.z - nearZ))[0];
   if (!edge) return null;
@@ -195,7 +223,11 @@ function eastFront(b: Building, nearZ?: number) {
   return { x, z, angle, width, point };
 }
 
-type Front = NonNullable<ReturnType<typeof eastFront>>;
+function eastFront(b: Building, nearZ?: number) {
+  return buildingFront(b, [1, 0], nearZ);
+}
+
+type Front = NonNullable<ReturnType<typeof buildingFront>>;
 
 function atFront(b: Building, front: Front): THREE.Group {
   const group = new THREE.Group();
@@ -204,8 +236,8 @@ function atFront(b: Building, front: Front): THREE.Group {
   return group;
 }
 
-// The arrival portal sits beyond the narrow building that projects into the forecourt.
-const STATION_GATE = { setback: 39, halfSpan: 11.5, pier: 1.15 };
+// Keep the glass canopy on the station-facing side of the forecourt.
+const STATION_GATE = { setback: 4.4, halfSpan: 10.8, pier: 0.45 };
 const MUSEUM_PORTICO = { outset: 2.3, halfSpan: 1.85, pier: 0.56 };
 const COLLEGE_GATE = { halfSpan: 4.5, pier: 0.85, wingWidth: 3.5, wingDepth: 0.36 };
 
@@ -279,7 +311,7 @@ function collegeModel(map: MapData, pin: Landmark): THREE.Group | null {
   return group;
 }
 
-function stationModel(b: Building, pin: Landmark): THREE.Group | null {
+function stationModel(b: Building): THREE.Group | null {
   const front = eastFront(b);
   if (!front) return null;
   const group = atFront(b, front);
@@ -297,15 +329,30 @@ function stationModel(b: Building, pin: Landmark): THREE.Group | null {
   }
   const { setback, halfSpan, pier } = STATION_GATE;
   const y = Math.max(...[-halfSpan, halfSpan].map((x) => groundY(...front.point(x, setback)))) - group.position.y;
-  const beamY = y + 5.85;
+  const beamY = y + 4.9;
+  const canopyW = front.width - 1.0;
   for (const x of [-halfSpan, halfSpan]) {
     const foot = groundY(...front.point(x, setback)) - group.position.y - 0.12;
-    stone.box(x, (foot + beamY) / 2, setback, pier, beamY - foot, pier, 0xb9a382);
-    stone.box(x, foot + 0.63, setback, pier, 1.26, pier, 0x25282c);
+    stone.box(x, (foot + beamY) / 2, setback, pier, beamY - foot, pier, 0xe8e3d9);
+    stone.box(x, foot + 0.35, setback, pier + 0.16, 0.7, pier + 0.16, 0x5c6565);
   }
-  stone.box(0, beamY, setback, 25.2, 1.12, 1.7, 0xa99b87);
+  stone.box(0, beamY, 2.24, canopyW, 0.15, 4.6, 0x94b2bc);
+  for (let x = -canopyW / 2 + 0.5; x < canopyW / 2; x += 1.4)
+    stone.box(x, beamY - 0.09, 2.24, 0.085, 0.06, 4.65, 0xdad7cf);
+  for (const z of [0.12, 1.18, 2.24, 3.3, 4.36])
+    stone.box(0, beamY - 0.09, z, canopyW, 0.06, 0.08, 0xdad7cf);
+  stone.box(0, beamY + 0.2, 4.5, canopyW, 0.48, 0.22, 0xe3ded0);
+  for (const x of [-canopyW / 2 + 0.5, canopyW / 2 - 0.5])
+    stone.box(x, beamY, 2.25, 0.32, 0.26, 4.6, 0xe3ded0);
+  // The photographed entrance has four separate boards on steel stanchions.
+  const stationNames = ['కర్నూలు సిటీ', 'कर्नूल सिटी', 'KURNOOL-CITY', 'کرنول سٹی'];
+  stationNames.forEach((name, i) => {
+    const x = (i - 1.5) * 7.1;
+    for (const offset of [-1.7, 1.7]) stone.box(x + offset, b.h + 0.38, -0.36, 0.075, 0.88, 0.075, 0x545f64);
+    stone.box(x, b.h + 1.18, -0.36, 5.6, 1.04, 0.12, navy);
+    board(group, '', name, 5.6, 1.04, x, b.h + 1.18, -0.285, '#285070', '#fff8e8');
+  });
   stone.attach(group);
-  board(group, 'KURNOOL CITY RAILWAY STATION', pin.nameTe, 22.5, 1.0, 0, beamY, setback + 0.86, '#80766a', '#ffffff');
   return group;
 }
 
@@ -363,11 +410,427 @@ function museumModel(b: Building, nameTe: string, z: number): THREE.Group | null
   return group;
 }
 
+const HOSPITAL_GATE = { x: 2155, z: -1055, angle: Math.PI / 2, halfSpan: 6.1 };
+const RAJ_SHELTER = terminalSpan([2003,-2137], [2014,-2110]);
+const RAJ_BENCHES = [-RAJ_SHELTER.width / 3, RAJ_SHELTER.width / 3];
+const OUTDOOR_STAND_CENTRE: Pt = [2124, -2928];
+const POLICE_WALL_OUT = 1.6;
+const POLICE_WALL_DEPTH = 0.22;
+
+function policeWallPanels(front: Front) {
+  return [-0.33, 0.33].map((f) => ({ x: f * front.width, width: front.width * 0.32 }));
+}
+
+/** The low curving concrete seating on the northern side of the outdoor field. */
+function outdoorStandRow(radius: number): Pt[] {
+  return Array.from({ length: 17 }, (_, i): Pt => {
+    const heading = -0.82 + i * 0.086;
+    return [OUTDOOR_STAND_CENTRE[0] + Math.sin(heading) * radius, OUTDOOR_STAND_CENTRE[1] - Math.cos(heading) * radius];
+  });
+}
+
+function publicEntrance(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop') {
+  if (name === 'ggh-gate' && map.roads.some((r) => r.id === 620925958)) {
+    const { x, z, angle, halfSpan } = HOSPITAL_GATE;
+    return { x, z, angle, width: 2 * halfSpan + 1.35, depth: 1.05, height: 5.1,
+      posts: [-halfSpan, halfSpan], point: (across: number, out: number): Pt => [x + out, z - across] };
+  }
+  if (name === 'raj-vihar-stop' && map.cityPlaces?.some((p) => p.name === 'APSRTC Raj Vihar Bus Station')) {
+    const { x, z, angle, width, point } = RAJ_SHELTER;
+    return { x, z, angle, width, depth: 5.6, height: 3.15, posts: [-width / 2 + 1.1, 0, width / 2 - 1.1], point };
+  }
+  return null;
+}
+
+export function civicFixtureWalls(map: MapData): Pt[][] {
+  const rings: Pt[][] = [];
+  for (const name of ['ggh-gate', 'raj-vihar-stop'] as const) {
+    const entrance = publicEntrance(map, name);
+    if (!entrance) continue;
+    const gate = name === 'ggh-gate';
+    for (const x of entrance.posts) {
+      rings.push(fixtureOutline(entrance, x, 0, gate ? 0.72 : 0.34, gate ? 0.78 : 0.34));
+    }
+    if (!gate) for (const x of RAJ_BENCHES) rings.push(fixtureOutline(entrance, x, 0.5, 3, 0.5));
+  }
+  if (map.cityPlaces?.some((p) => p.name === 'Kurnool City Outdoor Stadium')) {
+    const rear = outdoorStandRow(112);
+    const front = outdoorStandRow(106);
+    rings.push([...front, ...rear.reverse(), front[0]]);
+  }
+  const police = facadeBuildings(map).get('ii-town-police');
+  const front = police && eastFront(police);
+  if (front) for (const panel of policeWallPanels(front)) {
+    rings.push(fixtureOutline(front, panel.x, POLICE_WALL_OUT, panel.width, POLICE_WALL_DEPTH));
+  }
+  return rings;
+}
+
+function outdoorStadiumModel(map: MapData): THREE.Group | null {
+  if (!map.cityPlaces?.some((p) => p.name === 'Kurnool City Outdoor Stadium')) return null;
+  const group = new THREE.Group();
+  group.name = 'outdoor-stadium';
+  const masonry = new Masonry();
+  for (let row = 0; row < 5; row++) {
+    const path = outdoorStandRow(106.6 + 1.16 * row);
+    for (let i = 1; i < path.length; i++) {
+      const s = terminalSpan(path[i - 1], path[i]);
+      const foot = Math.min(groundY(...path[i - 1]), groundY(...path[i])) - 0.16;
+      const top = Math.max(groundY(...path[i - 1]), groundY(...path[i])) + (row + 1) * 0.3;
+      masonry.add(new THREE.BoxGeometry(s.width + 0.16, top - foot, 1.24).rotateY(s.angle),
+        s.x, (top + foot) / 2, s.z, row % 2 === 0 ? 0xa89c87 : 0x948878);
+    }
+  }
+  masonry.attach(group);
+  return group;
+}
+
+function entranceModel(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop'): THREE.Group | null {
+  const entrance = publicEntrance(map, name);
+  if (!entrance) return null;
+  const { x, z, angle, width, depth, height, posts, point } = entrance;
+  const gate = name === 'ggh-gate';
+  const group = new THREE.Group();
+  group.name = name;
+  group.rotation.y = angle;
+  group.position.set(x, groundY(x, z), z);
+  const mesh = new Masonry();
+  const pier = gate ? 0.7 : 0.32;
+  for (const u of posts) {
+    const bottom = groundY(...point(u, 0)) - group.position.y - 0.16;
+    mesh.box(u, (height + bottom) / 2, 0, pier, height - bottom, pier, gate ? 0xc6beae : 0xa99d85);
+  }
+  mesh.box(0, height, 0, width, gate ? 0.95 : 0.20, depth, gate ? 0x234c7b : 0xa38568);
+  mesh.box(0, height + (gate ? 0.52 : 0.13), 0, gate ? width : width - 0.14, gate ? 0.12 : 0.08, depth + 0.1, gate ? 0xd1bfa3 : 0xc9b58d);
+  if (gate) {
+    board(group, 'GOVERNMENT GENERAL HOSPITAL - KURNOOL', 'ప్రభుత్వ సర్వజన వైద్యశాల - కర్నూలు',
+      width - 0.6, 0.84, 0, height, depth / 2 + 0.025, '#1f4475', '#fff7e8');
+  } else {
+    for (const u of RAJ_BENCHES) {
+      const y = groundY(...point(u, 0.5)) - group.position.y;
+      mesh.box(u, y + 0.46, 0.5, 3, 0.14, 0.5, 0x9a8d75);
+      for (const dx of [-1.1, 1.1]) mesh.box(u + dx, y + 0.2, 0.5, 0.22, 0.48, 0.36, 0x918572);
+    }
+    const apron = new FlatMeshBuilder();
+    drapePolygon(() => apron, grounds.rajViharApron as Pt[], [], (px, pz) => groundY(px, pz) + 0.045, new THREE.Color(0x746861), 4);
+    const surface = new THREE.Mesh(apron.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    surface.position.set(-x, -group.position.y, -z);
+    const paving = new THREE.Group();
+    paving.rotation.y = -angle;
+    paving.add(surface);
+    group.add(paving);
+    board(group, 'RAJ VIHAR BUS STATION', 'రాజ్ విహార్ బస్ స్టేషన్', 5.8, 0.58,
+      0, height - 0.28, depth / 2 + 0.03, '#e1d7bf', '#602c25');
+  }
+  mesh.attach(group);
+  return group;
+}
+
+/** A shallow arch overlay, framed with masonry, on the collision footprint. */
+function arch(m: Masonry, x: number, y: number, w: number, h: number, trim: number, ink: number) {
+  const make = (width: number, height: number) => {
+    const r = width / 2, spring = height - r;
+    const shape = new THREE.Shape();
+    shape.moveTo(-r, 0);
+    shape.lineTo(r, 0);
+    shape.lineTo(r, spring);
+    shape.absarc(0, spring, r, 0, Math.PI, false);
+    shape.lineTo(-r, 0);
+    return new THREE.ShapeGeometry(shape, 6);
+  };
+  m.add(make(w, h), x, y, 0.085, trim);
+  m.add(make(w - 0.32, h - 0.22), x, y, 0.10, ink);
+}
+
+function tombModel(b: Building): THREE.Group {
+  const group = new THREE.Group();
+  const centre: Pt = [2850.1, -2023.0];
+  const base = lowestGround(b.pts);
+  const m = new Masonry();
+  const profile = [[6.8, 0], [7.3, 1.15], [7.0, 3.1], [6.1, 5.0], [4.7, 6.75], [2.55, 8.0], [0, 8.8]];
+  m.add(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 24), centre[0], base + b.h + 1.3, centre[1], 0xd9d3bb);
+  m.add(new THREE.CylinderGeometry(6.8, 6.7, 1.24, 24), centre[0], base + b.h + 0.67, centre[1], 0xa69a81);
+  m.add(new THREE.ConeGeometry(0.26, 1.35, 8), centre[0], base + b.h + 10.45, centre[1], 0x8a7758);
+  for (const x of [-8.0, 8.0]) for (const z of [-7.4, 7.4]) {
+    m.add(new THREE.CylinderGeometry(0.68, 0.76, 3.1, 10), centre[0] + x, base + b.h + 1.4, centre[1] + z, 0xbeb19a);
+    m.add(new THREE.SphereGeometry(0.92, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2),
+      centre[0] + x, base + b.h + 2.95, centre[1] + z, 0xcfc8b3);
+  }
+  m.attach(group);
+  for (const direction of [[-1,0], [0,1], [0,-1], [1,0]] as Pt[]) {
+    const front = buildingFront(b, direction);
+    if (!front) continue;
+    const wall = atFront(b, front);
+    const relief = new Masonry();
+    for (const f of [-0.31, 0, 0.31]) {
+      arch(relief, f * front.width, 0.6, 2.9, 4.55, 0xbbaa90, 0x534d43);
+      arch(relief, f * front.width, 6.2, 1.45, 1.7, 0xbbaa90, 0x5f574b);
+    }
+    relief.box(0, 5.6, 0.09, front.width - 0.35, 0.23, 0.22, 0xb4a588);
+    for (let u = 1 - front.width / 2; u < front.width / 2 - 0.5; u += 1.18)
+      relief.box(u, b.h + 0.49, -0.19, 0.54, 0.98, 0.48, 0xb0a189);
+    relief.attach(wall);
+    group.add(wall);
+  }
+  return group;
+}
+
+function civicFacadeModel(id: CivicFacade, b: Building): THREE.Group | null {
+  if (id === 'abdul-wahab-gumbaj') return tombModel(b);
+  const front = id === 'college-library' ? buildingFront(b, [0, 1]) :
+    id === 'indoor-stadium' ? buildingFront(b, [1, 1]) :
+    eastFront(b, id === 'district-court' ? -3047 : id === 'collectorate' ? -968 : undefined);
+  if (!front) return null;
+  const group = atFront(b, front);
+  const m = new Masonry();
+  const width = front.width - 0.5;
+  const h = b.h;
+  const glass = 0x3a4748;
+  if (id === 'district-court') {
+    for (const x of [-width * 0.29, 0, width * 0.29]) {
+      arch(m, x, 0.48, width * 0.23, 3.45, 0xb37865, 0x55483f);
+      arch(m, x, 5.10, width * 0.23, 2.70, 0xdac9b6, 0x5d544b);
+    }
+    m.box(0, 4.87, 0.25, width, 0.31, 0.55, 0xd8c9bc);
+    m.box(0, 5.87, 0.48, width, 0.12, 0.18, 0xf0e4d4);
+    for (let x = -width / 2 + 0.25; x < width / 2; x += 0.55)
+      m.box(x, 5.38, 0.48, 0.13, 0.94, 0.18, 0xe1d2bf);
+    m.box(0, h - 0.27, 0.15, width, 0.24, 0.31, 0xeadac5);
+    board(group, 'KURNOOL DISTRICT COURT', 'కర్నూలు జిల్లా న్యాయస్థానము', Math.min(width - 1, 9.8), 1.18, 0, h - 1.28, 0.20, '#35536b', '#fff9e8');
+  } else if (id === 'college-library') {
+    for (const floor of [0.34, 0.65]) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 6; i++) {
+          const x = side * width * (0.18 + i * 0.052);
+          m.box(x, h * floor, 0.10, width * 0.035, 1.2, 0.16, 0x696a5c);
+        }
+      }
+    }
+    m.box(0, 1.5, 0.11, 3.2, 2.6, 0.18, glass);
+    m.box(0, 3.09, 0.68, 5.1, 0.28, 1.42, 0xc6b891);
+    board(group, 'LIBRARY-CUM AUDITORIUM', 'కర్నూలు వైద్య కళాశాల', Math.min(11.3, width - 1), 1.24, 0, h - 1.16, 0.19, '#3e5a6e', '#fff8e8');
+  } else if (id === 'ii-town-police') {
+    m.box(0, h - 0.24, 0.15, width, 0.46, 0.42, 0xe5d9c5);
+    m.box(0, 3.14, 0.29, width, 0.30, 0.69, 0xd5c1af);
+    for (const x of [-0.38, -0.17, 0.13, 0.36]) {
+      m.box(x * width, 4.49, 0.08, 2.28, 1.22, 0.1, glass);
+      m.box(x * width, 1.97, 0.08, 1.97, 0.91, 0.1, 0x57554b);
+    }
+    m.box(0, 1.39, 0.13, 2.15, 2.56, 0.21, 0x544941);
+    for (const panel of policeWallPanels(front)) {
+      const y = groundY(...front.point(panel.x, POLICE_WALL_OUT)) - group.position.y;
+      m.box(panel.x, y + 0.47, POLICE_WALL_OUT, panel.width, 1.02, POLICE_WALL_DEPTH, 0xcdc2a7);
+      m.box(panel.x, y + 1.36, POLICE_WALL_OUT, panel.width, 0.065, 0.09, 0x465452);
+      for (let dx = 0.22 - panel.width / 2; dx < panel.width / 2; dx += 0.38)
+        m.box(panel.x + dx, y + 1.16, POLICE_WALL_OUT, 0.05, 0.43, 0.07, 0x465452);
+    }
+    board(group, 'II TOWN POLICE STATION', '2వ పట్టణ పోలీస్ స్టేషన్', 6.2, 1.04, 0, 3.67, 0.66, '#224760', '#fff8e8');
+  } else if (id === 'municipal-office') {
+    for (const y of [2.5, 5.13, h - 0.82]) m.box(0, y, 0.17, width, 0.22, 0.49, 0xddd7c9);
+    m.box(0, h - 0.28, 0.11, width, 0.55, 0.34, 0x758798);
+    for (const x of [-0.42, -0.28, -0.14, 0.15, 0.29, 0.42]) {
+      m.box(x * width, 3.73, 0.09, width * 0.10, 1.67, 0.15, 0x2b3943);
+      m.box(x * width, 6.23, 0.09, width * 0.10, 1.44, 0.15, 0x293942);
+    }
+    m.box(0, 1.38, 0.11, 4.25, 2.7, 0.19, glass);
+    m.box(0, 3.17, 1.0, 8.8, 0.48, 2.0, 0xd3cdbe);
+    board(group, 'KURNOOL MUNICIPAL CORPORATION', 'కర్నూలు నగర పాలక సంస్థ', 8.8, 0.84, 0, 3.53, 2.04, '#385e70', '#fffbe9');
+  } else if (id === 'collectorate') {
+    m.box(0, h - 0.21, 0.10, width, 0.27, 0.24, 0xd2c1a1);
+    for (const x of [-0.36, -0.22, 0.22, 0.36]) m.box(width * x, 2.24, 0.12, 2.2, 1.5, 0.12, glass);
+    m.box(0, 1.58, 0.11, width * 0.28, 2.85, 0.18, 0x51483d);
+    board(group, 'DISTRICT COLLECTORATE', 'జిల్లా కలెక్టరేట్', 7.6, 0.83, 0, 3.93, 0.24, '#525e58', '#fff8e6');
+  } else {
+    m.box(0, h - 0.75, 0.17, width, 1.54, 0.36, 0x344e69);
+    for (let x = 1 - width / 2; x < width / 2 - 0.5; x += 2.7) {
+      m.box(x, h * 0.66, 0.10, 1.77, 1.28, 0.12, 0x60777e);
+    }
+    m.box(0, 1.28, 0.08, 4.25, 2.55, 0.15, glass);
+    m.box(0, 3.02, 0.76, 7.0, 0.24, 1.54, 0xd5cec0);
+    board(group, 'SARDAR VALLABHBHAI PATEL INDOOR STADIUM', '', width - 0.8, 1.13, 0, h - 0.75, 0.37, '#344e69', '#dfc17a');
+  }
+  m.attach(group);
+  return group;
+}
+
+function stationConnections(map: MapData): THREE.Group {
+  const group = new THREE.Group();
+  const walkway = stationWalkway(map);
+  if (!walkway.length) return group;
+  group.name = 'station-forecourt-and-footbridge';
+  const paving = new FlatMeshBuilder();
+  const forecourt = grounds.stationForecourt as Pt[];
+  drapePolygon(() => paving, forecourt, [], (x,z) => groundY(x,z)+0.055, new THREE.Color(0xb8ac97), 4);
+  group.add(new THREE.Mesh(paving.build(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+
+  const masonry = new Masonry();
+  const blue = 0x47768d, steel = 0xb8c0bd;
+  const width = STATION_BRIDGE_WIDTH;
+  // The tall flagpole in the station photographs sits on the mapped forecourt island.
+  const flagX = 1403, flagZ = -2640, flagY = groundY(flagX, flagZ) + 17;
+  masonry.box(flagX, flagY - 8.5, flagZ, 0.18, 17, 0.18, 0xcac9c0);
+  for (const [i, colour] of [0xff9933, 0xfff8e8, 0x138808].entries()) {
+    masonry.box(flagX + 1.5, flagY - 0.3 - 0.6*i, flagZ, 3, 0.6, 0.025, colour);
+  }
+  masonry.add(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 24).rotateX(Math.PI / 2),
+    flagX + 1.5, flagY - 0.9, flagZ, 0x182c69);
+  for (const span of walkway) {
+    const { a,b,ya,yb,ramp } = span;
+    const dx=b[0]-a[0], dz=b[1]-a[1], dy=yb-ya;
+    const run=Math.hypot(dx,dz);
+    const slope = new THREE.Vector3(dx,dy,dz);
+    const length = slope.length();
+    const nx=-dz/run, nz=dx/run;
+    const lateral = new THREE.Vector3(nx, 0, nz);
+    const along = slope.normalize();
+    const basis = new THREE.Matrix4().makeBasis(along, new THREE.Vector3().crossVectors(lateral, along), lateral);
+    const strip = (thickness: number, across: number, lift: number, side: number, colour: number, from = 0, to = 1): void => {
+      const t = (from + to) / 2;
+      const slab = new THREE.BoxGeometry(length * (to - from) + 0.06, thickness, across).applyMatrix4(basis);
+      masonry.add(slab, a[0]+dx*t+nx*side, ya+dy*t+lift, a[1]+dz*t+nz*side, colour);
+    };
+    strip(0.29,width,-0.16,0,0x9b9a8c);
+    strip(0.24,width+0.46,2.85,0,blue);
+    for (const side of [-1,1]) {
+      const [from, to] = stationRailRange(span, side);
+      strip(0.08,0.095,1.08,side*width/2,steel,from,to);
+      strip(0.06,0.07,0.52,side*width/2,steel,from,to);
+      const count = Math.ceil(run * (to - from) / (ramp ? 1.8 : 3.1));
+      for (let i=0;i<=count;i++) {
+        const t=from+(to-from)*i/count, px=a[0]+dx*t+nx*side*width/2,pz=a[1]+dz*t+nz*side*width/2;
+        const py=ya+dy*t;
+        const h=2.83;
+        masonry.box(px,py+h/2,pz,0.105,h,0.105,steel);
+      }
+    }
+    if (ramp) {
+      const treads = Math.ceil(Math.abs(dy) / 0.21);
+      for (let i = 1; i < treads; i++) {
+        const t = i / treads;
+        const tread = new THREE.BoxGeometry(0.06,0.018,width-0.14).rotateY(Math.atan2(-dz,dx));
+        masonry.add(tread,a[0]+dx*t,ya+dy*t+0.017,a[1]+dz*t,0xbcbdb2);
+      }
+    }
+  }
+  masonry.attach(group);
+  return group;
+}
+
+function busTerminalModel(map: MapData, pin: Landmark): THREE.Group | null {
+  const terminal = busShelter(map);
+  if (!terminal) return null;
+  const group = new THREE.Group();
+  const apron = new FlatMeshBuilder();
+  const paving = (ring: Pt[], colour: number, lift: number): void => {
+    drapePolygon(() => apron, ring, [], (x, z) => groundY(x, z) + lift, new THREE.Color(colour), 4);
+  };
+  paving(terminal.apron, 0x706b64, 0.045);
+  paving(terminal.forecourt, 0xbcb2a0, 0.065);
+  paving(terminal.courtyard, 0x596047, 0.07);
+  const slab = new Masonry();
+  const base = lowestGround(terminal.hall);
+  const hall = new THREE.Shape(terminal.hall.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const upper = new THREE.ExtrudeGeometry(hall, { depth: 3.15, bevelEnabled: false });
+  slab.add(upper.rotateX(-Math.PI / 2), 0, base + 4.1, 0, 0xb8ad98);
+  for (const [x, z] of BUS_HALL_PIERS) {
+    const foot = groundY(x, z) - 0.16;
+    slab.box(x, (foot + base + 4.18) / 2, z, 0.66, base + 4.18 - foot, 0.66, 0xd6c8ae);
+  }
+  for (const [x,z] of BUS_BENCHES) {
+    const y = groundY(x,z);
+    slab.box(x, y + 0.53, z, 2.8, 0.14, 0.6, 0x6b7372);
+    slab.box(x, y + 0.81, z - 0.27, 2.8, 0.48, 0.06, 0x6b7372);
+    for (const dx of [-1.03, 1.03]) slab.box(x + dx, y + 0.25, z, 0.12, 0.5, 0.48, 0x4a514f);
+  }
+  const facade = new THREE.Group();
+  facade.position.set(terminal.front.x, base, terminal.front.z);
+  facade.rotation.y = terminal.front.angle;
+  const panels = new Masonry();
+  const width = terminal.front.width;
+  panels.box(0, 5.6, 0.15, width - 0.3, 2.73, 0.32, 0x494743);
+  for (let y = 4.45; y < 6.85; y += 0.31) panels.box(0, y, 0.35, width - 0.32, 0.075, 0.16, 0x827d70);
+  for (let k = 0; k <= 10; k++) panels.box(width * (k / 10 - 0.5), 5.61, 0.43, 0.34, 2.85, 0.67, 0xc2b8a4);
+  panels.box(0, 7.0, 0.52, width + 0.3, 0.62, 1.3, 0xc7baa1);
+  panels.attach(facade);
+  board(facade, 'A.P.S.R.T.C. BUS STATION, KURNOOL', pin.nameTe, 16, 1.5, 0, 7.0, 1.18, '#963538', '#fff2d6');
+  group.add(facade);
+
+  const numbers = document.createElement('canvas');
+  const tile = 96;
+  numbers.width = tile * BUS_BAYS_PER_WING;
+  numbers.height = tile * terminal.wings.length;
+  const ctx = numbers.getContext('2d');
+  if (!ctx) throw new Error('2D canvas is required for the APSRTC platform signs');
+  const signs: THREE.BufferGeometry[] = [];
+  terminal.wings.forEach((wing, section) => {
+    const depth = BUS_WING_DEPTH;
+    const y = Math.max(groundY(...wing.point(-wing.width / 2, 0)), groundY(...wing.point(wing.width / 2, 0))) + 3.85;
+    const roof = new THREE.BoxGeometry(wing.width + 0.55, 0.38, depth);
+    const [roofX, roofZ] = wing.point(0, -depth / 2);
+    slab.add(roof.rotateY(wing.angle), roofX, y, roofZ, 0xbcb29d);
+    paving([wing.point(-wing.width/2, 0),wing.point(wing.width/2, 0),wing.point(wing.width/2,-depth),wing.point(-wing.width/2,-depth)], 0xc0b6a4, 0.10);
+    for (let k = 0; k <= BUS_BAYS_PER_WING; k++) {
+      const across = bayAcross(wing, k);
+      if (k % 2 === 0) {
+        for (const out of [-1.3, -6.8]) {
+          const [x,z] = wing.point(across, out);
+          const foot = groundY(x,z) - 0.15;
+          slab.add(new THREE.BoxGeometry(BUS_PIER_SIZE, y-foot, BUS_PIER_SIZE).rotateY(wing.angle), x, (foot+y)/2,z,0xcdc1a8);
+        }
+      }
+      // Paint bay lines on the actual grade of the apron, below the access road surface.
+      paving([wing.point(across - 0.08, 0.4),wing.point(across + 0.08, 0.4),wing.point(across + 0.08,12),wing.point(across - 0.08,12)], 0xe4c372, 0.075);
+      if (k === BUS_BAYS_PER_WING) continue;
+      const u = k * tile, v = section * tile;
+      ctx.fillStyle = '#fff3d9';
+      ctx.fillRect(u,v,tile,tile);
+      ctx.fillStyle = '#8c332f';
+      ctx.fillRect(u+3,v+3,tile-6,24);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff9e6';
+      ctx.font = '700 13px sans-serif';
+      ctx.fillText('PLATFORM',u+tile/2,v+20);
+      ctx.fillStyle = '#253545';
+      ctx.font = '700 44px sans-serif';
+      ctx.fillText(String(section * BUS_BAYS_PER_WING + k + 1),u+tile/2,v+72);
+      const sign = new THREE.PlaneGeometry(1.0, 1.0);
+      const uv = sign.attributes.uv;
+      for (let j = 0; j < uv.count; j++) {
+        uv.setXY(j,(k + 0.02 + uv.getX(j)*0.96)/BUS_BAYS_PER_WING,1-(section + 0.98 - uv.getY(j)*0.96)/terminal.wings.length);
+      }
+      const [x,z] = wing.point(bayAcross(wing, k + 0.5), 0.05);
+      signs.push(sign.rotateY(wing.angle).translate(x,y-0.68,z));
+    }
+  });
+  const signsTex = new THREE.CanvasTexture(numbers);
+  signsTex.colorSpace = THREE.SRGBColorSpace;
+  const signMesh = mergeGeometries(signs);
+  if (signMesh) group.add(new THREE.Mesh(signMesh, new THREE.MeshBasicMaterial({ map: signsTex, side: THREE.DoubleSide })));
+  group.add(new THREE.Mesh(apron.build(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  slab.attach(group);
+  return group;
+}
+
 export function buildLandmarkModels(map: MapData) {
   const all=new THREE.Group();
   all.name='Kurnool landmarks';
   const fort=fortBuilding(map);
   const sites = facadeBuildings(map);
+  all.add(stationConnections(map));
+  const outdoorStadium = outdoorStadiumModel(map);
+  if (outdoorStadium) all.add(outdoorStadium);
+  for (const name of ['ggh-gate', 'raj-vihar-stop'] as const) {
+    const entrance = entranceModel(map, name);
+    if (entrance) all.add(entrance);
+  }
+  for (const id of Object.keys(CIVIC_PINS) as CivicFacade[]) {
+    const building = sites.get(id);
+    const facade = building && civicFacadeModel(id, building);
+    if (facade) {
+      facade.name = id;
+      all.add(facade);
+    }
+  }
   const museum = map.cityPlaces?.find((place) => place.name === 'Archaeological Museum Kurnool');
   const museumBuilding = sites.get('museum');
   const modeledMuseum = museum && museumBuilding && museumModel(museumBuilding, museum.nameTe ?? '', museum.z);
@@ -380,42 +843,10 @@ export function buildLandmarkModels(map: MapData) {
     if(pin.id==='fort' && fort) model=fortModel(pin,fort);
     if (pin.id === 'station' || pin.id === 'ggh') {
       const b = sites.get(pin.id);
-      if (b) model = pin.id === 'station' ? stationModel(b, pin) : hospitalModel(b, pin);
+      if (b) model = pin.id === 'station' ? stationModel(b) : hospitalModel(b, pin);
     }
     if (pin.id === 'kmc') model = collegeModel(map, pin);
-    if(pin.id==='busstand') {
-      const shelter=busShelter(map);
-      if(!shelter) continue;
-      model=new THREE.Group();
-      model.position.set(pin.x,groundY(pin.x,pin.z),pin.z);
-      model.rotation.y=shelter.angle;
-      const shed=new Masonry();
-      const concrete = 0xbfb4a1;
-      const louvre = 0x424547;
-      shed.box(0, 7.2, 0, 44, 0.58, 9, concrete);
-      shed.box(0, 6.95, 4.2, 44, 0.95, 0.6, concrete);
-      shed.box(0, 5.55, 0, 42.7, 2.8, 7.8, louvre);
-      shed.box(0, 4.25, 4, 43.5, 0.42, 0.72, concrete);
-      for (let y = 4.65; y < 6.7; y += 0.31) shed.box(0, y, 3.97, 42.6, 0.06, 0.13, 0x777871);
-      for (const x of BAY_POSTS) for (const z of [-3, 3]) {
-        const [wx, wz] = shelter.point(x, z);
-        const foot = groundY(wx, wz) - model.position.y - 0.1;
-        shed.box(x, (foot + 4.35) / 2, z, 0.44, 4.35 - foot, 0.44, concrete);
-      }
-      for (const x of [-20, -16, -12, -8, -4, 0, 4, 8, 12, 16, 20]) {
-        shed.box(x, 5.63, 4.0, 0.33, 2.78, 0.55, concrete);
-      }
-      // Bay lines sit on the local apron height, following the same angle as the shelter.
-      for (const x of BAY_POSTS) {
-        for (let z = 5; z < 16; z++) {
-          const [wx, wz] = shelter.point(x, z);
-          shed.box(x, groundY(wx, wz) - model.position.y + .06, z, .14, .04, 1, 0xf2d691);
-        }
-      }
-      shed.attach(model);
-      board(model, 'A.P.S.R.T.C. BUS STATION, KURNOOL', pin.nameTe, 14.5, 1.45, 0, 7.16, 4.52, '#922f35', '#fff5da');
-      board(model, 'APSRTC · KURNOOL', pin.nameTe, 9.4, 0.94, 0, 3.85, 4.42, '#923532', '#fff5da');
-    }
+    if (pin.id === 'busstand') model = busTerminalModel(map, pin);
     if(model) { model.name=pin.id; all.add(model); }
   }
   return all;

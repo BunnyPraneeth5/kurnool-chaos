@@ -1,5 +1,5 @@
 import type { MapData } from '../map/types';
-import { busShelter } from '../map/busShelter';
+import { busParking } from '../map/busShelter';
 import type { CollisionWorld } from '../map/collision';
 import type { RoadIndex } from '../map/roadIndex';
 import { Vehicle } from './vehicle';
@@ -64,17 +64,13 @@ export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: Colli
     }
   }
   if (out.length < LIST.length) console.warn(`Only ${out.length} of ${LIST.length} parked vehicles fit near the start`);
-  const terminal = busShelter(map);
-  if (terminal) {
-    for (const bay of [-12, 12]) {
-      const [x, z] = terminal.point(bay, 10);
-      const bus = new Vehicle('bus', vehicleColour('bus', counts.get('bus') ?? 0), x, z, terminal.angle + .18);
-      if (bus.pushOut(world)) continue;
-      bus.settle(world);
-      bus.sync();
-      out.push(bus);
-      counts.set('bus', (counts.get('bus') ?? 0) + 1);
-    }
+  for (const { point: [x, z], heading } of busParking(map)) {
+    const bus = new Vehicle('bus', vehicleColour('bus', counts.get('bus') ?? 0), x, z, heading);
+    if (bus.pushOut(world)) continue;
+    bus.settle(world);
+    bus.sync();
+    out.push(bus);
+    counts.set('bus', (counts.get('bus') ?? 0) + 1);
   }
   return out;
 }

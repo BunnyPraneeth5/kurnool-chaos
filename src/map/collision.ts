@@ -4,11 +4,12 @@ import { groundY } from './terrain';
 import { pointInRing } from '../util/rng';
 import { compoundWall } from './buildingStyle';
 import { busShelterWalls } from './busShelter';
-import { landmarkPierWalls } from './landmarkModels';
+import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
 import { propWalls } from './props';
 import { railWalls } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
+import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
 
 // Collision world (ARCHITECTURE: Collision): a uniform 32 m hash grid of wall
 // segments. Players and vehicles are circles pushed out of walls.
@@ -55,6 +56,7 @@ interface Seg {
   hw: number;
   y: number; // surface height at a (bridge decks: ya at a, yb at b)
   yb?: number;
+  pedestrian?: boolean;
 }
 
 const key = (i: number, j: number): number => (i + 2048) * 4096 + (j + 2048);
@@ -101,6 +103,7 @@ export class CollisionWorld {
   private readonly stamp: Uint32Array;
   private query = 0;
   private readonly decks = new ItemGrid<Seg>(CELL);
+  private readonly stationPlatforms = new ItemGrid<{ ring: Pt[]; y: number }>(CELL);
   private readonly bounds: MapData['bounds'];
   readonly wallCount: number;
   private readonly out: CollideResult = { x: 0, z: 0, hit: false, broke: [] };
@@ -135,13 +138,45 @@ export class CollisionWorld {
       kerb.push(isKerb);
     };
 
+    if (map.stationFootbridge) {
+      for (const { pts: ring, roofOnly } of map.props.platforms) {
+        const centre = platformCentre(ring);
+        if (roofOnly || !atKurnoolStation(map, ...centre)) continue;
+        const y = groundY(...centre) + STATION_PLATFORM_HEIGHT;
+        const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+        this.stationPlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i], b = ring[(i + 1) % ring.length];
+          addWall(...a, ...b, -1e9, y + 0.1, 1);
+        }
+      }
+    }
+    const halfWalkway = STATION_BRIDGE_WIDTH / 2;
+    for (const span of stationWalkway(map)) {
+      const { a, b, ya, yb } = span;
+      const s = { ax: a[0], az: a[1], bx: b[0], bz: b[1], hw: halfWalkway, y: ya, yb, pedestrian: true };
+      this.decks.add(s, Math.min(a[0],b[0]) - halfWalkway, Math.min(a[1],b[1]) - halfWalkway,
+        Math.max(a[0],b[0]) + halfWalkway, Math.max(a[1],b[1]) + halfWalkway);
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      for (const side of [-1, 1]) {
+        const ox = -dz / len * halfWalkway * side, oz = dx / len * halfWalkway * side;
+        // Split slopes so the railings do not block the ground underneath them.
+        const [from, to] = stationRailRange(span, side);
+        for (let i = 0, n = Math.ceil(len * (to - from) / 2); i < n; i++) {
+          const t = from + (to - from) * i / n, u = from + (to - from) * (i + 1) / n;
+          const y0 = ya + (yb - ya) * t, y1 = ya + (yb - ya) * u;
+          addWall(a[0]+dx*t+ox,a[1]+dz*t+oz,a[0]+dx*u+ox,a[1]+dz*u+oz,Math.min(y0,y1)-0.2,Math.max(y0,y1)+1.25);
+        }
+      }
+    }
+
     // Buildings.
     for (const b of map.buildings) {
-      const r = b.pts;
-      for (let i = 0; i < r.length; i++) {
-        const p = r[i];
-        const q = r[(i + 1) % r.length];
-        addWall(p[0], p[1], q[0], q[1]);
+      for (const ring of [b.pts, ...(b.holes ?? [])]) {
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i], q = ring[(i + 1) % ring.length];
+          addWall(p[0], p[1], q[0], q[1]);
+        }
       }
       // Compound walls around colony houses (task K.2), open at the gate.
       const wall = compoundWall(b);
@@ -149,7 +184,7 @@ export class CollisionWorld {
     }
 
     // Solid street details (task K.3): poles, tree trunks, hoarding posts, temples, mosques, churches, autos, dividers.
-    for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
+    for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...civicFixtureWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
 
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.
     const borders = bordersOf(map);
@@ -457,7 +492,7 @@ export class CollisionWorld {
    * `near` (the caller's current height) it is the highest surface no more than 1.5 m above it,
    * so a car under a flyover stays under it and one on the flyover stays on it. Without it, the top one.
    */
-  heightAt(x: number, z: number, near = 1e9): number {
+  heightAt(x: number, z: number, near = 1e9, onFoot = false): number {
     let y = groundY(x, z);
     // Raised surfaces on the ground (Phase R.3/R.5): footpaths, islands, speed breakers, embankments.
     let lift = 0;
@@ -471,7 +506,11 @@ export class CollisionWorld {
       lift = Math.max(lift, r.bump ? r.h * Math.cos((d / r.hw) * (Math.PI / 2)) : r.h);
     }
     if (lift > 0 && near < y + lift + 3) y += lift;
+    if (onFoot) {
+      for (const deck of this.stationPlatforms.at(x, z)) if (deck.y > y && deck.y <= near + 1.5 && pointInRing(x, z, deck.ring)) y = deck.y;
+    }
     for (const s of this.decks.at(x, z)) {
+      if (s.pedestrian && !onFoot) continue;
       if (segDist(x, z, s) >= s.hw) continue;
       const dx = s.bx - s.ax, dz = s.bz - s.az;
       const l2 = dx * dx + dz * dz;

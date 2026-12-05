@@ -6,6 +6,7 @@ import { SolidMeshBuilder } from './meshBuilder';
 import { roadY } from './roads';
 import { makeRng } from '../util/rng';
 import { densify, groundY, lowestGround } from './terrain';
+import { atKurnoolStation, platformCentre, STATION_PLATFORM_HEIGHT } from './stationWalkway';
 
 // Street details (task K.3): black-and-yellow kerbs and dividers with street lights on
 // main roads, electric poles and wires, roadside neem trees, hoardings, temples, mosques
@@ -229,7 +230,9 @@ export function propWalls(map: MapData): Pt[][] {
     for (const t of [-2.2, 2.2]) out.push(closed(boxRing(x / 10 + sx * t, z / 10 + sz * t, a, 0.35, 0.35)));
   }
   for (const w of map.props.worship) out.push(closed(boxRing(w.x, w.z, w.a, w.w, w.d)));
-  for (const pl of map.props.platforms) out.push(closed(pl.pts));
+  for (const pl of map.props.platforms) {
+    if (!pl.roofOnly && (!map.stationFootbridge || !atKurnoolStation(map, ...platformCentre(pl.pts)))) out.push(closed(pl.pts));
+  }
   for (const [x, z, a] of autoSpots(map)) out.push(closed(boxRing(x, z, a, 2.7, 1.4)));
   for (const stop of map.busStops ?? []) {
     const s = stop.sign;
@@ -610,33 +613,30 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
   const slabTop = new THREE.Color(0xcfc9be);
   const edgeC = new THREE.Color(0xe8c22a);
   const roofC = new THREE.Color(0x7a3b2e);
+  const stationRoof = new THREE.Color(0x34658a);
   const colC = new THREE.Color(0x8a8f93);
   for (const pl of map.props.platforms) {
     const ring = pl.pts;
-    let cx = 0, cz = 0;
-    for (const [x, z] of ring) {
-      cx += x;
-      cz += z;
-    }
-    cx /= ring.length;
-    cz /= ring.length;
+    const [cx, cz] = platformCentre(ring);
     const mb = propMb(cx, cz);
     const g = groundY(cx, cz);
-    const top = g + 0.85;
-    // Sides.
-    for (let k = 0; k < ring.length; k++) {
-      const a = ring[k], b = ring[(k + 1) % ring.length];
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const L = Math.hypot(dx, dz) || 1;
-      const nx = dz / L, nz = -dx / L;
-      const q = [mb.vertex(a[0], g - 0.5, a[1], nx, 0, nz, WHITE_U, WHITE_V, slabC), mb.vertex(b[0], g - 0.5, b[1], nx, 0, nz, WHITE_U, WHITE_V, slabC), mb.vertex(b[0], top, b[1], nx, 0, nz, WHITE_U, WHITE_V, edgeC), mb.vertex(a[0], top, a[1], nx, 0, nz, WHITE_U, WHITE_V, edgeC)];
-      mb.tri(q[0], q[1], q[2]);
-      mb.tri(q[0], q[2], q[3]);
+    const top = g + STATION_PLATFORM_HEIGHT;
+    if (!pl.roofOnly) {
+      // Sides.
+      for (let k = 0; k < ring.length; k++) {
+        const a = ring[k], b = ring[(k + 1) % ring.length];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const L = Math.hypot(dx, dz) || 1;
+        const nx = dz / L, nz = -dx / L;
+        const q = [mb.vertex(a[0], g - 0.5, a[1], nx, 0, nz, WHITE_U, WHITE_V, slabC), mb.vertex(b[0], g - 0.5, b[1], nx, 0, nz, WHITE_U, WHITE_V, slabC), mb.vertex(b[0], top, b[1], nx, 0, nz, WHITE_U, WHITE_V, edgeC), mb.vertex(a[0], top, a[1], nx, 0, nz, WHITE_U, WHITE_V, edgeC)];
+        mb.tri(q[0], q[1], q[2]);
+        mb.tri(q[0], q[2], q[3]);
+      }
+      // Top.
+      const tris = THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []);
+      const ti = ring.map(([x, z]) => mb.vertex(x, top, z, 0, 1, 0, WHITE_U, WHITE_V, slabTop));
+      for (const [a, b, c] of tris) mb.tri(ti[a], ti[b], ti[c]);
     }
-    // Top.
-    const tris = THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []);
-    const ti = ring.map(([x, z]) => mb.vertex(x, top, z, 0, 1, 0, WHITE_U, WHITE_V, slabTop));
-    for (const [a, b, c] of tris) mb.tri(ti[a], ti[b], ti[c]);
     if (!pl.roof) continue;
     // Shelter along the platform's long axis: columns every 9 m and a roof slightly narrower than the slab.
     let best = 0, ux = 1, uz = 0;
@@ -661,7 +661,7 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
     const head = Math.atan2(ux, uz);
     const g0 = mb.count;
     for (let s = -len / 2; s <= len / 2 + 0.01; s += 9) box(mb, ox + ux * s, oz + uz * s, head, 0.3, 0.3, 0.85, 4.6, colC);
-    box(mb, ox, oz, head, len + 1, wid, 4.6, 4.85, roofC);
+    box(mb, ox, oz, head, len + 1, wid, 4.6, 4.85, atKurnoolStation(map, cx, cz) ? stationRoof : roofC);
     mb.lift(g0, g);
   }
 
