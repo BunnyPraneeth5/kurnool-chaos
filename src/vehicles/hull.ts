@@ -9,6 +9,8 @@ export interface Bumper {
   /** heading, forward = (sin a, cos a) */
   a: number;
   type: VehicleType;
+  /** m/s forwards, where known (people look at it before they cross, F.1) */
+  speed?: number;
   /** A friend's vehicle: the driver's player id (you can ride along). */
   id?: string;
   /** Local traffic and cops give way when hit; without this the vehicle does not move. */

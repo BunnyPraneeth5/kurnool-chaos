@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — F.1 people and traffic (branch `bunny/f1-people-traffic`, not merged)
+
+- People walk on strips beside the road that no road covers (`src/ai/footpaths.ts`). They cross only at junctions when nothing moving can reach them, look again at the kerb, and hurry if something fast turns up. Scared or jumping people never go from the footpath into the road.
+- Traffic ignores people who are not in its path, steers round someone lying or standing in the lane when it can, else stops. Buses still stop for a flag.
+- Main roads fill first (also ahead of you when driving), lanes stay light, roads tagged `none` get nothing.
+- Fixed an older bug: vehicles at C-Camp could wait for each other in a circle for ever.
+- Checked: simulated 5-minute drives on the main roads from C-Camp and in the old city (`tests/streetLife.test.ts`): nobody stepped out in front of the car, at least 3 vehicles on main roads within 300 m. In the game: 996 scares with nobody entering the road, no traffic on the hill road, bus flag, two-tab room. Build, typecheck and 173 tests pass.
+- Not checked: a real phone, and driving it by hand. About 1 in 7 people knocked into a gap between buildings stand there until you leave.
+- Next: Bunny's OK to merge, then F.3.
+
 ## 2026-12-08 — Player avatar review
 
 - Faceted walking and seated figures share facial details, shoes and collared shirts in the existing player colors. The auto and sedan use a lower seated pose to clear the canopy and roof. The appearance fits the existing pose and held-item anchors.

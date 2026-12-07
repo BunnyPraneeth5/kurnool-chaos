@@ -542,7 +542,7 @@ export class Game {
 
   private updateLife(dt: number): void {
     const me = this.car ?? this.player;
-    const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car };
+    const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed };
     const parked = this.vehicles.filter((v) => v !== this.car && v.mesh.visible);
     const moving: Bumper[] = [...this.extraCars, this.car ?? this.onFootBody];
     // Standing still on foot flags down a bus coming your way.
