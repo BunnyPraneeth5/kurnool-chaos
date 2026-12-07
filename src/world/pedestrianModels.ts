@@ -29,10 +29,10 @@ function model(outfit: number): THREE.BufferGeometry {
   };
 
   const saree = outfit === 1;
-  const school = outfit === 2;
+  const college = outfit === 2;
   const lungi = outfit === 3;
   const top = [0x58a48a, 0x9a3653, uniform, 0xe4c5a3][outfit];
-  const shoulder = saree || school ? 0.21 : 0.24;
+  const shoulder = saree ? 0.21 : 0.24;
   const face = skin[outfit];
   box(0.13, 0.16, 0.13, 0, 1.40, 0, face);
   const head = new THREE.SphereGeometry(1, 5, 3).scale(0.16, 0.19, 0.16);
@@ -56,9 +56,11 @@ function model(outfit: number): THREE.BufferGeometry {
     wrap(0.32, 0.37, 0.52, 0.60, 0x39628b);
     wrap(0.357, 0.362, 0.045, 0.40, 0xa3c4bb);
     box(0.055, 0.45, 0.025, -0.075, 0.62, 0.181, 0x739fae, 0.10);
-  } else if (school) {
+  } else if (college) {
     box(0.32, 0.41, 0.12, 0, 1.10, -0.18, 0x9a4132);
-    box(0.058, 0.33, 0.026, 0, 1.18, 0.153, 0x596875);
+    // College ID on a short lanyard.
+    box(0.035, 0.18, 0.025, 0, 1.245, 0.153, 0x596875);
+    box(0.09, 0.11, 0.028, 0, 1.11, 0.156, 0xcdd8d7);
   } else {
     box(0.10, 0.10, 0.03, 0.11, 1.17, 0.15, 0x32796e);
   }
@@ -69,18 +71,18 @@ function model(outfit: number): THREE.BufferGeometry {
   return geometry;
 }
 
-export const PEDESTRIAN_OUTFITS = ['shirt and pants', 'saree', 'school uniform', 'lungi'] as const;
+export const PEDESTRIAN_OUTFITS = ['shirt and pants', 'saree', 'college student', 'lungi'] as const;
 
 // The existing shirt code goes over the wire. Read it as a wardrobe and body profile
 // on every client so identical codes keep the same appearance during ownership changes.
 export const PEDESTRIAN_PROFILES = [
   { outfit: 0, width: 1.02, height: 1.00 },
   { outfit: 1, width: 0.94, height: 0.93 },
-  { outfit: 3, width: 1.17, height: 0.90 },
-  { outfit: 2, width: 0.81, height: 0.76 },
+  { outfit: 3, width: 1.17, height: 0.92 },
+  { outfit: 2, width: 0.92, height: 0.95 },
   { outfit: 0, width: 0.87, height: 1.04 },
-  { outfit: 1, width: 1.18, height: 0.87 },
-  { outfit: 2, width: 0.75, height: 0.69 },
+  { outfit: 1, width: 1.18, height: 0.93 },
+  { outfit: 2, width: 0.89, height: 0.92 },
   { outfit: 0, width: 1.17, height: 0.94 },
   { outfit: 3, width: 0.98, height: 0.96 },
   { outfit: 1, width: 1.02, height: 0.97 },
