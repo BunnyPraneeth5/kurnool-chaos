@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-08 — F.3 money (branch `bunny/f3-money`, not merged)
+## 2026-12-08 — F.3 money (merged into `main`)
 
 - Points and money are apart. Earning, fines, hospital bills, the 200 cap and the officer count are in `src/economy/rules.ts`; the bill slip is `src/ui/bill.ts`. The guide has a Money part.
 - Knocked out: you lose the weapon in hand; a friend who hurt you last within 10 s takes 50 (or all you have). Arrested: 100 and the nearest station. After both, 5 s untouchable until you attack ("Safe" on the health bar).
