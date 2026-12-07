@@ -1,8 +1,6 @@
 // Money (task F.5, design: docs/design/free-roam.md section 2). Called Kasu or Dabbu, the
 // two names shown at random, plural Kasulu or Dabbulu (Bunny, 2026-12-06). Per session only, never saved: everyone starts with 200 when
-// they join. Earned with the chaos points (each point gained is one Kasu); the shop spends
-// it. Never below 0. The full earning and loss table (friend knock-downs, fines, GGH bills)
-// comes with task F.3; until then the chaos-point losses (busted, knocked out) apply.
+// they join. Earned and lost by the tables in rules.ts (F.3); the shop spends it. Never below 0.
 
 export const START_MONEY = 200;
 /** [singular, plural] for each of the two names. */

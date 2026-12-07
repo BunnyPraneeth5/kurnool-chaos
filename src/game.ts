@@ -1,3 +1,6 @@
+import { EARN, POLICE, StarPay, arrestBill, stuntMoney, toPay, type Bill } from './economy/rules';
+import { SAFE_S } from './combat/health';
+import { showBill } from './ui/bill';
 import * as THREE from 'three';
 import { setKeyHint } from './ui/keyhint';
 import type { MapData } from './map/types';
@@ -147,6 +150,9 @@ export class Game {
   readonly shadows: boolean;
   /** F.2: slow motion left (real seconds), and the wait before the next one. */
   private slowT = 0;
+  /** F.3: seconds until a crash pays again */
+  private crashPayT = 0;
+  private readonly starPay = new StarPay();
   private slowCd = 0;
 
   constructor(
@@ -205,19 +211,18 @@ export class Game {
     this.life.peds.onRunOver = (p, speed) => {
       const c = this.car;
       if (c) this.combat.effects.blood(p.x, p.y + 0.9, p.z, p.y, Math.sin(c.a) * Math.sign(speed), Math.cos(c.a) * Math.sign(speed));
-      this.chaos.add(CHAOS.hit, 'Run over');
+      this.chaos.add(CHAOS.hit, 'Run over', EARN.person);
       if (this.life.crime(1, p)) this.hud.toast('Hit and run', 'bad');
       sound.thud(0.6);
       buzz(40);
       if (Math.abs(speed) >= BIG_RUN_OVER) this.bigHit(Math.min(1, Math.abs(speed) / 20));
       else this.chase.shake(0.2);
     };
-    this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
+    this.chaos.onChange = (d, label, money) => this.hud.chaosPop(d, label, money);
     this.econ = new Economy(this);
-    // F.5: chaos points become money (one Kasu a point; the losses too until F.3).
-    // F.8: and they are the round's score.
-    this.chaos.onPoints = (d, label) => {
-      this.econ.wallet.add(d);
+    // F.8: chaos points are the round's score. F.3: some things pay money too.
+    this.chaos.onPoints = (d, label, money) => {
+      if (money) this.econ.wallet.add(money);
       this.freeRound.points(d, label);
     };
     this.econ.wallet.onChange = (m) => this.hud.money(m);
@@ -330,6 +335,9 @@ export class Game {
       this.rideUpdate(dt);
     } else if (this.car) {
       const crash = this.car.drive(dt, inp, this.world, this.solidCars());
+      // F.3: a crash with a friend or a cop: a knock-out from it is theirs (before its damage).
+      const by = this.car.bumped as { id?: string; ghost?: unknown } | null;
+      if (by) this.combat.blame(this.life.isCop(this.car.bumped!) || by.ghost === 'cop' ? POLICE : by.id ?? '');
       this.combat.crash(this.car);
       if (crash > 0) {
         this.chase.shake(crash);
@@ -357,7 +365,8 @@ export class Game {
         const cop = this.life.isCop(hit) || ghost === 'cop';
         if (this.life.crime(1, this.car)) this.hud.toast(cop ? 'You hit a cop car' : 'Hit and run');
         // The crash halved our speed; points for how fast we hit.
-        this.chaos.add(CHAOS.crash + Math.abs(this.car.speed) / 0.45, cop ? 'Cop crash' : 'Crash');
+        this.chaos.add(CHAOS.crash + Math.abs(this.car.speed) / 0.45, cop ? 'Cop crash' : 'Crash', this.crashPayT <= 0 ? EARN.smash : 0);
+        this.crashPayT = 1; // scraping along a vehicle is one crash
       }
       this.chaosDriving(dt, inp);
       this.player.x = this.car.x;
@@ -389,7 +398,7 @@ export class Game {
     this.updateLife(dt);
     this.updateSound(inp, still);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
-    this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null);
+    this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.health.safe);
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);
@@ -555,9 +564,12 @@ export class Game {
       this.chaos.add(CHAOS.escapePerStar, ev === 'lost' ? 'Cops lost' : 'Escaped a star');
       // F.9: a clean escape pays a bonus for the highest star of the chase.
       const peak = this.life.cops.lastPeak;
-      if (ev === 'lost' && peak > 0) this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`);
+      if (ev === 'lost' && peak > 0) this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`, EARN.escapePerStar * peak);
     }
     this.chaos.heat(dt, this.life.cops.heat);
+    this.crashPayT -= dt;
+    const minute = this.starPay.tick(dt, this.life.cops.heat);
+    if (minute) this.pay(minute, 'A minute with stars');
     this.freeRound.update(dt, this.life.cops.heat);
     this.cheats.update(dt);
     this.hud.chaos(this.chaos.total);
@@ -599,6 +611,8 @@ export class Game {
     const me = this.car ?? this.player;
     const st = nearestStation(this.map, me.x, me.z);
     const c = this.car;
+    this.settle(arrestBill(this.combat.tally.hurt, this.combat.tally.out), st?.name ?? null);
+    this.combat.tally.clear();
     if (!st) {
       // A map without police stations: just stop.
       if (c) c.speed = 0;
@@ -606,11 +620,25 @@ export class Game {
       return;
     }
     this.toFoot(st.x, st.z, st.a);
+    this.combat.health.safe = SAFE_S;
     if (c && !this.shared.includes(c) && !this.econ.garage.includes(c)) {
       this.scene.remove(c.mesh);
       this.vehicles.splice(this.vehicles.indexOf(c), 1);
     }
     this.hud.toast(`Dorikipoyav! Busted, taken to ${st.name}`, 'bad');
+  }
+
+  /** Money that does not come with points (F.3). */
+  pay(n: number, label: string): void {
+    this.econ.wallet.add(n);
+    this.hud.chaosPop(0, label, n);
+  }
+
+  /** Pay a bill as far as the money goes and show it (F.3). Returns what was paid. */
+  settle(b: Bill, place: string | null, lost: string | null = null): number {
+    const paid = -this.econ.wallet.add(-toPay(b.due, this.econ.wallet.money));
+    showBill(b, paid, place, lost);
+    return paid;
   }
 
   /** A bought vehicle (F.5), left on a road near you; null if there is no road close by. */
@@ -900,7 +928,7 @@ export class Game {
       // Passed it: the closest we came counts if we never touched.
       if (seen !== undefined && dx * sa + dz * ca < -(c.t.len + VEHICLES[t.type].len) / 2) {
         this.nearMiss.delete(t);
-        if (seen > 0.05 && !this.car?.bumped) this.chaos.add(CHAOS.nearMiss, 'Near miss');
+        if (seen > 0.05 && !this.car?.bumped) this.chaos.add(CHAOS.nearMiss, 'Near miss', stuntMoney(1 - seen / 1.2));
       }
     }
     const slide = Math.abs(Math.atan2(Math.sin(c.a - c.va), Math.cos(c.a - c.va)));
@@ -910,7 +938,7 @@ export class Game {
     } else if (this.driftT > 0) {
       this.notDriftT += dt;
       if (this.notDriftT > 0.3) {
-        if (this.driftT > 0.6) this.chaos.add(this.driftT * CHAOS.driftPerS, 'Drift');
+        if (this.driftT > 0.6) this.chaos.add(this.driftT * CHAOS.driftPerS, 'Drift', stuntMoney(this.driftT / 4));
         this.driftT = 0;
       }
     }

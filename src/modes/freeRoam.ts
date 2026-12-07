@@ -12,6 +12,8 @@
 // switch (frh; the cheat switch is task F.11). Pure rules and state here, tested in
 // tests/freeRoam.test.ts; the room code and the UI hook in through the callbacks.
 
+import { LOSS, POLICE } from '../economy/rules';
+
 export const ROUND_MINUTES = [5, 10] as const;
 export type RoundMinutes = (typeof ROUND_MINUTES)[number];
 /** Chaos points for knocking down a friend. */
@@ -37,8 +39,8 @@ export interface RoundStats {
 export interface FreeRoamFields {
   /** our round: [score, kos, deaths, streak, crash, chase] */
   fr?: [number, number, number, number, number, number];
-  /** we were knocked out by this player: [their id, report number] */
-  ko?: [string, number];
+  /** we were knocked out by this player: [their id, report number, money they take (F.3)] */
+  ko?: [string, number, number];
   /** host only: [round id, ms left, minutes, cheats on 1/0] */
   frh?: [number, number, number, number];
   /** F.11: a cheat everyone sees (big heads): [cheat id, number] */
@@ -104,15 +106,16 @@ export class FreeRoam {
   onRampage: (id: string) => void = () => {};
   /** A round ended. */
   onResults: (r: RoundResults) => void = () => {};
-  /** We knocked a friend down (give the points: chaos.add). */
-  onKo: (victim: string) => void = () => {};
+  /** We knocked a friend down (give the points and their money: chaos.add). */
+  onKo: (victim: string, money: number) => void = () => {};
   /** The host turned cheats on or off. */
   onCheats: (on: boolean) => void = () => {};
   /** A friend used a cheat that shows on every screen (F.11). */
   onFriendCheat: (from: string, id: string) => void = () => {};
 
-  private lastFriend: { id: string; at: number } | null = null;
-  private koOut: { by: string; n: number; at: number } | null = null;
+  /** who hurt us last: a friend, or POLICE */
+  private lastHurt: { id: string; at: number } | null = null;
+  private koOut: { by: string; n: number; money: number; at: number } | null = null;
   private koSeq = 0;
   private cheatOut: { id: string; n: number; at: number } | null = null;
   private readonly cheatSeen = new Set<string>();
@@ -127,19 +130,21 @@ export class FreeRoam {
     if (delta > 0 && CRASH_LABELS.has(label)) this.me.crash = Math.max(this.me.crash, delta);
   }
 
-  /** A friend hit us (their state message): the knock-out is theirs for a while. */
-  friendHit(id: string, now = Date.now()): void {
-    this.lastFriend = { id, at: now };
+  /** A friend or the police hurt us, or made us crash: a knock-out is theirs for a while. */
+  hurtBy(id: string, now = Date.now()): void {
+    this.lastHurt = { id, at: now };
   }
 
-  /** Our health ran out. */
-  knockedOut(now = Date.now()): void {
+  /** Our health ran out. `pay` is told who did it (null: nobody) and returns the money lost. */
+  knockedOut(now = Date.now(), pay: (by: string | null) => number = () => 0): void {
     this.me.deaths++;
     this.me.streak = 0;
     this.rampaging.delete('');
-    const f = this.lastFriend;
-    if (f && now - f.at < KO_CREDIT_MS) this.koOut = { by: f.id, n: ++this.koSeq, at: now };
-    this.lastFriend = null;
+    const f = this.lastHurt;
+    this.lastHurt = null;
+    const by = f && now - f.at < KO_CREDIT_MS ? f.id : null;
+    const money = pay(by);
+    if (by && by !== POLICE) this.koOut = { by, n: ++this.koSeq, money, at: now };
   }
 
   /** Per frame: the chase clock and the round clock. `heat` is our cop stars. */
@@ -217,7 +222,7 @@ export class FreeRoam {
 
   pack(): FreeRoamFields {
     const out: FreeRoamFields = { fr: packStats(this.me) };
-    if (this.koOut) out.ko = [this.koOut.by, this.koOut.n];
+    if (this.koOut) out.ko = [this.koOut.by, this.koOut.n, this.koOut.money];
     if (this.cheatOut) out.cx = [this.cheatOut.id, this.cheatOut.n];
     if (this.isHost() && this.endsAt) out.frh = [this.roundId, Math.round(this.left()), this.minutes, this.cheatsOn ? 1 : 0];
     return out;
@@ -265,7 +270,7 @@ export class FreeRoam {
         this.koSeen.add(key);
         this.me.kos++;
         this.me.streak++;
-        this.onKo(from);
+        this.onKo(from, f.ko[2]);
         if (this.me.streak >= RAMPAGE_KOS && !this.rampaging.has('')) {
           this.rampaging.add('');
           this.onRampage('');
@@ -297,7 +302,7 @@ export function parseFreeRoam(o: Record<string, unknown>): FreeRoamFields {
   if (Array.isArray(fr) && fr.length === 6 && fr.every((n) => fin(n, 1e7))) {
     out.fr = fr.map((n) => Math.round(n as number)) as NonNullable<FreeRoamFields['fr']>;
   }
-  if (Array.isArray(o.ko) && typeof o.ko[0] === 'string' && fin(o.ko[1], 1e9)) out.ko = [o.ko[0].slice(0, 32), o.ko[1]];
+  if (Array.isArray(o.ko) && typeof o.ko[0] === 'string' && fin(o.ko[1], 1e9)) out.ko = [o.ko[0].slice(0, 32), o.ko[1], fin(o.ko[2], LOSS.friend) ? Math.round(o.ko[2]) : 0];
   if (Array.isArray(o.cx) && typeof o.cx[0] === 'string' && fin(o.cx[1], 1e9)) out.cx = [o.cx[0].slice(0, 12), o.cx[1]];
   const h = o.frh;
   if (Array.isArray(h) && fin(h[0], 1e9) && fin(h[1], 3_600_000) && fin(h[2], 60) && (h[3] === 0 || h[3] === 1)) out.frh = [h[0], h[1], h[2], h[3]];

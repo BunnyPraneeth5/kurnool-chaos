@@ -20,6 +20,8 @@ export interface Hazard {
   /** seconds left */
   t: number;
   mesh: THREE.Object3D;
+  /** the friend who threw it ('' us): a knock-out soon after is theirs (F.3) */
+  by: string;
 }
 
 const greaseMat = new THREE.MeshLambertMaterial({ color: 0x111111, emissive: 0x050505, transparent: true, opacity: 0.92, depthWrite: false });
@@ -32,7 +34,7 @@ export class Hazards {
 
   constructor(private readonly scene: THREE.Scene) {}
 
-  add(kind: HazardKind, x: number, y: number, z: number, r: number): Hazard {
+  add(kind: HazardKind, x: number, y: number, z: number, r: number, by = ''): Hazard {
     let mesh: THREE.Object3D;
     if (kind === 'grease') {
       mesh = new THREE.Mesh(disc, greaseMat.clone());
@@ -51,7 +53,7 @@ export class Hazards {
       mesh.position.set(x, y, z);
     }
     this.scene.add(mesh);
-    const h: Hazard = { kind, x, y, z, r, t: HAZARD_S[kind], mesh };
+    const h: Hazard = { kind, x, y, z, r, t: HAZARD_S[kind], mesh, by };
     this.list.push(h);
     return h;
   }

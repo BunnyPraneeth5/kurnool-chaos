@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-08 | F.3: points make only the score, the tables in `src/economy/rules.ts` make the money. Values the design left open: losing the cops 20 per star, rampage 50, a knock-out by nobody 20. Red lights, railings and blasts pay points only | Money and score had to be apart; tune in playtests |
+| 2026-12-08 | F.3: the last one to really hurt you within 10 s gets the knock-down, the police included; grease, karam and a crash with them count. The victim's screen pays and reports what it really had (`ko`: who, number, money, at most 50) | Same rule as every hit: the screen that took it decides |
+| 2026-12-08 | F.3: an arrest is a flat 100 with the officers only listed; the extra per officer is on the hospital bill after the police knock you out. An arrest keeps your weapons | The design's loss table |
 | 2026-12-08 | F.1: people cross only at junctions with 3 or more roads, when no moving vehicle can reach the crossing in the time it takes. After 12 s at the kerb they turn back. They never cross highways (trunk) | Friends complained that people step in front of fast cars |
 | 2026-12-08 | F.1: at most 30% of traffic starts on lanes and 70% off the main roads. When main roads near you run low, a far vehicle elsewhere is removed to make room. The total count stays the same | Busier main roads at no extra cost on phones |
 | 2026-12-08 | Local, remote and seated player figures share faceted avatar geometry and retain their assigned shirt colors. The big-heads effect swaps cached geometry in the same torso draw. | Existing poses, grips, collision and room messages remain compatible |

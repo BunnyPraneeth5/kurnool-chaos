@@ -1,3 +1,4 @@
+import { EARN, LOSS } from '../economy/rules';
 import { KEYS, keyLabel, type Action } from '../player/actions';
 import { FOODS, type FoodId } from '../combat/food';
 import { WEAPONS, WEAPON_IDS } from '../combat/weapons';
@@ -141,7 +142,7 @@ const SECTIONS: Section[] = [
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
           'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',
-          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose some chaos points and get up at the nearest hospital (white HOSPITAL signs) with full health.',
+          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a GGH bill and get up at the nearest hospital (white HOSPITAL signs) with full health. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',
           'Police stars (up to 5): 1 star is one bike cop, at 2 cop cars join, at 3 roadblocks go up ahead and they ram, at 5 it is an all-out chase. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',
           'Police: hitting people or traffic gives a star, hitting cops two. At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
@@ -259,7 +260,7 @@ const SECTIONS: Section[] = [
         'At 2 stars cops try to cut you off and ram you; at 3 stars they also block the road ahead with two cars. In narrow old-city lanes some come on bikes.',
         'You get a star for taking a vehicle from traffic, crashing hard into traffic, hitting a cop, racing right past people on the roadside, running a red light where the police can see, or hitting people and traffic (hitting a cop or an officer: two).',
         'From 2 stars a cop near you gets out and chases you on foot; at 3 stars they shoot. Keep moving, or crouch out of sight. See Fighting.',
-        'Stop within 5.5 m of a cop for about 2 s and you are busted: the stars go, and you are taken on foot to the nearest police station (5 in the city, under Places). Your vehicle stays where you were caught; one borrowed from traffic is taken away. The stars pulse while a bust is building.',
+        'Stop within 5.5 m of a cop for about 2 s and you are busted: the stars go, and you are taken on foot to the nearest police station (8 in the city, under Places). Your vehicle stays where you were caught; one borrowed from traffic is taken away. The stars pulse while a bust is building.',
         'Stay more than 45 m from every cop for 7 s to drop a star (new cops get 12 s to reach you first). Cops top out at about 80 km/h, so a fast car can get away.',
         'No cops chase you while you play a game round.',
       ]),
@@ -268,6 +269,13 @@ const SECTIONS: Section[] = [
         'Always counting (💥 next to the stars), in free roam and in Chaos rounds.',
         'Crash into traffic or a cop: 10 plus your speed. Near miss at speed: 15. Drift (Space while turning fast): 10 a second. Every second with stars: 2 per star. Losing a star: 50. Red light: 10. Smashing a railing, fence panel or barricade: 5. A hit on a person: 5. Wrecking a vehicle: 25. A blast: 20.',
         'Busted: you lose a quarter of your points (at least 50). Knocked out: a tenth (at least 20).',
+      ]),
+      h('h3', '', 'Money'),
+      LIST([
+        'Kasu or Dabbulu: you start with 200 each time you join. It is apart from your points: points are the score of the round, money buys things in the shop and stays until you leave.',
+        `You earn: a person knocked over ${EARN.person}, crashing into or wrecking a vehicle ${EARN.smash}, a near miss or drift ${EARN.stuntMin} to ${EARN.stuntMax}, each minute with stars ${EARN.starMinute}, losing the cops ${EARN.escapePerStar} per star, a rampage ${EARN.rampage}.`,
+        `Knock a friend out and you take ${LOSS.friend} from them (or all they have). It counts for whoever hurt them last in the 10 s before: grease, karam and crashes too.`,
+        `You lose: arrested ${LOSS.police}; knocked out by the police ${LOSS.police}, plus ${LOSS.officerHurt} per officer hurt and ${LOSS.officerOut} per officer knocked out, at most ${LOSS.policeMax}; knocked out by your own doing ${LOSS.accident}. You never go below 0.`,
       ]),
       h('h3', '', 'Roads and borders'),
       LIST([

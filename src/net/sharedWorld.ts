@@ -255,7 +255,7 @@ export class SharedWorld {
   onOfficerShot: (x: number, y: number, z: number, a: number) => void = () => {};
   private readonly heat = new Map<string, number>();
   /** Friends' throws waiting to fly: started when their figure, drawn in the past, throws. */
-  private readonly throwQueue: { at: number; th: WireThrow }[] = [];
+  private readonly throwQueue: { at: number; th: WireThrow; from: string }[] = [];
   private readonly reports: Report[] = [];
   /** Copies drawn this frame that our vehicle bumps into and traffic stops for. */
   readonly carBumpers: GhostCar[] = [];
@@ -536,7 +536,7 @@ export class SharedWorld {
       this.onHeat(from, stars);
     }
     if (world?.rep) for (const r of world.rep) this.apply(r, from, recvMs);
-    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th });
+    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th, from });
   }
 
   /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
@@ -572,7 +572,10 @@ export class SharedWorld {
     const delay = this.hooks.delayMs();
     // A knock's echo comes back after about one send interval each way plus the drawing delay.
     GhostCar.holdS = (2 * delay) / 1000;
-    while (this.throwQueue.length && this.throwQueue[0].at <= nowMs) this.game.combat.remoteThrow(this.throwQueue.shift()!.th);
+    while (this.throwQueue.length && this.throwQueue[0].at <= nowMs) {
+      const q = this.throwQueue.shift()!;
+      this.game.combat.remoteThrow(q.th, q.from);
+    }
     this.planT -= dt;
     if (this.planT <= 0) {
       this.planT = 0.5;

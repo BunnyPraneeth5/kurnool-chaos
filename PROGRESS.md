@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — F.3 money (branch `bunny/f3-money`, not merged)
+
+- Points and money are apart. Earning, fines, hospital bills, the 200 cap and the officer count are in `src/economy/rules.ts`; the bill slip is `src/ui/bill.ts`. The guide has a Money part.
+- Knocked out: you lose the weapon in hand; a friend who hurt you last within 10 s takes 50 (or all you have). Arrested: 100 and the nearest station. After both, 5 s untouchable until you attack ("Safe" on the health bar).
+- Checked: two-tab room, a punch knock-out moved 50 (200/200 to 250/150); solo, the cops arrested a player standing still, challan and nearest station; the longest bill at 740x360. Build, typecheck and all tests pass (`tests/money.test.ts`).
+- Not checked: a real phone; grease, karam and crash credit between two players in a room.
+- Friends' cars still only push people on foot, they do not hurt them: not part of F.3, ask Bunny.
+
 ## 2026-12-08 — F.1 people and traffic (merged into `main`)
 
 - People walk on strips beside the road that no road covers (`src/ai/footpaths.ts`). They cross only at junctions when nothing moving can reach them, look again at the kerb, and hurry if something fast turns up. Scared or jumping people never go from the footpath into the road.

@@ -4245,6 +4245,64 @@ body:not(.touch) #place.show {
   }
 }
 
+/* ---- The bill after an arrest or a knock-out (F.3): a paper slip under the toast,
+   left of your player and right of the joystick. ---- */
+#hpbar.safe i {
+  background: var(--yellow-2);
+}
+#hpbar.safe span {
+  color: var(--on-yellow);
+  text-shadow: none;
+}
+#bill {
+  position: fixed;
+  top: 42%;
+  left: max(8px, calc(50% - 202px));
+  z-index: 17;
+  box-sizing: border-box;
+  width: 178px;
+  padding: 5px 10px 7px;
+  border-top: 5px solid var(--red);
+  border-radius: 4px;
+  background: #f5f1e6;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  color: #1d1800;
+  font: 600 12px / 1.3 var(--font-ui);
+  transform: rotate(-1.5deg);
+  pointer-events: none;
+}
+#bill.challan {
+  border-top-color: #2b6cb0;
+}
+#bill[hidden],
+body.mapview #bill {
+  display: none;
+}
+#bill .bt {
+  display: block;
+  font: 800 16px / 1.1 var(--font-display);
+}
+#bill small {
+  display: block;
+  margin-bottom: 3px;
+  opacity: 0.75;
+}
+#bill p {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+#bill em {
+  font-style: normal;
+}
+#bill .sum {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px dashed rgb(0 0 0 / 0.4);
+  font-weight: 800;
+}
+
 /* ---- Cops by stars (F.9): out of their sight the stars blink while they cool. ---- */
 #heat.hiding i.on {
   animation: heathide 0.8s ease-in-out infinite alternate;

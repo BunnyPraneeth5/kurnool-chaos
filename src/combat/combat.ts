@@ -1,3 +1,4 @@
+import { EARN, OfficerTally, POLICE, knockOutBill } from '../economy/rules';
 import type * as THREE from 'three';
 import type { Game } from '../game';
 import { Vehicle } from '../vehicles/vehicle';
@@ -15,16 +16,15 @@ import { sound } from '../audio/sound';
 import { buzz } from '../ui/haptics';
 import { CHAOS } from '../modes/chaosPoints';
 import { Effects } from './effects';
-import { Health, crashDamage } from './health';
+import { Health, MAX_HP, SAFE_S, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
 import { Pickups, PICKUP_COLOUR } from './pickups';
 import { Hazards } from './hazards';
 import { Food, type FoodId } from './food';
-import { MAX_HP } from './health';
 import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
 import { knockForce } from './tumble';
 import {
-  WEAPONS, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
+  WEAPONS, loseCurrent, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
   type Weapon, type WeaponId,
 } from './weapons';
 
@@ -123,6 +123,8 @@ interface Thrown {
   slot: number;
   /** thrown by a friend (task S.6): looks the same, but only what we run is hit here */
   remote?: boolean;
+  /** which friend (F.3 credit) */
+  by?: string;
   /** seconds in the air (rockets give up after their range) */
   age?: number;
 }
@@ -137,6 +139,8 @@ export class Combat {
   readonly hazards: Hazards;
   /** F.6: ragi sangati healing and the natukodi pulusu boost. */
   readonly food = new Food();
+  /** F.3: officers hurt and knocked out in this chase (for the bill). */
+  readonly tally = new OfficerTally();
   private steamT = 0;
   private karamT = 0;
   private slipCd = 0;
@@ -311,6 +315,7 @@ export class Combat {
    */
   hurt(damage: number, from: { x: number; z: number } | null, splash: WeaponId | null = null, knock = 0): void {
     const g = this.game;
+    if (this.health.safe > 0) return; // just respawned (F.3)
     const me = g.car ?? g.player;
     const ang = from ? Math.atan2(from.x - me.x, from.z - me.z) : null;
     this.onHurt(ang, splash);
@@ -332,6 +337,11 @@ export class Combat {
     if (this.health.damage(damage)) this.knockedOut();
   }
 
+  /** F.3: this friend, or the police, hurt us or made us crash ('' is ourselves: nobody to blame). */
+  blame(by: string): void {
+    if (by && !this.down && this.health.safe <= 0) this.game.freeRound.hurtBy(by);
+  }
+
   private knockedOut(): void {
     const g = this.game;
     const p = g.player;
@@ -343,9 +353,14 @@ export class Combat {
     g.bigHit(0.8);
     g.player.setDown(true);
     g.chaos.knockedOut();
-    g.freeRound.knockedOut();
     sound.cue('busted');
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
+    const lost = loseCurrent(this.inv);
+    g.player.setWeapon(this.inv.current);
+    g.freeRound.knockedOut(Date.now(), (by) =>
+      g.settle(knockOutBill(by, this.tally.hurt, this.tally.out, by ? g.freeRound.nickOf(by) : ''), h?.name ?? null, lost ? WEAPONS[lost].name : null),
+    );
+    this.tally.clear();
     g.toast(h ? `Poyav ra! Knocked out, getting up at ${h.name}` : 'Poyav ra! Knocked out', 'bad');
     this.holdT = -1;
     this.effects.showArc(null);
@@ -355,6 +370,7 @@ export class Combat {
   private getUp(): void {
     const g = this.game;
     g.player.setDown(false);
+    this.health.safe = SAFE_S;
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
     g.life.cops.clear();
     this.officers.clear();
@@ -420,6 +436,7 @@ export class Combat {
   // --- melee (M.8) --------------------------------------------------------------------------
 
   private melee(w: Weapon): void {
+    this.health.endSafe();
     const g = this.game;
     const p = g.player;
     this.cd = w.cooldown;
@@ -483,6 +500,7 @@ export class Combat {
       this.next();
       return;
     }
+    this.health.endSafe();
     this.cd = w.cooldown;
     const from = this.aimFrom();
     const list = this.targets(from.x, from.z, w.reach);
@@ -608,6 +626,7 @@ export class Combat {
   private throwIt(): void {
     const w = this.weapon;
     if (!spend(this.inv, w.id)) return;
+    this.health.endSafe();
     this.cd = w.cooldown;
     // Face the throw.
     const at = this.aim?.at;
@@ -632,12 +651,12 @@ export class Combat {
   }
 
   /** A friend threw something (task S.6): fly the same arc here from the same start. */
-  remoteThrow(t: WireThrow): void {
+  remoteThrow(t: WireThrow, from = ''): void {
     const used = new Set(this.thrown.map((q) => q.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
     if (slot >= 8) return;
-    this.thrown.push({ w: WEAPONS[t.w], x: t.x, y: t.y, z: t.z, vx: t.vx, vy: t.vy, vz: t.vz, fuse: -1, slot, remote: true, age: 0 });
+    this.thrown.push({ w: WEAPONS[t.w], x: t.x, y: t.y, z: t.z, vx: t.vx, vy: t.vy, vz: t.vz, fuse: -1, slot, remote: true, by: from, age: 0 });
   }
 
   private updateThrown(dt: number): void {
@@ -681,7 +700,7 @@ export class Combat {
       }
       if (lands === 'impact') this.impact(t);
       else if (lands === 'grease' || lands === 'karam') {
-        this.hazards.add(lands, t.x, t.y, t.z, t.w.radius ?? 3);
+        this.hazards.add(lands, t.x, t.y, t.z, t.w.radius ?? 3, t.by);
         sound.splash(t.x, t.z);
         g.life.peds.scare(t.x, t.z, (t.w.radius ?? 3) + 4);
       } else this.splash(t);
@@ -756,7 +775,9 @@ export class Combat {
     const c = g.car;
     // Our vehicle in grease spins out; in karam it wobbles (watering eyes).
     if (c && Math.abs(c.speed) > 3) {
-      if (this.hazards.inside('grease', c.x, c.z, c.y)) {
+      const puddle = this.hazards.inside('grease', c.x, c.z, c.y);
+      if (puddle) {
+        this.blame(puddle.by);
         const dir = (c.speed > 0 ? 1 : -1) * (Math.sin(performance.now() / 300) > 0 ? 1 : -1);
         c.a += dir * GREASE_SPIN * dt * Math.min(1, Math.abs(c.speed) / 10);
         c.speed *= Math.max(0, 1 - dt * 0.6);
@@ -769,18 +790,22 @@ export class Combat {
     }
     // On foot: grease throws you over, karam stings.
     if (!c && !g.ride && !this.down) {
-      if (this.slipCd <= 0 && p.speed > 2 && this.hazards.inside('grease', p.x, p.z, p.y)) {
+      const puddle = this.slipCd <= 0 && p.speed > 2 && this.health.safe <= 0 ? this.hazards.inside('grease', p.x, p.z, p.y) : null;
+      if (puddle) {
+        this.blame(puddle.by);
         this.slipCd = 3;
         p.knock(Math.sin(p.a), Math.cos(p.a), 5);
         g.toast('Jaaripadda! Slipped on kandana grease');
       }
     }
     const meX = (c ?? p).x, meZ = (c ?? p).z;
-    if (!g.ride && this.hazards.inside('karam', meX, meZ, p.y)) {
+    const cloud = g.ride || this.health.safe > 0 ? null : this.hazards.inside('karam', meX, meZ, p.y);
+    if (cloud) {
       this.karamT -= dt;
       if (this.karamT <= 0) {
         this.karamT = 0.5;
         this.onHurt(null, 'karam');
+        this.blame(cloud.by);
         if (!c) this.hurt(KARAM_DPS * 0.5, null);
       }
     }
@@ -909,23 +934,24 @@ export class Combat {
       case 'ped':
         g.life.peds.knock(t.ped!, from.x, from.z, force);
         if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
-        g.chaos.add(CHAOS.hit, 'Hit');
+        g.chaos.add(CHAOS.hit, 'Hit', EARN.person);
         break;
       case 'ghostPed':
         this.knockGhost(t.ghostPed!, from.x, from.z);
         if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
-        g.chaos.add(CHAOS.hit, 'Hit');
+        g.chaos.add(CHAOS.hit, 'Hit', EARN.person);
         break;
       case 'ghostOfficer':
         this.report({ k: 'officer', id: t.ghostOfficer!.nid, n: damage });
         g.life.crime(2, from);
-        g.chaos.add(CHAOS.hit, 'Hit a cop');
+        this.hitOfficer(t.ghostOfficer!.nid, damage, false);
         break;
-      case 'officer':
-        this.officers.hit(t.officer!, damage, from, force);
+      case 'officer': {
+        const out = this.officers.hit(t.officer!, damage, from, force);
         g.life.crime(2, from);
-        g.chaos.add(CHAOS.hit, 'Hit a cop');
+        this.hitOfficer(t.officer!.nid, damage, out);
         break;
+      }
       case 'extra':
         if (damage <= 0) break; // a tomato does not knock a rider off
         t.extra!.hit(from, force);
@@ -955,13 +981,19 @@ export class Combat {
           c.dmgSent += w.carDamage;
           if (!c.info.wreck && !c.info.blown && !c.wreckedByUs && c.info.hp - c.dmgSent <= 0) {
             c.wreckedByUs = true;
-            g.chaos.add(CHAOS.wreck, c.info.cop ? 'Cop car wrecked' : 'Wrecked');
+            g.chaos.add(CHAOS.wreck, c.info.cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
           }
         }
         g.life.crime(c.info.cop ? 2 : 1, from);
         break;
       }
     }
+  }
+
+  /** Points for every hit on an officer; money once for each (F.3). A splash hurts nobody. */
+  private hitOfficer(nid: number, damage: number, out: boolean): void {
+    const fresh = damage > 0 && this.tally.add(nid, out);
+    this.game.chaos.add(CHAOS.hit, 'Hit a cop', fresh ? EARN.person : 0);
   }
 
   // --- vehicle damage (M.12) ----------------------------------------------------------------
@@ -984,7 +1016,7 @@ export class Combat {
     if (a.hp <= 0) {
       a.wreck = 0.001;
       if (!ours) return;
-      this.game.chaos.add(CHAOS.wreck, cop ? 'Cop car wrecked' : 'Wrecked');
+      this.game.chaos.add(CHAOS.wreck, cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
       if (cop) this.game.life.crime(1, a);
     }
   }
@@ -1009,7 +1041,7 @@ export class Combat {
     if (v.hp <= 0) {
       v.wreck = 0.001;
       v.speed *= 0.5;
-      g.chaos.add(CHAOS.wreck, 'Wrecked');
+      g.chaos.add(CHAOS.wreck, 'Wrecked', byUs ? EARN.smash : 0);
       if (i >= 0) this.onSharedWreck(i, false);
       if (v === g.car) g.toast('Bandi poyindi, digu! Get out before it blows', 'bad');
     }
@@ -1059,6 +1091,7 @@ export class Combat {
   private updateOfficers(dt: number): void {
     const g = this.game;
     const p = g.player;
+    if (g.life.cops.heat === 0) this.tally.clear();
     const res = this.officers.update(dt, g.life.cops, {
       x: (g.car ?? p).x,
       y: p.y,
@@ -1073,16 +1106,20 @@ export class Combat {
       this.effects.flash(s.from.x, s.from.y, s.from.z, 0.14);
       this.effects.tracer(s.from.x, s.from.y, s.from.z, tx, p.y + 1.1, tz, 0xff8a7a);
       sound.thud(0.2);
-      if (s.hit) this.hurt(s.damage, s.from);
+      if (!s.hit) continue;
+      this.blame(POLICE);
+      this.hurt(s.damage, s.from);
     }
     if (res.busted) g.bustedOnFoot();
   }
 
   /** A friend's hit arrived (from their state message). */
   takeFriendHit(from: { x: number; z: number } | null, d: number, k: string, by = ''): void {
-    if (by && !this.health.isDown) this.game.freeRound.friendHit(by);
     const splash = k === 'balloon' || k === 'tomato' ? (k as WeaponId) : null;
     const dmg = splash ? 0 : Math.min(60, Math.max(0, d));
+    // The knock-out is theirs if this really hurts: not a splash, a dodge, or safe as a rider.
+    const g = this.game;
+    if (dmg > 0 && !g.ride && (g.car || this.health.shield <= 0)) this.blame(by);
     // F.2: thrown as hard as the weapon would throw a person (a blast: like a firecracker).
     const w = k in WEAPONS ? WEAPONS[k as WeaponId] : k === 'blast' ? WEAPONS.cracker : null;
     const knock = w && !splash ? knockForce(w.knock, dmg, w.damage) : 0;

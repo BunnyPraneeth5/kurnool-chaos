@@ -8,6 +8,9 @@ export const REGEN_PER_S = 12;
 /** Seconds lying down before getting up (at a hospital, for players). */
 export const DOWN_S = 5;
 
+/** F.3: seconds untouchable after a respawn. */
+export const SAFE_S = 5;
+
 export class Health {
   hp = MAX_HP;
   private since = 99;
@@ -15,6 +18,8 @@ export class Health {
   down = 0;
   /** no damage while this is above 0 (rolling, just got up) */
   shield = 0;
+  /** F.3: seconds left untouchable after a respawn; attacking ends it */
+  safe = 0;
 
   constructor(private readonly regen = true) {}
 
@@ -22,9 +27,16 @@ export class Health {
     return this.down > 0;
   }
 
+  /** Attacking ends the protection after a respawn. */
+  endSafe(): void {
+    if (this.safe <= 0) return;
+    this.safe = 0;
+    this.shield = 0;
+  }
+
   /** Take damage. Returns true when this hit put them down. */
   damage(n: number): boolean {
-    if (n <= 0 || this.down > 0 || this.shield > 0) return false;
+    if (n <= 0 || this.down > 0 || this.shield > 0 || this.safe > 0) return false;
     this.hp = Math.max(0, this.hp - n);
     this.since = 0;
     if (this.hp > 0) return false;
@@ -35,6 +47,7 @@ export class Health {
   /** Time passes. Returns true in the frame they get back up. */
   update(dt: number): boolean {
     this.shield = Math.max(0, this.shield - dt);
+    this.safe = Math.max(0, this.safe - dt);
     if (this.down > 0) {
       this.down -= dt;
       if (this.down > 0) return false;

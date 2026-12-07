@@ -44,7 +44,7 @@ describe('Free roam rounds (F.8)', () => {
     let kos = 0;
     ann.onKo = () => kos++;
     for (let i = 0; i < RAMPAGE_KOS; i++) {
-      bob.friendHit('ann', i * 20_000);
+      bob.hurtBy('ann', i * 20_000);
       bob.knockedOut(i * 20_000 + 500);
       const msg = parseFreeRoam(JSON.parse(JSON.stringify(bob.pack())));
       ann.receive('bob', msg);
@@ -62,7 +62,7 @@ describe('Free roam rounds (F.8)', () => {
 
   it('a knock-out long after a friend’s hit is nobody’s', () => {
     const bob = room('bob', 'ann');
-    bob.friendHit('ann', 0);
+    bob.hurtBy('ann', 0);
     bob.knockedOut(30_000);
     expect(bob.pack().ko).toBeUndefined();
   });

@@ -114,17 +114,17 @@ export class Hud {
   }
 
   /** Your health on foot, or your vehicle's while driving (null hides that one). */
-  health(hp: number | null, vehicle: number | null): void {
+  health(hp: number | null, vehicle: number | null, safe = 0): void {
     const v = vehicle ?? hp;
-    const key = v === null ? '' : `${vehicle !== null ? 'v' : 'p'}${Math.ceil(v)}`;
+    const key = v === null ? '' : `${vehicle !== null ? 'v' : 'p'}${Math.ceil(v)}:${Math.ceil(safe)}`;
     if (key === this.lastBar) return;
     this.lastBar = key;
     this.bar.hidden = v === null;
     if (v === null) return;
     const n = Math.max(0, Math.ceil(v));
     this.barFill.style.width = `${n}%`;
-    this.bar.className = `${vehicle !== null ? 'veh' : ''} ${n < 30 ? 'low' : n < 60 ? 'mid' : ''}`;
-    this.barLabel.textContent = vehicle !== null ? (n <= 0 ? 'Wrecked' : `Vehicle ${n}`) : `Health ${n}`;
+    this.bar.className = `${vehicle !== null ? 'veh' : ''} ${safe > 0 ? 'safe' : n < 30 ? 'low' : n < 60 ? 'mid' : ''}`;
+    this.barLabel.textContent = vehicle !== null ? (n <= 0 ? 'Wrecked' : `Vehicle ${n}`) : safe > 0 ? `Safe ${Math.ceil(safe)} s` : `Health ${n}`;
     this.bar.setAttribute('aria-label', this.barLabel.textContent);
   }
 
@@ -192,11 +192,11 @@ export class Hud {
     this.moneyName.textContent = moneyName(n);
   }
 
-  /** A short "+15 Near miss" that floats up and fades. */
-  chaosPop(delta: number, label: string): void {
+  /** A short "+15 Near miss 🪙 +8" (points, what for, money) that floats up and fades. */
+  chaosPop(delta: number, label: string, money = 0): void {
     const d = document.createElement('div');
     d.className = delta < 0 ? 'bad' : '';
-    d.textContent = `${delta > 0 ? '+' : ''}${delta} ${label}`;
+    d.textContent = [delta ? `${delta > 0 ? '+' : ''}${delta}` : '', label, money ? `🪙 +${money}` : ''].filter(Boolean).join(' ');
     this.pop.append(d);
     while (this.pop.children.length > 4) this.pop.firstElementChild?.remove();
     window.setTimeout(() => d.remove(), 1600);
