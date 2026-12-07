@@ -161,7 +161,7 @@ export class Economy {
       const p = this.deliveries.knockId(f.rob[1], fromPos?.x ?? 0, fromPos?.z ?? 0, 8, true);
       if (p) {
         this.gives.push({ to: from, id: f.rob[1], item: p.weapon ?? p.food!, count: p.count, at: performance.now() });
-        this.game.toast(`${this.nickOf(from)} robbed your delivery (${p.label})!`, 'bad');
+        this.game.toast(`${this.nickOf(from)} nee parcel kottesaru! They robbed your ${p.label}`, 'bad');
       }
     }
     for (const [to, id, weapon, count] of f.gv ?? []) {

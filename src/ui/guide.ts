@@ -7,8 +7,7 @@ import { VEHICLES, VEHICLE_TYPES, vehicleColour, type VehicleType } from '../veh
 import { buildVehicleMesh, setRider } from '../vehicles/models';
 import type { MapData } from '../map/types';
 import { collegeApproach } from '../map/landmarkModels';
-import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
-import { loadTeluguFont } from '../util/fonts';
+import { LOBBY_NAME_EN, lobbyPin } from '../modes/lobby';
 
 // The in-game guide (TASKS H.3): How to play, Vehicles, Controls, Places, People, Game
 // modes and Other, as sub-pages of the menu (also opened from the start screen). Vehicle
@@ -82,7 +81,7 @@ const SECTIONS: Section[] = [
         ['Mouse drag', 'Look around (swings back behind you while driving)'],
         ['T / Enter', 'Kaburulu (Chat), in a room'],
         ['M', 'Full city map (tap to set a waypoint)'],
-        ['P / Esc', 'SeemaFonu phone (map, chat, settings, guide). The game keeps going'],
+        ['P / Esc', 'SeemaFonu phone (map, chat, settings, guide). You can keep moving while it is out'],
         ['G', 'This guide'],
       ];
       const table = h('table', 'keys');
@@ -100,14 +99,15 @@ const SECTIONS: Section[] = [
         h('h3', '', 'Phone'),
         LIST([
           'Left thumb: the joystick. Up and down walk or drive, left and right turn.',
-          'Right thumb: round buttons that change with what you are doing. On foot: Attack (it says Punch, Swing, Shoot or Throw), Jump, Crouch, Run, the weapon button (tap: next weapon, hold: weapon wheel), Emote, and Get in (gold, only when a vehicle or a friend is close). Driving: Drift, Horn, Get out, Shoot when you hold a gun, and Boost in Chor–Police rounds.',
+          'Right thumb: round buttons that change with what you are doing. On foot: Attack (it says Punch, Swing, Shoot or Throw), Jump, Crouch, Run, the weapon button (tap: next weapon, hold: weapon wheel) and Get in (gold, only when a vehicle or a friend is close). Driving: Drift, Horn, Get out, Shoot when you hold a gun, and Boost in Chor–Police rounds.',
+          'Mobiles play sideways. On Android, Play goes full screen and turns the screen by itself; on an iPhone turn it yourself.',
           'On foot and driving have their own button layouts.',
           'Drag anywhere on the right side of the screen to look around. While driving the view swings back behind you a moment after you let go.',
-          'Small buttons under the minimap: Unstuck and Map view (Back returns from it).',
+          'More (the dots beside the minimap): Unstuck, Map view (Back returns from it) and Emote.',
           'Phone steering (Phone → Settings): the joystick, arrow buttons (left and right on the left, Gas and Brake on the right), or tilting the phone like a steering wheel. Tilt centres itself each time you get in.',
-          'Edit controls (Phone → Settings): drag buttons and the joystick where you like, pinch or use Size to resize, change the opacity. On foot and driving, portrait and landscape are saved separately.',
+          'Edit controls (Phone → Settings): drag buttons and the joystick where you like, pinch or use Size to resize, change the opacity. On foot and driving are saved separately.',
           'Android phones buzz on presses and crashes (Vibration setting).',
-          'Phone button top left opens SeemaFonu (the game keeps going); tap the minimap for the full city map.',
+          'Phone button top left opens SeemaFonu (the game keeps going, and the joystick still works); tap the minimap for the full city map.',
         ]),
         P('The Steering setting (Phone → Settings) makes turning gentler or quicker.'),
       ];
@@ -141,7 +141,7 @@ const SECTIONS: Section[] = [
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
           'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',
-          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose some chaos points and get up at the nearest hospital (white HOSPITAL signs, ఆసుపత్రి) with full health.',
+          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose some chaos points and get up at the nearest hospital (white HOSPITAL signs) with full health.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',
           'Police stars (up to 5): 1 star is one bike cop, at 2 cop cars join, at 3 roadblocks go up ahead and they ram, at 5 it is an all-out chase. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',
           'Police: hitting people or traffic gives a star, hitting cops two. At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
@@ -161,31 +161,29 @@ const SECTIONS: Section[] = [
         out.push(P('Places appear once the map has loaded.'));
         return out;
       }
-      void loadTeluguFont();
       const list = h('div', 'places');
-      const place = (en: string, te: string, note: string, x: number, z: number): void => {
+      const place = (en: string, note: string, x: number, z: number): void => {
         const b = h(d.showPlace ? 'button' : 'div', 'place');
         if (b instanceof HTMLButtonElement) {
           b.type = 'button';
           b.addEventListener('click', () => d.showPlace?.(x, z));
         }
         b.append(h('b', '', en));
-        if (te) b.append(h('span', 'te', te));
         if (note) b.append(h('small', '', note));
         list.append(b);
       };
       for (const l of map.landmarks) {
         const gate = l.id === 'kmc' ? collegeApproach(map) : null;
-        place(l.nameEn, l.nameTe, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
+        place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
-      place(LOBBY_NAME_EN, LOBBY_NAME_TE, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
+      place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       const rw = map.airport.runway;
-      place('Kurnool Airport', 'కర్నూలు విమానాశ్రయం', 'Pulled in close to the city and linked by a highway from NH40 in the south-east. Drive down the runway; planes are coming later.', rw.x, rw.z);
-      for (const s of map.police ?? []) place(s.name, 'పోలీస్ స్టేషన్', 'Police station: busted players are brought here.', s.x, s.z);
+      place('Kurnool Airport', 'Pulled in close to the city and linked by a highway from NH40 in the south-east. Drive down the runway; planes are coming later.', rw.x, rw.z);
+      for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
-      for (const p of map.cityPlaces ?? []) place(p.name, p.nameTe ?? '', placeNotes[p.kind], p.x, p.z);
-      for (const s of map.busStops ?? []) place(s.name, s.nameTe ?? '', 'Bus stop', s.x, s.z);
-      for (const s of map.hospitals ?? []) place(s.name, 'ఆసుపత్రి', 'Hospital', s.x, s.z);
+      for (const p of map.cityPlaces ?? []) place(p.name, placeNotes[p.kind], p.x, p.z);
+      for (const s of map.busStops ?? []) place(s.name, 'Bus stop', s.x, s.z);
+      for (const s of map.hospitals ?? []) place(s.name, 'Hospital', s.x, s.z);
       out.push(list);
       return out;
     },

@@ -5,9 +5,9 @@
 
 export type FoodId = 'ragi' | 'pulusu';
 
-export const FOODS: Record<FoodId, { name: string; te: string; about: string }> = {
-  ragi: { name: 'Ragi sangati', te: 'రాగి సంగటి', about: 'Heals you fully, slowly (about 8 s).' },
-  pulusu: { name: 'Natukodi pulusu', te: 'నాటుకోడి పులుసు', about: '20 s of spice: faster, harder hits, steam from the ears. You turn red.' },
+export const FOODS: Record<FoodId, { name: string; about: string }> = {
+  ragi: { name: 'Ragi sangati', about: 'Heals you fully, slowly (about 8 s).' },
+  pulusu: { name: 'Natukodi pulusu', about: '20 s of spice: faster, harder hits, steam from the ears. You turn red.' },
 };
 
 export const HEAL_PER_S = 12.5;

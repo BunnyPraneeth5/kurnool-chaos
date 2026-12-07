@@ -1,4 +1,4 @@
-// The Maayalu (cheats) app on SeemaFonu (task F.11): type a code, pay, and it happens. The host
+// The Dongaata (cheats) app on SeemaFonu (task F.11): type a code, pay, and it happens. The host
 // switches cheats on or off for the room; solo they are always on. All text is set with
 // textContent.
 
@@ -13,7 +13,7 @@ export function cheatsPage(game: Game, refresh: () => void): MenuPage {
   let typed = '';
   return {
     id: 'cheats',
-    title: 'Maayalu (Cheats)',
+    title: 'Cheats',
     render() {
       const fr = game.freeRound;
       const solo = !fr.myId;
@@ -56,16 +56,12 @@ export function cheatsPage(game: Game, refresh: () => void): MenuPage {
       out.push(form);
       if (msg) out.push(h('p', bad ? 'shopmsg bad' : 'shopmsg', msg));
 
-      const head = h('h3', '', 'Codes ');
-      head.append(h('span', 'te', 'మాయ మాటలు'));
-      out.push(head);
+      out.push(h('h3', '', 'Codes'));
       const list = h('ul', 'shoplist');
       for (const c of CHEATS) {
         const li = h('li', 'shopitem');
         const text = h('div', 'si');
-        const name = h('b', '', `${c.name} `);
-        name.append(h('span', 'te', c.te));
-        text.append(name, h('span', '', c.about), h('kbd', '', c.code));
+        text.append(h('b', '', c.name), h('span', '', c.about), h('kbd', '', c.code));
         li.append(text, h('em', 'chprice', price(c.price)));
         list.append(li);
       }

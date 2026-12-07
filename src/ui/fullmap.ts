@@ -76,9 +76,7 @@ export class FullMap {
 
     const head = h('div', 'fm-head');
     const title = h('div', 'fm-title');
-    const te = h('span', 'te', 'కర్నూలు');
-    te.lang = 'te';
-    title.append(h('b', '', 'Kurnool'), te);
+    title.append(h('b', '', 'Kurnool'));
     const legend = h('ul', 'fm-legend');
     legend.setAttribute('aria-label', 'Legend');
     for (const [cls, text] of [
@@ -471,12 +469,10 @@ export class FullMap {
     const font = water ? 'italic 600 13px system-ui, sans-serif' : big ? "800 15px 'Baloo 2', system-ui, sans-serif" : '600 12px system-ui, sans-serif';
     g.font = font;
     const tw = g.measureText(p.en).width;
-    const teW = big && p.te ? (g.font = "700 12px 'Noto Sans Telugu', 'Nirmala UI', sans-serif", g.measureText(p.te).width) : 0;
-    g.font = font;
     const icon = p.kind === 'police' || p.kind === 'hospital' || p.kind === 'airport';
     const padX = water ? 0 : 8;
-    const boxW = Math.max(tw, teW) + padX * 2 + (icon ? 18 : 0);
-    const boxH = water ? 16 : big && p.te ? 38 : 22;
+    const boxW = tw + padX * 2 + (icon ? 18 : 0);
+    const boxH = water ? 16 : 22;
     // Above the place, with a small pointer down to it (rivers sit right on the water).
     const bx = x - boxW / 2;
     const by = water ? y - boxH / 2 : y - boxH - 9;
@@ -517,7 +513,7 @@ export class FullMap {
     let tx = x;
     if (icon) {
       const ix = bx + padX + 7;
-      const iy = by + (big && p.te ? 13 : boxH / 2);
+      const iy = by + boxH / 2;
       g.fillStyle = p.kind === 'police' ? '#4fa8e8' : p.kind === 'hospital' ? '#e8452c' : '#c9c2ad';
       roundRect(g, ix - 7, iy - 7, 14, 14, 3);
       g.fill();
@@ -532,12 +528,7 @@ export class FullMap {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = big ? '#ffd21f' : '#f5f1e6';
-    g.fillText(p.en, tx, by + (big && p.te ? 13 : boxH / 2 + 0.5));
-    if (big && p.te) {
-      g.font = "700 12px 'Noto Sans Telugu', 'Nirmala UI', sans-serif";
-      g.fillStyle = '#f5f1e6';
-      g.fillText(p.te, tx, by + 28);
-    }
+    g.fillText(p.en, tx, by + boxH / 2 + 0.5);
   }
 }
 

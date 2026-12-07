@@ -1,5 +1,5 @@
 // Cheats (task F.11, design: docs/design/free-roam.md sections 3 and 4): codes typed into the
-// SeemaFonu Maayalu app. Each one costs money. Solo: always allowed. In a room only when the
+// SeemaFonu Dongaata app. Each one costs money. Solo: always allowed. In a room only when the
 // host turns cheats on (the switch rides on the host's state message, src/modes/freeRoam.ts).
 // Codes are Telugu words in Latin letters. The rules here are pure (tests/cheats.test.ts);
 // what each cheat does to the game is in Cheats below.
@@ -15,7 +15,6 @@ export interface Cheat {
   code: string;
   name: string;
   /** Telugu name, native words */
-  te: string;
   price: number;
   about: string;
 }
@@ -26,11 +25,11 @@ export const GRAVITY_MUL = 0.3;
 export const RAIN_S = 6;
 
 export const CHEATS: readonly Cheat[] = [
-  { id: 'heads', code: 'PEDDATALA', name: 'Big heads for everyone', te: 'పెద్ద తల', price: 30, about: `${HEADS_S} s: every player's head is huge, on every screen.` },
-  { id: 'gravity', code: 'GAALILO', name: 'Low gravity (you only)', te: 'గాలిలో', price: 80, about: `${GRAVITY_S} s: jump high and float when you are hit.` },
-  { id: 'health', code: 'AAROGYAM', name: 'Full health', te: 'ఆరోగ్యం', price: 100, about: 'Back to full health at once.' },
-  { id: 'tomato', code: 'TOMATOVAANA', name: 'Tomato rain', te: 'టమాటా వాన', price: 120, about: `${RAIN_S} s of tomatoes falling on everyone near you.` },
-  { id: 'forget', code: 'MARCHIPO', name: 'Cops forget you', te: 'మర్చిపో', price: 150, about: 'Your stars drop to zero.' },
+  { id: 'heads', code: 'PEDDATALA', name: 'Big heads for everyone', price: 30, about: `${HEADS_S} s: every player's head is huge, on every screen.` },
+  { id: 'gravity', code: 'GAALILO', name: 'Low gravity (you only)', price: 80, about: `${GRAVITY_S} s: jump high and float when you are hit.` },
+  { id: 'health', code: 'AAROGYAM', name: 'Full health', price: 100, about: 'Back to full health at once.' },
+  { id: 'tomato', code: 'TOMATOVAANA', name: 'Tomato rain', price: 120, about: `${RAIN_S} s of tomatoes falling on everyone near you.` },
+  { id: 'forget', code: 'MARCHIPO', name: 'Cops forget you', price: 150, about: 'Your stars drop to zero.' },
 ];
 
 /** "  peddha tala " → "PEDDHATALA" */
@@ -47,7 +46,7 @@ export function checkCode(text: string, money: number, allowed: boolean): CodeRe
   const cheat = CHEATS.find((c) => c.code === code);
   if (!cheat) return { ok: false, msg: 'Wrong code. Nothing happened' };
   if (!allowed) return { ok: false, msg: 'The host turned cheats off in this room' };
-  if (money < cheat.price) return { ok: false, msg: `Not enough money: ${cheat.name} costs ${price(cheat.price)}` };
+  if (money < cheat.price) return { ok: false, msg: `Dabbul levu ra! Not enough money: ${cheat.name} costs ${price(cheat.price)}` };
   return { ok: true, cheat };
 }
 

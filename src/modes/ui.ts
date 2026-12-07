@@ -36,7 +36,8 @@ export class GameUi {
   private readonly arrow = el('div', 'arrow');
   private readonly dist = el('span', 'dist');
   private readonly results = el('div');
-  private collapsed = false;
+  /** Mobiles start with the card folded: open, it covers the road. */
+  private collapsed = window.matchMedia('(pointer: coarse)').matches;
   private readonly fwd = new THREE.Vector3();
 
   constructor(
@@ -131,7 +132,9 @@ export class GameUi {
     this.card.hidden = s.phase !== 'lobby';
     if (this.card.hidden) return;
     const host = this.room.isHost;
-    const head = el('button', 'cardhead', `${this.collapsed ? '▸' : '▾'} Next game: ${c.mode.name} · ${s.mins} min`);
+    const ready = this.room.players.filter((p) => c.isReady(p.id)).length;
+    const title = this.collapsed ? `▸ ${c.mode.name} · ${ready}/${this.room.players.length} ready` : `▾ Next game: ${c.mode.name} · ${s.mins} min`;
+    const head = el('button', 'cardhead', title);
     head.type = 'button';
     head.addEventListener('click', () => {
       this.collapsed = !this.collapsed;
@@ -163,7 +166,6 @@ export class GameUi {
       parts.push(el('p', 'blurb', c.mode.blurb));
       parts.push(...this.voteRows());
       const n = this.room.players.length;
-      const ready = this.room.players.filter((p) => c.isReady(p.id)).length;
       const row = el('div', 'actions readyrow');
       const meReady = c.isReady(this.room.myId);
       const readyBtn = el('button', meReady ? 'on' : '', meReady ? 'Ready ✓' : "I'm ready");

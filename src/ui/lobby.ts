@@ -13,8 +13,8 @@ import { ICONS, type IconName } from './icons';
 
 export type LobbyChoice = { kind: 'solo'; area: AreaId } | { kind: 'room'; code: string; nick: string };
 
-/** Telugu for the title (Bunny check). */
-export const TITLE_TE = 'కర్నూల్ కేయాస్';
+/** Under the title: everyday Telugu in English letters (Bunny, 2026-12-08). */
+export const TITLE_SUB = 'Mana ooru, mana racha';
 export const TAGLINE = 'Drive, run and cause chaos across our own Kurnool.';
 
 const el = document.getElementById('status');
@@ -35,8 +35,7 @@ function icon(name: IconName): HTMLElement {
 function brand(): HTMLElement {
   const b = make('div', { className: 'brand' });
   const title = make('h1', { textContent: 'Kurnool Chaos' });
-  const te = make('span', { className: 'te', textContent: TITLE_TE });
-  te.lang = 'te';
+  const te = make('span', { className: 'te', textContent: TITLE_SUB });
   title.append(te);
   b.append(title, make('p', { className: 'tag', textContent: TAGLINE }));
   return b;
@@ -64,7 +63,7 @@ const LAPTOP_KEYS: [string, string][] = [
   [keys('hand'), 'Run, or drift in a vehicle'],
   [keys('attack'), 'Punch, shoot or throw (or click)'],
   ['M', 'Full city map with place names'],
-  ['Esc', 'Menu and settings'],
+  ['P / Esc', 'SeemaFonu, your phone'],
 ];
 const PHONE_TIPS: [string, string][] = [
   ['Left thumb', 'Joystick: walk, drive and steer'],
@@ -82,7 +81,7 @@ function section(id: string, eyebrow: string, title: string, lead: string): HTML
   return s;
 }
 
-export function runLobby(linkCode: string | null, openGuide: () => void): Promise<LobbyChoice> {
+export function runLobby(linkCode: string | null, openGuide: () => void, onStart: () => void): Promise<LobbyChoice> {
   return new Promise((resolve) => {
     box.hidden = false;
     box.className = 'lobby';
@@ -116,6 +115,7 @@ export function runLobby(linkCode: string | null, openGuide: () => void): Promis
       return n;
     };
     const done = (c: LobbyChoice): void => {
+      onStart(); // inside the tap: full screen and landscape need it
       box.replaceChildren();
       box.scrollTop = 0;
       resolve(c);

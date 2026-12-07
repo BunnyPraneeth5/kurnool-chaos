@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, KEYS, UI_KEYS, keyAction, keyLabel, moveFrom, type Action } from '../src/player/actions';
 import {
-  CONTROL_IDS, MAX_D, MIN_D, clampSlot, defaultLayout, editableControls, layoutKey, mergeLayout, visibleControls,
+  ANCHOR, CONTROL_IDS, MAX_D, MIN_D, clampSlot, defaultLayout, editableControls, layoutKey, mergeLayout, visibleControls,
   type ControlState, type LayoutKey,
 } from '../src/ui/layout';
 import { screenLean, tiltSteer } from '../src/player/tilt';
@@ -73,62 +73,62 @@ describe('which buttons show', () => {
   const st = (o: Partial<ControlState>): ControlState => ({ mode: 'foot', near: false, boosts: 0, steer: 'stick', ...o });
   const ids = (o: Partial<ControlState>) => [...visibleControls(st(o))].sort();
 
-  it('on foot: joystick, Attack, Jump, Crouch, Run, weapon, Emote, Unstuck, Map; Get in only near a vehicle', () => {
-    expect(ids({})).toEqual(['attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'stick', 'unstuck', 'weapon']);
+  it('on foot: joystick, Attack, Jump, Crouch, Run, weapon, More; Get in only near a vehicle; More unfolds the rest', () => {
+    expect(ids({})).toEqual(['attack', 'crouch', 'hand', 'jump', 'more', 'stick', 'weapon']);
+    expect(ids({ more: true })).toEqual(['attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'more', 'stick', 'unstuck', 'weapon']);
     expect(ids({ near: true })).toContain('act');
   });
 
   it('driving with the joystick: no pedals; Boost only with boosts left; Shoot only with a gun', () => {
-    expect(ids({ mode: 'drive' })).toEqual(['act', 'hand', 'horn', 'map', 'stick', 'unstuck']);
+    expect(ids({ mode: 'drive' })).toEqual(['act', 'hand', 'horn', 'more', 'stick']);
     expect(ids({ mode: 'drive', boosts: 2 })).toContain('boost');
     expect(ids({ mode: 'drive', gun: true })).toContain('attack');
-    expect(ids({ mode: 'ride', gun: true })).toEqual(['act', 'attack', 'map']);
+    expect(ids({ mode: 'ride', gun: true })).toEqual(['act', 'attack']);
   });
 
-  it('knocked down: nothing but the map', () => {
-    expect(ids({ down: true, near: true })).toEqual(['map']);
+  it('knocked down: nothing', () => {
+    expect(ids({ down: true, near: true })).toEqual([]);
   });
 
   it('arrow steering: arrows and pedals, no joystick; tilt: pedals only', () => {
-    expect(ids({ mode: 'drive', steer: 'arrows' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'left', 'map', 'right', 'unstuck']);
-    expect(ids({ mode: 'drive', steer: 'tilt' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'map', 'unstuck']);
+    expect(ids({ mode: 'drive', steer: 'arrows' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'left', 'more', 'right']);
+    expect(ids({ mode: 'drive', steer: 'tilt' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'more']);
     // On foot you always walk with the joystick.
     expect(ids({ steer: 'arrows' })).toContain('stick');
   });
 
-  it('riding: only Get out and Map; map view: only Back', () => {
-    expect(ids({ mode: 'ride' })).toEqual(['act', 'map']);
+  it('riding: only Get out; map view: only Back', () => {
+    expect(ids({ mode: 'ride' })).toEqual(['act']);
     expect(ids({ mode: 'map', near: true })).toEqual(['map']);
   });
 
   it('the editor shows every button that can appear, on foot or driving', () => {
-    expect([...editableControls('arrows', 'drive')].sort()).toEqual(['act', 'attack', 'boost', 'brake', 'gas', 'hand', 'horn', 'left', 'map', 'right', 'unstuck']);
-    expect([...editableControls('arrows', 'foot')].sort()).toEqual(['act', 'attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'stick', 'unstuck', 'weapon']);
+    expect([...editableControls('arrows', 'drive')].sort()).toEqual(['act', 'attack', 'boost', 'brake', 'gas', 'hand', 'horn', 'left', 'map', 'more', 'right', 'unstuck']);
+    expect([...editableControls('arrows', 'foot')].sort()).toEqual(['act', 'attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'more', 'stick', 'unstuck', 'weapon']);
     expect(editableControls('stick', 'drive').has('gas')).toBe(false);
   });
 });
 
 describe('layout', () => {
-  const keys: LayoutKey[] = ['portrait-foot', 'portrait-stick', 'portrait-pedals', 'landscape-foot', 'landscape-stick', 'landscape-pedals'];
+  const keys: LayoutKey[] = ['landscape-foot', 'landscape-stick', 'landscape-pedals'];
 
-  it('picks the layout by orientation, steering and on foot or driving', () => {
-    expect(layoutKey('portrait', 'stick', 'drive')).toBe('portrait-stick');
-    expect(layoutKey('landscape', 'arrows', 'drive')).toBe('landscape-pedals');
-    expect(layoutKey('landscape', 'tilt', 'drive')).toBe('landscape-pedals');
-    expect(layoutKey('portrait', 'tilt', 'foot')).toBe('portrait-foot');
+  it('picks the layout by steering and on foot or driving', () => {
+    expect(layoutKey('stick', 'drive')).toBe('landscape-stick');
+    expect(layoutKey('arrows', 'drive')).toBe('landscape-pedals');
+    expect(layoutKey('tilt', 'drive')).toBe('landscape-pedals');
+    expect(layoutKey('tilt', 'foot')).toBe('landscape-foot');
   });
 
-  it('default buttons shown together never overlap, on a 375x812 and an 844x390 phone', () => {
-    for (const key of keys) {
+  it('default buttons shown together never overlap, on a 640x360 and an 844x390 phone', () => {
+    for (const key of keys) for (const [w, h] of [[640, 360], [844, 390]]) {
       const l = defaultLayout(key);
       const steer = key.endsWith('pedals') ? 'arrows' : 'stick';
-      const [w, h] = key.startsWith('portrait') ? [375, 812] : [844, 390];
       for (const mode of key.endsWith('foot') ? (['foot'] as const) : (['drive'] as const)) {
-        const on = [...visibleControls({ mode, near: true, boosts: 2, steer, gun: true })];
+        const on = [...visibleControls({ mode, near: true, boosts: 2, steer, gun: true, more: true })];
         // Centres on one screen (x from the left, y from the top).
         const centre = (id: (typeof on)[number]) => {
           const s = clampSlot(l[id], w, h);
-          const a = id === 'stick' || id === 'left' || id === 'right' ? 'lb' : id === 'unstuck' || id === 'map' ? 'rt' : 'rb';
+          const a = id === 'stick' || id === 'left' || id === 'right' ? 'lb' : ANCHOR[id] === 'rightTop' ? 'rt' : 'rb';
           return { x: a === 'lb' ? s.x : w - s.x, y: a === 'rt' ? s.y : h - s.y, r: s.d / 2 };
         };
         for (let i = 0; i < on.length; i++) {
@@ -148,10 +148,10 @@ describe('layout', () => {
   });
 
   it('a saved layout replaces only good entries', () => {
-    const l = mergeLayout('portrait-stick', { act: { x: 10, y: 20, d: 70 }, horn: { x: 'a' }, nonsense: 1 });
+    const l = mergeLayout('landscape-stick', { act: { x: 10, y: 20, d: 70 }, horn: { x: 'a' }, nonsense: 1 });
     expect(l.act).toEqual({ x: 10, y: 20, d: 70 });
-    expect(l.horn).toEqual(defaultLayout('portrait-stick').horn);
-    expect(Object.keys(mergeLayout('portrait-stick', null)).sort()).toEqual([...CONTROL_IDS].sort());
+    expect(l.horn).toEqual(defaultLayout('landscape-stick').horn);
+    expect(Object.keys(mergeLayout('landscape-stick', null)).sort()).toEqual([...CONTROL_IDS].sort());
   });
 });
 

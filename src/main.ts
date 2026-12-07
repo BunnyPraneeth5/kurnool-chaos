@@ -29,6 +29,7 @@ import type { Room } from './net/room';
 import { startRoomSession } from './net/roomSession';
 import { runLobby } from './ui/lobby';
 import { Menu } from './ui/menu';
+import { goLandscape, watchLandscape } from './ui/landscape';
 import { guidePage } from './ui/guide';
 import { aboutPage, settingsPage, statsPage } from './ui/menuPages';
 import { garagePage, shopPage } from './ui/shopPages';
@@ -171,7 +172,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     (e: unknown) => ({ ok: false as const, e }),
   );
 
-  const choice = await runLobby(linkCode, () => menu.open('guide'));
+  const choice = await runLobby(linkCode, () => menu.open('guide'), () => void goLandscape());
   menu.close();
   lobbyOpen = false;
   let joinP: Promise<Room> | null = null;
@@ -283,18 +284,26 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     beforeUpdate = session.before;
     afterUpdate = session.after;
   } else {
-    menu.start({ label: 'Exit', armed: 'Exit?', run: goToStart });
+    menu.start({ label: 'Exit', armed: 'Sure aa?', run: goToStart });
   }
-  // SeemaFonu (F.4) never pauses: the world goes on and you stand still while you look at it.
-  // The full city map also holds the player still.
+  // SeemaFonu (F.4) never pauses: you can walk or drive on while you look at it (Phase L). The
+  // full city map, the camera and an upright phone hold the player still.
+  let upright = false;
+  const hold = (): void => {
+    game.isHeld = fullMap.isOpen || photo.isOn || upright;
+  };
   const fullMap = game.minimap.full;
   menu.addAction({ id: 'map', title: 'Map', icon: 'map', run: () => fullMap.open() });
   menu.onToggle = (open) => {
     if (open) fullMap.close();
-    game.isHeld = open || fullMap.isOpen || photo.isOn;
+    game.phoneOut = open;
   };
-  fullMap.onToggle = (open) => (game.isHeld = open || menu.isOpen || photo.isOn);
-  photo.onToggle = (on) => (game.isHeld = on || menu.isOpen || fullMap.isOpen);
+  fullMap.onToggle = hold;
+  photo.onToggle = hold;
+  watchLandscape((up) => {
+    upright = up;
+    hold();
+  });
   fullMap.canOpen = () => !menu.isOpen && !photo.isOn;
 
   // The dive (task P.3): from the fly-over down to where you start, then the chase camera

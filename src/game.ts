@@ -79,6 +79,9 @@ export class Game {
   locked = false;
   /** The menu is open: stand still and ignore the controls (rooms keep running). */
   isHeld = false;
+  /** SeemaFonu is out: you can still walk and drive, but not fight, jump or get in (Phase L). */
+  phoneOut = false;
+  private lastHeat = 0;
   /** Riding in a friend's vehicle (task H.4). */
   ride: { driver: string; seat: number; type: VehicleType } | null = null;
   /** Where a friend is drawn (set by the room code). */
@@ -280,9 +283,10 @@ export class Game {
     }
     const raw: MoveInput = moveFrom({ held: (a) => this.held(a), stick: this.touch.stick, tilt: tiltOn ? this.tilt.steer() : 0 });
     raw.steer *= STEER_SCALE[settings().steering];
-    const still = this.locked || this.isHeld || this.touch.editing;
+    const stop = this.locked || this.isHeld || this.touch.editing;
+    const still = stop || this.phoneOut;
     const down = this.combat.down;
-    const inp: MoveInput = still ? { thr: 0, steer: 0, hand: true } : raw;
+    const inp: MoveInput = stop ? { thr: 0, steer: 0, hand: true } : raw;
     // Space is the handbrake in a vehicle and Jump on foot.
     if (this.car && !still && this.held('jump')) inp.hand = true;
     if (this.car && this.car.wreck > 0) {
@@ -361,10 +365,10 @@ export class Game {
       this.player.a = this.car.a;
       this.chase.update(dt, this.car, this.world, true);
     } else {
-      const foot = still || down;
+      const foot = stop || down;
       this.player.update(dt, foot ? { thr: 0, steer: 0, hand: false } : inp, this.world, {
-        jump: jump && !foot,
-        crouch: crouch && !foot,
+        jump: jump && !foot && !still,
+        crouch: crouch && !foot && !still,
         roofAt: (x, z, y) => this.roofAt(x, z, y),
       });
       this.keepOffCars();
@@ -388,7 +392,7 @@ export class Game {
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null);
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
-    if (here) this.hud.place(here.en, here.te);
+    if (here) this.hud.place(here.en);
     this.hud.update(dt);
     // Labels that follow the weapon, its ammo and crouching.
     const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}`;
@@ -563,13 +567,15 @@ export class Game {
       this.combat.officers.clear();
       this.busted();
     }
-    if (this.life.peds.scared && this.life.crime(1, me)) this.hud.toast('Mind the people!', 'bad');
+    if (this.life.peds.scared && this.life.crime(1, me)) this.hud.toast('Choosi nadupu ra! Mind the people', 'bad');
     const red = this.life.ranRed;
     if (red) {
-      if (red.seen && this.life.crime(1, me)) this.hud.toast('Ran a red light: the police saw you', 'bad');
+      if (red.seen && this.life.crime(1, me)) this.hud.toast('Red light ra! The police saw you', 'bad');
       this.onRanRed?.(red.seen);
-    } else if (ev === 'lost') this.hud.toast('Cops lost');
+    } else if (ev === 'lost') this.hud.toast('Thappinchukunnav! Cops lost');
     else if (ev === 'cooler') this.hud.toast('Heat dropping');
+    if (this.life.cops.heat > 0 && this.lastHeat === 0) this.hud.toast('Police vacharu, parigettu! Run', 'bad');
+    this.lastHeat = this.life.cops.heat;
     this.hud.heat(this.life.cops.heat, Math.max(this.life.cops.bustLevel, this.combat.officers.bustLevel), this.life.cops.hideLevel);
     // Vehicles taken from traffic and left far behind.
     for (let i = this.vehicles.length - 1; i >= this.shared.length; i--) {
@@ -596,7 +602,7 @@ export class Game {
     if (!st) {
       // A map without police stations: just stop.
       if (c) c.speed = 0;
-      this.hud.toast('Busted! Heat cleared', 'bad');
+      this.hud.toast('Dorikipoyav! Busted', 'bad');
       return;
     }
     this.toFoot(st.x, st.z, st.a);
@@ -604,7 +610,7 @@ export class Game {
       this.scene.remove(c.mesh);
       this.vehicles.splice(this.vehicles.indexOf(c), 1);
     }
-    this.hud.toast(`Busted! Taken to ${st.name}`, 'bad');
+    this.hud.toast(`Dorikipoyav! Busted, taken to ${st.name}`, 'bad');
   }
 
   /** A bought vehicle (F.5), left on a road near you; null if there is no road close by. */
@@ -723,7 +729,7 @@ export class Game {
     if (this.car) {
       const c = this.car;
       if (Math.abs(c.speed) > MAX_EXIT_SPEED) {
-        this.hud.toast('Slow down first');
+        this.hud.toast('Aagu ra! Slow down first');
         return;
       }
       this.leave(c);
@@ -946,7 +952,7 @@ export class Game {
       return;
     }
     this.teleport(p.x, p.z, p.heading);
-    this.hud.toast('Back on the road');
+    this.hud.toast('Malli road ekkav! Back on the road');
   }
 
   /** Move the player, or their car with them in it, stopped, pushed clear of walls. */

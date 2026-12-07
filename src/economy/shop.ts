@@ -75,7 +75,7 @@ export function priceFor(item: ShopItem, inv: Inventory): number {
 
 /** Why it cannot be bought now, or null. */
 export function cannotBuy(item: ShopItem, money: number, inv: Inventory): string | null {
-  if (money < priceFor(item, inv)) return 'Not enough money';
+  if (money < priceFor(item, inv)) return 'Dabbul levu ra! Not enough money';
   if (item.freeBack && item.weapon && (inv.ammo[item.weapon] ?? 0) > 0) return 'You have one';
   if (item.kind === 'ammo' && item.weapon && !inv.have.includes(item.weapon)) return `Buy the ${WEAPONS[item.weapon].name} first`;
   if (item.weapon && item.count !== undefined && (inv.ammo[item.weapon] ?? 0) >= CARRY_MAX) return 'You cannot carry more';

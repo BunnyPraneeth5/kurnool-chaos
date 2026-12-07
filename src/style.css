@@ -1515,7 +1515,7 @@ body.aiming #gl {
 #status .brand .te {
   display: block;
   margin-top: 6px;
-  font: 700 clamp(18px, 4.8vw, 26px) 'Noto Sans Telugu', 'Nirmala UI', 'Gautami', sans-serif;
+  font: 700 clamp(18px, 4.8vw, 26px) var(--font-display);
   color: var(--cream);
   letter-spacing: 0;
   text-shadow: 0 2px 6px rgb(0 0 0 / 0.7);
@@ -1796,12 +1796,57 @@ body.aiming #gl {
     align-self: center;
     margin: 0;
   }
+  #status.lobby .brand .tag {
+    font-size: 14px;
+  }
   #status.lobby .panel {
-    padding: 12px;
-    gap: 6px;
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  #status.lobby input,
+  #status.lobby button.room,
+  #status.lobby button.second {
+    height: 40px;
+    font-size: 15px;
+  }
+  #status.lobby .lbl {
+    margin: 0;
+    font-size: 11px;
+  }
+  #status.lobby .chips {
+    margin: 0 -12px;
+    padding: 1px 12px 2px;
+  }
+  #status.lobby .chip {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
   }
   #status.lobby button.play {
-    height: 52px;
+    height: 48px;
+    margin-top: 2px;
+  }
+  #status.lobby button.play .big {
+    font-size: 23px;
+  }
+  #status.lobby button.play .small {
+    margin-top: 1px;
+    font-size: 12px;
+  }
+  #status.lobby .or {
+    margin: 4px 0 0;
+    font-size: 12px;
+  }
+  #status.lobby button.ghost {
+    min-height: 34px;
+    font-size: 14px;
+  }
+  /* The credit stays clear of the card: bottom left, under the logo. */
+  body:has(#status.lobby:not([hidden])) #credit {
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+    max-width: calc(100vw - 440px);
+    text-align: left;
   }
 }
 
@@ -2496,21 +2541,22 @@ body.driving #ctl .b-hand {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
 }
 
-/* ---- SeemaFonu (F.4, redesigned in round 2, 2026-12-06): a real smartphone. Phones: full
-   screen, the game on hold behind it. Laptops and tablets: a phone held at the right, the game
-   still running beside it. Home screen: clock and Telugu date, widgets, app grid, dock. ---- */
+/* ---- SeemaFonu (F.4; Phase L, 2026-12-08): one slim phone, held upright at the right on
+   mobiles and laptops, the game still running beside it. Its size follows the screen height;
+   sizes inside use cqw (hundredths of the phone's width), so it keeps its proportions.
+   Pages with a lot to read (.wide) turn it sideways. ---- */
 #menu {
-  --ph-bg: #0e0f0c;
   --ph-card: rgb(var(--cream-rgb) / 0.07);
   --ph-card-2: rgb(var(--cream-rgb) / 0.11);
   --ph-edge: rgb(var(--cream-rgb) / 0.1);
-  --ph-pad: max(18px, env(safe-area-inset-left));
-  --ph-pad-r: max(18px, env(safe-area-inset-right));
-  --te-font: 'Noto Sans Telugu', 'Nirmala UI', 'Gautami', var(--font-ui);
+  --ph-pad: 14px;
+  --ph-bezel: 8px;
+  --ph-h: min(640px, calc(100dvh - 40px));
+  --ph-text: 13px;
   display: block;
   padding: 0;
   background: transparent;
-  font: 15px/1.5 var(--font-ui);
+  font: var(--ph-text) / 1.45 var(--font-ui);
   pointer-events: none;
 }
 #menu[hidden] {
@@ -2518,71 +2564,68 @@ body.driving #ctl .b-hand {
 }
 #menu .pframe {
   pointer-events: auto;
+  container-type: size;
   position: absolute;
-  inset: 0;
+  top: 50%;
+  right: max(40px, 5vw);
+  box-sizing: border-box;
+  width: calc(var(--ph-h) * 0.49);
+  height: var(--ph-h);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border: var(--ph-bezel) solid #060606;
+  border-radius: calc(var(--ph-h) * 0.075);
+  box-shadow:
+    0 0 0 1.5px #56534a,
+    0 0 0 3px #1a1a18,
+    0 18px 50px rgb(0 0 0 / 0.6);
   background:
     radial-gradient(90% 45% at 85% 0%, rgb(255 210 31 / 0.22), transparent 70%),
     radial-gradient(80% 40% at 0% 100%, rgb(30 143 78 / 0.28), transparent 70%),
-    linear-gradient(170deg, #1d1b12 0%, var(--ph-bg) 45%, #0b130e 100%);
+    linear-gradient(170deg, #1d1b12 0%, #0e0f0c 45%, #0b130e 100%);
   color: var(--cream);
+  transform: translateY(-50%);
   animation: ph-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+#menu.wide .pframe {
+  width: min(calc(100vw - 48px), calc(var(--ph-h) * 2), 900px);
+  height: min(var(--ph-h), 460px);
+  border-radius: 30px;
+}
 @keyframes ph-up {
-  from { transform: translateY(24px); opacity: 0; }
+  from { transform: translateY(calc(-50% + 30px)); opacity: 0; }
 }
 #menu .ic svg {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 #menu button {
   border: 0;
   border-radius: var(--radius-sm);
   background: rgb(var(--cream-rgb) / 0.08);
   color: var(--cream);
-  font: 600 14px var(--font-ui);
+  font: 600 var(--ph-text) var(--font-ui);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-#menu .te,
-#menu .mte {
-  font-family: var(--te-font);
-}
-/* Status bar. */
+/* Status bar: time, the camera hole, signal and battery. */
 #menu .pstatus {
   flex: none;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: max(6px, env(safe-area-inset-top)) var(--ph-pad-r) 4px var(--ph-pad);
-  font: 700 13px var(--font-ui);
+  gap: 6px;
+  padding: 5px 14px 2px;
+  font: 700 11px / 1.3 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 #menu .pisland {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 24px;
-  padding: 0 12px 0 8px;
+  width: 34px;
+  height: 10px;
   border-radius: 99px;
   background: #000;
-}
-#menu .pisland i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #4a5a7a, #0a0d14 70%);
-  box-shadow: 0 0 0 1.5px #1a1a1a;
-}
-#menu .pbrand {
-  font: 800 12px / 1 var(--font-display);
-  letter-spacing: 0.05em;
-  color: var(--yellow);
 }
 #menu .pright {
   justify-self: end;
@@ -2593,59 +2636,48 @@ body.driving #ctl .b-hand {
 #menu .pbars {
   display: inline-flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 11px;
+  gap: 1.5px;
+  height: 9px;
 }
 #menu .pbars i {
   display: block;
-  width: 3px;
+  width: 2.5px;
   border-radius: 1px;
   background: var(--cream);
 }
-#menu .pbars i:nth-child(1) { height: 4px; }
-#menu .pbars i:nth-child(2) { height: 6px; }
-#menu .pbars i:nth-child(3) { height: 8.5px; }
-#menu .pbars i:nth-child(4) { height: 11px; }
-#menu .pnet {
-  font-size: 11px;
-  line-height: 1;
-}
+#menu .pbars i:nth-child(1) { height: 3px; }
+#menu .pbars i:nth-child(2) { height: 5px; }
+#menu .pbars i:nth-child(3) { height: 7px; }
+#menu .pbars i:nth-child(4) { height: 9px; }
 #menu .pbatt {
-  position: relative;
-  width: 22px;
-  height: 11px;
-  padding: 1.5px;
-  border: 1.5px solid rgb(var(--cream-rgb) / 0.8);
-  border-radius: 3.5px;
-}
-#menu .pbatt::after {
-  content: '';
-  position: absolute;
-  right: -4px;
-  top: 2.5px;
-  width: 2px;
-  height: 3.5px;
-  border-radius: 0 1px 1px 0;
-  background: rgb(var(--cream-rgb) / 0.8);
+  box-sizing: border-box;
+  width: 18px;
+  height: 9px;
+  padding: 1px;
+  border: 1px solid rgb(var(--cream-rgb) / 0.8);
+  border-radius: 3px;
 }
 #menu .pbatt i {
   display: block;
   width: 80%;
   height: 100%;
-  border-radius: 1.5px;
+  border-radius: 1px;
   background: var(--green-2);
 }
-/* Home screen. */
+/* Home screen: clock, a slim strip (money, round, cops), nine apps. */
 #menu .phome {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px var(--ph-pad-r) 14px var(--ph-pad);
+  padding: 2cqh 2.5cqw 1cqh;
   scrollbar-width: none;
 }
 #menu:not(.home) .phome,
-#menu:not(.home) .pdock,
 #menu.home .mmain {
   display: none;
 }
@@ -2653,110 +2685,74 @@ body.driving #ctl .b-hand {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px 2px 16px;
   text-align: center;
+  line-height: 1.25;
 }
 #menu .pbig {
-  font: 700 64px / 0.95 var(--font-display);
+  font: 700 clamp(22px, 17cqw, 52px) / 1 var(--font-display);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--cream);
 }
 #menu .pdate {
-  margin-top: 4px;
-  font: 700 15px var(--te-font);
-  color: var(--yellow);
-}
-#menu .ptag {
-  margin: 6px 0 0;
-  font: 600 12.5px var(--te-font);
+  font: 600 11px / 1.3 var(--font-ui);
   color: var(--muted);
 }
-/* Widgets: wallet, round, heat. */
+#menu .ptag {
+  margin: 0;
+  font: 700 clamp(11px, 4.6cqw, 14px) / 1.3 var(--font-ui);
+  color: var(--yellow);
+}
 #menu .pwidgets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 #menu .pwidgets[hidden] {
   display: none;
 }
 #menu .pw {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
   min-width: 0;
-  padding: 12px 14px;
+  padding: clamp(3px, 1.4cqh, 9px) 4px;
   border: 1px solid var(--ph-edge);
-  border-radius: 20px;
+  border-radius: 12px;
   background: var(--ph-card);
-  backdrop-filter: blur(10px);
-  text-align: left;
+  line-height: 1.2;
 }
-#menu button.pw {
-  font: inherit;
-  border-radius: 20px;
-  background: var(--ph-card);
-}
-#menu button.pw:active {
-  background: var(--ph-card-2);
-}
-#menu .pw.wide {
-  grid-column: 1 / -1;
-}
-#menu .pw small {
-  opacity: 1;
-  font: 700 11px var(--te-font);
-  letter-spacing: 0.02em;
-  color: var(--muted);
+#menu .pw.hot {
+  flex-basis: 100%;
 }
 #menu .pw b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 800 22px / 1.15 var(--font-display);
+  font: 800 clamp(13px, 6cqw, 19px) / 1.15 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 #menu .pw span {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--muted);
 }
 #menu .pw.money b { color: var(--green-2); }
 #menu .pw.round b { color: var(--yellow); }
 #menu .pw.hot b { color: var(--red-2); }
-/* App grid and dock. */
 #menu .papps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 2.4cqh, 18px) 0;
   padding: 0;
   overflow: visible;
-}
-#menu .pdock {
-  flex: none;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 0 max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
-  padding: 10px 8px 8px;
-  border: 1px solid var(--ph-edge);
-  border-radius: 28px;
-  background: rgb(var(--cream-rgb) / 0.09);
-  backdrop-filter: blur(16px);
-}
-#menu .pdock:empty {
-  display: none;
 }
 #menu button.app {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   min-width: 0;
   padding: 0;
   background: transparent;
@@ -2766,23 +2762,22 @@ body.driving #ctl .b-hand {
   position: relative;
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 17px;
-  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -2px 0 rgb(0 0 0 / 0.18);
+  width: clamp(30px, 18cqw, 54px);
+  height: clamp(30px, 18cqw, 54px);
+  border-radius: 28%;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.28);
   transition: transform 0.12s ease;
 }
 #menu button.app .ic svg {
-  width: 28px;
-  height: 28px;
+  width: 54%;
+  height: 54%;
 }
 #menu button.app.t-yellow .ic { background: linear-gradient(160deg, #ffe066, #f5b800); color: var(--on-yellow); }
 #menu button.app.t-green .ic { background: linear-gradient(160deg, #3cc274, #157a40); color: #fff; }
 #menu button.app.t-red .ic { background: linear-gradient(160deg, #ff7a5e, #c9321b); color: #fff; }
 #menu button.app.t-cream .ic { background: linear-gradient(160deg, #fffaf0, #ddd6c4); color: var(--ink); }
-#menu button.app.t-blue .ic { background: linear-gradient(160deg, #7cc4f5, #2f7fc2); color: #fff; }
 #menu button.app.t-purple .ic { background: linear-gradient(160deg, #b388ff, #6a3fc7); color: #fff; }
-#menu button.app.t-ink .ic { background: linear-gradient(160deg, #3b3b3b, #121212); color: var(--yellow); box-shadow: 0 6px 14px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+#menu button.app.t-ink .ic { background: linear-gradient(160deg, #3b3b3b, #121212); color: var(--yellow); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
 #menu button.app:active .ic {
   transform: scale(0.92);
 }
@@ -2795,38 +2790,24 @@ body.driving #ctl .b-hand {
   outline: none;
 }
 #menu button.app:focus-visible .ic {
-  outline: 3px solid var(--yellow);
-  outline-offset: 3px;
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
 }
 #menu button.app .an {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 0;
   max-width: 100%;
-  line-height: 1.2;
-}
-#menu button.app .an > * {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.15;
   white-space: nowrap;
 }
-#menu button.app .an b.te {
-  font: 700 12.5px var(--te-font);
-  color: var(--cream);
+#menu button.app .an b {
+  font: 600 clamp(11px, 4.2cqw, 13px) / 1.15 var(--font-ui);
 }
 #menu button.app .an .en {
-  font: 600 10.5px var(--font-ui);
+  min-height: 1.15em;
+  font: 500 11px / 1.15 var(--font-ui);
   color: var(--muted);
-}
-#menu .pdock button.app .ic {
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
-}
-#menu .pdock button.app .an .en {
-  display: none;
 }
 #menu button.app.leave,
 #menu button.app.armed {
@@ -2844,10 +2825,10 @@ body.driving #ctl .b-hand {
 #menu button.app.news .ic::after {
   content: '';
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 14px;
-  height: 14px;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
   border: 2px solid #111;
   border-radius: 50%;
   background: var(--red);
@@ -2871,7 +2852,7 @@ body.driving #ctl .b-hand {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px var(--ph-pad-r) 10px max(10px, env(safe-area-inset-left));
+  padding: 3px var(--ph-pad) 5px;
   border-bottom: 1px solid var(--line);
 }
 #menu .mt {
@@ -2885,11 +2866,11 @@ body.driving #ctl .b-hand {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 800 21px / 1.1 var(--font-display);
+  font: 800 clamp(15px, 6cqw, 19px) / 1.1 var(--font-display);
   color: var(--cream);
 }
 #menu .mte {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--yellow);
@@ -2902,8 +2883,8 @@ body.driving #ctl .b-hand {
   display: grid;
   place-items: center;
   flex: none;
-  width: 42px;
-  height: 42px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border-radius: 50%;
   background: var(--ph-card-2);
@@ -2915,24 +2896,22 @@ body.driving #ctl .b-hand {
   overscroll-behavior: contain;
   width: 100%;
   box-sizing: border-box;
-  padding: 14px var(--ph-pad-r) 18px var(--ph-pad);
+  padding: 8px var(--ph-pad) 14px;
+  font-size: var(--ph-text);
+  scrollbar-width: thin;
 }
 #menu .mbody h2 {
-  font: 800 22px var(--font-display);
+  font: 800 17px var(--font-display);
   color: var(--yellow);
 }
 #menu .mbody h3 {
-  margin: 18px 0 8px;
-  font: 800 15px var(--font-display);
+  margin: 12px 0 5px;
+  font: 800 14px var(--font-display);
   letter-spacing: 0.02em;
   color: var(--cream);
 }
 #menu .mbody h3:first-child {
   margin-top: 4px;
-}
-#menu h3 .te {
-  font: 700 12px var(--te-font);
-  color: var(--yellow);
 }
 #menu .gtabs {
   gap: 6px;
@@ -2945,7 +2924,7 @@ body.driving #ctl .b-hand {
   border: 1px solid rgb(var(--cream-rgb) / 0.16);
   border-radius: 99px;
   background: transparent;
-  font: 600 13px var(--font-ui);
+  font: 600 12px var(--font-ui);
 }
 #menu .gtabs button.on,
 #menu .choices button.on,
@@ -2955,9 +2934,9 @@ body.driving #ctl .b-hand {
   color: var(--ink);
 }
 #menu .mbody button {
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 12px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
 }
 #menu .mbody button.primary {
   background: var(--yellow);
@@ -2976,8 +2955,8 @@ body.driving #ctl .b-hand {
 }
 /* Cards and lists inside apps (shop, garage, scores, cheats, gallery). */
 #menu .card {
-  margin: 0 0 10px;
-  padding: 12px 14px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
   border: 1px solid var(--ph-edge);
   border-radius: 18px;
   background: var(--ph-card);
@@ -2993,17 +2972,17 @@ body.driving #ctl .b-hand {
   align-items: center;
   justify-content: space-between;
   margin: 0;
-  padding: 14px 16px;
-  border-radius: 20px;
+  padding: 7px 11px;
+  border-radius: 14px;
   background: linear-gradient(135deg, rgb(60 194 116 / 0.28), rgb(30 143 78 / 0.12));
   border: 1px solid rgb(60 194 116 / 0.4);
 }
 #menu .wallet span {
-  font: 700 12px var(--te-font);
+  font: 700 12px var(--font-ui);
   color: var(--muted);
 }
 #menu .wallet b {
-  font: 800 24px var(--font-display);
+  font: 800 16px var(--font-display);
   color: var(--green-2);
 }
 #menu .onway,
@@ -3031,26 +3010,30 @@ body.driving #ctl .b-hand {
 #menu li.shopitem {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px 8px;
+  margin: 0;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--line);
 }
 #menu li.shopitem:last-child {
   border-bottom: 0;
 }
 #menu .si {
-  flex: 1;
+  flex: 1 1 130px;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 #menu .si span {
-  font-size: 12.5px;
+  font-size: 11.5px;
+  line-height: 1.3;
   color: var(--muted);
 }
 #menu .mbody button.buy {
   flex: none;
-  min-width: 92px;
+  min-width: 76px;
   border-radius: 99px;
   background: var(--yellow);
   color: var(--on-yellow);
@@ -3066,123 +3049,261 @@ body.driving #ctl .b-hand {
   color: var(--green-2);
   margin-left: auto;
 }
+/* Links from an app to its other pages (Settings: the guide and About). */
+#menu .plinks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+#menu .mbody .plinks button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+#menu .plinks .ic {
+  color: var(--yellow);
+}
+/* Kaburulu. */
+#menu .ctquick,
+#menu .ctemotes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+#menu .mbody .ctquick button {
+  padding: 0 10px;
+  border-radius: 99px;
+}
+#menu .mbody .ctemotes button {
+  flex: 1 0 20%;
+  padding: 0;
+  font-size: 18px;
+}
+#menu .ctshare {
+  width: 100%;
+}
+#menu .ctlog p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
 /* The home bar at the bottom: home screen, or put the phone away from home. */
 #menu .pnav {
   flex: none;
   display: flex;
   justify-content: center;
-  padding: 4px 0 max(8px, env(safe-area-inset-bottom));
 }
 #menu button.phomebtn {
   position: relative;
-  width: 140px;
-  height: 20px;
+  width: 50%;
+  height: 16px;
   padding: 0;
   background: transparent;
 }
 #menu button.phomebtn::after {
   content: '';
   position: absolute;
-  left: 4px;
-  right: 4px;
-  top: 7px;
-  height: 5px;
+  left: 20%;
+  right: 20%;
+  top: 6px;
+  height: 4px;
   border-radius: 3px;
   background: rgb(var(--cream-rgb) / 0.75);
 }
-/* Wide screens: a light shade (click it to put the phone away) and a phone on the right. */
+/* Laptops: a light shade behind the phone; click it to put the phone away. */
 #menuback {
   position: fixed;
   inset: 0;
   z-index: 19;
-  background: rgb(0 0 0 / 0.22);
+  background: rgb(0 0 0 / 0.15);
 }
-#menuback[hidden] {
+#menuback[hidden],
+body.touch #menuback {
   display: none;
 }
-@media (max-width: 819px), (max-height: 559px) {
-  #menuback {
-    display: none;
-  }
-}
-@media (min-width: 820px) and (min-height: 560px) {
+/* A mobile held sideways: the phone fills the height; the joystick stays free on the left. */
+@media (max-height: 559px) {
   #menu {
-    --ph-pad: 20px;
-    --ph-pad-r: 20px;
+    --ph-h: calc(100dvh - 12px);
+    --ph-pad: 9px;
+    --ph-bezel: 5px;
+    --ph-text: 12px;
   }
   #menu .pframe {
-    inset: auto;
-    top: 50%;
-    right: max(40px, 6vw);
-    width: 390px;
-    height: min(820px, calc(100dvh - 48px));
-    border: 11px solid #060606;
-    border-radius: 50px;
-    box-shadow:
-      0 0 0 2px #48463f,
-      0 0 0 4px #1a1a18,
-      0 40px 100px rgb(0 0 0 / 0.65);
-    transform: translateY(-50%);
-    animation-name: ph-up-wide;
+    right: max(18px, calc(env(safe-area-inset-right) + 6px));
+    min-width: 162px;
   }
-  @keyframes ph-up-wide {
-    from { transform: translateY(calc(-50% + 30px)); opacity: 0; }
+  #menu.wide .pframe {
+    width: min(calc(100vw - 2 * max(18px, calc(env(safe-area-inset-right) + 6px))), calc(var(--ph-h) * 2));
   }
-  #menu .pstatus {
-    padding: 10px 24px 4px;
-  }
-  #menu .pdock {
-    margin: 0 12px 4px;
-  }
-  #menu .mbar {
-    padding: 4px 14px 10px 12px;
-  }
-}
-/* A landscape phone: clock and widgets on the left, apps on the right, no dock row. */
-@media (max-height: 559px) and (orientation: landscape) {
-  #menu .phome {
-    display: grid;
-    grid-template-columns: minmax(200px, 34%) 1fr;
-    grid-template-rows: auto 1fr;
-    column-gap: 24px;
-    align-content: start;
-  }
-  #menu .phead {
-    grid-column: 1;
-    padding: 4px 0 10px;
-  }
-  #menu .pwidgets {
-    grid-column: 1;
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  #menu .papps {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-    align-content: start;
-    padding-top: 6px;
-  }
-  #menu .pbig {
-    font-size: 44px;
-  }
-  #menu .pw {
-    padding: 8px 12px;
-  }
-  #menu .pw b {
-    font-size: 18px;
-  }
-  #menu .pdock {
-    margin-bottom: 2px;
-    padding: 6px 8px;
-  }
-  #menu .pdock button.app .an {
+  #menu .pdate {
     display: none;
   }
-  #menu .pdock button.app .ic {
-    width: 44px;
-    height: 44px;
+  #menu button.phomebtn {
+    height: 13px;
   }
+  #menu button.phomebtn::after {
+    top: 5px;
+    height: 3px;
+  }
+}
+/* Pages inside the small upright phone: tighter cards, less small print. */
+@media (max-height: 559px) and (orientation: landscape) {
+  #menu:not(.wide) .mtitle {
+    font-size: 14px;
+  }
+  #menu:not(.wide) .mbar {
+    gap: 6px;
+    padding: 2px 6px 4px;
+  }
+  #menu:not(.wide) .note,
+  #menu:not(.wide) small {
+    margin: 2px 0 6px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  #menu:not(.wide) ul.shoplist,
+  #menu:not(.wide) .card {
+    border-radius: 12px;
+  }
+  #menu .mbody .chform {
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  /* Ready-made lines and emotes scroll sideways, so the messages stay on screen. */
+  #menu .mbody .ctquick,
+  #menu .mbody .ctemotes {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #menu .mbody .ctquick button,
+  #menu .mbody .ctemotes button {
+    flex: none;
+    white-space: nowrap;
+  }
+  #menu .mbody .chform input {
+    height: 34px;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  #menu .mbody .chform button {
+    flex: none;
+    min-height: 34px;
+    height: 34px;
+    min-width: 0;
+    padding: 0 10px;
+  }
+  #menu:not(.wide) .scclock b {
+    font-size: 24px;
+  }
+  #menu:not(.wide) .scround {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #menu:not(.wide) .sclist li {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  #menu:not(.wide) .scrank {
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
+  }
+  #menu:not(.wide) .scname span {
+    font-size: 11px;
+  }
+  #menu:not(.wide) .scmine {
+    gap: 4px;
+  }
+  #menu:not(.wide) .scmine b {
+    font-size: 15px;
+  }
+  #menu:not(.wide) .gacts {
+    flex-direction: column;
+  }
+}
+/* Upright mobile (the guide on the start screen): the phone fills the screen. */
+@media (orientation: portrait) and (max-width: 600px) {
+  #menu .pframe,
+  #menu.wide .pframe {
+    right: 10px;
+    width: calc(100vw - 20px);
+    height: calc(100dvh - 24px);
+    border-radius: 34px;
+  }
+}
+/* Buttons under the phone are out of reach: hide them while it is out. */
+body.touch.menuopen #ctl .ctl:not(.stick, .b-left, .b-right),
+body.touch.menuopen #roompill,
+body.touch.menuopen #fps,
+body.touch.menuopen #gamecard,
+body.touch.menuopen #mapbox > :not(#money) {
+  visibility: hidden;
+}
+
+/* The map credit stays readable beside the phone. */
+@media (max-height: 559px) {
+  body.menuopen #credit {
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+    max-width: calc(100vw - 250px);
+    text-align: left;
+  }
+}
+
+/* An upright mobile during the game (src/ui/landscape.ts). */
+#rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--ink);
+  color: var(--cream);
+  text-align: center;
+  font: 15px/1.45 var(--font-ui);
+}
+#rotate[hidden] {
+  display: none;
+}
+#rotate b {
+  font: 800 34px / 1 var(--font-display);
+  color: var(--yellow);
+}
+#rotate p {
+  margin: 0;
+  max-width: 280px;
+  color: var(--muted);
+}
+#rotate button {
+  height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font: 800 16px var(--font-ui);
+}
+#rotate .rotphone {
+  width: 44px;
+  height: 84px;
+  margin-bottom: 20px;
+  border: 4px solid var(--yellow);
+  border-radius: 12px;
+  animation: rotphone 2.4s ease-in-out infinite;
+}
+@keyframes rotphone {
+  0%, 25% { transform: rotate(0); }
+  60%, 100% { transform: rotate(-90deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   #menu .pframe,
@@ -4138,7 +4259,7 @@ body:not(.touch) #place.show {
   }
 }
 
-/* ---- Maayalu, the cheats app (F.11). ---- */
+/* ---- Dongaata, the cheats app (F.11). ---- */
 #menu .chsw {
   display: flex;
   align-items: center;
@@ -4337,5 +4458,142 @@ body.photomode > :not(#gl, #photobar, #photoflash, #credit, #toast) {
 @media (prefers-reduced-motion: reduce) {
   #photoflash {
     animation: none;
+  }
+}
+
+/* Room pieces on a mobile held sideways: room pill and messages in a column on the left,
+   the game card between them and the buttons. Nothing overlaps from 740x360 up. */
+@media (max-height: 520px) and (orientation: landscape) {
+  body.touch #roompill {
+    top: calc(max(6px, env(safe-area-inset-top)) + 74px);
+    right: auto;
+    left: max(8px, env(safe-area-inset-left));
+  }
+  body.touch #chatfeed {
+    top: calc(max(6px, env(safe-area-inset-top)) + 110px);
+    max-width: 214px;
+    font-size: 12px;
+  }
+  body.touch #gamecard {
+    left: calc(max(8px, env(safe-area-inset-left)) + 222px);
+    width: min(320px, calc(100vw - 510px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    min-width: 200px;
+    max-height: calc(100dvh - 120px);
+    transform: none;
+  }
+  body.touch #roompill button {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  body.touch #gamecard button.cardhead {
+    min-height: 26px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  body.touch #gamecard .readyrow {
+    background: var(--ink);
+  }
+  body.touch #fps {
+    bottom: max(4px, env(safe-area-inset-bottom));
+  }
+}
+/* The unfolded More row needs the money pill's place. */
+body.touch.ctlmore #mapbox > :not(#minimap, #wpdist) {
+  visibility: hidden;
+}
+/* Laptops: money above the radar, so it never pushes the radar under the game card. */
+body:not(.touch) #money {
+  position: absolute;
+  bottom: calc(var(--mm) + 10px);
+  left: 0;
+}
+@media (max-width: 1250px) {
+  body:not(.touch) #hint {
+    max-width: calc(100vw - 590px); /* clear of the map credit */
+  }
+}
+/* Round results on a mobile held sideways: awards side by side, the button always on screen. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #roundres .rr {
+    width: min(640px, calc(100vw - 24px));
+    max-width: none;
+    padding: 12px 16px;
+  }
+  #roundres h2 {
+    font-size: 20px;
+  }
+  #roundres .rraw {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 8px 0;
+  }
+  #roundres .rra {
+    gap: 8px;
+    margin: 0;
+    padding: 6px 8px;
+  }
+  #roundres .rra small {
+    font-size: 11px;
+  }
+  #roundres .rra b {
+    font-size: 14px;
+  }
+  #roundres .rrlist {
+    margin: 6px 0;
+  }
+  #roundres .rrlist li {
+    padding-top: 1px;
+    padding-bottom: 1px;
+  }
+  #roundres button.primary {
+    position: sticky;
+    bottom: 0;
+    min-height: 40px;
+    height: 40px;
+  }
+}
+/* The stars set their own visibility (src/ui/hud.ts), so hiding them needs the last word. */
+body.photomode #heat,
+body.touch.ctlmore #heat,
+body.touch.menuopen #heat {
+  visibility: hidden !important;
+}
+/* Top row on a mobile held sideways: stars clear of More, the round bar where the game card was. */
+@media (max-height: 520px) and (orientation: landscape) {
+  body.touch #heat {
+    margin-right: 46px;
+    gap: 2px;
+  }
+  body.touch #heat i {
+    width: 14px;
+    height: 14px;
+  }
+  body.touch #gamebar {
+    top: calc(max(6px, env(safe-area-inset-top)) + 46px);
+    left: calc(max(8px, env(safe-area-inset-left)) + 222px);
+    width: min(320px, calc(100vw - 510px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    box-sizing: border-box;
+    padding: 4px 10px 5px;
+    transform: none;
+  }
+  body.touch #gamebar .timer {
+    font-size: 20px;
+  }
+  body.touch #spd {
+    bottom: max(18px, env(safe-area-inset-bottom));
+    min-width: 64px;
+    padding: 3px 8px 4px;
+    border-radius: 12px;
+  }
+  body.touch #kmh {
+    font-size: 24px;
+    line-height: 1.05;
+  }
+  body.touch #drive-label {
+    font-size: 9px;
+  }
+  body.touch #spd span {
+    font-size: 9px;
   }
 }

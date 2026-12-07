@@ -346,7 +346,7 @@ export class Combat {
     g.freeRound.knockedOut();
     sound.cue('busted');
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
-    g.toast(h ? `Knocked out! Getting up at ${h.name}` : 'Knocked out!', 'bad');
+    g.toast(h ? `Poyav ra! Knocked out, getting up at ${h.name}` : 'Poyav ra! Knocked out', 'bad');
     this.holdT = -1;
     this.effects.showArc(null);
     this.effects.showLanding(null);
@@ -361,7 +361,7 @@ export class Combat {
     if (h) g.toFoot(h.x, h.z, h.a);
     refill(this.inv);
     refill(this.inv, false);
-    g.toast(h ? `Back on your feet at ${h.name}` : 'Back on your feet');
+    g.toast(h ? `Malli lechav! Back on your feet at ${h.name}` : 'Malli lechav! Back on your feet');
     g.econ.afterRespawn();
   }
 
@@ -762,7 +762,7 @@ export class Combat {
         c.speed *= Math.max(0, 1 - dt * 0.6);
         if (this.slipCd <= 0) {
           this.slipCd = 3;
-          g.toast('Kandana grease! Spinning out');
+          g.toast('Kandana! Jaarindi ra, spinning out');
           g.shake(0.25);
         }
       } else if (this.hazards.inside('karam', c.x, c.z, c.y)) c.a += Math.sin(performance.now() / 140) * dt * 1.4;
@@ -772,7 +772,7 @@ export class Combat {
       if (this.slipCd <= 0 && p.speed > 2 && this.hazards.inside('grease', p.x, p.z, p.y)) {
         this.slipCd = 3;
         p.knock(Math.sin(p.a), Math.cos(p.a), 5);
-        g.toast('Slipped on kandana grease!');
+        g.toast('Jaaripadda! Slipped on kandana grease');
       }
     }
     const meX = (c ?? p).x, meZ = (c ?? p).z;
@@ -1011,7 +1011,7 @@ export class Combat {
       v.speed *= 0.5;
       g.chaos.add(CHAOS.wreck, 'Wrecked');
       if (i >= 0) this.onSharedWreck(i, false);
-      if (v === g.car) g.toast('Your vehicle is wrecked! Get out before it blows', 'bad');
+      if (v === g.car) g.toast('Bandi poyindi, digu! Get out before it blows', 'bad');
     }
   }
 

@@ -38,34 +38,34 @@ export function wireFreeRoam(game: Game, menu: Menu): void {
   };
   fr.onRampage = (id) => {
     sound.cue('star');
-    if (id === '') showBanner('🔥 RAMPAGE! 🔥', 'Three in a row. Everyone can see you on the map now');
-    else showBanner(`🔥 ${fr.nickOf(id)} is on a RAMPAGE`, 'Red ring on your map. Go and stop them');
+    if (id === '') showBanner('🔥 Rechipoyav ra! 🔥', 'Rampage: three in a row. Everyone can see you on the map now');
+    else showBanner(`🔥 ${fr.nickOf(id)} rechipothunnaru!`, 'Rampage: red ring on your map. Go and stop them');
   };
   fr.onResults = (r) => showResults(r);
 
   const showResults = (r: RoundResults): void => {
     const box = h('div', 'rr');
     const head = h('div', 'rrhead');
-    head.append(h('small', 'te', 'ఆట ముగిసింది · Round over'), h('h2', '', `Round ${r.round}`));
+    head.append(h('small', '', 'Aata ayipoyindi · Round over'), h('h2', '', `Round ${r.round}`));
     const top = r.table[0];
     if (top && top.stats.score > 0) {
       const win = h('p', 'rrwin');
-      win.append(h('span', '', '👑'), h('b', '', top.id === fr.myId ? 'You win!' : `${top.nick} wins`), h('em', '', `${top.stats.score} points`));
+      win.append(h('span', '', '👑'), h('b', '', top.id === fr.myId ? 'Nuvve top! You win' : `${top.nick} wins`), h('em', '', `${top.stats.score} points`));
       head.append(win);
     }
     const awards = h('div', 'rraw');
-    const award = (icon: string, title: string, te: string, line: { nick: string; value: number } | null, unit: string): void => {
+    const award = (icon: string, title: string, en: string, line: { nick: string; value: number } | null, unit: string): void => {
       const a = h('div', 'rra');
       a.append(h('span', 'rri', icon));
       const t = h('div');
-      t.append(h('small', '', `${title} · `), h('small', 'te', te));
+      t.append(h('small', '', `${title} · ${en}`));
       t.append(h('b', '', line ? line.nick : 'Nobody yet'));
       a.append(t, h('em', '', line ? `${Math.round(line.value)}${unit}` : '–'));
       awards.append(a);
     };
-    award('🥊', 'Top fighter', 'మేటి యోధుడు', r.topFighter, ' KO');
-    award('💥', 'Biggest crash', 'పెద్ద ఢీ', r.biggestCrash, ' pts');
-    award('🚓', 'Longest chase', 'పెద్ద వేట', r.longestChase, ' s');
+    award('🥊', 'Kottudu king', 'Top fighter', r.topFighter, ' KO');
+    award('💥', 'Dhaam!', 'Biggest crash', r.biggestCrash, ' pts');
+    award('🚓', 'Police ki chukkalu', 'Longest chase', r.longestChase, ' s');
     const list = h('ol', 'rrlist');
     for (const p of r.table.slice(0, 6)) {
       const li = h('li', p.id === fr.myId ? 'me' : '');
@@ -111,7 +111,7 @@ function scoresPage(game: Game, refresh: () => void): MenuPage {
       const out: HTMLElement[] = [];
       const clock = h('div', 'card scclock');
       const t = h('div');
-      t.append(h('small', 'te', 'ఆట సమయం · Time left'), h('b', 'liveleft', mmss(fr.left())));
+      t.append(h('small', '', 'Time left'), h('b', 'liveleft', mmss(fr.left())));
       clock.append(t, h('span', 'scround', fr.roundId ? `Round ${fr.roundId}` : ''));
       out.push(clock);
       // Round length: the host (or you, solo) picks.
@@ -130,9 +130,7 @@ function scoresPage(game: Game, refresh: () => void): MenuPage {
       if (!fr.isHost()) len.append(h('p', 'note', 'The host picks the round length.'));
       out.push(len);
 
-      const head = h('h3', '', 'Players ');
-      head.append(h('span', 'te', 'ఆటగాళ్లు'));
-      out.push(head);
+      out.push(h('h3', '', 'Players'));
       const list = h('ol', 'sclist');
       const people = [...fr.everyone()].sort((a, b) => b.stats.score - a.stats.score || b.stats.kos - a.stats.kos);
       people.forEach((p, i) => {

@@ -1,7 +1,7 @@
 // Camera and gallery (task F.12). SeemaFonu's Bomma teeyi (camera) app hides the HUD and shows
 // a shutter; a photo is the 3D view straight after a frame is drawn, with the game's name and
 // the map credit written in the corner. Photos are kept on this device in IndexedDB (they
-// survive a reload) and shown in the Bommalu (gallery) app, which can share one through the
+// survive a reload) and shown on the gallery page, which can share one through the
 // phone's share sheet, save it as a file, or delete it. If the device cannot keep photos or
 // share them, it says so: nothing is faked. All text is set with textContent.
 
@@ -138,7 +138,7 @@ export class PhotoMode {
     });
     gal.innerHTML = ICONS.photos;
     gal.setAttribute('aria-label', 'Open the gallery');
-    const tip = h('span', 'pbtip', 'Enter or tap to take · Esc to leave');
+    const tip = h('span', 'pbtip', window.matchMedia('(pointer: coarse)').matches ? 'Tap to take' : 'Enter or click to take · Esc to leave');
     this.bar.append(tip, close, shoot, gal);
     this.flash.id = 'photoflash';
     this.flash.hidden = true;
@@ -191,7 +191,7 @@ export class PhotoMode {
     void toJpeg(pic)
       .then((b) => this.store.add(b))
       .then(() => {
-        this.game.toast('Saved in Bommalu (Gallery)');
+        this.game.toast('Photo adhirindi! Saved in the gallery');
         this.onSaved();
       })
       .catch((e: unknown) => this.game.toast(e instanceof Error ? e.message : 'The photo could not be saved', 'bad'))
@@ -222,7 +222,7 @@ function savePhoto(p: Photo): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** The Bommalu (gallery) app. */
+/** The Photolu (gallery) page. */
 export function galleryPage(store: PhotoStore, refresh: () => void, openCamera: () => void): { page: MenuPage; reload: () => void } {
   let photos: Photo[] | null = null;
   let error = '';
@@ -262,7 +262,7 @@ export function galleryPage(store: PhotoStore, refresh: () => void, openCamera: 
   };
   const page: MenuPage = {
     id: 'gallery',
-    title: 'Bommalu (Gallery)',
+    title: 'Gallery',
     render() {
       const out: HTMLElement[] = [];
       if (photos === null && !error) {
@@ -328,7 +328,7 @@ export function galleryPage(store: PhotoStore, refresh: () => void, openCamera: 
       out.push(top);
       if (msg) out.push(h('p', 'shopmsg', msg));
       if (!list.length) {
-        out.push(h('p', 'note', 'Open the Camera app (బొమ్మ తీయి), line up a crash or your friends, and tap the shutter. Photos stay on this device.'));
+        out.push(h('p', 'note', 'Open the Camera app, line up a crash or your friends, and tap the shutter. Photos stay on this device.'));
         return out;
       }
       const grid = h('div', 'ggrid');

@@ -4,16 +4,20 @@ import { buzz } from './haptics';
 import { onSettings, saveSettings, settings } from './settings';
 import {
   ANCHOR, CONTROL_IDS, MAX_D, MIN_D, clampSlot, defaultLayout, editableControls, layoutKey, mergeLayout, visibleControls,
-  type ControlId, type ControlState, type Layout, type LayoutKey, type Orientation, type Slot,
+  type ControlId, type ControlState, type Layout, type LayoutKey, type Slot,
 } from './layout';
 
 // Touch controls (tasks M.2 to M.5): a joystick and round icon buttons that change with what
 // you are doing, placed from a layout you can edit (Phone → Settings → Edit controls).
 // Shown on touch devices (coarse pointer, or after the first touch). Buttons feed actions.
 
-const STORE = 'kc.controls';
+// .2: landscape only, with the More button (Phase L); older saved layouts do not fit it.
+const STORE = 'kc.controls.2';
 
-type ButtonId = Exclude<ControlId, 'stick'>;
+/** The unfolded More buttons fold away again after this long. */
+const MORE_MS = 6000;
+
+type ButtonId = Exclude<ControlId, 'stick' | 'more'>;
 
 interface ButtonDef {
   action: Action;
@@ -59,10 +63,6 @@ export interface Labels {
 /** Hold the weapon button this long to open the weapon wheel instead of switching. */
 const WHEEL_HOLD_MS = 450;
 
-function orientation(): Orientation {
-  return window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
-}
-
 function loadSaved(): Record<string, unknown> {
   try {
     const v = JSON.parse(localStorage.getItem(STORE) ?? '{}') as unknown;
@@ -81,6 +81,7 @@ export class TouchControls {
   private readonly els = new Map<ControlId, HTMLElement>();
   private readonly knob = document.createElement('div');
   private joyId: number | null = null;
+  private moreTimer = 0;
   private state: ControlState = { mode: 'foot', near: false, boosts: 0, steer: settings().steerMode };
   private saved = loadSaved();
   private layout: Layout;
@@ -105,7 +106,7 @@ export class TouchControls {
 
     this.root.id = 'ctl';
     for (const id of CONTROL_IDS) {
-      const el = id === 'stick' ? this.makeStick() : this.makeButton(id);
+      const el = id === 'stick' ? this.makeStick() : id === 'more' ? this.makeMore() : this.makeButton(id);
       el.dataset.ctl = id;
       el.hidden = true;
       this.wire(el, id);
@@ -114,7 +115,7 @@ export class TouchControls {
     }
     document.body.append(this.root);
 
-    this.key = layoutKey(orientation(), this.state.steer, 'foot');
+    this.key = layoutKey(this.state.steer, 'foot');
     this.layout = mergeLayout(this.key, this.saved[this.key]);
     window.addEventListener('resize', () => this.relayout());
     screen.orientation?.addEventListener?.('change', () => this.relayout());
@@ -157,7 +158,7 @@ export class TouchControls {
   /** What the player is doing changed: show the right buttons and labels. */
   setState(st: ControlState, labels?: Labels): void {
     const keyChanged = st.steer !== this.state.steer || (st.mode === 'foot') !== (this.state.mode === 'foot');
-    this.state = st;
+    this.state = { ...st, more: this.moreTimer > 0 };
     if (labels) {
       if (labels.attack) this.label(this.els.get('attack')!, labels.attack.icon, labels.attack.text);
       if (labels.weapon !== undefined) this.label(this.els.get('weapon')!, 'swap', labels.weapon);
@@ -249,6 +250,27 @@ export class TouchControls {
     return el;
   }
 
+  private makeMore(): HTMLElement {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'ctl btn b-more';
+    this.label(el, 'more', 'More');
+    el.setAttribute('aria-expanded', 'false');
+    return el;
+  }
+
+  /** Unfold or fold Emote, Unstuck and Map view. */
+  private setMore(on: boolean): void {
+    clearTimeout(this.moreTimer);
+    this.moreTimer = on ? window.setTimeout(() => this.setMore(false), MORE_MS) : 0;
+    this.state = { ...this.state, more: on };
+    const el = this.els.get('more')!;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-expanded', String(on));
+    document.body.classList.toggle('ctlmore', on);
+    if (!this.editing) this.show();
+  }
+
   private makeButton(id: ButtonId): HTMLElement {
     const def = BUTTONS[id];
     const el = document.createElement('button');
@@ -284,8 +306,9 @@ export class TouchControls {
         this.joyMove(e);
         return;
       }
-      const def = BUTTONS[id];
       buzz(12);
+      if (id === 'more') return this.setMore(!this.state.more);
+      const def = BUTTONS[id];
       if (id === 'weapon') {
         // Tap: next weapon (on release). Hold: the weapon wheel.
         el.classList.add('down');
@@ -301,6 +324,7 @@ export class TouchControls {
       el.classList.add('down');
       if (def.hold) this.heldSet.add(def.action);
       else setTimeout(() => el.classList.remove('down'), 120);
+      if (id === 'unstuck' || id === 'map' || id === 'emote') this.setMore(false);
     });
     el.addEventListener('pointermove', (e) => {
       if (this.editing) return this.editMove(e);
@@ -328,6 +352,7 @@ export class TouchControls {
         el.classList.remove('down');
         return;
       }
+      if (id === 'more') return;
       const def = BUTTONS[id];
       if (def.hold) {
         this.heldSet.delete(def.action);
@@ -364,7 +389,7 @@ export class TouchControls {
     for (const [id, el] of this.els) {
       const vis = on.has(id);
       if (el.hidden === vis) el.hidden = !vis;
-      if (!vis && id !== 'stick') {
+      if (!vis && id !== 'stick' && id !== 'more') {
         // A button that disappears while held (gas when you get out) lets go.
         const def = BUTTONS[id];
         if (def.hold && this.heldSet.delete(def.action)) el.classList.remove('down');
@@ -379,7 +404,7 @@ export class TouchControls {
 
   private relayout(): void {
     const mode = this.editing ? this.editMode : this.state.mode === 'foot' ? 'foot' : 'drive';
-    const key = layoutKey(orientation(), this.state.steer, mode);
+    const key = layoutKey(this.state.steer, mode);
     if (key !== this.key) {
       this.key = key;
       this.layout = mergeLayout(key, this.saved[key]);
@@ -482,8 +507,8 @@ export class TouchControls {
   private updateEditTitle(): void {
     const title = this.editPanel?.querySelector('b');
     if (!title) return;
-    const [o, g] = this.key.split('-');
-    title.textContent = g === 'foot' ? `Edit controls: ${o}, on foot` : `Edit controls: ${o}, driving with ${g === 'stick' ? 'the joystick' : 'pedal buttons'}`;
+    const g = this.key.split('-')[1];
+    title.textContent = g === 'foot' ? 'Edit controls: on foot' : `Edit controls: driving with ${g === 'stick' ? 'the joystick' : 'pedal buttons'}`;
   }
 
   private slider(text: string, min: number, max: number, value: number, onInput: (v: number) => void): HTMLLabelElement {

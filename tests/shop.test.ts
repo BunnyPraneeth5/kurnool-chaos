@@ -57,7 +57,7 @@ describe('Shop (F.5)', () => {
 
   it('says why something cannot be bought', () => {
     const inv = startInventory();
-    expect(cannotBuy(shopItem('car')!, 199, inv)).toBe('Not enough money');
+    expect(cannotBuy(shopItem('car')!, 199, inv)).toBe('Dabbul levu ra! Not enough money');
     expect(cannotBuy(shopItem('car')!, 200, inv)).toBeNull();
     expect(cannotBuy(shopItem('bat')!, 500, inv)).toBe('You have one'); // a start weapon
     expect(cannotBuy(shopItem('ammo-shotgun')!, 500, inv)).toMatch(/first/);

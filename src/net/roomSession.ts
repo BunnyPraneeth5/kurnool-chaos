@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Game } from '../game';
 import type { MapData } from '../map/types';
 import { ChatUi } from '../ui/chat';
+import { chatPage } from '../ui/chatPage';
 import type { Menu } from '../ui/menu';
 import { RoomHud } from '../ui/roomHud';
 import { cleanNick, saveNick } from './ids';
@@ -147,7 +148,7 @@ export function startRoomSession(
   // Cheats (F.11): off in a room until the host turns them on; big heads show on every screen.
   fr.cheatsOn = false;
   fr.onCheats = (on) => {
-    const msg = on ? 'The host turned cheats on: Phone → Maayalu' : 'The host turned cheats off';
+    const msg = on ? 'The host turned cheats on: Phone → Dongaata (Cheats)' : 'The host turned cheats off';
     chat.notice(msg);
     game.toast(msg);
   };
@@ -170,8 +171,8 @@ export function startRoomSession(
     hud.redraw(); // money may have changed while it was closed
     return hud.panel;
   } }, 'stats');
-  exits.menu.addAction({ id: 'chat', title: 'Kaburulu (Chat)', icon: 'chat', run: () => chat.open() });
-  exits.menu.start({ label: 'Leave room', armed: 'Leave?', run: () => void r.leave().then(exits.onLeave) });
+  exits.menu.add(chatPage(chat, () => void hud.share(), () => exits.menu.refresh('chat')));
+  exits.menu.start({ label: 'Leave', armed: 'Sure aa?', run: () => void r.leave().then(exits.onLeave) });
 
   // Game rounds (Phase G). Between rounds everyone is back on the Jagannatha Gattu plaza.
   // A player who drops out briefly (phone lock, reconnect) still counts as present for

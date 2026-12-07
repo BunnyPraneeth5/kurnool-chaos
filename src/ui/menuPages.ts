@@ -1,6 +1,7 @@
 import { btn, h, type MenuPage } from './menu';
 import { saveSettings, settings, type Settings } from './settings';
 import { canVibrate } from './haptics';
+import { canFullScreen, goLandscape } from './landscape';
 import { stats } from './stats';
 import { VEHICLES, VEHICLE_TYPES } from '../vehicles/params';
 import { CLIP_NAMES, clipInfo, sourceUrl } from '../audio/clips';
@@ -54,6 +55,7 @@ export function settingsPage(qualityNow: 'low' | 'high', controls: ControlHooks)
         choice('Camera distance', 'camera', [['near', 'Near'], ['normal', 'Normal'], ['far', 'Far']]),
         choice('Steering', 'steering', [['low', 'Gentle'], ['normal', 'Normal'], ['high', 'Quick']], 'How fast vehicles and you turn for the same stick or key.'),
         ...steeringRows(controls),
+        ...fullScreenRow(),
         choice('Look speed', 'look', [['low', 'Slow'], ['normal', 'Normal'], ['high', 'Fast']], 'How far the camera turns when you drag on the screen (phones: right side; laptops: mouse).'),
         choice('Vibration', 'vibration', [[true, 'On'], [false, 'Off']], canVibrate ? 'Short buzz on button presses, getting in and out, and crashes.' : 'This browser cannot vibrate (iPhones never can).'),
         choice('Minimap', 'minimap', [[true, 'Show'], [false, 'Hide']]),
@@ -63,6 +65,14 @@ export function settingsPage(qualityNow: 'low' | 'high', controls: ControlHooks)
       ];
     },
   };
+}
+
+/** Mobiles that can: back to full screen after leaving it. */
+function fullScreenRow(): HTMLElement[] {
+  if (!canFullScreen || !window.matchMedia('(pointer: coarse)').matches) return [];
+  const row = h('div', 'setting');
+  row.append(h('span', 'label', 'Full screen'), btn('Go full screen', '', () => void goLandscape()));
+  return [row];
 }
 
 /** Phone steering: joystick, arrow buttons or tilt, plus Centre tilt and Edit controls. */
@@ -95,7 +105,7 @@ function steeringRows(controls: ControlHooks): HTMLElement[] {
     },
   );
   const edit = h('div', 'setting');
-  edit.append(h('span', 'label', 'Touch buttons'), btn('Edit controls', '', () => controls.editControls()), h('small', '', 'Move and resize the buttons and joystick, and change how see-through they are. Saved for portrait and landscape.'));
+  edit.append(h('span', 'label', 'Touch buttons'), btn('Edit controls', '', () => controls.editControls()), h('small', '', 'Move and resize the buttons and joystick, and change how see-through they are.'));
   return [mode, centre, note, edit];
 }
 
