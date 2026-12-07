@@ -145,6 +145,13 @@ const metres = (value) => {
   return match ? Number(match[1]) : 0;
 };
 
+// The named Gattu roads join the east climb and the hilltop spur. The paved
+// campus approaches and upper service spur also sit on the hillside.
+const hillTrafficExclusions = new Set([
+  1427252122, 1427252115,
+  992445082, 992445083, 992445084, 613344114, 1427252124, 1065840787,
+]);
+
 function roadDetails(t, id) {
   const width = metres(t.width);
   const lanes = /^[1-6]$/.test(t.lanes || '') ? Number(t.lanes) : 0;
@@ -171,7 +178,7 @@ function roadDetails(t, id) {
   if (/^(yes|kerb|curb|median|barrier)$/.test(t.divider || '')) out.divider = true;
   const access = t.motorcar ?? t.motor_vehicle ?? t.vehicle ?? t.access;
   const hill = /^jagann?ath?a? gattu\b/i.test(t.name || '');
-  if (hill || /^(no|private|destination|customers|delivery|permit)$/.test(access || '') ||
+  if (hill || hillTrafficExclusions.has(id) || /^(no|private|destination|customers|delivery|permit)$/.test(access || '') ||
       /^(parking_aisle|driveway|drive-through|emergency_access)$/.test(t.service || '')) {
     out.traffic = 'none';
   } else if (motorway || /^(?:railway station road|.*\b(?:ballari|bellary) road)\b/i.test(t.name || '')) {
