@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-08 | FC.2 places bicycles, bullock carts and white SUVs as static parked scenery and keeps the five existing vehicle physics profiles. | F.7 owns driving and collision for the new types |
 | 2026-12-08 | FC.6 reuses the existing pedestrian appearance code for instanced outfits, ages and builds. | Solo and room copies share the same appearance and use the existing animation states |
 | 2026-12-08 | FC.1 uses an explicit list of eight public roadside locations and keeps the II Town facade. | General police amenity tags also cover offices and other sites unsuitable for arrest returns |
 | 2026-12-08 | FC.5 exports traffic = main or none from road hierarchy, named corridors and vehicle access. Jagannatha Gattu takes precedence. | F.1 can tune traffic while the mapped widths and graph stay intact |

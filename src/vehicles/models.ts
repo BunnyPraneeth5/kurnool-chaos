@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, type VehicleType } from './params';
 
-// Low-poly vehicles built from boxes (the car is the demo's makeCar()). Each body is one
+// Original low-poly vehicle silhouettes. Each body is one
 // merged mesh with vertex colours, shared between vehicles of the same type and colour.
 // The nose points along +z.
 
-type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number];
+type Shape = 'taper' | 'ring';
+type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number];
+export type ParkedModel = 'bicycle' | 'bullockCart' | 'suv';
 
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const shadowMat = new THREE.MeshBasicMaterial({
@@ -38,9 +40,12 @@ function carParts(c: number): Part[] {
   const w = 1.9, len = 4.3;
   const wx = w / 2 - 0.05, wz = len * 0.31;
   return [
-    [w, 0.65, len, 0, 0.675, 0, c],
-    [w * 0.86, 0.6, 2.2, 0, 1.3, -0.2, GLASS],
-    [w * 0.9, 0.08, 2.07, 0, 1.64, -0.2, c],
+    [w, 0.65, len, 0, 0.675, 0, c, 'taper'],
+    [w * 0.74, 0.07, 0.46, 0, 0.75, 1.91, DARK],
+    [0.42, 0.1, 0.055, 0, 0.58, -2.15, TRIM],
+    [w * 0.96, 0.6, 2.52, 0, 1.3, -0.24, GLASS, 'taper'],
+    [w * 0.86, 0.08, 1.94, 0, 1.64, -0.23, c],
+    [w * 0.88, 0.50, 0.12, 0, 1.27, -0.44, c],
     ...pair(0.28, 0.7, 0.7, wx, 0.35, wz, TYRE),
     ...pair(0.28, 0.7, 0.7, wx, 0.35, -wz, TYRE),
     ...pair(0.42, 0.16, 0.08, w * 0.3, 0.75, len / 2, LAMP),
@@ -52,9 +57,11 @@ function carParts(c: number): Part[] {
 function autoParts(c: number): Part[] {
   return [
     [1.4, 0.55, 1.9, 0, 0.7, -0.4, c], // passenger tub
-    [0.85, 0.7, 0.75, 0, 0.75, 0.92, c], // front cowl
-    [0.8, 0.5, 0.06, 0, 1.38, 1.18, GLASS], // windscreen
-    [1.42, 0.14, 2.35, 0, 1.84, -0.12, DARK], // hood
+    [1.03, 0.7, 0.75, 0, 0.75, 0.98, c, 'taper'], // front cowl
+    [0.8, 0.52, 0.06, 0, 1.38, 1.15, GLASS, undefined, -0.20], // windscreen
+    [1.42, 0.16, 2.35, 0, 1.84, -0.12, DARK, 'taper'],
+    [0.59, 0.18, 0.31, 0, 0.48, 1.14, 0x26704a, 'taper'],
+    [0.42, 0.10, 0.04, 0, 1.24, -1.37, 0xeecc76], // hood
     [1.4, 0.85, 0.12, 0, 1.36, -1.3, DARK], // back
     ...pair(0.08, 0.85, 0.08, 0.66, 1.36, 0.32, DARK),
     ...pair(0.08, 0.75, 0.08, 0.4, 1.42, 1.15, DARK),
@@ -72,10 +79,12 @@ function bikeParts(c: number): Part[] {
     [0.16, 0.62, 0.62, 0, 0.31, 0.68, TYRE],
     [0.2, 0.62, 0.62, 0, 0.31, -0.68, TYRE],
     [0.26, 0.28, 1.15, 0, 0.55, 0, DARK], // frame and engine
-    [0.38, 0.26, 0.55, 0, 0.82, 0.22, c], // tank
+    [0.40, 0.29, 0.62, 0, 0.83, 0.18, c, 'taper'],
+    [0.13, 0.12, 0.84, 0.21, 0.43, -0.26, 0xaeb1ad],
+    [0.12, 0.45, 0.10, 0, 0.63, 0.67, 0xaeb1ad, undefined, -0.22], // tank
     [0.3, 0.12, 0.7, 0, 0.78, -0.38, DARK], // seat
     [0.28, 0.2, 0.3, 0, 0.72, -0.82, c], // tail
-    [0.3, 0.3, 0.2, 0, 0.92, 0.68, c], // headlamp cowl
+    [0.3, 0.3, 0.2, 0, 0.92, 0.68, c, 'taper'], // headlamp cowl
     [0.2, 0.14, 0.04, 0, 0.94, 0.79, LAMP],
     [0.68, 0.06, 0.06, 0, 1.12, 0.52, DARK], // handlebar
     [0.14, 0.1, 0.04, 0, 0.72, -0.98, TAIL],
@@ -87,7 +96,10 @@ function busParts(c: number): Part[] {
   const parts: Part[] = [
     [w, 1.15, len, 0, 1.07, 0, c],
     [w * 0.96, 0.95, len * 0.97, 0, 2.12, 0, GLASS], // window band
-    [w, 0.5, len, 0, 2.84, 0, TRIM], // roof
+    [w, 0.5, len, 0, 2.84, 0, TRIM, 'taper'],
+    [w, 0.18, len * 0.97, 0, 0.68, 0, 0xd7a247],
+    [w * 0.96, 0.24, 0.12, 0, 2.08, 4.63, 0x374958],
+    [0.52, 1.55, 0.07, 0.78, 1.23, 4.71, DARK], // roof
     [w * 0.98, 0.16, len * 0.99, 0, 1.72, 0, TRIM],
     ...pair(0.34, 0.95, 0.95, w / 2 - 0.1, 0.48, 3.1, TYRE),
     ...pair(0.34, 0.95, 0.95, w / 2 - 0.1, 0.48, -2.9, TYRE),
@@ -103,13 +115,16 @@ function busParts(c: number): Part[] {
 function lorryParts(c: number): Part[] {
   const w = 2.5;
   return [
-    [w, 1.35, 2.0, 0, 1.45, 2.75, c], // cab
+    [w, 1.35, 2.0, 0, 1.45, 2.75, c, 'taper'],
+    [1.36, 0.38, 0.05, 0, 1.60, 3.76, DARK],
+    [1.61, 0.08, 0.06, 0, 1.47, 3.76, 0xaaaaa2], // cab
     [w * 0.94, 0.75, 1.9, 0, 2.5, 2.76, GLASS],
     [w, 0.16, 2.0, 0, 2.94, 2.75, c],
     [2.0, 0.35, 7.2, 0, 0.8, -0.1, DARK], // chassis
     [w, 1.7, 5.1, 0, 1.85, -1.2, 0x8a6a45], // load body
     [w * 1.01, 0.18, 5.12, 0, 2.75, -1.2, c],
     [w * 1.01, 0.18, 5.12, 0, 1.15, -1.2, c],
+    ...[-3.45, -2.1, -0.75, 0.6].map((z): Part => [w * 1.014, 1.42, 0.105, 0, 1.95, z, c]),
     ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, 2.7, TYRE),
     ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, -1.7, TYRE),
     ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, -2.85, TYRE),
@@ -118,18 +133,117 @@ function lorryParts(c: number): Part[] {
   ];
 }
 
-const PARTS: Record<VehicleType, (colour: number) => Part[]> = {
+function bicycleParts(c: number): Part[] {
+  return [
+    [0.075, 0.68, 0.68, 0, 0.34, 0.67, TYRE, 'ring'],
+    [0.075, 0.68, 0.68, 0, 0.34, -0.67, TYRE, 'ring'],
+    [0.034, 0.034, 1.14, 0, 0.65, -0.05, c],
+    [0.036, 0.60, 0.040, 0, 0.59, -0.23, c, undefined, -0.34],
+    [0.036, 0.71, 0.042, 0, 0.63, 0.62, c, undefined, -0.13],
+    [0.042, 0.043, 0.77, 0, 0.40, 0.15, c, undefined, -0.38],
+    [0.04, 0.04, 0.61, 0, 0.34, -0.42, c],
+    [0.19, 0.065, 0.25, 0, 0.90, -0.32, DARK],
+    [0.51, 0.045, 0.055, 0, 1.0, 0.62, TRIM],
+    [0.42, 0.040, 0.085, 0, 0.31, -0.11, DARK],
+    [0.20, 0.065, 0.31, 0, 0.71, -0.69, DARK],
+    ...[-0.67, 0.67].flatMap((z): Part[] => [
+      [0.035, 0.55, 0.018, 0, 0.34, z, 0x9c9c93],
+      [0.035, 0.018, 0.55, 0, 0.34, z, 0x9c9c93],
+    ]),
+  ];
+}
+
+function cartParts(): Part[] {
+  const wood = 0x9a6139;
+  const plank = 0xbe8550;
+  const parts: Part[] = [
+    [1.85, 0.17, 2.22, 0, 0.86, -1.42, plank],
+    [1.99, 0.14, 0.17, 0, 0.58, -1.45, wood],
+    ...pair(0.12, 0.46, 2.20, 0.89, 1.12, -1.42, wood),
+    [1.73, 0.38, 0.12, 0, 1.10, -2.48, wood],
+    [1.61, 0.17, 0.35, 0, 1.18, -0.55, plank],
+    [0.14, 0.13, 2.84, 0, 0.93, 0.71, wood, undefined, -0.15],
+    [2.02, 0.15, 0.15, 0, 1.32, 1.39, wood],
+  ];
+  for (const side of [-1, 1]) {
+    const x = side * 1.02;
+    parts.push(
+      [0.15, 1.2, 1.2, x, 0.60, -1.45, wood, 'ring'],
+      [0.12, 1.03, 0.10, x, 0.60, -1.45, plank],
+      [0.12, 0.10, 1.03, x, 0.60, -1.45, plank],
+      [0.18, 0.18, 0.18, x, 0.60, -1.45, DARK],
+    );
+    const bx = side * 0.57;
+    const hide = side === -1 ? 0xe4d6bb : 0xafa296;
+    parts.push(
+      [0.64, 0.68, 1.42, bx, 0.96, 1.02, hide, 'taper'],
+      [0.45, 0.45, 0.61, bx, 1.26, 1.37, hide, 'taper'],
+      [0.30, 0.51, 0.37, bx, 1.10, 1.76, hide, undefined, 0.23],
+      [0.36, 0.40, 0.42, bx, 1.32, 2.00, hide, 'taper'],
+      [0.30, 0.20, 0.25, bx, 1.21, 2.20, 0xab8179, 'taper'],
+      [0.47, 0.11, 0.14, bx, 1.49, 1.92, hide],
+    );
+    for (const horn of [-1, 1]) {
+      const hx = bx + horn * 0.16;
+      parts.push([0.10, 0.29, 0.10, hx, 1.65, 1.92, 0xf1e7c5, 'taper', -0.33]);
+      for (const z of [0.53, 1.49]) {
+        parts.push([0.115, 0.68, 0.13, bx + horn * 0.20, 0.35, z, hide, 'taper']);
+        parts.push([0.13, 0.13, 0.16, bx + horn * 0.20, 0.065, z, DARK]);
+      }
+    }
+  }
+  return parts;
+}
+
+function suvParts(): Part[] {
+  const white = 0xf8f1df;
+  const gray = 0x484c4d;
+  return [
+    [1.88, 0.76, 4.34, 0, 0.73, 0, white, 'taper'],
+    [1.73, 0.66, 2.65, 0, 1.41, -0.48, GLASS, 'taper'],
+    [1.66, 0.15, 2.52, 0, 1.81, -0.52, white, 'taper'],
+    [1.76, 0.19, 4.34, 0, 0.45, 0, gray],
+    [1.77, 0.62, 0.10, 0, 1.35, -0.57, white],
+    [1.05, 0.27, 0.07, 0, 0.91, 2.18, gray],
+    [0.92, 0.08, 0.08, 0, 0.91, 2.20, TRIM],
+    ...pair(0.28, 0.75, 0.75, 0.84, 0.375, 1.31, TYRE),
+    ...pair(0.28, 0.75, 0.75, 0.84, 0.375, -1.31, TYRE),
+    ...pair(0.34, 0.18, 0.08, 0.72, 0.96, 2.16, LAMP),
+    ...pair(0.22, 0.18, 0.08, 0.76, 0.90, -2.16, TAIL),
+    ...pair(0.072, 0.083, 1.92, 0.64, 1.90, -0.49, gray),
+  ];
+}
+
+const PARTS: Record<VehicleType | ParkedModel, (colour: number) => Part[]> = {
   car: carParts,
   auto: autoParts,
   bike: bikeParts,
   bus: busParts,
   lorry: lorryParts,
+  bicycle: bicycleParts,
+  bullockCart: cartParts,
+  suv: suvParts,
 };
 
 function mergeParts(parts: Part[]): THREE.BufferGeometry {
   const c = new THREE.Color();
-  const geos = parts.map(([w, h, d, x, y, z, col]) => {
-    const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const geos = parts.map(([w, h, d, x, y, z, col, shape, pitch = 0]) => {
+    let g: THREE.BufferGeometry;
+    if (shape === 'ring') {
+      g = new THREE.TorusGeometry(0.90, 0.10, 4, 8).rotateY(Math.PI / 2).scale(w * 5, h / 2, d / 2);
+    } else if (col === TYRE) {
+      g = new THREE.CylinderGeometry(1, 1, 1, 8).rotateZ(Math.PI / 2).scale(w, h / 2, d / 2);
+    } else {
+      g = new THREE.BoxGeometry(w, h, d);
+      if (shape === 'taper') {
+        const points = g.attributes.position;
+        for (let i = 0; i < points.count; i++) {
+          if (points.getY(i) > 0) points.setXYZ(i, points.getX(i) * 0.87, points.getY(i), points.getZ(i) * 0.84);
+        }
+        g.computeVertexNormals();
+      }
+    }
+    g.rotateX(pitch).translate(x, y, z);
     c.setHex(col);
     const n = g.attributes.position.count;
     const cols = new Float32Array(n * 3);
@@ -149,13 +263,23 @@ function mergeParts(parts: Part[]): THREE.BufferGeometry {
 
 const cache = new Map<string, THREE.BufferGeometry>();
 
-export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true): THREE.Object3D {
+function vehicleBody(type: VehicleType | ParkedModel, colour: number): THREE.Mesh {
   const key = `${type}:${colour}`;
   let geo = cache.get(key);
   if (!geo) cache.set(key, (geo = mergeParts(PARTS[type](colour))));
   const mesh = new THREE.Mesh(geo, bodyMat);
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
+  return mesh;
+}
+
+/** FC.2 parked display models, available for F.7 to wire into driving. */
+export function buildParkedModel(type: ParkedModel): THREE.Mesh {
+  return vehicleBody(type, type === 'bicycle' ? 0x337986 : 0xffffff);
+}
+
+export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true): THREE.Object3D {
+  const mesh = vehicleBody(type, colour);
   if (shadow) {
     const t = VEHICLES[type];
     const s = new THREE.Mesh(new THREE.PlaneGeometry(t.w + 0.7, t.len + 0.6).rotateX(-Math.PI / 2), shadowMat);

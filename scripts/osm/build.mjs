@@ -2033,6 +2033,44 @@ for (const el of [...detailEls, ...main].filter((e) => e.tags?.amenity === 'hosp
 }
 hospitals.sort((p, q) => p.x - q.x || p.z - q.z);
 
+// Prefer a clear verge near each location. The discs enclose the full models including
+// the bullocks and keep their scenery clear of moving traffic, existing props and buildings.
+const parkedScenery = [];
+for (const [kind, id, radius] of [
+  ['bicycle', 'station', 1.2],
+  ['bicycle', 'busstand', 1.2],
+  ['bullockCart', 'fort', 2.8],
+  ['bullockCart', 'akestate', 2.8],
+  ['suv', 'ccamp', 2.5],
+  ['suv', 'rajvihar', 2.5],
+]) {
+  const { x: lx, z: lz } = lmById[id];
+  const range = 250;
+  let best = null;
+  for (const { a, b, hw, road: roadIndex } of segGrid.query(lx - range, lz - range, lx + range, lz + range)) {
+    const road = roads[roadIndex];
+    if (road.bridge || road.lift || roadTunnel[roadIndex] || road.traffic === 'none') continue;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 9) continue;
+    const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length;
+    for (let t = 4; t <= length - 4; t += 5) {
+      for (const side of [-1, 1]) {
+        const off = (hw + radius + 1.4) * side;
+        const x = r1(a[0] + ux * t + uz * off), z = r1(a[1] + uz * t - ux * off);
+        const dist = Math.hypot(lx - x, lz - z);
+        if (dist > range || (best && dist >= best.dist) || nearJunction(x, z, 10)) continue;
+        if (parkedScenery.some((p) => Math.hypot(p.x - x, p.z - z) < 7)) continue;
+        if (police.some((p) => Math.hypot(p.x - x, p.z - z) < radius + 3)) continue;
+        if (!spotFree(x, z, radius, 1)) continue;
+        const heading = side === 1 ? Math.atan2(ux, uz) : Math.atan2(-ux, -uz);
+        best = { x, z, a: Math.round(heading * 1000) / 1000, dist };
+      }
+    }
+  }
+  if (!best) throw new Error('No clear verge for ' + kind + ' near ' + id);
+  parkedScenery.push({ kind, x: best.x, z: best.z, a: best.a });
+}
+
 const map = {
   version: 2,
   center: { lat: CENTER.lat, lon: CENTER.lon },
@@ -2051,6 +2089,7 @@ const map = {
   waterways,
   landmarks,
   props,
+  parkedScenery,
   airport: { runway, terminal },
   terrain,
   police,
@@ -2179,7 +2218,7 @@ console.log('\n================ Kurnool map build ================');
 console.log(`Wrote public/map/kurnool.json: ${(json.length / 1e6).toFixed(2)} MB (gzip ${(gzBytes / 1e6).toFixed(2)} MB), sha256 ${sha}`);
 console.log(`Speed breakers (R.3): ${bumps.length / 4}`);
 console.log(`Transport grounds: ${clearedTransportBuildings} conflicting building footprints removed`);
-console.log(`Police stations (H.5): ${police.length} (${police.map((p) => p.name).join(', ')})`);
+console.log(`Public police stations (FC.1): ${police.length} (${police.map((p) => p.name).join(', ')})`);
 console.log(`Hospitals (M.7): ${hospitals.length} (${hospitals.map((p) => p.name).join(', ')})`);
 console.log(`Roads: ${roads.length - 1} from OSM + 1 airport link, graph ${nodes.length} nodes / ${edges.length} edges`);
 console.log(
