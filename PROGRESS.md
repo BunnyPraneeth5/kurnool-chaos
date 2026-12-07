@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-08 — F.7 vehicles and F.13 driving extras (branch `bunny/f7-driving`, not merged)
+## 2026-12-08 — F.7 vehicles and F.13 driving extras (merged into `main`)
 
 - New speeds; lorry, bus and SUV ram lighter vehicles away and break roadblocks; bicycle, bullock cart and SUV can be driven and bought. A friend's vehicle hurts you on foot.
 - Drift holds its speed and does not spin out, with tyre smoke; nitro in free roam; four damage looks before burnt out.
