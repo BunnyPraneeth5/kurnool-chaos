@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-06 — Phase F round 2: phone redesign, F.8, F.9, F.11, F.12 (branch `bunny/phase-f-round2`, from round 1, not merged)
+## 2026-12-06 — Phase F round 2: phone redesign, F.8, F.9, F.11, F.12 (merged into `main` 2026-12-07)
 
 - Money names by count: Kasu / Kasulu or Dabbu / Dabbulu at random. Chat is now Kaburulu (Chat).
 - SeemaFonu redesigned as a real smartphone: status bar (camera hole, signal, battery), big clock with the Telugu weekday, widgets (wallet → shop, round clock → scoreboard, cop heat), app grid and a dock, native Telugu app names first with English under them, Telugu subtitles in app headers, open animations (off with reduced motion), card-style app pages. Laptops: a phone frame on the right; phones: full screen, landscape in two columns.
@@ -12,9 +12,9 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - F.12: Camera app hides the HUD (credit stays) with a shutter; photos (with game name and OSM credit) kept on the device and shown in Bommalu (Gallery) after a reload; Share / Save / Delete.
 - Checked in the browser: phone at 375x812, 800x600 landscape and 1280x800; solo round end and results; each star level's cops; an escape paying the bonus; every cheat and its price; a photo saved, shown after a reload, share message where the browser cannot share. 2-tab room: Bob follows the host's clock, codes refused with the switch off, host turns it on, Bob's big heads show on Ann's screen, three knock-downs credited to Ann on both screens with rampage banner and map ring, results on both screens. Fixed: the other screens' results card missed the host's last score. Build, typecheck and 164 tests pass.
 - Not done / to check (Bunny): phone test of the new SeemaFonu, the share sheet on a real phone (desktop browser here has none), a 3-player room. A friend wrecking your cop was not driven live (the damage path is Phase S, unchanged; only the toast is new).
-- Next: Bunny's review of round 2; then merge round 1 and round 2 when Bunny says so.
+- Next: Bunny's phone test of rounds 1 and 2, and Bunny's news for the next round.
 
-## 2026-12-06 — Phase F round 1: F.2, F.4, F.5, F.6 (branch `bunny/phase-f-round1`, not merged)
+## 2026-12-06 — Phase F round 1: F.2, F.4, F.5, F.6 (merged into `main` 2026-12-07)
 
 - F.2 floppy bodies: people, you, friends and cops tumble when hit, run over or blown up (light tumble, no physics engine), slight blood splash, camera shake and a short slow motion on big hits. Running people over at 5 m/s or more throws them.
 - F.4 SeemaFonu: the phone replaces the pause menu and never pauses (world, cops and friends go on; you stand still while you look). Phone button, P or Esc. Apps: Map, Chat (rooms), Shop, Garage, Room, Stats, Guide, Settings, About, Exit. Telugu names under each app, a random tagline under the clock. Laptops: a phone on the right with the game running beside it; phones: full screen.
