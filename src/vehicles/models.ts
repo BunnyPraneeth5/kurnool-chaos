@@ -263,11 +263,15 @@ function mergeParts(parts: Part[]): THREE.BufferGeometry {
 
 const cache = new Map<string, THREE.BufferGeometry>();
 
-function vehicleBody(type: VehicleType | ParkedModel, colour: number): THREE.Mesh {
+function vehicleGeometry(type: VehicleType | ParkedModel, colour: number): THREE.BufferGeometry {
   const key = `${type}:${colour}`;
   let geo = cache.get(key);
   if (!geo) cache.set(key, (geo = mergeParts(PARTS[type](colour))));
-  const mesh = new THREE.Mesh(geo, bodyMat);
+  return geo;
+}
+
+function vehicleBody(type: VehicleType | ParkedModel, colour: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(vehicleGeometry(type, colour), bodyMat);
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
   return mesh;
@@ -275,7 +279,18 @@ function vehicleBody(type: VehicleType | ParkedModel, colour: number): THREE.Mes
 
 /** FC.2 parked display models, available for F.7 to wire into driving. */
 export function buildParkedModel(type: ParkedModel): THREE.Mesh {
-  return vehicleBody(type, type === 'bicycle' ? 0x337986 : 0xffffff);
+  return vehicleBody(type, parkedColor(type));
+}
+
+function parkedColor(type: ParkedModel): number {
+  return type === 'bicycle' ? 0x337986 : 0xffffff;
+}
+
+/** Model-space bounds for the static parked collision footprint. */
+export function parkedModelBounds(type: ParkedModel): THREE.Box3 {
+  const geometry = vehicleGeometry(type, parkedColor(type));
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  return geometry.boundingBox!;
 }
 
 export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true): THREE.Object3D {
