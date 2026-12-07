@@ -43,29 +43,82 @@ function shirtAccent(shirt: number): number {
   return new THREE.Color(shirt).multiplyScalar(0.66).getHex();
 }
 
+type Point = [number, number, number];
+
+function surface(points: Point[], index: number[], tint: number): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(points.length * 2), 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return painted(g, tint);
+}
+
+/** A decal made of triangles that follow the slope of a front face. */
+function frontPatch(points: [number, number][], depth: (y: number) => number, tint: number): THREE.BufferGeometry {
+  const index: number[] = [];
+  for (let i = 1; i < points.length - 1; i++) index.push(0, i, i + 1);
+  return surface(points.map(([x, y]) => [x, y, depth(y) + 0.001]), index, tint);
+}
+
+const cut = Math.tan(Math.PI / 8);
+const outline = [[-cut, 1], [cut, 1], [1, cut], [1, -cut], [cut, -1], [-cut, -1], [-1, -cut], [-1, cut]];
+
+function headRing(heights: number[], scaleAt: (y: number) => number): Point[] {
+  return outline.map(([x, z], i) => {
+    const y = heights[i];
+    const scale = scaleAt(y);
+    return [x * 0.184 * scale, y, z * 0.166 * scale + 0.006];
+  });
+}
+
+function headBand(rings: Point[][], cap: 'top' | 'bottom', tint: number): THREE.BufferGeometry {
+  const index: number[] = [];
+  const n = outline.length;
+  for (let r = 1; r < rings.length; r++) {
+    const lower = (r - 1) * n, upper = r * n;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      index.push(lower + i, lower + j, upper + j, lower + i, upper + j, upper + i);
+    }
+  }
+  const end = cap === 'top' ? (rings.length - 1) * n : 0;
+  for (let i = 1; i < n - 1; i++) {
+    if (cap === 'top') index.push(end, end + i, end + i + 1);
+    else index.push(0, i + 1, i);
+  }
+  return surface(rings.flat(), index, tint);
+}
+
 /** Avatar torso in the standing model's space, with feet at y=0. */
 function topParts(shirt: number, big: boolean): THREE.BufferGeometry[] {
   const trim = shirtAccent(shirt);
+  const shirtDepth = (y: number): number => 0.175 * (0.85 + 0.15 * ((y - 0.825) / 0.635));
   const parts = [
-    facet(0.66, 0.62, 0.35, 0, 1.15, 0, shirt, 0.85),
-    facet(0.44, 0.10, 0.315, 0, 0.851, 0, denim),
-    box(0.09, 0.095, 0.029, 0.13, 1.31, 0.161, trim).rotateY(0.055),
-    box(0.035, 0.24, 0.027, 0, 1.35, 0.174, trim),
-    box(0.21, 0.075, 0.046, 0, 1.465, 0.155, trim),
+    facet(0.66, 0.635, 0.35, 0, 1.1425, 0, shirt, 0.85),
+    facet(0.51, 0.076, 0.216, 0, 0.815, 0, denim),
     facet(0.16, 0.14, 0.15, 0, 1.525, 0, skin),
+    frontPatch([[-0.017, 1.20], [0.017, 1.20], [0.017, 1.414], [-0.017, 1.414]], shirtDepth, trim),
+    frontPatch([[-0.055, 1.382], [-0.018, 1.423], [-0.087, 1.451], [-0.128, 1.451]], shirtDepth, trim),
+    frontPatch([[0.055, 1.382], [0.128, 1.451], [0.087, 1.451], [0.018, 1.423]], shirtDepth, trim),
   ];
+  const faceScale = (y: number): number => 0.78 + 0.22 * ((y - 1.556) / 0.325);
+  const faceDepth = (y: number): number => 0.166 * faceScale(y) + 0.006;
+  const jaw = headRing(outline.map(() => 1.556), faceScale);
+  const hairline = headRing([1.884, 1.884, 1.86, 1.61, 1.575, 1.575, 1.61, 1.86], faceScale);
+  const crown = headRing([1.957, 1.965, 1.97, 1.964, 1.951, 1.951, 1.960, 1.967], () => 1.03);
+  const top = headRing(outline.map(() => 2.015), () => 0.83);
   const head = [
-    facet(0.365, 0.36, 0.33, 0, 1.736, 0.006, skin, 0.78),
-    facet(0.39, 0.13, 0.37, 0, 1.963, -0.013, hair, 0.92),
-    box(0.31, 0.105, 0.075, 0, 1.877, -0.126, hair),
-    box(0.15, 0.045, 0.035, -0.067, 1.896, 0.151, hair).rotateZ(-0.025),
-    box(0.054, 0.056, 0.034, 0, 1.714, 0.176, shadowSkin),
-    box(0.103, 0.019, 0.016, 0, 1.654, 0.154, 0x70453d),
+    headBand([jaw, hairline], 'bottom', skin),
+    headBand([hairline, crown, top], 'top', hair),
+    box(0.047, 0.052, 0.032, 0, 1.715, faceDepth(1.715) + 0.011, shadowSkin),
+    frontPatch([[-0.044, 1.645], [0.044, 1.645], [0.044, 1.659], [-0.044, 1.659]], faceDepth, 0x70453d),
   ];
   for (const side of [-1, 1]) {
+    const x = side * 0.047;
     head.push(
-      box(0.042, 0.09, 0.078, side * 0.169, 1.735, 0.005, shadowSkin),
-      box(0.046, 0.024, 0.018, side * 0.078, 1.781, 0.164, 0x38272c),
+      box(0.034, 0.082, 0.069, side * 0.157, 1.722, 0.026, shadowSkin),
+      frontPatch([[x - 0.017, 1.767], [x + 0.017, 1.767], [x + 0.017, 1.788], [x - 0.017, 1.788]], faceDepth, 0x38272c),
     );
   }
   // Grow the same head from its base, above the collar, by the existing cheat scale.

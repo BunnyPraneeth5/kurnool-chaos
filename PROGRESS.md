@@ -7,6 +7,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Faceted walking and seated figures share facial details, shoes and collared shirts in the existing player colors. The auto and sedan use a lower seated pose to clear the canopy and roof. The appearance fits the existing pose and held-item anchors.
 - Character geometry before and after on Low: standing 6 calls and 98 triangles to 6 calls and 634 triangles, bat 7/122 to 7/658, big head 7/122 to 6/634, bike driver 1/108 to 1/476, bike passenger 1/84 to 1/452, and cabin passenger 1/60 to 1/452.
 - Live two-tab room: matching player colors, walking, running, crouch, roll, jump, punch, bat, balloon throw, all four emotes, tumble and get-up, big heads on both screens, local pulusu on each client, and drive, passenger ride and exit on all five vehicle types. Build, typecheck and 164 tests passed. Captured six laptop review shots and checked standing and the bike at 740×360.
+- Avatar polish: surface-fit facial marks, a continuous short haircut, flat collar and button strip, and a clean shirt hem. Standing and big heads dropped from 634 to 546 triangles in six calls. Bike driver dropped from 476 to 388 and seated passengers from 452 to 364, still one call each. Build, typecheck and 164 tests passed.
 - Buildings await Bunny's OK.
 
 ## 2026-12-08 — Phase F review fixes
