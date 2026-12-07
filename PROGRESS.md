@@ -2,6 +2,10 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — Phase F city visuals
+
+- FC.5: checked four named Jagannatha Gattu ways and 25 Bellary/Railway Station Road ways in the generated map. The 94 no-traffic tags include access-restricted roads and service drives. Road geometry and the graph compare equal to Phase L. F.1 will consume the tags.
+
 ## 2026-12-08 — Phase L: landscape, slim phone, new wording (merged into `main`)
 
 - L.1 to L.4 built, see TASKS.md and DECISIONS.md.

@@ -23,6 +23,7 @@ export interface Road {
   carriageway?: string; // mapped divided corridor's ref or name
   lanes?: number;
   reviewed?: true; // surveyed transport corridor, with no generated gameplay obstructions
+  traffic?: 'main' | 'none'; // untagged roads use ordinary traffic density
   divider?: true;
   roundabout?: true;
 }

@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-08 | FC.5 exports traffic = main or none from road hierarchy, named corridors and vehicle access. Jagannatha Gattu takes precedence. | F.1 can tune traffic while the mapped widths and graph stay intact |
 | 2026-12-08 | Mobiles play sideways only. Android: Play/Join goes full screen and locks landscape. Where that is not possible (iPhones) the player is asked to turn the phone. Start screen still works upright | Bunny. Two thumbs and a wide view; friends have no iPhones now |
 | 2026-12-08 | UI text in English letters only: everyday spoken Telugu (Angadi, Ekkada, Evadu top) with proper English. Replaces the Telugu-script labels of 2026-12-06. City signboards keep Telugu script | Bunny: nobody reads the native words; day-to-day words are funnier |
 | 2026-12-08 | SeemaFonu is about twice as tall as wide, sized from the screen height, no dock; on mobiles too. You can walk and drive with it out, not fight, jump or get in | Bunny: it looked like a tablet, and mobiles should get the same phone as laptops |

@@ -169,6 +169,14 @@ function roadDetails(t, id) {
     if (!width && reviewed.width) out.width = reviewed.width;
   }
   if (/^(yes|kerb|curb|median|barrier)$/.test(t.divider || '')) out.divider = true;
+  const access = t.motorcar ?? t.motor_vehicle ?? t.vehicle ?? t.access;
+  const hill = /^jagann?ath?a? gattu\b/i.test(t.name || '');
+  if (hill || /^(no|private|destination|customers|delivery|permit)$/.test(access || '') ||
+      /^(parking_aisle|driveway|drive-through|emergency_access)$/.test(t.service || '')) {
+    out.traffic = 'none';
+  } else if (motorway || /^(?:railway station road|.*\b(?:ballari|bellary) road)\b/i.test(t.name || '')) {
+    out.traffic = 'main';
+  }
   return out;
 }
 
@@ -1464,7 +1472,7 @@ const linkPts = [
   [r1(termCx), r1(termCz + 80)],
 ];
 const linkIdx = roads.length;
-roads.push({ id: -1, kind: 'trunk', width: 14, oneway: false, bridge: false, pts: linkPts });
+roads.push({ id: -1, kind: 'trunk', width: 14, traffic: 'main', oneway: false, bridge: false, pts: linkPts });
 const airportNode = nodes.length;
 nodes.push(linkPts[linkPts.length - 1]);
 edges.push({ a: linkNode, b: airportNode, road: linkIdx, len: r1(polyLen(linkPts)), i0: 0, i1: linkPts.length - 1 });
