@@ -7,7 +7,7 @@ import { VEHICLES, type VehicleType } from './params';
 // The nose points along +z.
 
 type Shape = 'taper' | 'ring';
-type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number];
+type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number, roll?: number];
 export type ParkedModel = 'bicycle' | 'bullockCart' | 'suv';
 
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -27,6 +27,8 @@ const LAMP = 0xfff2b8;
 const TAIL = 0xeb241f;
 const DARK = 0x23232b;
 const TRIM = 0xe8e2d2;
+const TAPER_X = 0.87;
+const TAPER_Z = 0.84;
 
 /** Left and right copies of a part at +x and -x. */
 function pair(w: number, h: number, d: number, x: number, y: number, z: number, color: number): Part[] {
@@ -36,20 +38,30 @@ function pair(w: number, h: number, d: number, x: number, y: number, z: number, 
   ];
 }
 
+/** Recess a narrow pillar into each sloping side of the glass band. */
+function cabinPillars(width: number, height: number, y: number, z: number, color: number): Part[] {
+  const run = width * (1 - TAPER_X) / 2;
+  const x = width / 2 - run / 2;
+  const roll = Math.atan2(run, height);
+  return [-1, 1].map((side) => [
+    0.026, Math.hypot(height, run), 0.12, x * side, y, z, color, undefined, 0, roll * side,
+  ]);
+}
+
 function carParts(c: number): Part[] {
   const w = 1.9, len = 4.3;
   const wx = w / 2 - 0.05, wz = len * 0.31;
   return [
     [w, 0.65, len, 0, 0.675, 0, c, 'taper'],
-    [w * 0.74, 0.07, 0.46, 0, 0.75, 1.91, DARK],
-    [0.42, 0.1, 0.055, 0, 0.58, -2.15, TRIM],
+    [0.58, 0.12, 0.05, 0, 0.75, 1.952, DARK, undefined, -0.487],
+    [0.42, 0.1, 0.055, 0, 0.58, -2.04, TRIM, undefined, 0.487],
     [w * 0.96, 0.6, 2.52, 0, 1.3, -0.24, GLASS, 'taper'],
     [w * 0.86, 0.08, 1.94, 0, 1.64, -0.23, c],
-    [w * 0.88, 0.50, 0.12, 0, 1.27, -0.44, c],
+    ...cabinPillars(w * 0.96, 0.6, 1.30, -0.44, c),
     ...pair(0.28, 0.7, 0.7, wx, 0.35, wz, TYRE),
     ...pair(0.28, 0.7, 0.7, wx, 0.35, -wz, TYRE),
-    ...pair(0.42, 0.16, 0.08, w * 0.3, 0.75, len / 2, LAMP),
-    ...pair(0.42, 0.16, 0.08, w * 0.3, 0.75, -len / 2, TAIL),
+    ...[-1, 1].map((side): Part => [0.40, 0.16, 0.055, w * 0.3 * side, 0.75, 1.953, LAMP, undefined, -0.487]),
+    ...[-1, 1].map((side): Part => [0.40, 0.16, 0.055, w * 0.3 * side, 0.75, -1.953, TAIL, undefined, 0.487]),
   ];
 }
 
@@ -58,7 +70,7 @@ function autoParts(c: number): Part[] {
   return [
     [1.4, 0.55, 1.9, 0, 0.7, -0.4, c], // passenger tub
     [1.03, 0.7, 0.75, 0, 0.75, 0.98, c, 'taper'], // front cowl
-    [0.8, 0.52, 0.06, 0, 1.38, 1.15, GLASS, undefined, -0.20], // windscreen
+    [0.8, 0.68, 0.065, 0, 1.425, 1.15, GLASS, undefined, -0.20], // windscreen
     [1.42, 0.16, 2.35, 0, 1.84, -0.12, DARK, 'taper'],
     [0.59, 0.18, 0.31, 0, 0.48, 1.14, 0x26704a, 'taper'],
     [0.42, 0.10, 0.04, 0, 1.24, -1.37, 0xeecc76], // hood
@@ -69,7 +81,7 @@ function autoParts(c: number): Part[] {
     [1.44, 0.1, 1.92, 0, 0.92, -0.4, 0x1d7a46], // green stripe
     [0.22, 0.55, 0.55, 0, 0.28, 1.05, TYRE],
     ...pair(0.22, 0.55, 0.55, 0.66, 0.28, -0.85, TYRE),
-    [0.28, 0.18, 0.08, 0, 0.9, 1.31, LAMP],
+    [0.28, 0.18, 0.08, 0, 0.9, 1.33, LAMP, undefined, -0.085],
     ...pair(0.18, 0.14, 0.06, 0.55, 0.75, -1.36, TAIL),
   ];
 }
@@ -98,14 +110,14 @@ function busParts(c: number): Part[] {
     [w * 0.96, 0.95, len * 0.97, 0, 2.12, 0, GLASS], // window band
     [w, 0.5, len, 0, 2.84, 0, TRIM, 'taper'],
     [w, 0.18, len * 0.97, 0, 0.68, 0, 0xd7a247],
-    [w * 0.96, 0.24, 0.12, 0, 2.08, 4.63, 0x374958],
-    [0.52, 1.55, 0.07, 0.78, 1.23, 4.71, DARK], // roof
+    [w * 0.96, 0.08, 0.045, 0, 1.97, 4.656, 0x374958],
+    [0.03, 1.30, 0.70, 1.30, 1.30, 3.69, DARK], // passenger door
     [w * 0.98, 0.16, len * 0.99, 0, 1.72, 0, TRIM],
     ...pair(0.34, 0.95, 0.95, w / 2 - 0.1, 0.48, 3.1, TYRE),
     ...pair(0.34, 0.95, 0.95, w / 2 - 0.1, 0.48, -2.9, TYRE),
     ...pair(0.4, 0.2, 0.08, 0.85, 0.95, len / 2, LAMP),
     ...pair(0.3, 0.3, 0.08, 0.95, 0.95, -len / 2, TAIL),
-    [1.7, 0.34, 0.08, 0, 2.82, len / 2, DARK], // destination board
+    [1.7, 0.22, 0.05, 0, 2.43, 4.667, DARK], // destination board
   ];
   // Window pillars.
   for (let z = -3.6; z <= 3.6; z += 1.2) parts.push([w * 0.99, 0.95, 0.14, 0, 2.12, z, c]);
@@ -116,9 +128,9 @@ function lorryParts(c: number): Part[] {
   const w = 2.5;
   return [
     [w, 1.35, 2.0, 0, 1.45, 2.75, c, 'taper'],
-    [1.36, 0.38, 0.05, 0, 1.60, 3.76, DARK],
-    [1.61, 0.08, 0.06, 0, 1.47, 3.76, 0xaaaaa2], // cab
-    [w * 0.94, 0.75, 1.9, 0, 2.5, 2.76, GLASS],
+    [1.36, 0.32, 0.05, 0, 1.60, 3.668, DARK, undefined, -0.118],
+    [1.61, 0.07, 0.05, 0, 1.47, 3.684, 0xaaaaa2, undefined, -0.118],
+    [w * 0.87, 0.75, 1.74, 0, 2.5, 2.74, GLASS],
     [w, 0.16, 2.0, 0, 2.94, 2.75, c],
     [2.0, 0.35, 7.2, 0, 0.8, -0.1, DARK], // chassis
     [w, 1.7, 5.1, 0, 1.85, -1.2, 0x8a6a45], // load body
@@ -128,7 +140,7 @@ function lorryParts(c: number): Part[] {
     ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, 2.7, TYRE),
     ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, -1.7, TYRE),
     ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, -2.85, TYRE),
-    ...pair(0.38, 0.2, 0.08, 0.85, 1.05, 3.78, LAMP),
+    ...[-1, 1].map((side): Part => [0.38, 0.20, 0.06, 0.85 * side, 1.05, 3.732, LAMP, undefined, -0.118]),
     ...pair(0.3, 0.2, 0.08, 0.95, 0.85, -3.76, TAIL),
   ];
 }
@@ -203,13 +215,13 @@ function suvParts(): Part[] {
     [1.73, 0.66, 2.65, 0, 1.41, -0.48, GLASS, 'taper'],
     [1.66, 0.15, 2.52, 0, 1.81, -0.52, white, 'taper'],
     [1.76, 0.19, 4.34, 0, 0.45, 0, gray],
-    [1.77, 0.62, 0.10, 0, 1.35, -0.57, white],
-    [1.05, 0.27, 0.07, 0, 0.91, 2.18, gray],
-    [0.92, 0.08, 0.08, 0, 0.91, 2.20, TRIM],
+    ...cabinPillars(1.73, 0.66, 1.41, -0.57, white),
+    [1.05, 0.22, 0.05, 0, 0.91, 1.931, gray, undefined, -0.429],
+    [0.92, 0.045, 0.04, 0, 0.91, 1.957, TRIM, undefined, -0.429],
     ...pair(0.28, 0.75, 0.75, 0.84, 0.375, 1.31, TYRE),
     ...pair(0.28, 0.75, 0.75, 0.84, 0.375, -1.31, TYRE),
-    ...pair(0.34, 0.18, 0.08, 0.72, 0.96, 2.16, LAMP),
-    ...pair(0.22, 0.18, 0.08, 0.76, 0.90, -2.16, TAIL),
+    ...[-1, 1].map((side): Part => [0.34, 0.18, 0.055, 0.72 * side, 0.96, 1.909, LAMP, undefined, -0.429]),
+    ...[-1, 1].map((side): Part => [0.22, 0.18, 0.055, 0.76 * side, 0.90, -1.936, TAIL, undefined, 0.429]),
     ...pair(0.072, 0.083, 1.92, 0.64, 1.90, -0.49, gray),
   ];
 }
@@ -227,7 +239,7 @@ const PARTS: Record<VehicleType | ParkedModel, (colour: number) => Part[]> = {
 
 function mergeParts(parts: Part[]): THREE.BufferGeometry {
   const c = new THREE.Color();
-  const geos = parts.map(([w, h, d, x, y, z, col, shape, pitch = 0]) => {
+  const geos = parts.map(([w, h, d, x, y, z, col, shape, pitch = 0, roll = 0]) => {
     let g: THREE.BufferGeometry;
     if (shape === 'ring') {
       g = new THREE.TorusGeometry(0.90, 0.10, 4, 8).rotateY(Math.PI / 2).scale(w * 5, h / 2, d / 2);
@@ -238,12 +250,12 @@ function mergeParts(parts: Part[]): THREE.BufferGeometry {
       if (shape === 'taper') {
         const points = g.attributes.position;
         for (let i = 0; i < points.count; i++) {
-          if (points.getY(i) > 0) points.setXYZ(i, points.getX(i) * 0.87, points.getY(i), points.getZ(i) * 0.84);
+          if (points.getY(i) > 0) points.setXYZ(i, points.getX(i) * TAPER_X, points.getY(i), points.getZ(i) * TAPER_Z);
         }
         g.computeVertexNormals();
       }
     }
-    g.rotateX(pitch).translate(x, y, z);
+    g.rotateX(pitch).rotateZ(roll).translate(x, y, z);
     c.setHex(col);
     const n = g.attributes.position.count;
     const cols = new Float32Array(n * 3);
