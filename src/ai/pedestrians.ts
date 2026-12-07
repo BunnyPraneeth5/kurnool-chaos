@@ -125,7 +125,7 @@ export class Pedestrians {
     private readonly nextId: () => number = () => -1,
   ) {
     this.paths = new Footpaths(graph, (x, z) => {
-      const r = world.collide(x, z, 0.35);
+      const r = world.collide(x, z, 0.35, world.heightAt(x, z, -1e9) + 0.3); // not by balconies overhead
       return { x: r.x, z: r.z };
     });
     this.graph = graph;
@@ -232,7 +232,7 @@ export class Pedestrians {
         const d = tum.step(dt);
         if (d.dx !== 0 || d.dz !== 0) {
           const wx = p.x + d.dx, wz = p.z + d.dz;
-          const r = this.world.collide(wx, wz, 0.35);
+          const r = this.world.collide(wx, wz, 0.35, p.y + 0.3);
           if (Math.abs(r.x - wx) > 1e-3 || Math.abs(r.z - wz) > 1e-3) tum.stopSliding();
           p.x = r.x;
           p.z = r.z;
@@ -299,7 +299,7 @@ export class Pedestrians {
         }
       }
     }
-    const r = this.world.collide(nx, nz, 0.35);
+    const r = this.world.collide(nx, nz, 0.35, p.y + 0.3);
     const moving = Math.hypot(r.x - p.x, r.z - p.z);
     if (moving > dt * 0.3) p.a = Math.atan2(r.x - p.x, r.z - p.z);
     // Something in the way: turn round.
@@ -403,7 +403,7 @@ export class Pedestrians {
       if (near.d < 0.45) {
         // Already touching: step clear at once.
         const d = Math.hypot(p.x - near.cx, p.z - near.cz) || 1;
-        const r = this.world.collide(p.x + ((p.x - near.cx) / d) * (0.5 - near.d), p.z + ((p.z - near.cz) / d) * (0.5 - near.d), 0.35);
+        const r = this.world.collide(p.x + ((p.x - near.cx) / d) * (0.5 - near.d), p.z + ((p.z - near.cz) / d) * (0.5 - near.d), 0.35, p.y + 0.3);
         p.x = r.x;
         p.z = r.z;
         p.lost = true;
