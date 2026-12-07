@@ -83,6 +83,7 @@ export class Pedestrians {
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
+  private readonly modelTint = new THREE.Color();
   private readonly modelScale = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly lie = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
@@ -443,7 +444,12 @@ export class Pedestrians {
         this.q.multiply(this.lie);
         this.m.compose(this.p.set(x, y + 0.3, z), this.q, this.modelScale);
       } else this.m.compose(this.p.set(x, y + 0.12 + bob, z), this.q, this.modelScale);
-      this.models[profile.outfit].setMatrixAt(this.modelCounts[profile.outfit]++, this.m);
+      const model = this.models[profile.outfit];
+      const slot = this.modelCounts[profile.outfit]++;
+      model.setMatrixAt(slot, this.m);
+      model.setColorAt(slot, this.modelTint.setHex(profile.cloth));
+      const skin = this.modelTint.setHex(profile.skin);
+      model.geometry.getAttribute('instanceSkin').setXYZ(slot, skin.r, skin.g, skin.b);
       k++;
     };
     for (let i = 0; i < n && k < cap; i++) {
@@ -456,7 +462,10 @@ export class Pedestrians {
     }
     for (const [i, mesh] of this.models.entries()) {
       mesh.count = this.modelCounts[i];
-      if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
+      if (!mesh.count) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+      mesh.geometry.getAttribute('instanceSkin').needsUpdate = true;
     }
     void dt;
   }
