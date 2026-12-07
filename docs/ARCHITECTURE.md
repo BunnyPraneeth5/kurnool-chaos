@@ -55,7 +55,7 @@ type MapData = {
   center: { lat: number; lon: number }
   bounds: { minX: number; minZ: number; maxX: number; maxZ: number }   // play area + airport
   playArea: { minX: number; minZ: number; maxX: number; maxZ: number } // the OSM box only
-  roads: { id: number; kind: string; width: number; oneway: boolean; bridge: boolean; pts: [number, number][]; lift?: number[]; sidewalks?: (1 | -1)[]; carriageway?: string; divider?: true; roundabout?: true }[]
+  roads: { id: number; kind: string; width: number; oneway: boolean; bridge: boolean; pts: [number, number][]; lift?: number[]; sidewalks?: (1 | -1)[]; carriageway?: string; divider?: true; roundabout?: true; traffic?: 'main' | 'none' }[]
   graph: {
     nodes: [number, number][]
     // road = index into roads; pts i0..i1 of that road is the edge's polyline (a at i0, b at i1)
@@ -80,6 +80,7 @@ type MapData = {
     crossings: { x: number; z: number; a: number; hw: number }[] // OSM level crossings
     platforms: { pts: [number, number][]; roof: boolean }[]       // railway platforms, roof = shelter
   }
+  parkedScenery?: { kind: 'bicycle' | 'bullockCart' | 'suv'; x: number; z: number; a: number }[]
   terrain: { file: 'terrain.bin'; x0: number; z0: number; cell: number; w: number; h: number; ref: number } // ref = metres above sea level of height 0
   airport: { runway: { x: number; z: number; len: number; w: number; heading: number }; terminal: { pts: [number, number][] } }
   police: { name: string; x: number; z: number; a: number }[] // public police stations: roadside sign position and heading
@@ -87,6 +88,10 @@ type MapData = {
   meta: { osmBase: string; overtureRelease: string; credit: string }
 }
 ```
+Road `traffic` records the intended ambient traffic class for F.1. `main` marks the main corridors and `none` marks hill approaches or restricted access. Roads without the field have ordinary traffic. Both tags preserve the driving surface and the road graph.
+
+`parkedScenery` places static vehicles in clear verges. Coordinates are in metres, with heading `a` in radians and forward `(sin(a), cos(a))`. They are solid scenery for people and vehicles. The collision world uses the oriented bounds of the same models the renderer draws.
+
 Building outlines are packed to keep the file small: `p = [x0, z0, dx1, dz1, ...]` in whole decimetres (first point absolute, then deltas), `k` = kind, `s` = style (0 plain, 1 old city, 2 colony, 3 market, 4 campus, 5 outskirts, 6 industrial; see `src/map/buildingStyle.ts`), `w` = compound wall gate side (0..3 of the box around the house aligned to its longest edge). `src/map/loadMap.ts` unpacks them into `pts` in metres.
 Conventions:
 - Units are metres, rounded to 0.1. X = east, Z = south.

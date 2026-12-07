@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-08 | FC.6 pedestrians are all adults. College outfits use adult proportions. Garment and skin dyes come from the existing room appearance code. | Everyone sees the same appearance in four instanced draws |
+| 2026-12-08 | FC.2 static parked models have solid walls derived from their rendered bounds. | Pedestrians and vehicles use the same city collision world |
 | 2026-12-08 | FC.2 places bicycles, bullock carts and white SUVs as static parked scenery and keeps the five existing vehicle physics profiles. | F.7 owns driving and collision for the new types |
 | 2026-12-08 | FC.6 reuses the existing pedestrian appearance code for instanced outfits, ages and builds. | Solo and room copies share the same appearance and use the existing animation states |
 | 2026-12-08 | FC.1 uses an explicit list of eight public roadside locations and keeps the II Town facade. | General police amenity tags also cover offices and other sites unsuitable for arrest returns |

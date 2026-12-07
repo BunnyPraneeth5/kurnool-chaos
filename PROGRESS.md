@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — Phase F review fixes
+
+- All pedestrians are adult scale. The former school outfit is a college student with an ID and backpack. The existing appearance code selects skin, garment dye and build on every client. The four outfit draw calls remain. College geometry went from 176 to 188 triangles per person.
+- FC.5 marks way 1427252122 and seven other connected approaches or upper spurs. The graph, road surfaces and other map data compare equal to the previous build.
+- FC.2 parked scenery uses solid collision bounds from the rendered models. All six placements blocked a pedestrian and a vehicle probe. Checked the lamps, glass and pillars from the front and side. The car and SUV each gained 12 triangles and still draw in one body call.
+- Two live tabs matched a shared pedestrian's outfit, garment and skin colors. An actual melee hit on the copy sent the knock to the owner. The copy went down and the owner rendered the tumble. Build, typecheck and 164 tests passed.
+- Buildings are still at Bunny's review gate.
+
 ## 2026-12-08 — Phase F city visuals
 
 - FC.2: bicycle, bullock cart with two bullocks, and white SUV models. Six are parked on checked verges near the terminals, in the old city and around Raj Vihar and C-Camp. The car, auto, bike, bus and lorry still submit one body draw each on Low. Their combined body geometry went from 900 to 1,472 triangles (car 132 to 248, auto 204 to 288, bike 120 to 184, bus 240 to 356, lorry 204 to 396). The new scenery uses six calls and 2,496 triangles before frustum culling.
