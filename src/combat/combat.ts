@@ -3,7 +3,8 @@ import type * as THREE from 'three';
 import type { Game } from '../game';
 import { Vehicle } from '../vehicles/vehicle';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
-import { hullDistance } from '../vehicles/hull';
+import { hullDistance, type Bumper } from '../vehicles/hull';
+import { runOverDamage } from '../vehicles/ram';
 import { setDamageLook } from '../vehicles/models';
 import type { TrafficCar } from '../ai/traffic';
 import type { GhostCar, GhostOfficer, GhostPed } from '../net/sharedWorld';
@@ -379,6 +380,20 @@ export class Combat {
     refill(this.inv, false);
     g.toast(h ? `Malli lechav! Back on your feet at ${h.name}` : 'Malli lechav! Back on your feet');
     g.econ.afterRespawn();
+  }
+
+  /** F.7: a friend drove into us on foot (our screen decides, like every hit). */
+  runOver(by: Bumper): void {
+    const v = by.speed ?? 0;
+    const n = runOverDamage(v, VEHICLES[by.type].mass);
+    if (!n || !by.id || this.down || this.health.safe > 0 || this.health.shield > 0 || !this.canHitFriend(by.id)) return;
+    this.blame(by.id);
+    sound.thud(0.8);
+    const back = v < 0 ? -1 : 1;
+    // Thrown the way it drives, and off to our side of it.
+    const p = this.game.player;
+    const from = { x: p.x - Math.sin(by.a) * back * 3 + (by.x - p.x) * 0.5, z: p.z - Math.cos(by.a) * back * 3 + (by.z - p.z) * 0.5 };
+    this.hurt(n, from, null, Math.min(13, 3 + Math.abs(v) * 0.45));
   }
 
   // --- aiming ------------------------------------------------------------------------------
@@ -975,15 +990,7 @@ export class Combat {
       case 'ghost': {
         // A friend's phone runs it: they apply the damage; the police notice us here.
         const c = t.ghost!;
-        if (w.carDamage > 0) {
-          this.report({ k: 'damage', id: c.nid, n: w.carDamage });
-          // Points for the wreck here, as for our own traffic (its phone gives none).
-          c.dmgSent += w.carDamage;
-          if (!c.info.wreck && !c.info.blown && !c.wreckedByUs && c.info.hp - c.dmgSent <= 0) {
-            c.wreckedByUs = true;
-            g.chaos.add(CHAOS.wreck, c.info.cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
-          }
-        }
+        if (w.carDamage > 0) this.damageGhost(c, w.carDamage);
         g.life.crime(c.info.cop ? 2 : 1, from);
         break;
       }
@@ -1018,6 +1025,17 @@ export class Combat {
       if (!ours) return;
       this.game.chaos.add(CHAOS.wreck, cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
       if (cop) this.game.life.crime(1, a);
+    }
+  }
+
+  /** Damage a friend's traffic or cop: their phone applies it. */
+  damageGhost(c: GhostCar, n: number): void {
+    this.report({ k: 'damage', id: c.nid, n });
+    // Points for the wreck here, as for our own traffic (its phone gives none).
+    c.dmgSent += n;
+    if (!c.info.wreck && !c.info.blown && !c.wreckedByUs && c.info.hp - c.dmgSent <= 0) {
+      c.wreckedByUs = true;
+      this.game.chaos.add(CHAOS.wreck, c.info.cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
     }
   }
 

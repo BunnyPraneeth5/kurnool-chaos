@@ -241,7 +241,7 @@ Claude (mechanics, in this order):
   - Accept: buy each item type in solo and in a 2-tab room; money changes on both screens; a robbed delivery goes to the robber.
 - [x] **F.6 Weapons and food.** New: slipper (free to get back), tomatoes 1 kg (random 5 to 10), coconuts, kandana grease, karam bomb, grenades, rifle, rocket launcher; ragi sangati heal, natukodi pulusu boost (red player, steam).
   - Accept: each weapon works on foot, hits friends and people, is seen in the room; the guide lists them.
-- [ ] **F.7 Vehicle rebalance.** New speeds and pick-up from the design; lorry and bus as battering rams that break roadblocks; bicycle, bullock cart and white SUV handling (models from FC.2).
+- [x] **F.7 Vehicle rebalance.** (Built 2026-12-08, Bunny check open.) New speeds and pick-up from the design; lorry and bus as battering rams that break roadblocks; bicycle, bullock cart and white SUV handling (models from FC.2).
   - Accept: a lorry and a bus are fun to drive (Bunny check); a bus pushes through a 3-star roadblock; tests for the collision rule.
 - [x] **F.8 Scoreboard, rampage, results.** Live scoreboard in free roam; rampage banner and map marker after 3 knock-downs; 5 or 10 minute rounds with a results card, then free roam goes on.
   - Accept: 3 tabs: knock-downs and rampage show on all; results at the end; score resets, money stays.
@@ -253,7 +253,7 @@ Claude (mechanics, in this order):
   - Accept: each cheat works and costs its price; with the host switch off, codes are refused in the room.
 - [x] **F.12 Camera and gallery.** Photo mode from the phone; pictures saved on the device; share button.
   - Accept: a photo is taken, shown in the gallery after a reload, and shared through the phone's share sheet.
-- [ ] **F.13 Driving extras.** Handbrake drift, nitro, ramps and jumps at spots from FC.4, visible car damage before a blast.
+- [ ] **F.13 Driving extras.** (Drift, nitro and damage stages built 2026-12-08, Bunny check open. Ramps wait for FC.4.) Handbrake drift, nitro, ramps and jumps at spots from FC.4, visible car damage before a blast.
   - Accept: drift and nitro on touch and keys; damage shows in stages; Bunny check: driving feels better.
 
 Codex (world, realism and models; hand over these):

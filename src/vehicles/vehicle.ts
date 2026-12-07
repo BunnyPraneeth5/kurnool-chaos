@@ -3,6 +3,7 @@ import type { CollisionWorld } from '../map/collision';
 import type { MoveInput } from '../player/input';
 import { VEHICLES, type VehicleParams, type VehicleType } from './params';
 import { buildVehicleMesh } from './models';
+import { bump, flingDir } from './ram';
 import { overlap, type Bumper } from './hull';
 
 // Arcade driving model ported from the demo's updPlayer() car branch.
@@ -11,6 +12,7 @@ import { overlap, type Bumper } from './hull';
 const SUBSTEP = 1 / 120;
 const HARD_HIT = 9; // m/s; faster wall hits lose half their speed
 const HARD_BUMP = 10; // m/s; faster vehicle hits are crashes
+const RAM_ONCE_S = 0.8; // a vehicle we rammed counts again after this
 const RIDE_Y = 0.12; // wheels sit on the road layers
 
 export type VehicleKind = 'parked' | 'player';
@@ -38,7 +40,7 @@ export class Vehicle implements Bumper {
   /** travel direction (lags behind the nose when drifting) */
   va: number;
   speed = 0;
-  /** Seconds of boost left (Chor–Police, task H.11): faster and quicker off the line. */
+  /** Seconds of boost left (Chor–Police, task H.11; nitro, F.13): faster and quicker off the line. */
   boostT = 0;
   /** Breakable pieces this vehicle went through since the game last collected them. */
   broke: number[] = [];
@@ -53,6 +55,15 @@ export class Vehicle implements Bumper {
   impact = 0;
   /** Where a shared parked vehicle lives: wrecks come back here after 2 minutes. */
   home: { x: number; z: number; a: number } | null = null;
+  /** What we rammed (F.7) during the last drive() call, and how hard (m/s it flew off at). */
+  readonly rammed: { what: Bumper; v: number }[] = [];
+  /** Sliding with the handbrake (F.13): the tyres find their grip again bit by bit. */
+  private slip = 0;
+  /** Knocked away by a friend's much heavier vehicle: extra velocity, fading. */
+  private kvx = 0;
+  private kvz = 0;
+  /** hits of the last moment, so each vehicle counts once (two at a time in a roadblock) */
+  private rams: { o: Bumper; t: number }[] = [];
   private roll = 0;
   private wasHit = false;
   private acc = 0;
@@ -101,6 +112,8 @@ export class Vehicle implements Bumper {
     let crash = 0;
     this.bumped = null;
     this.impact = 0;
+    this.rammed.length = 0;
+    if (this.rams.length) this.rams = this.rams.filter((r) => (r.t -= dt) > 0);
     this.acc += dt;
     while (this.acc >= SUBSTEP) {
       this.acc -= SUBSTEP;
@@ -126,12 +139,21 @@ export class Vehicle implements Bumper {
     }
     this.speed -= this.speed * 0.04 * h;
     if (thr === 0) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 2.5 * h);
-    if (hand) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 13 * h);
+    // F.13: the handbrake with the gas on and the wheel turned is a drift: it keeps most of the
+    // speed and swings the tail out to about 45 degrees. Otherwise it is a brake.
+    const drift = hand && thr > 0 && Math.abs(steer) > 0.15 && this.speed > 7;
+    if (hand) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (drift ? 5 : 13) * h);
+    this.slip = hand ? 1 : Math.max(0, this.slip - 2.2 * h);
     const sf = clamp(Math.abs(this.speed) / 7, 0, 1) * (1 - 0.5 * clamp(Math.abs(this.speed) / top, 0, 1));
-    this.a -= steer * (hand ? t.turn * 1.35 : t.turn) * sf * (this.speed < 0 ? -1 : 1) * h;
-    this.va += angDiff(this.a, this.va) * Math.min(1, (hand ? 1.6 : t.grip) * h);
-    this.x += Math.sin(this.va) * this.speed * h;
-    this.z += Math.cos(this.va) * this.speed * h;
+    let turn = -steer * (hand ? t.turn * 1.45 : t.turn) * sf * (this.speed < 0 ? -1 : 1);
+    const slide = angDiff(this.a, this.va);
+    if (hand && this.speed > 7 && slide * turn > 0) turn *= clamp(1.6 - Math.abs(slide) * 1.4, 0.25, 1); // no spinning out
+    this.a += turn * h;
+    this.va += angDiff(this.a, this.va) * Math.min(1, (t.grip + (Math.min(t.grip, 1.9) - t.grip) * this.slip) * h);
+    this.x += (Math.sin(this.va) * this.speed + this.kvx) * h;
+    this.z += (Math.cos(this.va) * this.speed + this.kvz) * h;
+    this.kvx -= this.kvx * 2.2 * h;
+    this.kvz -= this.kvz * 2.2 * h;
 
     // Walls: push the collision circles out.
     const hit = this.pushOut(world);
@@ -147,22 +169,51 @@ export class Vehicle implements Bumper {
     }
     this.wasHit = hit;
 
-    // Other vehicles: parked ones and friends' do not move; traffic and cops give way by weight.
+    // Other vehicles: parked ones do not move; traffic and cops give way by weight (ram.ts). A
+    // friend's does too, on their own screen, so each of us moves our own part.
     for (const o of others) {
       if (o === this) continue;
       const push = overlap(this, o);
       if (!push) continue;
-      let mine = 1;
-      if (o.shove) {
-        const other = VEHICLES[o.type].mass;
-        mine = other / (other + t.mass);
-        o.shove(-push.x * (1 - mine), -push.z * (1 - mine));
+      const movable = !!o.shove || !!o.id;
+      const b = movable ? bump(t.mass, VEHICLES[o.type].mass, this.speed) : { mine: 1, kept: 0.45, fling: 0 };
+      const mine = b.mine;
+      o.shove?.(-push.x * (1 - mine), -push.z * (1 - mine));
+      if (o.id && !this.justRammed(o)) {
+        // A friend's lorry, bus or SUV ran into us: we fly.
+        const hit = bump(VEHICLES[o.type].mass, t.mass, o.speed ?? 0);
+        const way = o.a + ((o.speed ?? 0) < 0 ? Math.PI : 0);
+        const towards = Math.sin(way) * (this.x - o.x) + Math.cos(way) * (this.z - o.z) > 0;
+        if (hit.fling && towards) {
+          const dir = flingDir(way, o, this);
+          this.kvx = dir.x * hit.fling;
+          this.kvz = dir.z * hit.fling;
+          this.impact = Math.max(this.impact, hit.fling * 0.7);
+          this.bumped = o;
+          this.rams.push({ o, t: RAM_ONCE_S });
+          crash = Math.max(crash, 0.6);
+        }
+      }
+      if (b.fling) {
+        // We are the battering ram: one hit each, then on through.
+        this.x += push.x * mine;
+        this.z += push.z * mine;
+        if (this.justRammed(o)) continue;
+        this.rams.push({ o, t: RAM_ONCE_S });
+        const dir = flingDir(this.va + (this.speed < 0 ? Math.PI : 0), this, o);
+        o.fling?.(dir.x * b.fling, dir.z * b.fling);
+        this.impact = Math.max(this.impact, Math.abs(this.speed) * (1 - b.kept));
+        this.speed *= b.kept;
+        crash = Math.max(crash, 0.4);
+        this.bumped = o;
+        this.rammed.push({ what: o, v: b.fling });
+        continue;
       }
       this.x += push.x * mine;
       this.z += push.z * mine;
       if (Math.abs(this.speed) > HARD_BUMP) {
-        this.impact = Math.max(this.impact, Math.abs(this.speed) * 0.55);
-        this.speed *= 0.45;
+        this.impact = Math.max(this.impact, Math.abs(this.speed) * (1 - b.kept));
+        this.speed *= b.kept;
         crash = Math.max(crash, 0.55);
         this.bumped = o;
       } else {
@@ -173,6 +224,11 @@ export class Vehicle implements Bumper {
 
     this.roll += (steer * sf * t.roll - this.roll) * Math.min(1, t.rollRate * h);
     return crash;
+  }
+
+  /** One hit per ram. A friend's vehicle is a new object every frame, so those go by player. */
+  private justRammed(o: Bumper): boolean {
+    return this.rams.some((r) => r.o === o || (!!o.id && r.o.id === o.id));
   }
 
   /** Push every collision circle out of walls; true if anything was hit. */
@@ -201,7 +257,7 @@ export class Vehicle implements Bumper {
   park(): void {
     this.kind = 'parked';
     this.speed = 0;
-    this.roll = 0;
+    this.roll = this.slip = this.kvx = this.kvz = 0;
     this.va = this.a;
     this.sync();
   }

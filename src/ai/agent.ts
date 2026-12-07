@@ -11,6 +11,7 @@ import type { Pt } from '../map/types';
 const RIDE_Y = 0.12;
 const MAX_KNOCK = 2.5; // m
 const KNOCK_RETURN = 1.5; // per second
+const RETURN_MAX = 3.75; // m/s
 
 export function angDiff(a: number, b: number): number {
   let d = (a - b) % (Math.PI * 2);
@@ -49,6 +50,12 @@ export class Agent implements Bumper {
   people = 0;
   private kx = 0;
   private kz = 0;
+  /** F.7: knocked away by something heavy: velocity, fading, and the spin it gives */
+  private fx = 0;
+  private fz = 0;
+  private spin = 0;
+  /** a knocked-away vehicle stays where it lands (a roadblock has no road to go back to) */
+  stays = false;
 
   constructor(
     readonly type: VehicleType,
@@ -71,13 +78,43 @@ export class Agent implements Bumper {
     this.kx += dx;
     this.kz += dz;
     const d = Math.hypot(this.kx, this.kz);
-    if (d > MAX_KNOCK) {
-      this.kx *= MAX_KNOCK / d;
-      this.kz *= MAX_KNOCK / d;
+    const max = Math.max(MAX_KNOCK, Math.hypot(this.kx - dx, this.kz - dz)); // one knocked further stays there
+    if (d > max) {
+      this.kx *= max / d;
+      this.kz *= max / d;
     }
     this.x += dx;
     this.z += dz;
     this.speed *= 0.9;
+  }
+
+  /** Knocked away by a much heavier vehicle (F.7). It slides off, then drives back to its road. */
+  fling(vx: number, vz: number): void {
+    this.fx = vx;
+    this.fz = vz;
+    this.spin = (vx * Math.cos(this.a) - vz * Math.sin(this.a)) * 0.2;
+    this.speed = 0;
+  }
+
+  /** Still sliding from a fling. */
+  get flying(): boolean {
+    return Math.hypot(this.fx, this.fz) > 1.5;
+  }
+
+  private slide(dt: number, world: CollisionWorld): void {
+    const r = VEHICLES[this.type].radius;
+    const x = this.x + this.fx * dt, z = this.z + this.fz * dt;
+    if (world.collide(x, z, r, this.y).hit) this.fx = this.fz = this.spin = 0; // against a wall
+    else {
+      this.kx += this.fx * dt;
+      this.kz += this.fz * dt;
+    }
+    const keep = Math.exp(-2.2 * dt);
+    this.fx *= keep;
+    this.fz *= keep;
+    this.spin *= keep;
+    this.a += this.spin * dt;
+    this.speed = 0;
   }
 
   /**
@@ -127,14 +164,18 @@ export class Agent implements Bumper {
   /** Turn towards the path and put the model on the ground. */
   place(dt: number, world: CollisionWorld): void {
     const next = this.path[0];
-    if (next && Math.hypot(next[0] - this.px, next[1] - this.pz) > 0.3) {
+    const flying = this.flying;
+    if (flying) this.slide(dt, world);
+    else if (next && Math.hypot(next[0] - this.px, next[1] - this.pz) > 0.3) {
       const want = Math.atan2(next[0] - this.px, next[1] - this.pz);
       const rate = (2 + this.speed * 0.35) * dt;
       this.a += Math.max(-rate, Math.min(rate, angDiff(want, this.a)));
     }
-    const back = Math.min(1, KNOCK_RETURN * dt);
-    this.kx -= this.kx * back;
-    this.kz -= this.kz * back;
+    const back = flying || this.stays || this.wreck > 0 ? 0 : Math.min(1, KNOCK_RETURN * dt);
+    // One knocked far off drives back, it does not snap back.
+    const part = Math.min(back, (RETURN_MAX * dt) / Math.max(0.01, Math.hypot(this.kx, this.kz)));
+    this.kx -= this.kx * part;
+    this.kz -= this.kz * part;
     // Right of forward (sin a, cos a) is (-cos a, sin a).
     this.x = this.px + this.kx - Math.cos(this.a) * this.side;
     this.z = this.pz + this.kz + Math.sin(this.a) * this.side;

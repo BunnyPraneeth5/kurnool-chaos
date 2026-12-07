@@ -51,7 +51,9 @@ export type ActLabel = 'Get in' | 'Ride' | 'Get out';
 /** Labels that change with the game (task M.2, M.9). */
 export interface Labels {
   act: ActLabel;
-  boosts: number;
+  /** the boost button's text, and whether it can be used now */
+  boost: string;
+  boostReady: boolean;
   /** the Attack button: icon and word for the weapon in hand */
   attack?: { icon: IconName; text: string };
   /** the weapon button: name and ammo of the weapon in hand */
@@ -166,7 +168,9 @@ export class TouchControls {
       const act = this.els.get('act')!;
       this.label(act, labels.act === 'Get out' ? 'getOut' : labels.act === 'Ride' ? 'ride' : 'getIn', labels.act);
       act.classList.toggle('ready', labels.act !== 'Get out');
-      this.label(this.els.get('boost')!, 'boost', `Boost ${labels.boosts}`);
+      const b = this.els.get('boost')!;
+      this.label(b, 'boost', labels.boost);
+      b.classList.toggle('empty', !labels.boostReady);
     }
     const driving = st.mode === 'drive';
     this.label(this.els.get('hand')!, driving ? 'drift' : 'run', driving ? 'Drift' : 'Run');

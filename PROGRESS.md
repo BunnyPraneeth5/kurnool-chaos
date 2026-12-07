@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — F.7 vehicles and F.13 driving extras (branch `bunny/f7-driving`, not merged)
+
+- New speeds; lorry, bus and SUV ram lighter vehicles away and break roadblocks; bicycle, bullock cart and SUV can be driven and bought. A friend's vehicle hurts you on foot.
+- Drift holds its speed and does not spin out, with tyre smoke; nitro in free roam; four damage looks before burnt out.
+- Checked in the game: a bus through a real 3-star roadblock (84 to 63 km/h, then on), losing 2 stars on a bicycle, the new riders and damage looks, nitro on B, a two-tab room where a car ran a friend over three times for the knock-out and 50. Tests in `tests/driving.test.ts`. Build, typecheck and all tests pass.
+- Not checked: a real phone, how it feels by hand, ramming a friend's car in a room (tests only).
+- Open: ramps (need FC.4 from Codex). The street-life tests depend on their fixed seeds: with other traffic numbers one car stayed on a no-traffic road for 14 s.
+
 ## 2026-12-08 — F.3 money (merged into `main`)
 
 - Points and money are apart. Earning, fines, hospital bills, the 200 cap and the officer count are in `src/economy/rules.ts`; the bill slip is `src/ui/bill.ts`. The guide has a Money part.

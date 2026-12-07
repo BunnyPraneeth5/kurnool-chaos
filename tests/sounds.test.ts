@@ -24,7 +24,7 @@ describe('sound files', () => {
   });
 
   it('gives engines, the siren and horns a part that repeats', () => {
-    const looped = [...Object.values(ENGINES), ...Object.values(HORNS)].map((v) => v.clip);
+    const looped = [...Object.values(ENGINES), ...Object.values(HORNS)].flatMap((v) => (v ? [v.clip] : []));
     for (const n of [...looped, 'siren' as const]) {
       const [from, to] = clipInfo(n).loop!;
       expect(to).toBeGreaterThan(from);

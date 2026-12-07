@@ -148,6 +148,7 @@ class Sound {
     }
     if (!type) return;
     const e = ENGINES[type];
+    if (!e) return; // pedals or bulls
     // Faster than top speed (a boost) goes a little higher still.
     const rate = e.idle + (e.top - e.idle) * Math.min(1.4, Math.abs(speed) / VEHICLES[type].top);
     if (!this.engineVoice) {

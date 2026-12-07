@@ -81,7 +81,7 @@ export class Life {
    * One frame. `parked` are vehicles that do not move, `moving` the player's own vehicle,
    * friends' vehicles and the player on foot (traffic stops for them).
    */
-  update(dt: number, focus: { x: number; z: number; a: number; speed: number; driving: boolean; walk?: number }, parked: readonly Bumper[], moving: readonly Bumper[]): CopEvent | null {
+  update(dt: number, focus: { x: number; z: number; a: number; speed: number; driving: boolean; walk?: number; quiet?: boolean }, parked: readonly Bumper[], moving: readonly Bumper[]): CopEvent | null {
     this.crimeCd = Math.max(0, this.crimeCd - dt);
     const o = this.obstacles;
     o.length = 0;

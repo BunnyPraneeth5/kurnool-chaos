@@ -41,7 +41,9 @@ const supportsHeavyTraffic = (road: Road): boolean => road.width >= BIG_ROAD_W |
 
 const CRUISE: Record<string, number> = { trunk: 13, primary: 12, secondary: 11, tertiary: 9, residential: 7, unclassified: 7, living_street: 5, service: 5 };
 const MIX: [VehicleType, number][] = [['auto', 0.3], ['bike', 0.32], ['car', 0.28], ['bus', 0.05], ['lorry', 0.05]];
-const SPEED_FACTOR: Record<VehicleType, number> = { car: 1, auto: 0.8, bike: 1.05, bus: 0.8, lorry: 0.75 };
+const SPEED_FACTOR: Record<VehicleType, number> = { car: 1, auto: 0.8, bike: 1.05, bus: 0.8, lorry: 0.75, suv: 1, bicycle: 0.3, bullockCart: 0.15 };
+// How briskly traffic pulls away (m/s^2). Its own numbers: the players' got quicker in F.7, the street did not.
+const PULL: Record<VehicleType, number> = { car: 8.25, auto: 4.95, bike: 11, bus: 3.3, lorry: 3.85, suv: 7.7, bicycle: 2.75, bullockCart: 1.4 };
 const PASSENGER_SHIRTS = [0xe8e2d2, 0x3d8fd6, 0xd13b32, 0x49b08c, 0xf2b33d, 0xb25fc4];
 const OVERTAKE_ROAD_W = 9; // two-way roads at least this wide
 const OVERTAKE_S = 9; // give up after this long
@@ -398,7 +400,7 @@ export class Traffic {
         c.stuck = 0;
       }
     } else if (c.speed > 1) c.stuck = 0;
-    c.speed += Math.max(-18 * dt, Math.min(t.acc * 0.55 * dt, target - c.speed));
+    c.speed += Math.max(-18 * dt, Math.min(PULL[c.type] * dt, target - c.speed));
     if (!c.advance(c.speed * dt, () => this.extend(c))) {
       this.remove(c);
       return;

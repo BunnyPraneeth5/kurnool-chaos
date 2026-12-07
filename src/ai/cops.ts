@@ -59,7 +59,12 @@ export interface Target {
   z: number;
   a: number;
   speed: number;
+  /** on a bicycle (F.7): the cops only notice you from right beside you */
+  quiet?: boolean;
 }
+
+/** A cop this close knows you, bicycle or not. */
+const QUIET_M = 12;
 
 export class Cops {
   readonly cops: Cop[] = [];
@@ -76,6 +81,8 @@ export class Cops {
   peak = 0;
   /** The highest stars of the chase just escaped (read on 'lost'). */
   lastPeak = 0;
+  /** where the cops last knew you were (they go there while you pass on a bicycle) */
+  private known: Target | null = null;
   private sightT = 0;
   private blockCd = 0;
 
@@ -150,6 +157,7 @@ export class Cops {
           const cx = x + Math.cos(h) * off, cz = z - Math.sin(h) * off;
           const c = new Cop('car', COP_COLOUR, cx, cz, h + Math.PI / 2, this.world.heightAt(cx, cz, this.world.heightAt(cx, cz, -1e9) + 0.5), this.shadows);
           c.block = true;
+          c.stays = true;
           c.nid = this.nextId();
           setPoliceLook(c.mesh, true);
           c.settle(this.world);
@@ -182,7 +190,13 @@ export class Cops {
 
   /** Move the cops after `target` (the player). Returns what happened, if anything. */
   update(dt: number, target: Target): CopEvent | null {
-    if (this.heat === 0) return null;
+    if (this.heat === 0) {
+      this.known = null;
+      return null;
+    }
+    const hidden = !!target.quiet && !this.cops.some((c) => c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < QUIET_M);
+    if (!hidden || !this.known) this.known = { x: target.x, z: target.z, a: target.a, speed: hidden ? 0 : target.speed };
+    const chase = this.known;
     const rung = this.rung;
     // Top up (a spawn may have failed on a quiet road, or a cop was wrecked).
     if (this.chasers() < rung.chasers) this.spawn(target);
@@ -191,6 +205,8 @@ export class Cops {
     for (const c of [...this.cops]) {
       if (!c.block) continue;
       c.age += dt;
+      if (c.wreck > 0) c.wreck += dt;
+      c.place(dt, this.world); // shoved or rammed out of the way (F.7)
       if (c.age > BLOCK_LIFE_S || !rung.blocks || Math.hypot(c.x - target.x, c.z - target.z) > 400) this.remove(c);
     }
     // Burnt-out cop cars are towed away once you are far off.
@@ -203,10 +219,11 @@ export class Cops {
     this.sightT -= dt;
     if (this.sightT <= 0) {
       this.sightT = SIGHT_EVERY_S;
-      this.seen = this.cops.some((c) => !c.block && c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < SIGHT_M && this.clearLine(c.px, c.pz, target.x, target.z));
+      this.seen = !hidden && this.cops.some((c) => !c.block && c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < SIGHT_M && this.clearLine(c.px, c.pz, target.x, target.z));
     }
     let nearest = Infinity;
-    for (const c of this.cops) nearest = Math.min(nearest, c.block ? Math.hypot(target.x - c.x, target.z - c.z) : this.drive(c, dt, target));
+    for (const c of this.cops) nearest = Math.min(nearest, c.block ? Math.hypot(target.x - c.x, target.z - c.z) : this.drive(c, dt, chase));
+    if (hidden) nearest = Infinity;
 
     if (nearest < BUST_M && Math.abs(target.speed) < BUST_SPEED) {
       this.bustT += dt;

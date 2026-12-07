@@ -2521,6 +2521,10 @@ body.driving #ctl .b-hand {
   border-color: var(--red);
   color: #fff;
 }
+#ctl .b-boost.empty {
+  background: rgb(20 18 10 / 0.55);
+  border-color: rgb(255 255 255 / 0.25);
+}
 #ctl .b-act.ready {
   background: var(--yellow);
   border-color: var(--yellow);

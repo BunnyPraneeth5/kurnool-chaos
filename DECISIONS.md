@@ -2,6 +2,11 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-08 | F.7: a vehicle 1.8 times heavier than the other, faster than 6 m/s, knocks it away and keeps most of its speed (`src/vehicles/ram.ts`). Friends' vehicles too: each screen moves its own. Parked vehicles still do not move | Parked places are not sent over the network |
+| 2026-12-08 | F.7: a friend's vehicle hurts you on foot from 18 km/h, by speed and weight; the victim's screen decides (Bunny OK) | Being nudged by a lorry felt weak |
+| 2026-12-08 | F.7: on a bicycle the cops only notice you within 12 m and go where they last saw you. Street traffic keeps its old pick-up | "Cops ignore you" without making the chase stop dead |
+| 2026-12-08 | F.7: the FC.2 bicycles, carts and SUVs became normal shared vehicles at their same spots, no longer scenery. 8 vehicle types is the most the network format holds | You can get into everything that looks drivable |
+| 2026-12-08 | F.13: nitro is one full tank for 2.5 s, refilled in 20 s, faster with drifts and near misses; free roam only, on the Boost button | No extra button on phones; rewards risky driving |
 | 2026-12-08 | F.3: points make only the score, the tables in `src/economy/rules.ts` make the money. Values the design left open: losing the cops 20 per star, rampage 50, a knock-out by nobody 20. Red lights, railings and blasts pay points only | Money and score had to be apart; tune in playtests |
 | 2026-12-08 | F.3: the last one to really hurt you within 10 s gets the knock-down, the police included; grease, karam and a crash with them count. The victim's screen pays and reports what it really had (`ko`: who, number, money, at most 50) | Same rule as every hit: the screen that took it decides |
 | 2026-12-08 | F.3: an arrest is a flat 100 with the officers only listed; the extra per officer is on the hospital bill after the police knock you out. An arrest keeps your weapons | The design's loss table |

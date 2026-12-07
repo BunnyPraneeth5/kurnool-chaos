@@ -1,7 +1,6 @@
 // Shape of public/map/kurnool.json. Keep in sync with docs/ARCHITECTURE.md and scripts/osm/build.mjs.
 // Units are metres. X = east, Z = south. Polygons are open rings.
 import type { TerrainMeta } from './terrain';
-import type { ParkedModel } from '../vehicles/models';
 
 export type Pt = [number, number];
 
@@ -127,7 +126,7 @@ export interface MapData {
   waterways: Waterway[];
   landmarks: Landmark[];
   props: Props;
-  parkedScenery?: { kind: ParkedModel; x: number; z: number; a: number }[];
+  parkedScenery?: { kind: 'bicycle' | 'bullockCart' | 'suv'; x: number; z: number; a: number }[];
   terrain: TerrainMeta; // ground heights grid in a separate file (public/map/terrain.bin)
   airport: {
     runway: { x: number; z: number; len: number; w: number; heading: number };

@@ -55,7 +55,8 @@ export interface WireOfficer {
 /**
  * Something a friend did to a thing we run, sent to its owner: a shove (dx, dz in m),
  * vehicle damage, a person knocked over from (x, z), an officer hit; people near (x, z)
- * should run (gunfire, radius r); a friend took one of our traffic vehicles.
+ * should run (gunfire, radius r); a friend took one of our traffic vehicles, or rammed one
+ * away (F.7, m/s).
  */
 export type Report =
   | { k: 'shove'; id: number; dx: number; dz: number }
@@ -63,7 +64,8 @@ export type Report =
   | { k: 'knock'; id: number; x: number; z: number }
   | { k: 'officer'; id: number; n: number }
   | { k: 'scare'; x: number; z: number; r: number }
-  | { k: 'take'; id: number };
+  | { k: 'take'; id: number }
+  | { k: 'fling'; id: number; vx: number; vz: number };
 
 export const THROWN_IDS = ['balloon', 'tomato', 'cracker', 'slipper', 'coconut', 'grease', 'karam', 'grenade', 'rocket'] as const;
 export type ThrownId = (typeof THROWN_IDS)[number];
@@ -142,6 +144,7 @@ export function packWorld(f: WorldFields): WorldWire {
         case 'officer': return [3, r.id, Math.round(r.n * 10)];
         case 'scare': return [4, Math.round(r.r), dm(r.x), dm(r.z)];
         case 'take': return [5, r.id, 0];
+        case 'fling': return [6, r.id, dm(r.vx), dm(r.vz)];
       }
     });
   }
@@ -197,6 +200,7 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
     else if (k === 3 && a >= 0 && a <= 1000) rep.push({ k: 'officer', id, n: a / 10 });
     else if (k === 4 && id >= 1 && id <= 100 && isInt(b) && okPos(a) && okPos(b)) rep.push({ k: 'scare', r: id, x: a / 10, z: b / 10 });
     else if (k === 5) rep.push({ k: 'take', id });
+    else if (k === 6 && isInt(b) && Math.abs(a) <= 200 && Math.abs(b) <= 200) rep.push({ k: 'fling', id, vx: a / 10, vz: b / 10 });
   }
   if (rep.length) f.rep = rep;
   const th: WireThrow[] = [];
