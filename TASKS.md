@@ -264,6 +264,13 @@ Codex (world, realism and models; hand over these):
 - [ ] **FC.5 Traffic roads.** Mark the Jagannatha Gattu hill road and other roads that should have no traffic in the map data; check road classes so main roads are tagged as main. Needed by F.1.
 - [ ] **FC.6 Rayalaseema look.** People's clothes (lungi, saree, school uniforms), cows and more autos, signboards and hoardings with local food and rice shop names (made up, no real brands).
 
+## Phase L: Landscape, slim phone, new wording (Bunny, 2026-12-08)
+- [x] **L.1 Landscape play on mobiles.** Play and Join go full screen sideways on Android; an upright mobile in the game shows "Phone thippu ra!". Start screen and guide still work upright. Buttons laid out for 740x360, rare ones under More.
+- [x] **L.2 Slim SeemaFonu.** A tall, narrow phone with smaller text, the same on mobiles and laptops; you can walk and drive with it out. Settings and the guide turn it sideways.
+- [x] **L.3 Wording.** English letters only in the UI: everyday spoken Telugu plus proper English. Telugu script only on the city's signboards.
+- [x] **L.4 Other screens.** Start screen, room pieces, game card (starts folded on mobiles), round bar, results and camera fitted to a mobile held sideways.
+- [ ] Bunny: check on a real Android phone (auto turn, full screen, fps, button sizes) and on an iPhone when one is around.
+
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.
 

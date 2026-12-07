@@ -21,7 +21,7 @@ Since 2026-12-06 (friends playtest): free roam is the game. Friends fight each o
 8. **Multiplayer rooms.** Create a room, share the link, friends join with a nickname. See each other's vehicles live with name tags. Friends start spread out. Cars bounce off each other (you can't shove a friend's car).
 9. **Races (secondary).** Checkpoint races with a countdown and saved finish times. Routes are picked after the map is built.
 10. **Signboards.** English and Telugu boards at the 10 landmarks.
-11. **Controls.** Touch controls on phones (icon buttons that change on foot and driving, swipe to look, movable buttons, joystick/arrows/tilt steering), keyboard on laptops.
+11. **Controls.** Mobiles are played sideways (2026-12-08). Touch controls on phones (icon buttons that change on foot and driving, swipe to look, movable buttons, joystick/arrows/tilt steering), keyboard on laptops.
 12. **Unstuck button.** Puts you back on the nearest road.
 13. **Clear errors.** If the map, the internet or Supabase fails, the game says so plainly. No blank screens.
 14. **Fighting (added 2026-11-28).** Cartoon style, no blood: punches, cricket bat and lathi, toy-looking guns, water balloons, tomatoes and firecrackers. Health; at zero you get up at the nearest hospital. Vehicles take damage and can be wrecked. Friends can hit each other in free roam; in rounds the mode decides. Attacks add heat; cops shoot back at high stars.

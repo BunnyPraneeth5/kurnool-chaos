@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — Phase L: landscape, slim phone, new wording (merged into `main`)
+
+- L.1 to L.4 built, see TASKS.md and DECISIONS.md.
+- Checked in the browser at 740x360 (emulated touch), 375x812 and 1024x768: start screen, guide, turn-your-phone screen, walking with the phone out, driving, stars, More row, chat both ways in a 2-tab room, player list, sideways settings, a Chor–Police round start, results card, camera. Build, typecheck and 164 tests pass.
+- Not checked: a real phone (auto turn, full screen, fps, thumbs) and an iPhone.
+- Next: Codex on people, vehicles and buildings (FC tasks); then a friends playtest, F.1, F.3, F.7, F.13, F.10.
+
 ## 2026-12-06 — Phase F round 2: phone redesign, F.8, F.9, F.11, F.12 (merged into `main` 2026-12-07)
 
 - Money names by count: Kasu / Kasulu or Dabbu / Dabbulu at random. Chat is now Kaburulu (Chat).

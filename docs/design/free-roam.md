@@ -61,8 +61,8 @@ Agreed with Bunny in chat, 2026-12-06, after the first friends playtest. This is
 
 - Name **SeemaFonu** (Bunny, confirmed). Our own design in the auto-rickshaw palette, a boot screen with a short tagline about the kandana (cart grease) story.
 - It **replaces the pause menu**. It does **not** pause the game: opening it in a fight leaves you open.
-- On phones it fills most of the screen and opens with one tap. Laptop: a key (Tab or P) and the menu button.
-- Language: English with Telugu touches.
+- A slim phone on the right of the screen, the same on mobiles (held sideways) and laptops; opens with one tap, or P on laptops. You can walk and drive with it out, not fight (2026-12-08).
+- Language: English letters only, everyday spoken Telugu plus proper English (2026-12-08). No Telugu script in the UI.
 
 Apps:
 - **Shop**: weapons, food, vehicles (prices below). Weapons and food are brought by a delivery rider on a scooter who rides through traffic to you (can be chased and robbed by others). Vehicles are delivered or spawned near you on a road.
