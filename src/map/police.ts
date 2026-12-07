@@ -1,11 +1,10 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData } from './types';
 import { groundY } from './terrain';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 
-// Police stations (task H.5): the 5 OSM police stations keep their real buildings; each
-// gets a blue POLICE STATION signboard (English + Telugu) at the road in front of it.
-// Busted players are put on foot at that spot (see game.ts).
+// Public stations share roadside sign and arrest return points from the map build.
 
 const TE = 'పోలీస్ స్టేషన్';
 
@@ -59,9 +58,22 @@ function drawBoard(c: HTMLCanvasElement, name: string): void {
 export function buildPoliceStations(map: MapData): THREE.Group {
   const group = new THREE.Group();
   group.name = 'police-stations';
-  const postMat = new THREE.MeshLambertMaterial({ color: 0x5b5b66 });
-  const backMat = new THREE.MeshLambertMaterial({ color: 0x1b3f8f });
-  const post = new THREE.BoxGeometry(0.2, 3.4, 0.2);
+  const frameMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const frameParts = [
+    new THREE.BoxGeometry(4.2, 1.64, 0.15).translate(0, 3.3, 0),
+    ...[-1.8, 1.8].map((x) => new THREE.BoxGeometry(0.2, 3.4, 0.2).translate(x, 1.7, -0.05)),
+  ];
+  const color = new THREE.Color();
+  for (const [i, part] of frameParts.entries()) {
+    color.setHex(i === 0 ? 0x1b3f8f : 0x5b5b66);
+    const colors = new Float32Array(part.attributes.position.count * 3);
+    for (let j = 0; j < colors.length; j += 3) color.toArray(colors, j);
+    part.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+  const frame = mergeGeometries(frameParts);
+  for (const part of frameParts) part.dispose();
+  if (!frame) throw new Error('Could not merge police sign frame');
+  const signFace = new THREE.PlaneGeometry(4.2, 1.64).translate(0, 3.3, 0.076);
   for (const s of policeStations(map)) {
     const c = document.createElement('canvas');
     c.width = 512;
@@ -76,14 +88,7 @@ export function buildPoliceStations(map: MapData): THREE.Group {
     });
     const face = new THREE.MeshBasicMaterial({ map: tex });
     const board = new THREE.Group();
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.64, 0.15), [backMat, backMat, backMat, backMat, face, face]);
-    panel.position.y = 3.3;
-    for (const px of [-1.8, 1.8]) {
-      const p = new THREE.Mesh(post, postMat);
-      p.position.set(px, 1.7, -0.05);
-      board.add(p);
-    }
-    board.add(panel);
+    board.add(new THREE.Mesh(frame, frameMaterial), new THREE.Mesh(signFace, face));
     board.position.set(s.x, groundY(s.x, s.z), s.z);
     board.rotation.y = s.a;
     group.add(board);

@@ -257,7 +257,7 @@ Claude (mechanics, in this order):
   - Accept: drift and nitro on touch and keys; damage shows in stages; Bunny check: driving feels better.
 
 Codex (world, realism and models; hand over these):
-- [ ] **FC.1 Police stations.** All public Kurnool police stations (I, II, III, IV Town, Taluk, Rural, Traffic, Women) in `map.police` with their roadside spot and heading; remove non-public offices (battalion, SC/ST cell) from the respawn list. Needed by F.3.
+- [x] **FC.1 Police stations.** All public Kurnool police stations (I, II, III, IV Town, Taluk, Rural, Traffic, Women) in `map.police` with their roadside spot and heading; remove non-public offices (battalion, SC/ST cell) from the respawn list. Needed by F.3.
 - [ ] **FC.2 New vehicle models.** Bicycle, bullock cart (with bulls) and white SUV, low-poly from references, same style and budget as today's vehicles; parked ones in fitting places (carts in the old city). Needed by F.7.
 - [ ] **FC.3 Food stalls.** Roadside tiffin and meals stalls at real busy spots (bus stand, railway station, old city, Raj Vihar), Telugu and English boards; F.6 makes them sell ragi sangati and natukodi pulusu.
 - [ ] **FC.4 Places for play.** Real spots for events and stunts, as data in the map: a market for the Sona Masuri lorry, a fort drop point, the Bellary Road cow stretch, a few ramps and jumps where they look natural (canal banks, flyover ends). Needed by F.10 and F.13.

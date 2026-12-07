@@ -131,7 +131,7 @@ export interface MapData {
     runway: { x: number; z: number; len: number; w: number; heading: number };
     terminal: { pts: Pt[] };
   };
-  /** OSM police stations (task H.5) */
+  /** Public police station roadside spots (FC.1). */
   police?: { name: string; x: number; z: number; a: number }[];
   /** OSM hospitals (task M.7): where players get up when their health runs out */
   hospitals?: { name: string; x: number; z: number; a: number }[];

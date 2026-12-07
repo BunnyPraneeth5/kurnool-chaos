@@ -1961,26 +1961,29 @@ const [courtX, courtZ] = project(15.836629, 78.047956);
 if (!buildings.some((b) => pointInRing(courtX, courtZ, b.pts))) throw new Error('Kurnool District Court pin no longer matches a footprint');
 cityPlaces.push({ name: 'Kurnool District Court', nameTe: 'కర్నూలు జిల్లా న్యాయస్థానము', kind: 'civic', x: r1(courtX), z: r1(courtZ) });
 
-// Police stations (task H.5): OSM amenity=police. Each gets a spot at the edge of the nearest
-// road in front of it (busted players are put there) and the way a signboard there faces.
+// FC.1: keep an explicit list of public stations. See MAP-SPEC for the source pins.
 const police = [];
-const seenPolice = [];
-// The district directory confirms II Town at Police Quarters. The independent map pin
-// falls inside an existing footprint. Sources are recorded in docs/MAP-SPEC.md.
-const townPolice = { lat: 15.834187, lon: 78.0451325, tags: { amenity: 'police', name: 'II Town Police Station' } };
-for (const el of [townPolice, ...detailEls, ...main].filter((e) => e.tags?.amenity === 'police')) {
-  // Housing and radio masts are police places but not stations.
-  if (/quart|quater|receiving/i.test(el.tags.name || '')) continue;
-  const c = centreOf(el);
-  if (!c || !inPA(c[0], c[1])) continue;
-  if (seenPolice.some((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < 40)) continue;
-  seenPolice.push(c);
+const ruralStation = [...detailEls, ...main].find((e) => e.type === 'way' && e.id === 618736886);
+if (!ruralStation) throw new Error('Missing mapped Kurnool Rural police station');
+const townPolice = 'II Town Police Station';
+const publicStations = [
+  ['I Town Police Station', project(15.8251379, 78.0517583)],
+  [townPolice, project(15.834187, 78.0451325)],
+  ['III Town Police Station', project(15.8186, 78.0413)],
+  ['IV Town Police Station', project(15.8248698, 78.0200354)],
+  ['Kurnool Taluk Police Station', project(15.8354, 78.0466)],
+  ['Kurnool Rural Police Station', centreOf(ruralStation)],
+  ['Kurnool Traffic Police Station', project(15.8346576, 78.0450366)],
+  ['Disha Women Police Station', project(15.8353466, 78.0468153)],
+];
+for (const [name, c] of publicStations) {
+  if (!c || !inPA(c[0], c[1])) throw new Error(name + ' is outside the playable map');
   let best = null;
   for (const sg of segGrid.query(c[0] - 120, c[1] - 120, c[0] + 120, c[1] + 120)) {
     const d = segDist(c[0], c[1], sg.a[0], sg.a[1], sg.b[0], sg.b[1]);
     if (!best || d < best.d) best = { d, sg };
   }
-  if (!best || best.d > 120) continue;
+  if (!best || best.d > 120) throw new Error('No roadside approach for ' + name);
   const { a, b, hw } = best.sg;
   const dx = b[0] - a[0], dz = b[1] - a[1];
   const L2 = dx * dx + dz * dz || 1;
@@ -1990,8 +1993,8 @@ for (const el of [townPolice, ...detailEls, ...main].filter((e) => e.tags?.ameni
   const ox = c[0] - px, oz = c[1] - pz;
   const ol = Math.hypot(ox, oz) || 1;
   const k = Math.min(hw + 1.5, ol);
-  const station = { name: el.tags.name || 'Police Station', x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 };
-  if (el === townPolice) {
+  const station = { name, x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 };
+  if (name === townPolice) {
     const building = buildings.find((b) => pointInRing(c[0], c[1], b.pts));
     if (!building) throw new Error('II Town Police Station pin no longer matches a building footprint');
     building.kind = 'police';

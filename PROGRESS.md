@@ -4,6 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2026-12-08 — Phase F city visuals
 
+- FC.1: eight public police stations with roadside headings, including separate Town, Traffic, Taluk and Disha Women stations. The rural entry uses the mapped Rural Circle site. The battalion, special force, SC/ST cell and traffic control office are excluded. Sign geometry across all stations went from 48 draw calls and 216 triangles to 16 calls and 304 triangles before frustum culling.
 - FC.5: checked four named Jagannatha Gattu ways and 25 Bellary/Railway Station Road ways in the generated map. The 94 no-traffic tags include access-restricted roads and service drives. Road geometry and the graph compare equal to Phase L. F.1 will consume the tags.
 
 ## 2026-12-08 — Phase L: landscape, slim phone, new wording (merged into `main`)
