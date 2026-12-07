@@ -4,6 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2026-12-08 — Phase F city visuals
 
+- FC.6 people: shirt and trousers, saree, uniform and lungi in ten deterministic age and build profiles. The existing room appearance code still identifies each outfit and the models use the existing fall and tumble poses. A frame with all four outfits uses four instanced calls, up from two. Old geometry was 84 triangles per person. New geometry is 164 to 208 triangles per person.
 - FC.1: eight public police stations with roadside headings, including separate Town, Traffic, Taluk and Disha Women stations. The rural entry uses the mapped Rural Circle site. The battalion, special force, SC/ST cell and traffic control office are excluded. Sign geometry across all stations went from 48 draw calls and 216 triangles to 16 calls and 304 triangles before frustum culling.
 - FC.5: checked four named Jagannatha Gattu ways and 25 Bellary/Railway Station Road ways in the generated map. The 94 no-traffic tags include access-restricted roads and service drives. Road geometry and the graph compare equal to Phase L. F.1 will consume the tags.
 

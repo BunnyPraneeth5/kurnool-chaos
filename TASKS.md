@@ -262,7 +262,7 @@ Codex (world, realism and models; hand over these):
 - [ ] **FC.3 Food stalls.** Roadside tiffin and meals stalls at real busy spots (bus stand, railway station, old city, Raj Vihar), Telugu and English boards; F.6 makes them sell ragi sangati and natukodi pulusu.
 - [ ] **FC.4 Places for play.** Real spots for events and stunts, as data in the map: a market for the Sona Masuri lorry, a fort drop point, the Bellary Road cow stretch, a few ramps and jumps where they look natural (canal banks, flyover ends). Needed by F.10 and F.13.
 - [x] **FC.5 Traffic roads.** Mark the Jagannatha Gattu hill road and other roads that should have no traffic in the map data; check road classes so main roads are tagged as main. Needed by F.1.
-- [ ] **FC.6 Rayalaseema look.** People's clothes (lungi, saree, school uniforms), cows and more autos, signboards and hoardings with local food and rice shop names (made up, no real brands).
+- [ ] **FC.6 Rayalaseema look.** People's clothes (lungi, saree, school uniforms), cows and more autos, signboards and hoardings with local food and rice shop names (made up, no real brands). People models are complete. Cows, autos and signs remain open.
 
 ## Phase L: Landscape, slim phone, new wording (Bunny, 2026-12-08)
 - [x] **L.1 Landscape play on mobiles.** Play and Join go full screen sideways on Android; an upright mobile in the game shows "Phone thippu ra!". Start screen and guide still work upright. Buttons laid out for 740x360, rare ones under More.

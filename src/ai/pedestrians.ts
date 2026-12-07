@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createPedestrianMeshes, PEDESTRIAN_PROFILES } from '../world/pedestrianModels';
 import type { CollisionWorld } from '../map/collision';
 import type { Pt } from '../map/types';
 import { VEHICLES } from '../vehicles/params';
@@ -9,8 +9,7 @@ import { Tumble, runOverForce } from '../combat/tumble';
 
 // Pedestrians (task H.8): people walking along the road edges around the player (fewer on
 // low quality), sometimes crossing at the end of a road. They jump out of the way of anything
-// coming at them and are never hurt. Two instanced meshes (shirts tinted, the rest plain),
-// so all of them cost two draw calls. Local to each player.
+// coming at them and are never hurt. Outfits use instanced meshes shared by local and remote people.
 
 const SPAWN_MIN = 35;
 const SPAWN_MAX = 150;
@@ -77,26 +76,14 @@ const PED_HIP = 0.85;
 /** F.2: the player's vehicle runs someone over at this speed or more (m/s). */
 const RUN_OVER_SPEED = 5;
 
-function box(w: number, h: number, d: number, x: number, y: number, z: number, colour?: number): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  if (colour !== undefined) {
-    const c = new THREE.Color(colour);
-    const n = g.attributes.position.count;
-    const cols = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) cols.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  }
-  return g;
-}
-
 export class Pedestrians {
   readonly peds: Ped[] = [];
-  private readonly shirts: THREE.InstancedMesh;
-  private readonly rest: THREE.InstancedMesh;
+  private readonly models: THREE.InstancedMesh[];
+  private readonly modelCounts: number[];
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
-  private readonly one = new THREE.Vector3(1, 1, 1);
+  private readonly modelScale = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly lie = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   /** People in the road right now (crossing or dodging): traffic stops for them. */
@@ -116,7 +103,6 @@ export class Pedestrians {
   private readonly hipOff = new THREE.Vector3();
   /** Friends' positions: a person is removed only when far from all of us (Phase S). */
   others: readonly { x: number; z: number }[] = [];
-  private readonly tint = new THREE.Color();
 
   constructor(
     scene: THREE.Scene,
@@ -127,24 +113,9 @@ export class Pedestrians {
     /** network ids for new people (Phase S) */
     private readonly nextId: () => number = () => -1,
   ) {
-    const shirtGeo = mergeGeometries([box(0.5, 0.62, 0.3, 0, 1.12, 0), box(0.14, 0.58, 0.16, 0.33, 1.12, 0), box(0.14, 0.58, 0.16, -0.33, 1.12, 0)]);
-    const restGeo = mergeGeometries([
-      box(0.2, 0.8, 0.22, 0.12, 0.4, 0, 0x2b2a4a),
-      box(0.2, 0.8, 0.22, -0.12, 0.4, 0, 0x2b2a4a),
-      box(0.32, 0.32, 0.32, 0, 1.62, 0, 0xc68a62),
-      box(0.34, 0.1, 0.34, 0, 1.82, 0, 0x241c2e),
-    ]);
-    if (!shirtGeo || !restGeo) throw new Error('Could not build the pedestrian model');
-    const cap = count + EXTRA_CAP;
-    this.shirts = new THREE.InstancedMesh(shirtGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), cap);
-    this.rest = new THREE.InstancedMesh(restGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), cap);
-    const c = new THREE.Color();
-    for (let i = 0; i < cap; i++) this.shirts.setColorAt(i, c.setHex(SHIRTS[i % SHIRTS.length]));
-    for (const mesh of [this.shirts, this.rest]) {
-      mesh.frustumCulled = false;
-      mesh.count = 0;
-      scene.add(mesh);
-    }
+    this.models = createPedestrianMeshes(count + EXTRA_CAP);
+    this.modelCounts = this.models.map(() => 0);
+    scene.add(...this.models);
   }
 
   /**
@@ -451,26 +422,28 @@ export class Pedestrians {
 
   private draw(dt: number): void {
     const n = this.peds.length;
-    const cap = this.shirts.instanceMatrix.count;
+    const cap = this.models[0].instanceMatrix.count;
+    this.modelCounts.fill(0);
     let k = 0;
-    // Shirts follow the person, not the slot, so friends see the same colours (Phase S).
+    // Both local and room copies use the same appearance code.
     const put = (x: number, y: number, z: number, a: number, phase: number, down: boolean, shirt: number, tum?: Tumble): void => {
+      const profile = PEDESTRIAN_PROFILES[shirt % PEDESTRIAN_PROFILES.length];
+      const hip = PED_HIP * profile.height;
+      this.modelScale.set(profile.width, profile.height, profile.width);
       const bob = Math.abs(Math.sin(phase)) * 0.06;
       this.q.setFromAxisAngle(this.up, a);
       if (tum?.active) {
         // F.2: tumbling round the hip, across the way they were thrown.
         this.q2.setFromAxisAngle(this.axis.set(Math.cos(tum.heading), 0, -Math.sin(tum.heading)), tum.flip);
         this.q.setFromAxisAngle(this.up, a + tum.twist).premultiply(this.q2);
-        this.hipOff.set(0, -PED_HIP, 0).applyQuaternion(this.q);
-        this.m.compose(this.p.set(x + this.hipOff.x, y + 0.12 + tum.hipHeight(PED_HIP) + this.hipOff.y, z + this.hipOff.z), this.q, this.one);
+        this.hipOff.set(0, -hip, 0).applyQuaternion(this.q);
+        this.m.compose(this.p.set(x + this.hipOff.x, y + 0.12 + tum.hipHeight(hip) + this.hipOff.y, z + this.hipOff.z), this.q, this.modelScale);
       } else if (down) {
         // Lying on their back: tip over round the feet.
         this.q.multiply(this.lie);
-        this.m.compose(this.p.set(x, y + 0.3, z), this.q, this.one);
-      } else this.m.compose(this.p.set(x, y + 0.12 + bob, z), this.q, this.one);
-      this.shirts.setMatrixAt(k, this.m);
-      this.rest.setMatrixAt(k, this.m);
-      this.shirts.setColorAt(k, this.tint.setHex(SHIRTS[shirt % SHIRTS.length]));
+        this.m.compose(this.p.set(x, y + 0.3, z), this.q, this.modelScale);
+      } else this.m.compose(this.p.set(x, y + 0.12 + bob, z), this.q, this.modelScale);
+      this.models[profile.outfit].setMatrixAt(this.modelCounts[profile.outfit]++, this.m);
       k++;
     };
     for (let i = 0; i < n && k < cap; i++) {
@@ -481,11 +454,10 @@ export class Pedestrians {
       if (k >= cap) break;
       put(p.x, p.y, p.z, p.a, p.phase, p.down, p.shirt);
     }
-    for (const mesh of [this.shirts, this.rest]) {
-      mesh.count = k;
-      mesh.instanceMatrix.needsUpdate = true;
+    for (const [i, mesh] of this.models.entries()) {
+      mesh.count = this.modelCounts[i];
+      if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
     }
-    if (this.shirts.instanceColor) this.shirts.instanceColor.needsUpdate = true;
     void dt;
   }
 }
