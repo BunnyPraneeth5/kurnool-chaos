@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — Player avatar review
+
+- Faceted walking and seated figures share facial details, shoes and collared shirts in the existing player colors. The auto and sedan use a lower seated pose to clear the canopy and roof. The appearance fits the existing pose and held-item anchors.
+- Character geometry before and after on Low: standing 6 calls and 98 triangles to 6 calls and 634 triangles, bat 7/122 to 7/658, big head 7/122 to 6/634, bike driver 1/108 to 1/476, bike passenger 1/84 to 1/452, and cabin passenger 1/60 to 1/452.
+- Live two-tab room: matching player colors, walking, running, crouch, roll, jump, punch, bat, balloon throw, all four emotes, tumble and get-up, big heads on both screens, local pulusu on each client, and drive, passenger ride and exit on all five vehicle types. Build, typecheck and 164 tests passed. Captured six laptop review shots and checked standing and the bike at 740×360.
+- Buildings await Bunny's OK.
+
 ## 2026-12-08 — Phase F review fixes
 
 - All pedestrians are adult scale. The former school outfit is a college student with an ID and backpack. The existing appearance code selects skin, garment dye and build on every client. The four outfit draw calls remain. College geometry went from 176 to 188 triangles per person.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, type VehicleType } from './params';
+import { seatedAvatar } from '../player/playerModels';
 
 // Original low-poly vehicle silhouettes. Each body is one
 // merged mesh with vertex colours, shared between vehicles of the same type and colour.
@@ -329,28 +330,13 @@ export function setDamageLook(mesh: THREE.Object3D, hp: number, blown = false): 
 }
 
 const RIDER = 'rider';
-const riderCache = new Map<number, THREE.BufferGeometry>();
 
 /** Show (with a shirt colour) or remove the person on a bike. Other vehicles hide their driver. */
 export function setRider(mesh: THREE.Object3D, shirt: number | null): void {
   const old = mesh.getObjectByName(RIDER);
   if (old) mesh.remove(old);
   if (shirt === null || mesh.userData.vehicle !== 'bike') return;
-  let geo = riderCache.get(shirt);
-  if (!geo) {
-    riderCache.set(
-      shirt,
-      (geo = mergeParts([
-        [0.46, 0.62, 0.3, 0, 1.22, -0.18, shirt],
-        [0.32, 0.32, 0.32, 0, 1.7, -0.1, 0xd9a07c],
-        [0.34, 0.1, 0.34, 0, 1.9, -0.1, 0x241c2e],
-        ...pair(0.14, 0.18, 0.55, 0.18, 0.9, -0.02, 0x2b2a4a),
-        ...pair(0.14, 0.55, 0.18, 0.24, 0.62, 0.22, 0x2b2a4a),
-        ...pair(0.12, 0.12, 0.62, 0.28, 1.24, 0.18, shirt),
-      ])),
-    );
-  }
-  const rider = new THREE.Mesh(geo, bodyMat);
+  const rider = seatedAvatar(shirt, 'driver');
   rider.name = RIDER;
   mesh.add(rider);
 }
@@ -365,34 +351,13 @@ export const SEATS: Record<VehicleType, readonly [number, number, number][]> = {
   lorry: [[-0.6, 1.25, 2.9], [0, 1.25, 2.9], [0.6, 1.25, 2.9]],
 };
 
-const seatedCache = new Map<string, THREE.BufferGeometry>();
-
 /**
  * A friend sitting in seat `seat` of a vehicle model (task H.4), to add as a child of the
  * vehicle mesh. On a bike the passenger sits astride behind the rider.
  */
 export function seatedFigure(type: VehicleType, seat: number, shirt: number): THREE.Object3D {
-  const astride = type === 'bike';
-  const key = `${astride ? 'b' : 's'}:${shirt}`;
-  let geo = seatedCache.get(key);
-  if (!geo) {
-    const parts: Part[] = astride
-      ? [
-          [0.44, 0.6, 0.28, 0, 1.24, -0.2, shirt],
-          [0.3, 0.3, 0.3, 0, 1.7, -0.14, 0xd9a07c],
-          [0.32, 0.1, 0.32, 0, 1.9, -0.14, 0x241c2e],
-          ...pair(0.14, 0.18, 0.5, 0.18, 0.92, -0.05, 0x2b2a4a),
-          ...pair(0.14, 0.5, 0.16, 0.22, 0.65, 0.15, 0x2b2a4a),
-        ]
-      : [
-          [0.44, 0.6, 0.28, 0, 0.36, 0, shirt],
-          [0.32, 0.32, 0.32, 0, 0.86, 0, 0xd9a07c],
-          [0.34, 0.1, 0.34, 0, 1.06, 0, 0x241c2e],
-          ...pair(0.15, 0.16, 0.5, 0.12, 0.02, 0.22, 0x2b2a4a),
-        ];
-    seatedCache.set(key, (geo = mergeParts(parts)));
-  }
-  const m = new THREE.Mesh(geo, bodyMat);
+  const pose = type === 'bike' ? 'pillion' : type === 'auto' || type === 'car' ? 'low cabin' : 'cabin';
+  const m = seatedAvatar(shirt, pose);
   const p = SEATS[type][seat] ?? SEATS[type][SEATS[type].length - 1];
   m.position.set(p[0], p[1], p[2]);
   m.name = 'seated';

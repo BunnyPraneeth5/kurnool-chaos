@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CollisionWorld } from '../map/collision';
 import type { MoveInput } from './input';
+import { playerMaterial as vertexMat, standingArm, standingLeg, standingTorso } from './playerModels';
 import { NO_ACTS, type Acts, type EmoteId } from '../net/acts';
 import type { WeaponId } from '../combat/weapons';
 import { Tumble } from '../combat/tumble';
 
-// On-foot player ported from the demo: box figure with swinging limbs, tank-style controls
+// On-foot player ported from the demo: figure with swinging limbs, tank-style controls
 // (forward/back walks, left/right turns), Shift to run. Task M.6 adds jumping (onto vehicle
 // roofs and over low walls), crouching, a dodge roll and emotes; M.7 to M.9 falling down,
 // swings and a weapon in hand. Friends' figures use the same class (setActs).
@@ -36,9 +37,8 @@ type Limb = THREE.Group;
 
 // Draw calls (task M.13): the torso, head and hair are one mesh, each limb one mesh, a held
 // weapon one mesh, all with shared vertex-colour materials. Geometries are cached.
-const vertexMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 /** F.6 natukodi pulusu: the same colours, flushed red. */
-const redMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xff5a46, emissive: 0x3a0800 });
+const redMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: 0xff5a46, emissive: 0x3a0800 });
 const shadowGeo = new THREE.CircleGeometry(0.55, 14).rotateX(-Math.PI / 2);
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -67,7 +67,7 @@ function merged(key: string, parts: () => THREE.BufferGeometry[]): THREE.BufferG
 }
 
 /** A small model of a weapon held in the right hand (null for fists): one mesh. */
-function weaponModel(id: WeaponId): THREE.Object3D | null {
+function weaponModel(id: WeaponId, material: THREE.Material): THREE.Object3D | null {
   const parts: THREE.BufferGeometry[] = [];
   const part = (w: number, h: number, d: number, c: number, z: number, y = 0): void => {
     parts.push(colouredBox(w, h, d, 0, y, z, c));
@@ -134,7 +134,7 @@ function weaponModel(id: WeaponId): THREE.Object3D | null {
   const key = `weapon:${id}`;
   const cached = geoCache.get(key);
   if (cached) for (const p of parts) p.dispose();
-  return new THREE.Mesh(cached ?? merged(key, () => parts), vertexMat);
+  return new THREE.Mesh(cached ?? merged(key, () => parts), material);
 }
 
 export interface FootExtras {
@@ -169,7 +169,8 @@ export class OnFootPlayer {
   private red = false;
   /** F.11 low gravity cheat: less than 1 jumps higher and floats (hits too). */
   gravityMul = 1;
-  private bigHead: THREE.Mesh | null = null;
+  private bigHead = false;
+  private readonly torso: THREE.Mesh;
   private swingT = 0;
   private fireT = 0;
   /** every third punch is a kick */
@@ -186,32 +187,28 @@ export class OnFootPlayer {
   private readonly armL: Limb;
   private readonly armR: Limb;
 
-  constructor(x: number, z: number, heading: number, shirt = 0xffc247) {
+  constructor(x: number, z: number, heading: number, private readonly shirt = 0xffc247) {
     this.x = x;
     this.z = z;
     this.a = heading;
     const b = this.body;
     b.position.y = HIP;
     this.figure.add(b);
-    // Torso, head and hair: one mesh.
-    const top = merged(`body:${shirt}`, () => [
-      colouredBox(0.62, 0.72, 0.36, 0, 1.16 - HIP, 0, shirt),
-      colouredBox(0.38, 0.38, 0.38, 0, 1.74 - HIP, 0, 0xd9a07c),
-      colouredBox(0.4, 0.12, 0.4, 0, 1.97 - HIP, 0, 0x241c2e),
-    ]);
-    b.add(new THREE.Mesh(top, vertexMat));
-    const limb = (x0: number, y0: number, w: number, h: number, color: number): Limb => {
+    this.torso = new THREE.Mesh(standingTorso(shirt, HIP), vertexMat);
+    b.add(this.torso);
+    const limb = (x0: number, y0: number, geometry: THREE.BufferGeometry): Limb => {
       const g = new THREE.Group();
       g.position.set(x0, y0 - HIP, 0);
-      const m = new THREE.Mesh(merged(`limb:${w}:${h}:${color}`, () => [colouredBox(w, h, 0.28, 0, -h / 2, 0, color)]), vertexMat);
-      g.add(m);
+      g.add(new THREE.Mesh(geometry, vertexMat));
       b.add(g);
       return g;
     };
-    this.legL = limb(0.16, 0.8, 0.26, 0.8, 0x2b2a4a);
-    this.legR = limb(-0.16, 0.8, 0.26, 0.8, 0x2b2a4a);
-    this.armL = limb(0.42, 1.5, 0.18, 0.66, shirt);
-    this.armR = limb(-0.42, 1.5, 0.18, 0.66, shirt);
+    const leg = standingLeg();
+    const arm = standingArm(shirt);
+    this.legL = limb(0.16, 0.8, leg);
+    this.legR = limb(-0.16, 0.8, leg);
+    this.armL = limb(0.42, 1.5, arm);
+    this.armR = limb(-0.42, 1.5, arm);
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.position.y = 0.2; // above the highest road layer
     shadow.name = 'shadow';
@@ -239,21 +236,11 @@ export class OnFootPlayer {
     this.vy = 0;
   }
 
-  /** F.11 big heads cheat: a huge head over the normal one, or back. */
+  /** F.11: swap the cached torso geometry with the same head scaled up. */
   setBigHead(on: boolean): void {
-    if (on === !!this.bigHead) return;
-    if (!on) {
-      this.body.remove(this.bigHead!);
-      this.bigHead = null;
-      return;
-    }
-    const k = 2.3;
-    const geo = merged('bighead', () => [
-      colouredBox(0.38 * k, 0.38 * k, 0.38 * k, 0, 1.74 - HIP + 0.19 * (k - 1), 0, 0xd9a07c),
-      colouredBox(0.4 * k, 0.12 * k, 0.4 * k, 0, 1.74 - HIP + 0.19 * (k - 1) + 0.23 * k, 0, 0x241c2e),
-    ]);
-    this.bigHead = new THREE.Mesh(geo, this.red ? redMat : vertexMat);
-    this.body.add(this.bigHead);
+    if (on === this.bigHead) return;
+    this.bigHead = on;
+    this.torso.geometry = standingTorso(this.shirt, HIP, on);
   }
 
   /** F.6: turn the whole figure red (natukodi pulusu) or back. */
@@ -384,7 +371,7 @@ export class OnFootPlayer {
     if (id === this.weapon && (this.held !== null) === (id !== 'fists')) return;
     this.weapon = id;
     if (this.held) this.armR.remove(this.held);
-    this.held = weaponModel(id);
+    this.held = weaponModel(id, this.red ? redMat : vertexMat);
     if (this.held) {
       this.held.position.set(0, -0.62, 0.05);
       // Throwables big in the hand, so you can see what you are about to throw (P.1).

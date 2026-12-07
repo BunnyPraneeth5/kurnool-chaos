@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-08 | Local, remote and seated player figures share faceted avatar geometry and retain their assigned shirt colors. The big-heads effect swaps cached geometry in the same torso draw. | Existing poses, grips, collision and room messages remain compatible |
 | 2026-12-08 | FC.6 pedestrians are all adults. College outfits use adult proportions. Garment and skin dyes come from the existing room appearance code. | Everyone sees the same appearance in four instanced draws |
 | 2026-12-08 | FC.2 static parked models have solid walls derived from their rendered bounds. | Pedestrians and vehicles use the same city collision world |
 | 2026-12-08 | FC.2 places bicycles, bullock carts and white SUVs as static parked scenery and keeps the five existing vehicle physics profiles. | F.7 owns driving and collision for the new types |
