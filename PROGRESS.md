@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-08 — Three building review streets
+
+- Old city near Marwari Street: worn facades, wooden doors and balconies. Near Lakshmi Nagar Colony: compound houses with exterior steps, covered sit-outs and rooftop tanks. Park Road near Raj Vihar: fictional bilingual signs, open and half-open shutters, and awnings where the road setback and headroom allow.
+- Each visible sample adds one merged draw on the shared atlas. The matched Low views add 222 triangles in the old city, 276 in the colony and 46 on Park Road. Low gates the samples at player distance. The map file is unchanged at 5,630,581 bytes.
+- Checked 740×360 and 1280×800 street-level before and after, collision for pedestrians and vehicles, walking up all three sets of steps, Low distance culling, and the visible OSM credit. Build, typecheck and 164 tests passed. Waiting for Bunny's OK before other streets.
+
 ## 2026-12-08 — Player avatar review
 
 - Faceted walking and seated figures share facial details, shoes and collared shirts in the existing player colors. The auto and sedan use a lower seated pose to clear the canopy and roof. The appearance fits the existing pose and held-item anchors.

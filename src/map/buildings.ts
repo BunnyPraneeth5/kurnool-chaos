@@ -6,6 +6,9 @@ import { SolidMeshBuilder } from './meshBuilder';
 import { makeRng, pointInRing } from '../util/rng';
 import { STYLE, WALL_H, compoundWall } from './buildingStyle';
 import { groundY, lowestGround } from './terrain';
+import { buildingSamples, type SamplePanel } from './buildingSamples';
+import { ATLAS_ROWS, SAMPLE_ROWS, paintBuildingSamples } from './buildingSampleAtlas';
+import { loadTeluguFont } from '../util/fonts';
 
 // Extruded building footprints merged per 250 m chunk (MAP-SPEC: Buildings), one material.
 // Kurnool styles (task K.2): each style has its own colours and wall pattern. The wall
@@ -18,7 +21,7 @@ import { groundY, lowestGround } from './terrain';
 export const BUILDING_CHUNK = 250;
 const FLOOR_M = 3.2; // one window bay / one floor
 const BAYS = 8; // the atlas is 8 bays wide
-const ROWS = 8; // and 8 patterns tall
+const ROWS = ATLAS_ROWS;
 const TEX_M = FLOOR_M * BAYS; // metres of wall per texture width
 const PARAPET = 0.5;
 const TANK_CHANCE = 0.15;
@@ -177,7 +180,14 @@ function atlasTextures(anisotropy: number): { map: THREE.CanvasTexture; lit: THR
     t.anisotropy = anisotropy;
     return t;
   };
-  return { map: make(wall), lit: make(lit) };
+  paintBuildingSamples(g, false);
+  const map = make(wall);
+  void loadTeluguFont().then((ok) => {
+    if (!ok) return;
+    paintBuildingSamples(g, true);
+    map.needsUpdate = true;
+  });
+  return { map, lit: make(lit) };
 }
 
 // Style -> atlas row for the ground floor and for upper floors. Shop rows are not tinted by the wall colour.
@@ -195,7 +205,8 @@ vec4 atlasSample(sampler2D tex, vec2 uv) {
   else if (s == ${STYLE.outskirts.toFixed(1)}) row = ${ROW.oldWindows.toFixed(1)};
   else if (s == ${STYLE.industrial.toFixed(1)}) row = ${ROW.sheet.toFixed(1)};
   else if (s == ${PLAIN_STYLE.toFixed(1)}) row = ${ROW.plain.toFixed(1)};
-  atlasUntint = row == ${ROW.shops.toFixed(1)} ? 1.0 : 0.0;
+  else if (s >= 8.0 && s < ${ROWS.toFixed(1)}) row = s;
+  atlasUntint = row >= 8.0 || row == ${ROW.shops.toFixed(1)} ? 1.0 : 0.0;
   vec2 cont = vec2(uv.x, vf / ${ROWS.toFixed(1)});
   // Stay a texel inside the row so filtering never picks up the next pattern.
   vec2 auv = vec2(uv.x, (row + clamp(fract(vf), 1.5 / 64.0, 1.0 - 1.5 / 64.0)) / ${ROWS.toFixed(1)});
@@ -317,9 +328,7 @@ function flatRoof(mb: SolidMeshBuilder, ring: Pt[], h: number, c: THREE.Color, h
   for (const [p, q, r] of tris) mb.tri(idx[p], idx[q], idx[r]);
 }
 
-function waterTank(mb: SolidMeshBuilder, cx: number, cz: number, h: number): void {
-  const R = 0.75;
-  const H = 1.3;
+function waterTank(mb: SolidMeshBuilder, cx: number, cz: number, h: number, R = 0.75, H = 1.3): void {
   const sides = 8;
   const top = mb.vertex(cx, h + H, cz, 0, 1, 0, 0, PLAIN_V, TANK);
   const topRing: number[] = [];
@@ -415,7 +424,64 @@ function addBuilding(mb: SolidMeshBuilder, b: Building, i: number, landmarkColou
   if (wall) compound(mb, wall, bandC);
 }
 
-export function buildBuildings(map: MapData, quality: QualitySettings, anisotropy: number): THREE.Group {
+function samplePanel(mb: SolidMeshBuilder, p: SamplePanel): void {
+  const [nx, nz] = p.normal;
+  const u0 = (p.tile + 0.023) / BAYS, u1 = (p.tile + 0.977) / BAYS;
+  const v0 = SAMPLE_ROWS[p.row] * STYLE_V + 0.024, v1 = v0 + 0.952;
+  const a = mb.vertex(p.a[0], p.bottom, p.a[1], nx, 0, nz, u0, v0, white);
+  const b = mb.vertex(p.b[0], p.bottom, p.b[1], nx, 0, nz, u1, v0, white);
+  const c = mb.vertex(p.b[0], p.top, p.b[1], nx, 0, nz, u1, v1, white);
+  const d = mb.vertex(p.a[0], p.top, p.a[1], nx, 0, nz, u0, v1, white);
+  mb.tri(a, b, c);
+  mb.tri(a, c, d);
+}
+
+export class BuildingMeshes extends THREE.Group {
+  private readonly nearSamples: { mesh: THREE.Mesh; x: number; z: number }[] = [];
+
+  addSample(mesh: THREE.Mesh, [x, z]: readonly [number, number], low: boolean): void {
+    if (low) {
+      mesh.visible = false;
+      this.nearSamples.push({ mesh, x, z });
+    }
+    this.add(mesh);
+  }
+
+  updateSamples({ x, z }: { x: number; z: number }): void {
+    for (const sample of this.nearSamples) {
+      const radius = sample.mesh.visible ? 70 : 64;
+      sample.mesh.visible = (sample.x - x) ** 2 + (sample.z - z) ** 2 <= radius ** 2;
+    }
+  }
+}
+
+function sampleMeshes(group: BuildingMeshes, map: MapData, mat: THREE.Material, low: boolean): void {
+  const color = new THREE.Color();
+  for (const street of buildingSamples(map)) {
+    const mb = new SolidMeshBuilder();
+    for (const panel of street.panels) samplePanel(mb, panel);
+    for (const feature of street.solids) {
+      const { ring, bottom, top, tank } = feature;
+      if (tank) {
+        waterTank(mb, ...tank, bottom, 0.58, top - bottom);
+        continue;
+      }
+      color.setHex(feature.color);
+      const ordered = ringArea(ring) > 0 ? ring : [...ring].reverse();
+      walls(mb, ordered, bottom, 0, top - bottom, null, 0, color);
+      flatRoof(mb, ordered, top, color);
+      const face = ordered.map(([x, z]) => mb.vertex(x, bottom, z, 0, -1, 0, 0, PLAIN_V, color));
+      mb.tri(face[0], face[1], face[2]);
+      mb.tri(face[0], face[2], face[3]);
+    }
+    if (mb.empty) continue;
+    const mesh = new THREE.Mesh(mb.build(), mat);
+    mesh.name = 'street sample ' + street.kind;
+    group.addSample(mesh, street.center, low);
+  }
+}
+
+export function buildBuildings(map: MapData, quality: QualitySettings, anisotropy: number): BuildingMeshes {
   const chunks = new Map<string, SolidMeshBuilder>();
   const chunkFor = (x: number, z: number): SolidMeshBuilder => {
     const k = `${Math.floor(x / BUILDING_CHUNK)},${Math.floor(z / BUILDING_CHUNK)}`;
@@ -444,7 +510,7 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
   if (!quality.litWindows) tex.lit.dispose();
   patchAtlas(mat);
 
-  const group = new THREE.Group();
+  const group = new BuildingMeshes();
   group.name = 'buildings';
   for (const [key, mb] of chunks) {
     if (mb.empty) continue;
@@ -452,5 +518,6 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
     mesh.name = `buildings ${key}`;
     group.add(mesh);
   }
+  sampleMeshes(group, map, mat, quality.level === 'low');
   return group;
 }

@@ -125,6 +125,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   });
   const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
   let flyover: Flyover | null = null;
+  let buildings: ReturnType<typeof buildBuildings> | undefined;
   const cityP = (async () => {
     const map = await mapP;
     mapForGuide = map;
@@ -138,7 +139,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildRail(map),
       () => buildRoads(map),
       () => buildParks(map, quality),
-      () => buildBuildings(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
+      () => (buildings = buildBuildings(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1)),
       () => buildProps(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
@@ -321,6 +322,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   hideStatus();
   hideFlatMap();
   await fly.dive(toPos, toQuat, () => {
+    buildings?.updateSamples(game.car ?? game.player);
     junctionScene.update(Date.now());
     borderMeshes.update();
     sky.update(camera);
@@ -371,6 +373,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     afterUpdate();
     junctionScene.update(Date.now());
     borderMeshes.update();
+    buildings?.updateSamples(game.car ?? game.player);
     sky.update(camera);
     renderer.render(scene, camera);
     photo.afterRender(renderer.domElement);
