@@ -172,51 +172,51 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Hoarding COACHING CENTRE | Merupu Dari Coaching | మెరుపు దారి శిక్షణ కేంద్రం |
 | Hoarding PAINTS | Harivillu Mungili Paints | హరివిల్లు ముంగిలి రంగులు |
 | masid | Masjid | మసీదు |
-| SUNKULAMMA DEVALAYAM | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Hanuman Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri lakshmi narashimha swami temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Venkateswara Swamy Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Anjaneeya Swami Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Shivalayam & Saibaba Alayam | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| SUNKULAMMA DEVALAYAM | Gudi (Temple) | గుడి |
+| Hanuman Temple | Gudi (Temple) | గుడి |
+| Sri lakshmi narashimha swami temple | Gudi (Temple) | గుడి |
+| Venkateswara Swamy Temple | Gudi (Temple) | గుడి |
+| Sri Anjaneeya Swami Temple | Gudi (Temple) | గుడి |
+| Shivalayam & Saibaba Alayam | Gudi (Temple) | గుడి |
 | Durvesh Khadri Masjid | Masjid | మసీదు |
-| anjaneya swami temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Kanyaka Parameshwari Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Rama Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Ashvardha Sai Mandiram | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Cowdemeshwari Matha Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| HANUMAN TEMPLE | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| anjaneya swami temple | Gudi (Temple) | గుడి |
+| Sri Kanyaka Parameshwari Temple | Gudi (Temple) | గుడి |
+| Sri Rama Temple | Gudi (Temple) | గుడి |
+| Ashvardha Sai Mandiram | Gudi (Temple) | గుడి |
+| Cowdemeshwari Matha Temple | Gudi (Temple) | గుడి |
+| HANUMAN TEMPLE | Gudi (Temple) | గుడి |
 | Unnamed mosque | Masjid | మసీదు |
-| TEMPLE | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Roopala Sangameswara Swamy Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| TEMPLE | Gudi (Temple) | గుడి |
+| Roopala Sangameswara Swamy Temple | Gudi (Temple) | గుడి |
 | Darga | Masjid | మసీదు |
-| Sri Vigneshwara Devalayam | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| Sri Vigneshwara Devalayam | Gudi (Temple) | గుడి |
 | Unnamed church | Church | చర్చి |
-| Sri Satya Narayana Swamy Devasthanam | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Birla Mandir | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Abhaya Rama Swamy Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Unnamed temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Sri Sri Varasiddhi Vinayaka Swamy Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| Sri Satya Narayana Swamy Devasthanam | Gudi (Temple) | గుడి |
+| Birla Mandir | Gudi (Temple) | గుడి |
+| Sri Abhaya Rama Swamy Temple | Gudi (Temple) | గుడి |
+| Unnamed temple | Gudi (Temple) | గుడి |
+| Sri Sri Sri Varasiddhi Vinayaka Swamy Temple | Gudi (Temple) | గుడి |
 | Masjeed E Khaleel-Hussain | Masjid | మసీదు |
-| Sri Sri Varasidhi Vinayaka Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| Sri Sri Varasidhi Vinayaka Temple | Gudi (Temple) | గుడి |
 | Our Lady Of Lourdes's Cathedral Church | Church | చర్చి |
 | Syed Shah Kareemullah Shah Qadri Dargah | Masjid | మసీదు |
 | Faith Home Church | Church | చర్చి |
-| Sai Baba Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| Sai Baba Temple | Gudi (Temple) | గుడి |
 | Risaldar Masjid | Masjid | మసీదు |
-| Venkateshwra Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Shaneshwara Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Venkateswara Swami Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| Venkateshwra Temple | Gudi (Temple) | గుడి |
+| Shaneshwara Temple | Gudi (Temple) | గుడి |
+| Venkateswara Swami Temple | Gudi (Temple) | గుడి |
 | Masjid-E-Mamoor | Masjid | మసీదు |
-| krishna temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Raghvendra swamy Temple | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| krishna temple | Gudi (Temple) | గుడి |
+| Sri Raghvendra swamy Temple | Gudi (Temple) | గుడి |
 | church | Church | చర్చి |
 | యేసు క్రీస్తు ప్రత్యక్షత మందిరం (YESU KRISTU PRATYAKSHATHA MANDIRAM) | Church | చర్చి |
-| Sri Sri Sri Shiva Kesava Swami Temple శ్రీ శ్రీ శ్రీ శివ కేశవ స్వామి ఆలయం | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| Sri Sri Sri Shiva Kesava Swami Temple శ్రీ శ్రీ శ్రీ శివ కేశవ స్వామి ఆలయం | Gudi (Temple) | గుడి |
 | MASJID-E-MUSHTARI మస్జిద్-E-ముష్తరి SAHEBA | Masjid | మసీదు |
-| Lord Krishna Temple. లోర్డ్ క్రిష్ణ Temple. | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Hanuman Devalayam 🚩 హనుమాన్ Temple. | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sunkulamma Temple సుంకులమ్మ ఆలయం | Sri Rama Temple | శ్రీ రామ ఆలయం |
-| Sri Varasiddhi Vinayaka Swamy Devalayam | Sri Rama Temple | శ్రీ రామ ఆలయం |
+| Lord Krishna Temple. లోర్డ్ క్రిష్ణ Temple. | Gudi (Temple) | గుడి |
+| Sri Hanuman Devalayam 🚩 హనుమాన్ Temple. | Gudi (Temple) | గుడి |
+| Sunkulamma Temple సుంకులమ్మ ఆలయం | Gudi (Temple) | గుడి |
+| Sri Varasiddhi Vinayaka Swamy Devalayam | Gudi (Temple) | గుడి |
 | Adoration Chapel | Church | చర్చి |
 
 ## Airport
