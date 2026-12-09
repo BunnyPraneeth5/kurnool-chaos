@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-09 — Three-street building refinements
+
+- Rechecked the same old-city, colony and market frontages with F.1 from `4335e20`. The existing building paint tints the replacement wall faces in the regular chunks at every distance. Thin slabs and open railings, worn plaster, open compound gates, rooftop tanks, twelve bilingual sign bays and six awnings are in the samples.
+- At the matched Low street cameras, draw calls stayed at 39/69/92 on 740×360 and 38/62/79 on 1280×800, in street order. Triangle counts rose by 468/1,074/72 at both sizes. The map is still 5,630,581 bytes. Low's color atlas adds about 0.83 MiB including mipmaps, shared by all buildings.
+- For a citywide rollout, wall and sign faces can stay in the existing 250 m chunks with the same atlas. Geometry and chunk build time will grow with added face subdivisions. Group near ornaments spatially and use indexed road clearance so their render and startup costs can be measured and kept within the phone budget.
+- In the browser, F.1 pedestrians traversed two footpaths per sample with the existing collision world. Overhang clearance and elevated collision were checked separately. Build, typecheck and all 173 tests passed. Android frame rate and citywide startup cost still need measurement. Waiting for Bunny's review before more streets.
+
 ## 2026-12-08 — Three building review streets
 
 - Old city near Marwari Street: worn facades, wooden doors and balconies. Near Lakshmi Nagar Colony: compound houses with exterior steps, covered sit-outs and rooftop tanks. Park Road near Raj Vihar: fictional bilingual signs, open and half-open shutters, and awnings where the road setback and headroom allow.

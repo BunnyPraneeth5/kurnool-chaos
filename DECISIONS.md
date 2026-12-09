@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-09 | The three building samples replace selected wall faces in their regular chunks and use the original building tint. Bilingual shop signs share a higher-resolution atlas region. Low can cull small 3D ornaments by player distance. | Wall paint and texture stay consistent as players approach, and the three street views keep the same draw calls |
 | 2026-12-08 | The building review selects three frontages by their existing footprints. Details use the shared atlas and one merged mesh per street, culled by player distance on Low. | The sample stays local and shares checked collision footprints with its geometry |
 | 2026-12-08 | F.1: people cross only at junctions with 3 or more roads, when no moving vehicle can reach the crossing in the time it takes. After 12 s at the kerb they turn back. They never cross highways (trunk) | Friends complained that people step in front of fast cars |
 | 2026-12-08 | F.1: at most 30% of traffic starts on lanes and 70% off the main roads. When main roads near you run low, a far vehicle elsewhere is removed to make room. The total count stays the same | Busier main roads at no extra cost on phones |
