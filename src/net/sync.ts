@@ -11,7 +11,7 @@ const MOVE_EPS = 0.05; // m
 const TURN_EPS = 0.01; // rad
 const SPEED_EPS = 0.1; // m/s
 
-type Body = ReturnType<Game['netState']> & { m?: number; fr?: string };
+type Body = ReturnType<Game['netState']> & { m?: number; fr?: string; ev?: string };
 
 function round(n: number, digits: number): number {
   const f = 10 ** digits;
@@ -74,6 +74,8 @@ export class NetSync {
       l.m !== this.game.econ.wallet.money ||
       l.fr !== this.game.freeRound.sig ||
       this.game.freeRound.busy ||
+      l.ev !== this.game.events.sig ||
+      this.game.events.busy ||
       this.game.combat.pendingHits.length > 0;
     const since = nowMs - this.lastAt;
     let send = false;
@@ -108,7 +110,9 @@ export class NetSync {
     const econ = this.game.econ.pack();
     // The free roam round: score, knock-downs, the host's clock (F.8).
     const fround = this.game.freeRound.pack();
-    const payload = fields ? { ...msg, ...econ, ...fround, ...packWorld(fields) } : { ...msg, ...econ, ...fround };
+    // Random city events (F.10): the host's event, its payouts, our claims.
+    const events = this.game.events.pack();
+    const payload = fields ? { ...msg, ...econ, ...fround, ...events, ...packWorld(fields) } : { ...msg, ...econ, ...fround, ...events };
     if (!this.room.send(payload)) {
       if (fields) this.world!.unpack(fields); // reconnecting: keep reports for the next try
       return;
@@ -120,7 +124,7 @@ export class NetSync {
     this.sent++;
     this.force = false;
     this.idle = !changed;
-    this.last = { ...s, m: econ.m, fr: this.game.freeRound.sig };
+    this.last = { ...s, m: econ.m, fr: this.game.freeRound.sig, ev: this.game.events.sig };
     this.lastAt = nowMs;
   }
 }

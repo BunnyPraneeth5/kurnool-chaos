@@ -145,6 +145,21 @@ export function startRoomSession(
   fr.hostId = () => r.hostId;
   fr.nickOf = (id) => byId(id)?.nick ?? nicks.get(id) ?? 'Someone';
   fr.quiet = () => rounds.inRound;
+  // Random city events (F.10): the host starts them; everyone in the room can take part.
+  const evd = game.events;
+  evd.myId = r.myId;
+  evd.isHost = () => r.isHost;
+  evd.hostId = () => r.hostId;
+  const soloPlayers = evd.players;
+  evd.players = () => {
+    const out = soloPlayers().map((p) => ({ ...p, id: r.myId }));
+    for (const p of r.players) {
+      if (p.id === r.myId) continue;
+      const pose = remotes.poseOf(p.id);
+      if (pose) out.push({ id: p.id, x: pose.x, z: pose.z });
+    }
+    return out;
+  };
   // Cheats (F.11): off in a room until the host turns them on; big heads show on every screen.
   fr.cheatsOn = false;
   fr.onCheats = (on) => {
@@ -362,9 +377,10 @@ export function startRoomSession(
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
     world.receive(st.id, st.t, st.world, recv);
-    const { world: _w, econ, fround, ...pose } = st;
+    const { world: _w, econ, fround, events, ...pose } = st;
     void _w;
     if (fround) game.freeRound.receive(st.id, fround);
+    if (events) game.events.receive(st.id, events);
     remotes.push(pose, recv);
     const blocked = hud.isBlocked(st.id);
     game.econ.receive(st.id, blocked ? {} : (econ ?? {}), remotes.posOf(st.id));
@@ -433,13 +449,13 @@ export function startRoomSession(
       beacon.set(target, now);
       // Rounds have their own police: no local cops while one runs for us.
       game.life.calm = (s.phase === 'countdown' || s.phase === 'playing') && s.players.includes(r.myId) && s.mode !== 'chaos';
-      game.minimap.target = gameUi.mapTarget();
+      game.minimap.target = gameUi.mapTarget() ?? (rounds.inRound ? null : game.minimap.target);
       gateBeacon.set(gameUi.marker(), now);
       game.minimap.friends = [];
       for (const p of r.players) {
         if (p.id === r.myId) continue;
         const pose = remotes.poseOf(p.id);
-        if (pose) game.minimap.friends.push({ x: pose.x, z: pose.z, colour: colourOf(p), rampage: fr.isRampage(p.id) });
+        if (pose) game.minimap.friends.push({ x: pose.x, z: pose.z, colour: colourOf(p), rampage: fr.isRampage(p.id) || evd.isWanted(p.id) });
       }
       gameUi.update();
       document.body.classList.toggle('inround', rounds.inRound);

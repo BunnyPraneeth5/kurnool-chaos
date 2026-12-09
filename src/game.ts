@@ -43,6 +43,7 @@ import { TouchControls } from './ui/touch';
 import { Hud } from './ui/hud';
 import { Economy } from './economy/economy';
 import { FreeRoam } from './modes/freeRoam';
+import { EventDirector } from './events/events';
 import { Cheats } from './modes/cheats';
 
 // Local game state: walking or driving, getting in and out, unstuck, map view.
@@ -115,6 +116,8 @@ export class Game {
   readonly econ: Economy;
   /** Free roam rounds, scoreboard and rampage (task F.8). */
   readonly freeRound = new FreeRoam();
+  /** Random city events (F.10). */
+  readonly events = new EventDirector();
   /** Cheats typed into the phone (task F.11). */
   readonly cheats: Cheats = new Cheats(this);
   readonly minimap: Minimap;
@@ -631,6 +634,7 @@ export class Game {
     const me = this.car ?? this.player;
     const st = nearestStation(this.map, me.x, me.z);
     const c = this.car;
+    this.events.down(POLICE);
     this.settle(arrestBill(this.combat.tally.hurt, this.combat.tally.out), st?.name ?? null);
     this.combat.tally.clear();
     if (!st) {

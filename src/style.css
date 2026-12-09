@@ -4659,3 +4659,71 @@ body.touch.menuopen #heat {
     font-size: 9px;
   }
 }
+
+/* ---- Random city events (F.10): start/result banner and the event bar. ---- */
+#evbanner {
+  position: fixed;
+  top: max(70px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: min(92vw, 520px);
+  padding: 10px 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--yellow), #e0a400);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 0 0 2px rgb(17 17 17 / 0.7);
+  color: var(--on-yellow);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: rp-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+#evbanner b {
+  font: 800 24px / 1.1 var(--font-display);
+  letter-spacing: 0.03em;
+}
+#evbanner span {
+  font: 600 13px var(--font-ui);
+}
+#eventbar {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(460px, 60vw);
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  color: var(--cream);
+  font: 600 12px var(--font-ui);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#eventbar b {
+  color: var(--yellow);
+  font: 800 13px var(--font-display);
+}
+#eventbar .eg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#eventbar em {
+  font-style: normal;
+  opacity: 0.85;
+}
+#evbanner[hidden],
+#eventbar[hidden],
+body.inround #eventbar,
+body.mapview #eventbar {
+  display: none;
+}
+#menu .pw.event b { color: var(--yellow); }
