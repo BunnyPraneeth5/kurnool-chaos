@@ -9,7 +9,7 @@ export const DISPLAY_TILE_HEIGHT = 96;
 export const DISPLAY_HEIGHT = 2 * DISPLAY_TILE_HEIGHT;
 
 const boards = ['#246d51', '#b73d37', '#285488', '#913864', '#e8ad3d', '#ad452c', '#f1cc58', '#257979',
-  '#5a438c', '#e9a452', '#326a40', '#2b5782'];
+  '#5a438c', '#e9a452', '#326a40', '#2b5782', '#24526b', '#3d6a5b', '#e9b560', '#a04e31'];
 
 export function paintSampleSigns(g: CanvasRenderingContext2D, telugu: boolean): void {
   g.save();
@@ -17,7 +17,7 @@ export function paintSampleSigns(g: CanvasRenderingContext2D, telugu: boolean): 
     const x = (i % 2) * 256, y = ATLAS_ROWS * 64 + Math.floor(i / 2) * 64;
     g.fillStyle = boards[i];
     g.fillRect(x, y, 256, 64);
-    const ink = [4, 6, 9].includes(i) ? '#352721' : '#fff4d6';
+    const ink = [4, 6, 9, 14].includes(i) ? '#352721' : '#fff4d6';
     g.strokeStyle = ink;
     g.lineWidth = 2;
     g.strokeRect(x + 5, y + 5, 246, 54);
@@ -59,6 +59,19 @@ export function paintShopDisplays(g: CanvasRenderingContext2D): void {
       g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
       g.fill();
     };
+    if (bay === 4) {
+      rect('#565f5a', 0, 0, 128, 96);
+      rect('#b9c5bc', 3, 5, 122, 87);
+      for (const x of [6, 36, 66, 96]) {
+        rect('#294349', x, 9, 26, 78);
+        poly('#48686a', [x, 56], [x + 26, 32], [x + 26, 48], [x, 72]);
+        rect('#a49668', x + 4, 73, 18, 3);
+      }
+      rect('#839a8e', 3, 30, 122, 2);
+      rect('#5a6660', 0, 90, 128, 6);
+      g.restore();
+      continue;
+    }
     rect('#3e3936', 0, 0, 128, 96);
     const closed = bay >= 6;
     const shutterBottom = closed ? 94 : 13;
@@ -109,7 +122,7 @@ export function paintShopDisplays(g: CanvasRenderingContext2D): void {
           oval('#705146', x, 81, 2.5, 4);
         }
       }
-    } else if (bay === 2 || bay === 4) {
+    } else if (bay === 2) {
       const goods = ['#bc602a', '#dcab35', '#858641', '#ad4430'];
       for (const [i, color] of goods.entries()) {
         const x = 25 + i * 18, y = i % 2 ? 71 : 53;
@@ -168,8 +181,17 @@ export function paintSampleWalls(g: CanvasRenderingContext2D): void {
         door(38, 16, 18);
       } else if (kind === 'terrace') {
         rect('#e2dfd7', 0, 3, 64, 5);
-        window(7, 15, 20, 28);
-        window(37, 15, 20, 28);
+        if (bay === 4) {
+          rect('#8daba2', 13, 0, 38, 64);
+          rect('#35595b', 18, 0, 28, 64);
+          for (const y of [5, 22, 39, 56]) rect('#a4b7a5', 18, y, 28, 2);
+        } else if (bay >= 5) {
+          window(5, 19, 54, 28);
+          rect('#aaa89e', 0, 55, 64, 3);
+        } else {
+          window(7, 15, 20, 28);
+          window(37, 15, 20, 28);
+        }
       } else {
         // Uneven plaster washes at the base and under the eaves, tinted with the wall.
         if (kind === 'wood' || bay >= 4) {

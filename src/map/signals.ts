@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData } from './types';
 import { groundY } from './terrain';
 import { junctionsOf, lightFor, type Junction } from '../ai/junctions';
+import { inRajViharIsland } from './landmarkModels';
 
 // Junction scenery (task H.6): signal poles with red/amber/green lamps facing the traffic
 // that stops there, and a traffic policeman on a stand at Raj Vihar and C-Camp. All poles
@@ -47,7 +48,7 @@ export class JunctionScenery {
     const one = new THREE.Vector3(1, 1, 1);
     for (const j of all) {
       if (j.police) {
-        this.police.push(this.policeman(j));
+        this.police.push(this.policeman(j, inRajViharIsland(map, j.x, j.z)));
         continue;
       }
       const key = `${Math.floor(j.x / CHUNK)},${Math.floor(j.z / CHUNK)}`;
@@ -91,7 +92,7 @@ export class JunctionScenery {
   }
 
   /** A traffic policeman in khaki and a white cap, on a striped round stand. */
-  private policeman(j: Junction): Policeman {
+  private policeman(j: Junction, inGarden: boolean): Policeman {
     const y = groundY(j.x, j.z);
     const g = new THREE.Group();
     g.position.set(j.x, y, j.z);
@@ -113,15 +114,15 @@ export class JunctionScenery {
       return new THREE.Mesh(geo, policeMat);
     };
     const box = (w: number, h: number, d: number, c: number, x: number, yy: number, z = 0): THREE.BufferGeometry => part(new THREE.BoxGeometry(w, h, d), c, x, yy, z);
-    // The stand, its red band and the umbrella (Kurnool summers).
-    g.add(
-      merge([
+    // At Raj Vihar the garden wall already surrounds the stand.
+    g.add(merge(inGarden
+      ? [part(new THREE.CylinderGeometry(0.79, 0.92, 0.35, 12), 0x75786e, 0, 0.725)]
+      : [
         part(new THREE.CylinderGeometry(1.2, 1.3, 0.9, 16), 0xe8e2d2, 0, 0.45),
         part(new THREE.CylinderGeometry(1.22, 1.22, 0.25, 16), 0xd13b32, 0, 0.6),
         box(0.08, 2.6, 0.08, 0x55555e, 0.7, 2.2),
         part(new THREE.ConeGeometry(1.6, 0.6, 12), 0xd13b32, 0.7, 3.6),
-      ]),
-    );
+      ]));
     const body = new THREE.Group();
     body.position.y = 0.9;
     body.add(merge([box(0.26, 0.8, 0.26, 0x6b5a3a, 0.14, 0.4), box(0.26, 0.8, 0.26, 0x6b5a3a, -0.14, 0.4), box(0.6, 0.72, 0.34, 0xb59a62, 0, 1.16), box(0.36, 0.36, 0.36, 0xd9a07c, 0, 1.72), box(0.42, 0.12, 0.42, 0xf4f4f4, 0, 1.94)]));

@@ -32,7 +32,10 @@ export function signNames(names) {
     'TILES & GRANITE', 'MOTORS', 'HOSPITAL 24x7', 'FURNITURE', 'TEXTILES', 'SWEETS', 'COACHING CENTRE', 'PAINTS',
   ];
   return {
-    market: Array.from({ length: 12 }, (_, i) => label(`Market Shop ${String(i + 1).padStart(2, '0')}`)),
+    market: [
+      ...Array.from({ length: 12 }, (_, i) => label(`Market Shop ${String(i + 1).padStart(2, '0')}`)),
+      ...Array.from({ length: 4 }, (_, i) => label(`Raj Vihar Shop ${i + 1}`)),
+    ],
     hoardings: boardTypes.map(type => label(`Hoarding ${type}`)),
     civic: Object.fromEntries(Object.entries({
       'district-court': 'Kurnool District Court',

@@ -18,6 +18,9 @@ const streets = [
     [2047.6, -2193.8, 0], [2053.4, -2195.3, 0], [2059.1, -2197, 0], [2064.3, -2197.6, 0], [2064.3, -2197.6, 1],
     [2086.1, -2206.2, 0], [2090.9, -2205.7, 0], [2095.5, -2207, 0],
   ] },
+  { kind: 'rajvihar', center: [1969, -2177], style: STYLE.market, faces: [
+    [1995.7, -2212.1, 1], [1996.6, -2212.5, 2], [1912.8, -2130.9, 1],
+  ] },
 ] as const;
 
 // Eight open bays and four closed shutters. The sign index stays independent of the display.
@@ -189,6 +192,23 @@ export function buildingSamples(map: MapData): SampleStreet[] {
           const ring = [at(len * 0.58 - 0.58, -1.83), at(len * 0.58 + 0.58, -1.83),
             at(len * 0.58 + 0.58, -0.67), at(len * 0.58 - 0.58, -0.67)];
           if (ring.every(p => pointInRing(...p, b.pts))) solids.push({ ring, bottom: roof, top: roof + 1.12, color: 0x2d3341, tank: t, fixed: true });
+        }
+      } else if (street.kind === 'rajvihar') {
+        const marketBlock = index < 2;
+        const bays = marketBlock ? Math.max(2, Math.round(len / 5)) : 1;
+        const top = base + Math.min(3.3, (roof - base - roofBand) * (marketBlock ? 0.48 : 1));
+        const signBottom = top - 0.56;
+        for (let bay = 0; bay < bays; bay++) {
+          const u = len * bay / bays, v = len * (bay + 1) / bays;
+          const sign = marketBlock ? 13 + (index + bay) % 3 : 12;
+          panel(u, v, base, signBottom, 'shop', marketBlock && bay % 3 === 1 ? 2 : 4);
+          panel(u, v, signBottom, top, 'sign', sign);
+          if (!marketBlock) continue;
+          const upper = roof - roofBand;
+          const breakY = (upper + top) / 2;
+          const tile = bay === 1 ? 4 : 5 + (index + bay) % 3;
+          panel(u, v, top, breakY, 'terrace', tile);
+          panel(u, v, breakY, upper, 'terrace', tile);
         }
       } else {
         const count = Math.max(1, Math.round(len / 4.1));

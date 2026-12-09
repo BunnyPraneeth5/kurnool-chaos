@@ -418,6 +418,13 @@ function museumModel(b: Building, name: string, nameTe: string, z: number): THRE
 const HOSPITAL_GATE = { x: 2155, z: -1055, angle: Math.PI / 2, halfSpan: 6.1 };
 const RAJ_SHELTER = terminalSpan([2003,-2137], [2014,-2110]);
 const RAJ_BENCHES = [-RAJ_SHELTER.width / 3, RAJ_SHELTER.width / 3];
+const RAJ_ISLAND_CENTRE: Pt = [1969.3, -2176.8];
+const RAJ_ISLAND_RADIUS = 2.1;
+const RAJ_ISLAND_SIDES = 16;
+const RAJ_ISLAND_RING: Pt[] = Array.from({ length: RAJ_ISLAND_SIDES }, (_, i) => {
+  const a = i * 2 * Math.PI / RAJ_ISLAND_SIDES;
+  return [Math.cos(a) * RAJ_ISLAND_RADIUS, Math.sin(a) * RAJ_ISLAND_RADIUS];
+});
 const OUTDOOR_STAND_CENTRE: Pt = [2124, -2928];
 const POLICE_WALL_OUT = 1.6;
 const POLICE_WALL_DEPTH = 0.22;
@@ -447,8 +454,20 @@ function publicEntrance(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop') {
   return null;
 }
 
+function hasRajViharIsland(map: MapData): boolean {
+  return map.roads.some(road => road.id === 1436494149 && road.width <= 6.6);
+}
+
+export function inRajViharIsland(map: MapData, x: number, z: number): boolean {
+  return Math.hypot(x - RAJ_ISLAND_CENTRE[0], z - RAJ_ISLAND_CENTRE[1]) < RAJ_ISLAND_RADIUS && hasRajViharIsland(map);
+}
+
 export function civicFixtureWalls(map: MapData): Pt[][] {
   const rings: Pt[][] = [];
+  if (hasRajViharIsland(map)) {
+    const [x, z] = RAJ_ISLAND_CENTRE;
+    rings.push([...RAJ_ISLAND_RING, RAJ_ISLAND_RING[0]].map(([u, v]) => [x + u, z + v]));
+  }
   for (const name of ['ggh-gate', 'raj-vihar-stop'] as const) {
     const entrance = publicEntrance(map, name);
     if (!entrance) continue;
@@ -469,6 +488,46 @@ export function civicFixtureWalls(map: MapData): Pt[][] {
     rings.push(fixtureOutline(front, panel.x, POLICE_WALL_OUT, panel.width, POLICE_WALL_DEPTH));
   }
   return rings;
+}
+
+function rajViharIslandModel(map: MapData): THREE.Group | null {
+  if (!hasRajViharIsland(map)) return null;
+  const [x, z] = RAJ_ISLAND_CENTRE;
+  const group = new THREE.Group();
+  group.name = 'raj-vihar-island';
+  group.position.set(x, groundY(x, z), z);
+  const masonry = new Masonry();
+  const disk = (radius: number, h: number, y: number, tint: number): void => {
+    const geometry = new THREE.CylinderGeometry(radius, radius, h, RAJ_ISLAND_SIDES);
+    masonry.add(geometry, 0, y, 0, tint);
+  };
+  disk(RAJ_ISLAND_RADIUS, 0.65, 0.17, 0xad5d43);
+  disk(RAJ_ISLAND_RADIUS, 0.065, 0.51, 0xc07958);
+  disk(RAJ_ISLAND_RADIUS - 0.16, 0.035, 0.548, 0x6a763f);
+  for (const [i, a] of RAJ_ISLAND_RING.entries()) {
+    const b = RAJ_ISLAND_RING[(i + 1) % RAJ_ISLAND_SIDES];
+    const side = terminalSpan(a, b);
+    for (const across of [-0.2, 0.2]) {
+      const [u, v] = side.point(across, -0.005);
+      const diamond = new THREE.PlaneGeometry(0.245, 0.245).rotateZ(Math.PI / 4).rotateY(side.angle + Math.PI);
+      masonry.add(diamond, u, 0.24, v, 0xe8e1cc);
+    }
+    const [u, v] = side.point(0, 0.09);
+    const rail = new THREE.BoxGeometry(side.width, 0.036, 0.032).rotateY(side.angle);
+    masonry.add(rail, u, 0.94, v, 0x627168);
+    if (i % 2 === 0) masonry.box(a[0] * 0.96, 0.74, a[1] * 0.96, 0.036, 0.41, 0.036, 0x627168);
+  }
+  // The roadside garden includes an animal sculpture, set entirely inside the curb.
+  const stone = 0xb49a75;
+  masonry.box(-0.45, 0.95, 0.23, 0.28, 0.32, 0.64, stone);
+  for (const dx of [-0.1, 0.1]) for (const dz of [-0.21, 0.21]) {
+    masonry.box(-0.45 + dx, 0.72, 0.23 + dz, 0.067, 0.34, 0.068, stone);
+  }
+  masonry.add(new THREE.BoxGeometry(0.16, 0.72, 0.17).rotateX(-0.31), -0.45, 1.3, -0.07, stone);
+  masonry.box(-0.45, 1.64, -0.21, 0.19, 0.14, 0.31, 0xcbb48a);
+  for (const dx of [-0.065, 0.065]) masonry.box(-0.45 + dx, 1.745, -0.13, 0.033, 0.084, 0.034, stone);
+  masonry.attach(group);
+  return group;
 }
 
 function outdoorStadiumModel(map: MapData): THREE.Group | null {
@@ -503,18 +562,19 @@ function entranceModel(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop'): THREE
   const pier = gate ? 0.7 : 0.32;
   for (const u of posts) {
     const bottom = groundY(...point(u, 0)) - group.position.y - 0.16;
-    mesh.box(u, (height + bottom) / 2, 0, pier, height - bottom, pier, gate ? 0xc6beae : 0xa99d85);
+    mesh.box(u, (height + bottom) / 2, 0, pier, height - bottom, pier, gate ? 0xc6beae : 0xadb3aa);
   }
-  mesh.box(0, height, 0, width, gate ? 0.95 : 0.20, depth, gate ? 0x234c7b : 0xa38568);
-  mesh.box(0, height + (gate ? 0.52 : 0.13), 0, gate ? width : width - 0.14, gate ? 0.12 : 0.08, depth + 0.1, gate ? 0xd1bfa3 : 0xc9b58d);
+  mesh.box(0, height, 0, width, gate ? 0.95 : 0.20, depth, gate ? 0x234c7b : 0xc8c4b7);
+  mesh.box(0, height + (gate ? 0.52 : 0.13), 0, gate ? width : width - 0.14, gate ? 0.12 : 0.08, depth + 0.1, gate ? 0xd1bfa3 : 0x5f6868);
   if (gate) {
     const hospital = map.landmarks.find(pin => pin.id === 'ggh');
     board(group, hospital?.nameEn ?? 'Hospital', hospital?.nameTe ?? 'ఆసుపత్రి',
       width - 0.6, 0.84, 0, height, depth / 2 + 0.025, '#1f4475', '#fff7e8');
   } else {
+    mesh.box(0, height - 0.09, depth / 2 - 0.02, width, 0.26, 0.09, 0x758982);
     for (const u of RAJ_BENCHES) {
       const y = groundY(...point(u, 0.5)) - group.position.y;
-      mesh.box(u, y + 0.46, 0.5, 3, 0.14, 0.5, 0x9a8d75);
+      mesh.box(u, y + 0.46, 0.5, 3, 0.14, 0.5, 0x747b73);
       for (const dx of [-1.1, 1.1]) mesh.box(u + dx, y + 0.2, 0.5, 0.22, 0.48, 0.36, 0x918572);
     }
     const apron = new FlatMeshBuilder();
@@ -527,7 +587,7 @@ function entranceModel(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop'): THREE
     group.add(paving);
     const label = placeSigns.civic['raj-vihar-stop'];
     board(group, label.name, label.nameTe, 5.8, 0.58,
-      0, height - 0.28, depth / 2 + 0.03, '#e1d7bf', '#602c25');
+      0, height - 0.20, depth / 2 + 0.04, '#e6e0cb', '#315451');
   }
   mesh.attach(group);
   return group;
@@ -828,6 +888,8 @@ export function buildLandmarkModels(map: MapData) {
   all.add(stationConnections(map));
   const outdoorStadium = outdoorStadiumModel(map);
   if (outdoorStadium) all.add(outdoorStadium);
+  const rajVihar = rajViharIslandModel(map);
+  if (rajVihar) all.add(rajVihar);
   for (const name of ['ggh-gate', 'raj-vihar-stop'] as const) {
     const entrance = entranceModel(map, name);
     if (entrance) all.add(entrance);
