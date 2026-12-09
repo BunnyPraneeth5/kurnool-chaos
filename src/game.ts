@@ -1,3 +1,6 @@
+import { EARN, POLICE, StarPay, arrestBill, stuntMoney, toPay, type Bill } from './economy/rules';
+import { SAFE_S } from './combat/health';
+import { showBill } from './ui/bill';
 import * as THREE from 'three';
 import { setKeyHint } from './ui/keyhint';
 import type { MapData } from './map/types';
@@ -47,6 +50,8 @@ import { Cheats } from './modes/cheats';
 const ENTER_RANGE = 3.2; // m from a vehicle's side to get in
 const MAX_EXIT_SPEED = 4; // m/s
 const PLAYER_GAP = 0.7; // m; on foot, you cannot walk into a vehicle
+const NITRO_S = 2.5; // F.13: how long a burst lasts
+const NITRO_FILL_S = 20; // an empty tank fills in this long; drifts and near misses help
 const ABANDON_M = 400; // vehicles taken from traffic and left this far behind are tidied away
 const CLIMB_M = 3.4; // jump against a vehicle this much lower than its roof and you climb up (task M.6)
 /** F.2: big hits slow the game to this speed for this long, at most once every few seconds. */
@@ -100,6 +105,9 @@ export class Game {
   private notDriftT = 0;
   /** Boosts left this round (Chor–Police). */
   boostsLeft = 0;
+  /** Nitro tank, 0 to 1; full = ready (free roam, F.13). */
+  nitro = 1;
+  private tyreT = 0;
   private nearFriend: Bumper | null = null;
   /** Traffic, cops and heat (local to this screen). */
   readonly life: Life;
@@ -147,6 +155,9 @@ export class Game {
   readonly shadows: boolean;
   /** F.2: slow motion left (real seconds), and the wait before the next one. */
   private slowT = 0;
+  /** F.3: seconds until a crash pays again */
+  private crashPayT = 0;
+  private readonly starPay = new StarPay();
   private slowCd = 0;
 
   constructor(
@@ -205,19 +216,18 @@ export class Game {
     this.life.peds.onRunOver = (p, speed) => {
       const c = this.car;
       if (c) this.combat.effects.blood(p.x, p.y + 0.9, p.z, p.y, Math.sin(c.a) * Math.sign(speed), Math.cos(c.a) * Math.sign(speed));
-      this.chaos.add(CHAOS.hit, 'Run over');
+      this.chaos.add(CHAOS.hit, 'Run over', EARN.person);
       if (this.life.crime(1, p)) this.hud.toast('Hit and run', 'bad');
       sound.thud(0.6);
       buzz(40);
       if (Math.abs(speed) >= BIG_RUN_OVER) this.bigHit(Math.min(1, Math.abs(speed) / 20));
       else this.chase.shake(0.2);
     };
-    this.chaos.onChange = (d, label) => this.hud.chaosPop(d, label);
+    this.chaos.onChange = (d, label, money) => this.hud.chaosPop(d, label, money);
     this.econ = new Economy(this);
-    // F.5: chaos points become money (one Kasu a point; the losses too until F.3).
-    // F.8: and they are the round's score.
-    this.chaos.onPoints = (d, label) => {
-      this.econ.wallet.add(d);
+    // F.8: chaos points are the round's score. F.3: some things pay money too.
+    this.chaos.onPoints = (d, label, money) => {
+      if (money) this.econ.wallet.add(money);
       this.freeRound.points(d, label);
     };
     this.econ.wallet.onChange = (m) => this.hud.money(m);
@@ -323,14 +333,31 @@ export class Game {
       sound.cue('boost');
       this.hud.toast(`BOOST! (${this.boostsLeft} left)`);
       this.refreshLabels();
+    } else if (boost && !still && this.hasNitro() && this.nitro >= 1 && this.car!.wreck <= 0) {
+      this.nitro = 0;
+      this.car!.boostT = NITRO_S;
+      sound.cue('boost');
+      buzz(40);
     }
+    if (this.hasNitro() && this.car!.boostT <= 0) this.nitro = Math.min(1, this.nitro + dt / NITRO_FILL_S);
     const bx = (this.car ?? this.player).x, bz = (this.car ?? this.player).z;
 
     if (this.ride) {
       this.rideUpdate(dt);
     } else if (this.car) {
       const crash = this.car.drive(dt, inp, this.world, this.solidCars());
+      // F.3: a crash with a friend or a cop: a knock-out from it is theirs (before its damage).
+      const by = this.car.bumped as { id?: string; ghost?: unknown } | null;
+      if (by) this.combat.blame(this.life.isCop(this.car.bumped!) || by.ghost === 'cop' ? POLICE : by.id ?? '');
+      // F.7: what we rammed flies off, and is hurt too.
+      for (const ram of this.car.rammed) {
+        const n = ram.v * 2.4;
+        const cop = this.life.isCop(ram.what);
+        if (cop || this.life.isTraffic(ram.what)) this.combat.damageAgent(ram.what as TrafficCar, n, cop);
+        else if (typeof (ram.what as { ghost?: unknown }).ghost === 'string') this.combat.damageGhost(ram.what as GhostCar, n);
+      }
       this.combat.crash(this.car);
+      if (!this.car) return this.keys.endFrame(); // it blew up under us
       if (crash > 0) {
         this.chase.shake(crash);
         buzz(Math.round(Math.min(90, 25 + crash * 80)));
@@ -357,7 +384,8 @@ export class Game {
         const cop = this.life.isCop(hit) || ghost === 'cop';
         if (this.life.crime(1, this.car)) this.hud.toast(cop ? 'You hit a cop car' : 'Hit and run');
         // The crash halved our speed; points for how fast we hit.
-        this.chaos.add(CHAOS.crash + Math.abs(this.car.speed) / 0.45, cop ? 'Cop crash' : 'Crash');
+        this.chaos.add(CHAOS.crash + Math.abs(this.car.speed) / 0.45, cop ? 'Cop crash' : 'Crash', this.crashPayT <= 0 ? EARN.smash : 0);
+        this.crashPayT = 1; // scraping along a vehicle is one crash
       }
       this.chaosDriving(dt, inp);
       this.player.x = this.car.x;
@@ -371,6 +399,7 @@ export class Game {
         crouch: crouch && !foot && !still,
         roofAt: (x, z, y) => this.roofAt(x, z, y),
       });
+      if (!down) this.friendsRunOver();
       this.keepOffCars();
       this.chase.update(dt, this.player, this.world);
       this.findNearCar();
@@ -389,13 +418,13 @@ export class Game {
     this.updateLife(dt);
     this.updateSound(inp, still);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
-    this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null);
+    this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.health.safe);
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);
     this.hud.update(dt);
     // Labels that follow the weapon, its ammo and crouching.
-    const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}`;
+    const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}|${this.hasNitro() ? Math.floor(this.nitro * 10) : ''}`;
     if (lk2 !== this.lastLabels) {
       this.lastLabels = lk2;
       this.refreshLabels();
@@ -542,7 +571,7 @@ export class Game {
 
   private updateLife(dt: number): void {
     const me = this.car ?? this.player;
-    const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed };
+    const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle' };
     const parked = this.vehicles.filter((v) => v !== this.car && v.mesh.visible);
     const moving: Bumper[] = [...this.extraCars, this.car ?? this.onFootBody];
     // Standing still on foot flags down a bus coming your way.
@@ -555,9 +584,12 @@ export class Game {
       this.chaos.add(CHAOS.escapePerStar, ev === 'lost' ? 'Cops lost' : 'Escaped a star');
       // F.9: a clean escape pays a bonus for the highest star of the chase.
       const peak = this.life.cops.lastPeak;
-      if (ev === 'lost' && peak > 0) this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`);
+      if (ev === 'lost' && peak > 0) this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`, EARN.escapePerStar * peak);
     }
     this.chaos.heat(dt, this.life.cops.heat);
+    this.crashPayT -= dt;
+    const minute = this.starPay.tick(dt, this.life.cops.heat);
+    if (minute) this.pay(minute, 'A minute with stars');
     this.freeRound.update(dt, this.life.cops.heat);
     this.cheats.update(dt);
     this.hud.chaos(this.chaos.total);
@@ -599,6 +631,8 @@ export class Game {
     const me = this.car ?? this.player;
     const st = nearestStation(this.map, me.x, me.z);
     const c = this.car;
+    this.settle(arrestBill(this.combat.tally.hurt, this.combat.tally.out), st?.name ?? null);
+    this.combat.tally.clear();
     if (!st) {
       // A map without police stations: just stop.
       if (c) c.speed = 0;
@@ -606,11 +640,25 @@ export class Game {
       return;
     }
     this.toFoot(st.x, st.z, st.a);
+    this.combat.health.safe = SAFE_S;
     if (c && !this.shared.includes(c) && !this.econ.garage.includes(c)) {
       this.scene.remove(c.mesh);
       this.vehicles.splice(this.vehicles.indexOf(c), 1);
     }
     this.hud.toast(`Dorikipoyav! Busted, taken to ${st.name}`, 'bad');
+  }
+
+  /** Money that does not come with points (F.3). */
+  pay(n: number, label: string): void {
+    this.econ.wallet.add(n);
+    this.hud.chaosPop(0, label, n);
+  }
+
+  /** Pay a bill as far as the money goes and show it (F.3). Returns what was paid. */
+  settle(b: Bill, place: string | null, lost: string | null = null): number {
+    const paid = -this.econ.wallet.add(-toPay(b.due, this.econ.wallet.money));
+    showBill(b, paid, place, lost);
+    return paid;
   }
 
   /** A bought vehicle (F.5), left on a road near you; null if there is no road close by. */
@@ -900,17 +948,25 @@ export class Game {
       // Passed it: the closest we came counts if we never touched.
       if (seen !== undefined && dx * sa + dz * ca < -(c.t.len + VEHICLES[t.type].len) / 2) {
         this.nearMiss.delete(t);
-        if (seen > 0.05 && !this.car?.bumped) this.chaos.add(CHAOS.nearMiss, 'Near miss');
+        if (seen > 0.05 && !this.car?.bumped) this.chaos.add(CHAOS.nearMiss, 'Near miss', stuntMoney(1 - seen / 1.2));
+        if (seen > 0.05) this.nitro = Math.min(1, this.nitro + 0.2);
       }
     }
     const slide = Math.abs(Math.atan2(Math.sin(c.a - c.va), Math.cos(c.a - c.va)));
     if (inp.hand && Math.abs(c.speed) > 10 && slide > 0.3) {
       this.driftT += dt;
+      this.nitro = Math.min(1, this.nitro + dt * 0.15); // drifting fills the nitro
+      this.tyreT -= dt;
+      if (this.tyreT <= 0 && !c.t.noEngine) {
+        this.tyreT = 0.07;
+        const back = c.t.len * 0.4, side = (Math.random() < 0.5 ? -1 : 1) * c.t.w * 0.4;
+        this.combat.effects.puff(c.x - sa * back + ca * side, c.y + 0.2, c.z - ca * back - sa * side, 'smoke', 0.35);
+      }
       this.notDriftT = 0;
     } else if (this.driftT > 0) {
       this.notDriftT += dt;
       if (this.notDriftT > 0.3) {
-        if (this.driftT > 0.6) this.chaos.add(this.driftT * CHAOS.driftPerS, 'Drift');
+        if (this.driftT > 0.6) this.chaos.add(this.driftT * CHAOS.driftPerS, 'Drift', stuntMoney(this.driftT / 4));
         this.driftT = 0;
       }
     }
@@ -999,6 +1055,26 @@ export class Game {
     return list.concat(this.extraCars, this.life.solid());
   }
 
+  /** F.7: a friend's moving vehicle that reaches us on foot hurts. */
+  private friendsRunOver(): void {
+    const p = this.player;
+    if (p.tumbling) return; // one hit at a time
+    for (const c of this.extraCars) {
+      const v = c.speed ?? 0;
+      if (!c.id || Math.abs(v) < 5 || hullDistance(c, p.x, p.z).d >= PLAYER_GAP) continue;
+      if ((Math.sin(c.a) * (p.x - c.x) + Math.cos(c.a) * (p.z - c.z)) * v < 0) continue; // it is driving away
+      const base = (c as { y?: number }).y ?? this.world.heightAt(c.x, c.z, p.y);
+      if (p.y >= base + VEHICLES[c.type].roof - 0.45 || p.y < base - 1.5) continue; // on its roof, or under its bridge
+      this.combat.runOver(c);
+      return;
+    }
+  }
+
+  /** F.13: nitro works in free roam, in anything with an engine (rounds have their own boosts). */
+  private hasNitro(): boolean {
+    return !!this.car && !this.car.t.noEngine && !this.freeRound.quiet();
+  }
+
   private keepOffCars(): void {
     const p = this.player;
     for (const c of this.solidCars()) {
@@ -1009,7 +1085,7 @@ export class Game {
       const top = base + VEHICLES[c.type].roof;
       if (p.y >= top - 0.45) continue;
       // Jumping against its side: climb up onto the roof (task M.6), even a bus.
-      if (p.air && p.vy > -2 && top - p.y < CLIMB_M && c.type !== 'bike') {
+      if (p.air && p.vy > -2 && top - p.y < CLIMB_M && c.type !== 'bike' && c.type !== 'bicycle') {
         const dx = near.cx - p.x, dz = near.cz - p.z;
         const d = Math.hypot(dx, dz) || 1;
         const step = Math.max(0, near.d) + 0.6;
@@ -1077,11 +1153,13 @@ export class Game {
     // The combat module is made after the first refresh in the constructor.
     const c = this.combat as Combat | undefined;
     const w = c ? c.weapon : WEAPONS.fists;
+    const nitro = this.hasNitro();
+    const boost = !nitro ? `Boost ${this.boostsLeft}` : this.nitro >= 1 ? 'Nitro' : `${Math.floor(this.nitro * 10) * 10}%`;
     this.touch.setState(
-      { mode, near, boosts: this.boostsLeft, steer: settings().steerMode, gun: w.kind === 'gun', down: c?.down },
-      { act, boosts: this.boostsLeft, attack: { icon: w.icon, text: w.kind === 'throw' && c ? c.throwLabel() : w.verb }, weapon: c ? c.label() : 'Fists', crouched: this.player.crouched },
+      { mode, near, boosts: nitro ? 1 : this.boostsLeft, steer: settings().steerMode, gun: w.kind === 'gun', down: c?.down },
+      { act, boost, boostReady: !nitro || this.nitro >= 1, attack: { icon: w.icon, text: w.kind === 'throw' && c ? c.throwLabel() : w.verb }, weapon: c ? c.label() : 'Fists', crouched: this.player.crouched },
     );
-    document.body.classList.toggle('boosts', this.boostsLeft > 0 && !!this.car);
+    document.body.classList.toggle('boosts', (nitro || this.boostsLeft > 0) && !!this.car);
     if (!this.hint) return;
     this.hint.hidden = false;
     if (this.mapView) {
@@ -1090,7 +1168,7 @@ export class Game {
       setKeyHint(this.hint, 'Riding with a friend · E get out · P phone · G guide');
     } else if (inCar) {
       // Laptop hints (U.3, Bunny 2026-12-05): only what matters now; G opens the guide with every key.
-      setKeyHint(this.hint, `W/S gas, brake · A/D steer · Space drift · ${this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · P phone · G guide`);
+      setKeyHint(this.hint, `W/S gas, brake · A/D steer · Space drift · ${nitro ? `B nitro${this.nitro < 1 ? ` (${boost})` : ''} · ` : this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · P phone · G guide`);
     } else {
       const hint = this.nearFriend && this.nearFriendIsClosest() ? 'E ride along · ' : this.nearCar ? 'E get in · ' : '';
       setKeyHint(this.hint, `${hint}W/A/S/D move · Shift run · Space jump · F ${w.verb.toLowerCase()} · P phone · G guide`);

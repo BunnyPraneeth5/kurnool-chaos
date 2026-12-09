@@ -72,5 +72,16 @@ export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: Colli
     out.push(bus);
     counts.set('bus', (counts.get('bus') ?? 0) + 1);
   }
+  // Bicycles, bullock carts and SUVs at their own places in the city (FC.2 spots, drivable since F.7).
+  // Always added, so the numbers stay the same on every screen.
+  for (const { kind, x, z, a } of map.parkedScenery ?? []) {
+    const n = counts.get(kind) ?? 0;
+    const v = new Vehicle(kind, vehicleColour(kind, n), x, z, a);
+    v.pushOut(world);
+    v.settle(world);
+    v.sync();
+    out.push(v);
+    counts.set(kind, n + 1);
+  }
   return out;
 }

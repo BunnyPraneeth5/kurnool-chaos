@@ -14,6 +14,22 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Old city near Marwari Street: worn facades, wooden doors and balconies. Near Lakshmi Nagar Colony: compound houses with exterior steps, covered sit-outs and rooftop tanks. Park Road near Raj Vihar: fictional bilingual signs, open and half-open shutters, and awnings where the road setback and headroom allow.
 - Each visible sample adds one merged draw on the shared atlas. The matched Low views add 222 triangles in the old city, 276 in the colony and 46 on Park Road. Low gates the samples at player distance. The map file is unchanged at 5,630,581 bytes.
 - Checked 740×360 and 1280×800 street-level before and after, collision for pedestrians and vehicles, walking up all three sets of steps, Low distance culling, and the visible OSM credit. Build, typecheck and 164 tests passed. Waiting for Bunny's OK before other streets.
+## 2026-12-08 — F.7 vehicles and F.13 driving extras (merged into `main`)
+
+- New speeds; lorry, bus and SUV ram lighter vehicles away and break roadblocks; bicycle, bullock cart and SUV can be driven and bought. A friend's vehicle hurts you on foot.
+- Drift holds its speed and does not spin out, with tyre smoke; nitro in free roam; four damage looks before burnt out.
+- Checked in the game: a bus through a real 3-star roadblock (84 to 63 km/h, then on), losing 2 stars on a bicycle, the new riders and damage looks, nitro on B, a two-tab room where a car ran a friend over three times for the knock-out and 50. Tests in `tests/driving.test.ts`. Build, typecheck and all tests pass.
+- Not checked: a real phone, how it feels by hand, ramming a friend's car in a room (tests only).
+- Open: ramps (need FC.4 from Codex). The street-life tests depend on their fixed seeds: with other traffic numbers one car stayed on a no-traffic road for 14 s.
+
+## 2026-12-08 — F.3 money (merged into `main`)
+
+- Points and money are apart. Earning, fines, hospital bills, the 200 cap and the officer count are in `src/economy/rules.ts`; the bill slip is `src/ui/bill.ts`. The guide has a Money part.
+- Knocked out: you lose the weapon in hand; a friend who hurt you last within 10 s takes 50 (or all you have). Arrested: 100 and the nearest station. After both, 5 s untouchable until you attack ("Safe" on the health bar).
+- Checked: two-tab room, a punch knock-out moved 50 (200/200 to 250/150); solo, the cops arrested a player standing still, challan and nearest station; the longest bill at 740x360. Build, typecheck and all tests pass (`tests/money.test.ts`).
+- Not checked: a real phone; grease, karam and crash credit between two players in a room.
+- Friends' cars still only push people on foot, they do not hurt them: not part of F.3, ask Bunny.
+
 ## 2026-12-08 — F.1 people and traffic (merged into `main`)
 
 - People walk on strips beside the road that no road covers (`src/ai/footpaths.ts`). They cross only at junctions when nothing moving can reach them, look again at the kerb, and hurry if something fast turns up. Scared or jumping people never go from the footpath into the road.

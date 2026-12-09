@@ -9,7 +9,6 @@ import { seatedAvatar } from '../player/playerModels';
 
 type Shape = 'taper' | 'ring';
 type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number, roll?: number];
-export type ParkedModel = 'bicycle' | 'bullockCart' | 'suv';
 
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const shadowMat = new THREE.MeshBasicMaterial({
@@ -227,7 +226,7 @@ function suvParts(): Part[] {
   ];
 }
 
-const PARTS: Record<VehicleType | ParkedModel, (colour: number) => Part[]> = {
+const PARTS: Record<VehicleType, (colour: number) => Part[]> = {
   car: carParts,
   auto: autoParts,
   bike: bikeParts,
@@ -276,34 +275,39 @@ function mergeParts(parts: Part[]): THREE.BufferGeometry {
 
 const cache = new Map<string, THREE.BufferGeometry>();
 
-function vehicleGeometry(type: VehicleType | ParkedModel, colour: number): THREE.BufferGeometry {
-  const key = `${type}:${colour}`;
+/** How far the panels are bent at each damage stage (F.13), in m. */
+const BENT = [0, 0.03, 0.08, 0.15];
+
+function vehicleGeometry(type: VehicleType, colour: number, stage = 0): THREE.BufferGeometry {
+  const key = `${type}:${colour}:${stage}`;
   let geo = cache.get(key);
-  if (!geo) cache.set(key, (geo = mergeParts(PARTS[type](colour))));
+  if (!geo) cache.set(key, (geo = crumple(mergeParts(PARTS[type](colour)), BENT[stage])));
   return geo;
 }
 
-function vehicleBody(type: VehicleType | ParkedModel, colour: number): THREE.Mesh {
+/** Bend the body out of shape. Corners at the same spot move together, so no gaps open; wheels stay on the road. */
+function crumple(geo: THREE.BufferGeometry, by: number): THREE.BufferGeometry {
+  if (!by) return geo;
+  const p = geo.attributes.position;
+  const noise = (x: number, y: number, z: number, k: number): number => {
+    const s = Math.sin(Math.round(x * 50) * 12.99 + Math.round(y * 50) * 78.23 + Math.round(z * 50) * 37.72 + k * 9.17) * 43758.55;
+    return (s - Math.floor(s)) * 2 - 1;
+  };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = by * Math.min(1, Math.max(0, (y - 0.3) * 2));
+    p.setXYZ(i, x + noise(x, y, z, 1) * k, y + (noise(x, y, z, 2) - 0.4) * k, z + noise(x, y, z, 3) * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function vehicleBody(type: VehicleType, colour: number): THREE.Mesh {
   const mesh = new THREE.Mesh(vehicleGeometry(type, colour), bodyMat);
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
+  mesh.userData.colour = colour;
   return mesh;
-}
-
-/** FC.2 parked display models, available for F.7 to wire into driving. */
-export function buildParkedModel(type: ParkedModel): THREE.Mesh {
-  return vehicleBody(type, parkedColor(type));
-}
-
-function parkedColor(type: ParkedModel): number {
-  return type === 'bicycle' ? 0x337986 : 0xffffff;
-}
-
-/** Model-space bounds for the static parked collision footprint. */
-export function parkedModelBounds(type: ParkedModel): THREE.Box3 {
-  const geometry = vehicleGeometry(type, parkedColor(type));
-  if (!geometry.boundingBox) geometry.computeBoundingBox();
-  return geometry.boundingBox!;
 }
 
 export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true): THREE.Object3D {
@@ -317,26 +321,35 @@ export function buildVehicleMesh(type: VehicleType, colour: number, shadow = tru
   return mesh;
 }
 
-// Damage looks (task M.12): the same vertex colours, darkened. Shared, so a dented car costs
-// no new material.
-const dentMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xa29a92 });
+// Damage looks (tasks M.12, F.13): the same vertex colours, duller at each stage, on a more bent
+// body. Materials and bodies are shared, so a dented car costs no extra draw.
+const stageMats = [bodyMat, ...[0xcdc7c0, 0xa29a92, 0x6f6963].map((color) => new THREE.MeshLambertMaterial({ vertexColors: true, color }))];
 const burntMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x2e2a2a });
 
-/** Show a vehicle's damage: clean above 60 health, dented and dull below, burnt out when blown up. */
+/** 0 clean, 1 scratched, 2 dented, 3 battered (F.13). */
+export function damageStage(hp: number): number {
+  return hp > 75 ? 0 : hp > 50 ? 1 : hp > 25 ? 2 : 3;
+}
+
+/** Show a vehicle's damage, stage by stage; burnt out when wrecked. */
 export function setDamageLook(mesh: THREE.Object3D, hp: number, blown = false): void {
   if (!(mesh instanceof THREE.Mesh)) return;
-  const mat = blown || hp <= 0 ? burntMat : hp < 60 ? dentMat : bodyMat;
+  const stage = damageStage(hp);
+  const mat = blown || hp <= 0 ? burntMat : stageMats[stage];
   if (mesh.material !== mat) mesh.material = mat;
+  const geo = vehicleGeometry(mesh.userData.vehicle as VehicleType, mesh.userData.colour as number, stage);
+  if (mesh.geometry !== geo) mesh.geometry = geo;
 }
 
 const RIDER = 'rider';
 
-/** Show (with a shirt colour) or remove the person on a bike. Other vehicles hide their driver. */
+/** Show (with a shirt colour) or remove the person on a bike, bicycle or cart. Other vehicles hide their driver. */
 export function setRider(mesh: THREE.Object3D, shirt: number | null): void {
   const old = mesh.getObjectByName(RIDER);
   if (old) mesh.remove(old);
-  if (shirt === null || mesh.userData.vehicle !== 'bike') return;
-  const rider = seatedAvatar(shirt, 'driver');
+  const type = mesh.userData.vehicle as VehicleType;
+  if (shirt === null || (type !== 'bike' && type !== 'bicycle' && type !== 'bullockCart')) return;
+  const rider = type === 'bullockCart' ? seatedFigure(type, 0, shirt) : seatedAvatar(shirt, 'driver');
   rider.name = RIDER;
   mesh.add(rider);
 }
@@ -349,6 +362,9 @@ export const SEATS: Record<VehicleType, readonly [number, number, number][]> = {
   bike: [[0, 0, 0], [0, 0.04, -0.48]],
   bus: [[-0.8, 1.1, 3.9], [0.7, 1.1, 2.4], [-0.7, 1.1, 1.0], [0.7, 1.1, 1.0], [-0.7, 1.1, -0.6], [0.7, 1.1, -0.6], [-0.7, 1.1, -2.2], [0.7, 1.1, -2.2]],
   lorry: [[-0.6, 1.25, 2.9], [0, 1.25, 2.9], [0.6, 1.25, 2.9]],
+  suv: [[-0.42, 0.85, 0.1], [0.42, 0.85, 0.1], [-0.42, 0.85, -0.9], [0.42, 0.85, -0.9]],
+  bicycle: [[0, 0, 0]],
+  bullockCart: [[0, 1.26, -0.55], [-0.45, 0.95, -1.7], [0.45, 0.95, -1.7]],
 };
 
 /**
@@ -356,7 +372,7 @@ export const SEATS: Record<VehicleType, readonly [number, number, number][]> = {
  * vehicle mesh. On a bike the passenger sits astride behind the rider.
  */
 export function seatedFigure(type: VehicleType, seat: number, shirt: number): THREE.Object3D {
-  const pose = type === 'bike' ? 'pillion' : type === 'auto' || type === 'car' ? 'low cabin' : 'cabin';
+  const pose = type === 'bike' ? 'pillion' : type === 'auto' || type === 'car' || type === 'suv' ? 'low cabin' : 'cabin';
   const m = seatedAvatar(shirt, pose);
   const p = SEATS[type][seat] ?? SEATS[type][SEATS[type].length - 1];
   m.position.set(p[0], p[1], p[2]);

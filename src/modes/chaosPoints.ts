@@ -27,19 +27,20 @@ export class ChaosPoints {
   round = 0;
   best = 0;
   /** A gain or loss to show on screen. */
-  onChange: (delta: number, label: string) => void = () => {};
-  /** Every gain or loss, shown or not (F.5: points become money; F.8: the round's score). */
-  onPoints: (delta: number, label: string) => void = () => {};
+  onChange: (delta: number, label: string, money: number) => void = () => {};
+  /** Every gain or loss, shown or not (F.8: the round's score), and the money it pays (F.3). */
+  onPoints: (delta: number, label: string, money: number) => void = () => {};
   private heatAcc = 0;
 
-  add(points: number, label: string): void {
+  /** `money`: what it pays (src/economy/rules.ts); most things only score. */
+  add(points: number, label: string, money = 0): void {
     const p = Math.round(points);
     if (p <= 0) return;
     this.total += p;
     this.round += p;
     this.best = Math.max(this.best, this.round);
-    this.onPoints(p, label);
-    if (label) this.onChange(p, label);
+    this.onPoints(p, label, money);
+    if (label) this.onChange(p, label, money);
   }
 
   /** Busted: lose a quarter (at least 50, never below 0). */
@@ -48,8 +49,8 @@ export class ChaosPoints {
     const roundLoss = Math.min(this.round, Math.max(CHAOS.bustedMin, Math.round(this.round * CHAOS.bustedShare)));
     this.total -= loss;
     this.round -= roundLoss;
-    if (loss > 0) this.onChange(-loss, 'Busted');
-    this.onPoints(-loss, 'Busted');
+    if (loss > 0) this.onChange(-loss, 'points: busted', 0);
+    this.onPoints(-loss, 'Busted', 0);
     return loss;
   }
 
@@ -58,8 +59,8 @@ export class ChaosPoints {
     const loss = Math.min(this.total, Math.max(CHAOS.knockoutMin, Math.round(this.total * CHAOS.knockoutShare)));
     this.total -= loss;
     this.round = Math.max(0, this.round - loss);
-    if (loss > 0) this.onChange(-loss, 'Knocked out');
-    this.onPoints(-loss, 'Knocked out');
+    if (loss > 0) this.onChange(-loss, 'points: knocked out', 0);
+    this.onPoints(-loss, 'Knocked out', 0);
     return loss;
   }
 

@@ -16,7 +16,6 @@ import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
 import { detectQuality } from './world/quality';
-import { buildParkedScenery } from './vehicles/scenery';
 import { SlowWatch, nextStep } from './world/autoQuality';
 import { saveSettings, settings as currentSettings } from './ui/settings';
 import { Game } from './game';
@@ -143,7 +142,6 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildProps(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
-      () => buildParkedScenery(map),
       () => buildHospitals(map),
     ];
     for (const build of parts) {

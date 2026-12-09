@@ -87,6 +87,8 @@ export class GhostCar implements Bumper {
   /** damage we sent since its owner last told us its health (chaos points for a wreck, here) */
   dmgSent = 0;
   wreckedByUs = false;
+  /** a ram not yet sent to the owner */
+  flung: { vx: number; vz: number } | null = null;
 
   constructor(
     /** network id (not `id`: on a Bumper that names a friend you can ride with) */
@@ -116,6 +118,14 @@ export class GhostCar implements Bumper {
     this.sx += dx;
     this.sz += dz;
     this.holdLeft = GhostCar.holdS;
+  }
+
+  /** Rammed away by us (F.7): a first shove here at once, the real slide comes from its owner. */
+  fling(vx: number, vz: number): void {
+    this.kx += vx * 0.12;
+    this.kz += vz * 0.12;
+    this.holdLeft = GhostCar.holdS;
+    this.flung = { vx, vz };
   }
 
   /** Put it where its owner had it, `delayMs` ago, plus our fading knock. */
@@ -255,7 +265,7 @@ export class SharedWorld {
   onOfficerShot: (x: number, y: number, z: number, a: number) => void = () => {};
   private readonly heat = new Map<string, number>();
   /** Friends' throws waiting to fly: started when their figure, drawn in the past, throws. */
-  private readonly throwQueue: { at: number; th: WireThrow }[] = [];
+  private readonly throwQueue: { at: number; th: WireThrow; from: string }[] = [];
   private readonly reports: Report[] = [];
   /** Copies drawn this frame that our vehicle bumps into and traffic stops for. */
   readonly carBumpers: GhostCar[] = [];
@@ -317,6 +327,10 @@ export class SharedWorld {
     // Shoves on friends' things, summed since the last message.
     const rep: Report[] = [];
     for (const g of this.cars.values()) {
+      if (g.flung) {
+        rep.push({ k: 'fling', id: g.nid, ...g.flung });
+        if (consume) g.flung = null;
+      }
       if (Math.abs(g.sx) + Math.abs(g.sz) < 0.05) continue;
       rep.push({ k: 'shove', id: g.nid, dx: clamp(g.sx, 5), dz: clamp(g.sz, 5) });
       if (consume) g.sx = g.sz = 0;
@@ -536,7 +550,7 @@ export class SharedWorld {
       this.onHeat(from, stars);
     }
     if (world?.rep) for (const r of world.rep) this.apply(r, from, recvMs);
-    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th });
+    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th, from });
   }
 
   /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
@@ -572,7 +586,10 @@ export class SharedWorld {
     const delay = this.hooks.delayMs();
     // A knock's echo comes back after about one send interval each way plus the drawing delay.
     GhostCar.holdS = (2 * delay) / 1000;
-    while (this.throwQueue.length && this.throwQueue[0].at <= nowMs) this.game.combat.remoteThrow(this.throwQueue.shift()!.th);
+    while (this.throwQueue.length && this.throwQueue[0].at <= nowMs) {
+      const q = this.throwQueue.shift()!;
+      this.game.combat.remoteThrow(q.th, q.from);
+    }
     this.planT -= dt;
     if (this.planT <= 0) {
       this.planT = 0.5;
@@ -746,10 +763,11 @@ export class SharedWorld {
       }
       return;
     }
-    if (r.k === 'shove' || r.k === 'damage') {
+    if (r.k === 'shove' || r.k === 'damage' || r.k === 'fling') {
       const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id);
       if (!a) return;
       if (r.k === 'shove') a.shove(r.dx, r.dz);
+      else if (r.k === 'fling') a.fling(r.vx, r.vz);
       else {
         const cop = life.isCop(a);
         const was = a.wreck;

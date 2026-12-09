@@ -15,6 +15,8 @@ export interface Bumper {
   id?: string;
   /** Local traffic and cops give way when hit; without this the vehicle does not move. */
   shove?(dx: number, dz: number): void;
+  /** Knocked away by something much heavier (F.7), at this velocity in m/s. */
+  fling?(vx: number, vz: number): void;
 }
 
 /** The smallest move of `a` that takes it clear of `b` (deepest pair of circles), or null if apart. */

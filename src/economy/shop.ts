@@ -48,10 +48,13 @@ export const SHOP: readonly ShopItem[] = [
   { id: 'ammo-rocket', name: 'Rockets ×3', kind: 'ammo', price: 200, weapon: 'rocket', count: 3, about: 'Needs the rocket launcher.' },
   { id: 'ragi', name: 'Ragi sangati', kind: 'food', price: 25, food: 'ragi', about: 'Heals you fully, slowly.' },
   { id: 'pulusu', name: 'Natukodi pulusu', kind: 'food', price: 60, food: 'pulusu', about: '20 s spicy boost: faster, harder hits. You turn red.' },
+  { id: 'bicycle', name: 'Bicycle', kind: 'vehicle', price: 20, vehicle: 'bicycle', about: 'Slow and silent: the cops ignore you.' },
+  { id: 'bullockCart', name: 'Bullock cart', kind: 'vehicle', price: 50, vehicle: 'bullockCart', about: 'Very slow. Nothing can push it.' },
   { id: 'bike', name: 'Scooter', kind: 'vehicle', price: 80, vehicle: 'bike', about: 'Quick, squeezes through traffic.' },
   { id: 'auto', name: 'Auto-rickshaw', kind: 'vehicle', price: 120, vehicle: 'auto', about: 'Kurnool’s own. Three wheels, all heart.' },
   { id: 'car', name: 'Car', kind: 'vehicle', price: 200, vehicle: 'car', about: 'Fast and tidy.' },
-  { id: 'lorry', name: 'Lorry', kind: 'vehicle', price: 350, vehicle: 'lorry', about: 'Heavy. Pushes cars out of the way.' },
+  { id: 'suv', name: 'White SUV', kind: 'vehicle', price: 300, vehicle: 'suv', about: 'Tough. Pushes cars aside.' },
+  { id: 'lorry', name: 'Lorry', kind: 'vehicle', price: 350, vehicle: 'lorry', about: 'The battering ram. Breaks roadblocks.' },
   { id: 'bus', name: 'Bus', kind: 'vehicle', price: 400, vehicle: 'bus', about: 'The biggest thing on the road.' },
 ];
 

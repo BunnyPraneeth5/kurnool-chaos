@@ -116,6 +116,16 @@ export function pickUp(inv: Inventory, id: WeaponId): string | null {
   return `${w.name} (${next})`;
 }
 
+/** F.3: knocked out, you lose the weapon in your hand (fists stay). Returns what is gone. */
+export function loseCurrent(inv: Inventory): WeaponId | null {
+  const id = inv.current;
+  if (id === 'fists') return null;
+  inv.have = inv.have.filter((w) => w !== id);
+  delete inv.ammo[id];
+  inv.current = 'fists';
+  return id;
+}
+
 /** Refill the ammo of the weapons you have to what they start with (respawn, police station). */
 export function refill(inv: Inventory, guns = true): boolean {
   let any = false;

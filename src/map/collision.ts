@@ -6,8 +6,7 @@ import { compoundWall } from './buildingStyle';
 import { buildingSamples } from './buildingSamples';
 import { busShelterWalls } from './busShelter';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
-import { boxRing, propWalls } from './props';
-import { parkedModelBounds } from '../vehicles/models';
+import { propWalls } from './props';
 import { railWalls } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
@@ -201,19 +200,6 @@ export class CollisionWorld {
 
     // Solid street details (task K.3): poles, tree trunks, hoarding posts, temples, mosques, churches, autos, dividers.
     for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...civicFixtureWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
-
-    // Static parked models use their rendered dimensions, including the bullock team's nose.
-    for (const { kind, x, z, a } of map.parkedScenery ?? []) {
-      const { min, max } = parkedModelBounds(kind);
-      const side = (min.x + max.x) / 2;
-      const forward = (min.z + max.z) / 2;
-      const cx = x + Math.cos(a) * side + Math.sin(a) * forward;
-      const cz = z - Math.sin(a) * side + Math.cos(a) * forward;
-      const ring = boxRing(cx, cz, a, max.z - min.z, max.x - min.x);
-      for (let i = 0; i < ring.length; i++) {
-        addWall(...ring[i], ...ring[(i + 1) % ring.length], -1e9, 1e9, 0, max.y);
-      }
-    }
 
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.
     const borders = bordersOf(map);

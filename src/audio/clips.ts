@@ -42,13 +42,16 @@ export function sourceUrl(clip: Clip): string {
 }
 
 /** Engine recording per vehicle, and its playback speed (pitch) standing still and at top speed. */
-export const ENGINES: Record<VehicleType, { clip: ClipName; idle: number; top: number }> = {
+export const ENGINES: Record<VehicleType, { clip: ClipName; idle: number; top: number } | null> = {
   car: { clip: 'engine-car', idle: 1, top: 2.3 },
   // Recorded while driving, so it is slowed down to stand still.
   auto: { clip: 'engine-auto', idle: 0.7, top: 1.55 },
   bike: { clip: 'engine-bike', idle: 1, top: 2.6 },
   bus: { clip: 'engine-bus', idle: 0.95, top: 1.9 },
   lorry: { clip: 'engine-lorry', idle: 0.85, top: 1.7 },
+  suv: { clip: 'engine-car', idle: 0.85, top: 1.95 },
+  bicycle: null,
+  bullockCart: null,
 };
 
 /** Horn recording per vehicle, and how long a traffic vehicle's honk lasts (seconds). */
@@ -58,6 +61,9 @@ export const HORNS: Record<VehicleType, { clip: ClipName; honk: number }> = {
   bike: { clip: 'horn-bike', honk: 0.42 },
   bus: { clip: 'horn-bus', honk: 0.55 },
   lorry: { clip: 'horn-lorry', honk: 0.65 },
+  suv: { clip: 'horn-car', honk: 0.5 },
+  bicycle: { clip: 'horn-bike', honk: 0.3 },
+  bullockCart: { clip: 'horn-bike', honk: 0.3 },
 };
 
 export type Cue = 'getIn' | 'getOut' | 'star' | 'boost' | 'busted';

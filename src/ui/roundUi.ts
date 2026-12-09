@@ -5,6 +5,7 @@
 import type { Game } from '../game';
 import { btn, h, type Menu, type MenuPage } from './menu';
 import { KO_POINTS, ROUND_MINUTES, type RoundResults } from '../modes/freeRoam';
+import { EARN } from '../economy/rules';
 import { mmss } from './phoneWidgets';
 import { sound } from '../audio/sound';
 
@@ -33,11 +34,12 @@ export function wireFreeRoam(game: Game, menu: Menu): void {
     bannerTimer = window.setTimeout(() => (banner.hidden = true), BANNER_MS);
   };
 
-  fr.onKo = (victim) => {
-    game.chaos.add(KO_POINTS, `Knocked down ${fr.nickOf(victim)}`);
+  fr.onKo = (victim, money) => {
+    game.chaos.add(KO_POINTS, `Knocked down ${fr.nickOf(victim)}`, money);
   };
   fr.onRampage = (id) => {
     sound.cue('star');
+    if (id === '') game.pay(EARN.rampage, 'Rampage bonus');
     if (id === '') showBanner('🔥 Rechipoyav ra! 🔥', 'Rampage: three in a row. Everyone can see you on the map now');
     else showBanner(`🔥 ${fr.nickOf(id)} rechipothunnaru!`, 'Rampage: red ring on your map. Go and stop them');
   };
