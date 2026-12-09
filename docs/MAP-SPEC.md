@@ -24,6 +24,205 @@ Find each one in the OSM data (by name tag) or with Nominatim. If not found, ask
 | rajvihar | Rajvihar Centre | రాజ్ విహార్ సెంటర్ | Busy junction, signboard, default spawn point |
 | akestate | Abdullah Khan Estate | అబ్దుల్లా ఖాన్ ఎస్టేట్ | Keep the real narrow streets, dense low buildings, entrance sign |
 
+
+## Parody names
+
+Edit the English and Telugu columns here, then run `npm run map:build`. The first column identifies the source label or the sign slot. Real place names in this column are for editing and reference.
+
+Roads, areas, rivers and public geographic landmarks keep their names. The bus stand keeps its place name without the operator. Places of worship use generic labels. OSM features used only for geometry or building styles do not export business names.
+
+| Real place or sign slot | Parody English | Parody Telugu |
+|---|---|---|
+| Government General Hospital | Rayala Janaseva Hospital | రాయల జనసేవ ఆసుపత్రి |
+| Kurnool Medical College | Rayala Vaidya Medical College | రాయల వైద్య కళాశాల |
+| ABC Hospital | Chiguru Veedhi Hospital | చిగురు వీధి ఆసుపత్రి |
+| Aayushman The Family Hospital | Malle Veedhi Hospital | మల్లె వీధి ఆసుపత్రి |
+| Adithya Test Tube Baby Centre | Merupu Veedhi Maternity and Fertility Centre | మెరుపు వీధి ప్రసూతి మరియు సంతాన కేంద్రం |
+| Agraseni Hospital | Mungili Veedhi Hospital | ముంగిలి వీధి ఆసుపత్రి |
+| Ameelios hospital | Chukkala Veedhi Hospital | చుక్కల వీధి ఆసుపత్రి |
+| Amma Hospital - Kurnool | Tolakari Veedhi Hospital | తొలకరి వీధి ఆసుపత్రి |
+| Anil ENT Hospital | Harivillu Veedhi ENT Hospital | హరివిల్లు వీధి చెవి ముక్కు గొంతు ఆసుపత్రి |
+| Apple Orthopaedic Hospital | Vennela Veedhi Orthopaedic Hospital | వెన్నెల వీధి ఎముకల ఆసుపత్రి |
+| Ashwini Hospital | Poddu Veedhi Hospital | పొద్దు వీధి ఆసుపత్రి |
+| Bhageerathi Maternity Hospital | Velugu Veedhi Maternity and Fertility Centre | వెలుగు వీధి ప్రసూతి మరియు సంతాన కేంద్రం |
+| C N Hospitals | Chaitra Veedhi Hospital | చైత్ర వీధి ఆసుపత్రి |
+| D.T.R Hospital | Koyila Veedhi Hospital | కోయిల వీధి ఆసుపత్రి |
+| Deepak Tej Hospital | Chiguru Vanam Hospital | చిగురు వనం ఆసుపత్రి |
+| Dhanwantari Ayurveda Nilayam | Malle Vanam Ayurveda Hospital | మల్లె వనం ఆయుర్వేద ఆసుపత్రి |
+| Dr. Brahma Reddy Hospital | Merupu Vanam Hospital | మెరుపు వనం ఆసుపత్రి |
+| Ghadiyaram Hospital | Mungili Vanam Hospital | ముంగిలి వనం ఆసుపత్రి |
+| Gorbi Hospital | Chukkala Vanam Hospital | చుక్కల వనం ఆసుపత్రి |
+| Goribee Ayurvedic Hospital | Tolakari Vanam Ayurveda Hospital | తొలకరి వనం ఆయుర్వేద ఆసుపత్రి |
+| Gosha Hospital | Harivillu Vanam Hospital | హరివిల్లు వనం ఆసుపత్రి |
+| Gowri Gopal Hospital Pvt Ltd | Vennela Vanam Hospital | వెన్నెల వనం ఆసుపత్రి |
+| Gvr Hospitals | Poddu Vanam Hospital | పొద్దు వనం ఆసుపత్రి |
+| Health Care Noble Multi-Speciality Hospital | Velugu Vanam Multispecialty Hospital | వెలుగు వనం బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Hima Bindu Hospital | Chaitra Vanam Hospital | చైత్ర వనం ఆసుపత్రి |
+| K M Hospital | Koyila Vanam Hospital | కోయిల వనం ఆసుపత్రి |
+| KIMS Hospital | Chiguru Chavadi Hospital | చిగురు చావడి ఆసుపత్రి |
+| KM Hospitals | Malle Chavadi Hospital | మల్లె చావడి ఆసుపత్రి |
+| Karthik Hospital | Merupu Chavadi Hospital | మెరుపు చావడి ఆసుపత్రి |
+| Karthik Hospital (OSM node 7813312627) | Tolakari Cheruvu Hospital | తొలకరి చెరువు ఆసుపత్రి |
+| Kasthuriranga Children's Hospital | Mungili Chavadi Children's Hospital | ముంగిలి చావడి పిల్లల ఆసుపత్రి |
+| Kiran Maternity, Infertility & Orthopaedic Hospital | Chukkala Chavadi Maternity and Fertility Centre | చుక్కల చావడి ప్రసూతి మరియు సంతాన కేంద్రం |
+| Kurnool Heart And Multi Speciality Hospital | Tolakari Chavadi Heart Hospital | తొలకరి చావడి గుండె వైద్యశాల |
+| Lakshmi Srinivasa Hospital | Harivillu Chavadi Hospital | హరివిల్లు చావడి ఆసుపత్రి |
+| M.H Hospital | Vennela Chavadi Hospital | వెన్నెల చావడి ఆసుపత్రి |
+| MSR Multispeciality Hospital | Poddu Chavadi Multispecialty Hospital | పొద్దు చావడి బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Manasa Eye Hospital | Velugu Chavadi Eye Hospital | వెలుగు చావడి నేత్ర ఆసుపత్రి |
+| Maya's Maternity & Infertility Centre | Chaitra Chavadi Maternity and Fertility Centre | చైత్ర చావడి ప్రసూతి మరియు సంతాన కేంద్రం |
+| Modern Eye Hospital And Research Centre | Koyila Chavadi Eye Hospital | కోయిల చావడి నేత్ర ఆసుపత్రి |
+| Mukhyamantri Aarogya Kendram | Chiguru Medha Health Centre | చిగురు మేధ ఆరోగ్య కేంద్రం |
+| Mukyamanthri Aarogya Kendram | Malle Medha Health Centre | మల్లె మేధ ఆరోగ్య కేంద్రం |
+| My Cure | Merupu Medha Hospital | మెరుపు మేధ ఆసుపత్రి |
+| Namratha Hospital | Mungili Medha Hospital | ముంగిలి మేధ ఆసుపత్రి |
+| OMNI Hospitals | Chukkala Medha Hospital | చుక్కల మేధ ఆసుపత్రి |
+| Omega Cancer Hospital | Tolakari Medha Cancer Hospital | తొలకరి మేధ క్యాన్సర్ ఆసుపత్రి |
+| Padma Chandra Super Speciality Hospital | Harivillu Medha Multispecialty Hospital | హరివిల్లు మేధ బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Police Welfare Hospital | Vennela Medha Hospital | వెన్నెల మేధ ఆసుపత్రి |
+| Prabha Neuro Super Speciality Centre | Poddu Medha Neuro Hospital | పొద్దు మేధ నరాల వైద్యశాల |
+| Primary Health Centre,Kallur Mandal | Velugu Medha Health Centre | వెలుగు మేధ ఆరోగ్య కేంద్రం |
+| Rajeswari Hospital | Chaitra Medha Hospital | చైత్ర మేధ ఆసుపత్రి |
+| Ramurthy Hospital | Koyila Medha Hospital | కోయిల మేధ ఆసుపత్రి |
+| Rithika Hospital | Chiguru Thodu Hospital | చిగురు తోడు ఆసుపత్రి |
+| SGR Hospitals | Malle Thodu Hospital | మల్లె తోడు ఆసుపత్రి |
+| Sai Megha Hospital | Merupu Thodu Hospital | మెరుపు తోడు ఆసుపత్రి |
+| Sai Srinivasa Hospital | Mungili Thodu Hospital | ముంగిలి తోడు ఆసుపత్రి |
+| Sanjeevani Institute of Medical Sciences | Chukkala Thodu Multispecialty Hospital | చుక్కల తోడు బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Sayed Qurashi Multispeciality Hospital | Tolakari Thodu Multispecialty Hospital | తొలకరి తోడు బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Seetharama Ayurvedic Hospital | Harivillu Thodu Ayurveda Hospital | హరివిల్లు తోడు ఆయుర్వేద ఆసుపత్రి |
+| Shantiniketan Hospital | Vennela Thodu Hospital | వెన్నెల తోడు ఆసుపత్రి |
+| Siri Noble Hospital | Poddu Thodu Hospital | పొద్దు తోడు ఆసుపత్రి |
+| Sree Aswini Hospital | Velugu Thodu Hospital | వెలుగు తోడు ఆసుపత్రి |
+| Sree Sai Netralaya | Chaitra Thodu Eye Hospital | చైత్ర తోడు నేత్ర ఆసుపత్రి |
+| Sri Chakra Hospital | Koyila Thodu Hospital | కోయిల తోడు ఆసుపత్రి |
+| Sri Chakra Hospital (OSM node 7813312572) | Chukkala Cheruvu Hospital | చుక్కల చెరువు ఆసుపత్రి |
+| Sri New Balaji Super Speciality Hospital | Chiguru Needu Multispecialty Hospital | చిగురు నీడు బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Sri Sai Satya Hospital | Malle Needu Hospital | మల్లె నీడు ఆసుపత్రి |
+| Sri Vamsi Krishna Hospital | Merupu Needu Hospital | మెరుపు నీడు ఆసుపత్రి |
+| Sri Venkateswara Super Speciality Hospital | Mungili Needu Multispecialty Hospital | ముంగిలి నీడు బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Sri Vijaya Heart & Multi Speciality Centre | Chukkala Needu Heart Hospital | చుక్కల నీడు గుండె వైద్యశాల |
+| Star Hospital | Tolakari Needu Hospital | తొలకరి నీడు ఆసుపత్రి |
+| Sukheebhava Hospital | Harivillu Needu Hospital | హరివిల్లు నీడు ఆసుపత్రి |
+| Sunrise Ortho and Multi Speciality Hospitals | Vennela Needu Orthopaedic Hospital | వెన్నెల నీడు ఎముకల ఆసుపత్రి |
+| Suraksitha Hospital | Poddu Needu Hospital | పొద్దు నీడు ఆసుపత్రి |
+| Surya Hospital - Kurnool | Velugu Needu Hospital | వెలుగు నీడు ఆసుపత్రి |
+| Suseela Netralaya and Maternity Hospital | Chaitra Needu Eye Hospital | చైత్ర నీడు నేత్ర ఆసుపత్రి |
+| Sushrutha Ayurvedic Hospital | Koyila Needu Ayurveda Hospital | కోయిల నీడు ఆయుర్వేద ఆసుపత్రి |
+| Umadevi Hospital | Chiguru Dari Hospital | చిగురు దారి ఆసుపత్రి |
+| V.R Multi Speciality Hospital | Malle Dari Multispecialty Hospital | మల్లె దారి బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| Vara Prasad Hospital | Merupu Dari Hospital | మెరుపు దారి ఆసుపత్రి |
+| Vardhan Ayurveda Hospital | Mungili Dari Ayurveda Hospital | ముంగిలి దారి ఆయుర్వేద ఆసుపత్రి |
+| Vasavi Apex Hospital | Chukkala Dari Hospital | చుక్కల దారి ఆసుపత్రి |
+| Vijay Care Hospital | Tolakari Dari Hospital | తొలకరి దారి ఆసుపత్రి |
+| Vijaya Hospital | Harivillu Dari Hospital | హరివిల్లు దారి ఆసుపత్రి |
+| Viswa Bharathi Super Speciality Hospital | Vennela Dari Multispecialty Hospital | వెన్నెల దారి బహుళ ప్రత్యేకతల ఆసుపత్రి |
+| hospital | Poddu Dari Hospital | పొద్దు దారి ఆసుపత్రి |
+| I Town Police Station | East Peta Police Station | తూర్పు పేట పోలీస్ స్టేషన్ |
+| II Town Police Station | Buruzu Veedhi Police Station | బురుజు వీధి పోలీస్ స్టేషన్ |
+| III Town Police Station | Cheruvu Kota Police Station | చెరువు కోట పోలీస్ స్టేషన్ |
+| IV Town Police Station | Padamara Veedhi Police Station | పడమర వీధి పోలీస్ స్టేషన్ |
+| Kurnool Taluk Police Station | Rayala Mandal Police Station | రాయల మండల పోలీస్ స్టేషన్ |
+| Kurnool Rural Police Station | Polimera Rural Police Station | పొలిమేర గ్రామీణ పోలీస్ స్టేషన్ |
+| Kurnool Traffic Police Station | Naalugu Daarulu Traffic Police Station | నాలుగు దారులు ట్రాఫిక్ పోలీస్ స్టేషన్ |
+| Disha Women Police Station | Cheyutha Women Police Station | చేయూత మహిళా పోలీస్ స్టేషన్ |
+| Anand Theatre | Velugu Thera Cinema | వెలుగు తెర సినిమా |
+| Miper | Merupu Pharmacy College | మెరుపు ఫార్మసీ కళాశాల |
+| Birla Gate | Raathi Gate | రాతి గేటు |
+| GPREC | Chiguru Vanam Engineering College | చిగురు వనం ఇంజినీరింగ్ కళాశాల |
+| District Collectorate Office | Rayala District Office | రాయల జిల్లా కార్యాలయం |
+| CSI Compound's Children's Park | Chukkala Children’s Park | చుక్కల పిల్లల పార్కు |
+| Indian Post Office | Peta Post Office | పేట తపాలా కార్యాలయం |
+| TGV Park | Tolakari Park | తొలకరి పార్కు |
+| Sardar Vallabhbhai Patel Indoor Stadium | Rayala Indoor Arena | రాయల ఇండోర్ క్రీడా ప్రాంగణం |
+| Archaeological Museum Kurnool | Raathi Kathalu Museum | రాతి కథలు ప్రదర్శనశాల |
+| Medical College Central Library | Rayala Vaidya Library | రాయల వైద్య గ్రంథాలయం |
+| District Science Museum | Chiguru Science Centre | చిగురు విజ్ఞాన కేంద్రం |
+| Kurnool Municipal Corporation | Rayala City Council | రాయల నగర మండలి |
+| KMC Park | Malle Vanam Park | మల్లె వనం పార్కు |
+| Rajiv Gandhi Park | Vennela Vanam Park | వెన్నెల వనం పార్కు |
+| APSRTC Raj Vihar Bus Station | Raj Vihar Bus Station | రాజ్ విహార్ బస్ స్టేషన్ |
+| Kurnool District Court | Rayala District Court | రాయల జిల్లా న్యాయస్థానం |
+| A.P.S.R.T.C. BUS STATION, KURNOOL | Kurnool Bus Stand | కర్నూలు బస్ స్టాండ్ |
+| Raj Vihar – GGH – C-Camp | Raj Vihar – Hospital – C-Camp | రాజ్ విహార్ – ఆసుపత్రి – సి క్యాంప్ |
+| Market Shop 01 | Mungili Malle Kirana | ముంగిలి మల్లె కిరాణా |
+| Market Shop 02 | Tolakari Cloth Stores | తొలకరి వస్త్ర దుకాణం |
+| Market Shop 03 | Chiguru Ruchi Tiffins | చిగురు రుచి టిఫిన్లు |
+| Market Shop 04 | Chukkala Veedhi Bangles | చుక్కల వీధి గాజులు |
+| Market Shop 05 | Malle Deepam Electricals | మల్లె దీపం ఎలక్ట్రికల్స్ |
+| Market Shop 06 | Koyila Peta Sweets | కోయిల పేట స్వీట్లు |
+| Market Shop 07 | Merupu Chettu Stationery | మెరుపు చెట్టు స్టేషనరీ |
+| Market Shop 08 | Tolakari Steps Footwear | తొలకరి అడుగులు పాదరక్షలు |
+| Market Shop 09 | Vennela Veedhi Grains | వెన్నెల వీధి ధాన్యాలు |
+| Market Shop 10 | Poddu Vanam Silks | పొద్దు వనం పట్టు వస్త్రాలు |
+| Market Shop 11 | Chiguru Chettu Pickles | చిగురు చెట్టు పచ్చళ్లు |
+| Market Shop 12 | Merupu Mungili Vessels | మెరుపు ముంగిలి పాత్రలు |
+| Raj Vihar Shop 1 | Chukkala Veedhi Electronics | చుక్కల వీధి ఎలక్ట్రానిక్స్ |
+| Raj Vihar Shop 2 | Rayala Arcade | రాయల ఆర్కేడ్ |
+| Raj Vihar Shop 3 | Malle Peta Bakery | మల్లె పేట బేకరీ |
+| Raj Vihar Shop 4 | Tolakari Mobile House | తొలకరి మొబైల్ దుకాణం |
+| Hoarding SILKS & SAREES | Malle Mungili Sarees | మల్లె ముంగిలి చీరలు |
+| Hoarding GOLD JEWELLERY | Velugu Vennela Gold | వెలుగు వెన్నెల బంగారం |
+| Hoarding MOBILES | Chukkala Thodu Mobiles | చుక్కల తోడు మొబైల్స్ |
+| Hoarding CEMENT | Raathi Vanam Cement | రాతి వనం సిమెంట్ |
+| Hoarding ADMISSIONS OPEN | Merupu Vanam School | మెరుపు వనం పాఠశాల |
+| Hoarding BIRYANI HOUSE | Chaitra Peta Biryani | చైత్ర పేట బిర్యానీ |
+| Hoarding TILES & GRANITE | Mungili Cheruvu Tiles | ముంగిలి చెరువు టైల్స్ |
+| Hoarding MOTORS | Naalugu Daarulu Motors | నాలుగు దారులు మోటార్స్ |
+| Hoarding HOSPITAL 24x7 | Rayala Janaseva Hospital | రాయల జనసేవ ఆసుపత్రి |
+| Hoarding FURNITURE | Chiguru Mungili Furniture | చిగురు ముంగిలి ఫర్నిచర్ |
+| Hoarding TEXTILES | Koyila Veedhi Textiles | కోయిల వీధి వస్త్రాలు |
+| Hoarding SWEETS | Tolakari Peta Sweets | తొలకరి పేట స్వీట్లు |
+| Hoarding COACHING CENTRE | Merupu Dari Coaching | మెరుపు దారి శిక్షణ కేంద్రం |
+| Hoarding PAINTS | Harivillu Mungili Paints | హరివిల్లు ముంగిలి రంగులు |
+| masid | Masjid | మసీదు |
+| SUNKULAMMA DEVALAYAM | Gudi (Temple) | గుడి |
+| Hanuman Temple | Gudi (Temple) | గుడి |
+| Sri lakshmi narashimha swami temple | Gudi (Temple) | గుడి |
+| Venkateswara Swamy Temple | Gudi (Temple) | గుడి |
+| Sri Anjaneeya Swami Temple | Gudi (Temple) | గుడి |
+| Shivalayam & Saibaba Alayam | Gudi (Temple) | గుడి |
+| Durvesh Khadri Masjid | Masjid | మసీదు |
+| anjaneya swami temple | Gudi (Temple) | గుడి |
+| Sri Kanyaka Parameshwari Temple | Gudi (Temple) | గుడి |
+| Sri Rama Temple | Gudi (Temple) | గుడి |
+| Ashvardha Sai Mandiram | Gudi (Temple) | గుడి |
+| Cowdemeshwari Matha Temple | Gudi (Temple) | గుడి |
+| HANUMAN TEMPLE | Gudi (Temple) | గుడి |
+| Unnamed mosque | Masjid | మసీదు |
+| TEMPLE | Gudi (Temple) | గుడి |
+| Roopala Sangameswara Swamy Temple | Gudi (Temple) | గుడి |
+| Darga | Masjid | మసీదు |
+| Sri Vigneshwara Devalayam | Gudi (Temple) | గుడి |
+| Unnamed church | Church | చర్చి |
+| Sri Satya Narayana Swamy Devasthanam | Gudi (Temple) | గుడి |
+| Birla Mandir | Gudi (Temple) | గుడి |
+| Sri Abhaya Rama Swamy Temple | Gudi (Temple) | గుడి |
+| Unnamed temple | Gudi (Temple) | గుడి |
+| Sri Sri Sri Varasiddhi Vinayaka Swamy Temple | Gudi (Temple) | గుడి |
+| Masjeed E Khaleel-Hussain | Masjid | మసీదు |
+| Sri Sri Varasidhi Vinayaka Temple | Gudi (Temple) | గుడి |
+| Our Lady Of Lourdes's Cathedral Church | Church | చర్చి |
+| Syed Shah Kareemullah Shah Qadri Dargah | Masjid | మసీదు |
+| Faith Home Church | Church | చర్చి |
+| Sai Baba Temple | Gudi (Temple) | గుడి |
+| Risaldar Masjid | Masjid | మసీదు |
+| Venkateshwra Temple | Gudi (Temple) | గుడి |
+| Shaneshwara Temple | Gudi (Temple) | గుడి |
+| Venkateswara Swami Temple | Gudi (Temple) | గుడి |
+| Masjid-E-Mamoor | Masjid | మసీదు |
+| krishna temple | Gudi (Temple) | గుడి |
+| Sri Raghvendra swamy Temple | Gudi (Temple) | గుడి |
+| church | Church | చర్చి |
+| యేసు క్రీస్తు ప్రత్యక్షత మందిరం (YESU KRISTU PRATYAKSHATHA MANDIRAM) | Church | చర్చి |
+| Sri Sri Sri Shiva Kesava Swami Temple శ్రీ శ్రీ శ్రీ శివ కేశవ స్వామి ఆలయం | Gudi (Temple) | గుడి |
+| MASJID-E-MUSHTARI మస్జిద్-E-ముష్తరి SAHEBA | Masjid | మసీదు |
+| Lord Krishna Temple. లోర్డ్ క్రిష్ణ Temple. | Gudi (Temple) | గుడి |
+| Sri Hanuman Devalayam 🚩 హనుమాన్ Temple. | Gudi (Temple) | గుడి |
+| Sunkulamma Temple సుంకులమ్మ ఆలయం | Gudi (Temple) | గుడి |
+| Sri Varasiddhi Vinayaka Swamy Devalayam | Gudi (Temple) | గుడి |
+| Adoration Chapel | Church | చర్చి |
+
 ## Airport
 - The real Kurnool Airport is at Orvakal, about 20 km east of the city along the Nandyal road. In the game it is pulled in.
 - Place it about 1.5 km east of the play area's east edge, on flat open ground.
@@ -91,6 +290,7 @@ The map build reserves the bus apron and the station forecourt and trackside spa
 - **Government General Hospital.** The blue bilingual gate spans the mapped hospital approach. The outpatient building retains its earlier photo-based façade. The emergency entrance and individual ward façades still need a closer reference match. [2025 gate photo](https://www.deccanchronicle.com/southern-states/andhra-pradesh/painless-labour-clinic-inaugurated-at-ggh-1907448) · [OSM approach](https://www.openstreetmap.org/way/620925958)
 - **Kurnool Medical College.** The library and auditorium uses its mapped outline and the photographed cream façade and patterned ventilation panels. The administrative block has a usable façade photograph and still needs a confirmed footprint match. [Library footprint](https://www.openstreetmap.org/way/620925939) · [Library exterior](https://career.webindia123.com/career/institutes/details_colleges_Institutes.asp?inst_no=2377) · [Administrative-block photo by Veera.sj](https://commons.wikimedia.org/wiki/File:33_-_Administrative_Block_of_Kurnool_Medical_College.JPG)
 - **APSRTC Raj Vihar Bus Station.** The overhead view shows a narrow roadside shelter and a large open apron. The build removes imported footprints from that apron. The canopy height, seating and sign are visual estimates. [Overhead view](https://www.google.com/maps/@15.8282624,78.0388957,20z/data=!3m1!1e3) · [OSM station](https://www.openstreetmap.org/node/10840265044)
+- **Raj Vihar Centre, reviewed December 2026.** The curved link from OSM way 1436494149 is 6.6 m wide in the game. Its orange curb, white diamonds, rail and garden sculpture follow the street panorama. Two blocks facing the circle use glazed shop bays, pale ribbon windows and green-glass vertical bays on their existing shells. The electronics frontage follows the photographed Raj Talkies Road store. The shelter retains its mapped apron and uses the pale fascia and dark roof visible from the approach. Lane width and canopy dimensions are estimates. [Circle panorama](https://www.google.com/maps/@15.8283963,78.0383358,3a,90y,0h,90t/data=!3m6!1e1!3m4!1sn0LfArL9NMPDiBDq4sW_Bg!2e0!7i16384!8i8192) · [Street-facing store photograph](https://store.croma.com/croma-kurnool-electronics-retail-and-repair-shop-river-view-colony-kurnool-263567/Home) · [Mapped curve](https://www.openstreetmap.org/way/1436494149)
 - **II Town Police Station.** The pink-cream exterior, flat ledges and blue board follow the Police Quarters street photograph. The other Town stations need location and exterior matches. [Street photograph](https://www.justdial.com/Kurnool/Two-Town-Police-Station-Control-Room/9999P8518-8518-180206043530-M5D6_BZDET/photos) · [District directory](https://kurnool.ap.gov.in/public-utility-category/police-stations/)
 - **District Collectorate.** The low wings and both roof openings follow the mapped courtyard plan and overhead view. The exterior trim and entrance placement are approximate. [Official building page](https://kurnool.ap.gov.in/collectorate/) · [Overhead view](https://www.google.com/maps/@15.81777,78.042113,19z/data=!3m1!1e3) · [OSM building relation](https://www.openstreetmap.org/relation/10269519)
 - **Municipal Corporation.** Blue-gray cladding, pale horizontal trim and a flat projecting awning follow the N.R. Peta office photo. [Exterior photo](https://www.justdial.com/photos/kurnool-municipal-corporation-kurnool-20fkzirvbw-pc-154262787-sco-99asxsqd) · [Mapped outline](https://www.openstreetmap.org/way/659498636)

@@ -10,6 +10,33 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Not checked: a real phone; a 3-player room where one does not join (tests only); a real knock-out between two players for the bounty (the claim was made by hand).
 - Stand-ins: the market is between the fort and Raj Vihar, the crate on the road nearest the fort. Move both to FC.4's spots when Codex delivers. Cows on Bellary Road wait for FC.6.
 
+## 2026-12-10 — Raj Vihar reference pass and player outfit
+
+- Renamed 33 temple pins to Gudi (Temple) / గుడి in the parody table. The temple rebuild changes only those two name fields. Masjid and Church retain their labels.
+- Raj Vihar now has the narrower mapped curve around a solid terracotta garden island, a revised bus shelter and three street-facing shop blocks with glazed bays and parody names. The map changes only the width of way 1436494149 for this pass. The building footprints, heights and road graph compare equal.
+- The player wears swept hair, a moustache, rolled cuffs, an untucked shirt, dark trousers and sandals. Teal is the solo default, and rooms still supply each player's shirt colour. Standing stays at 546 triangles in six draws, with the original standing and seated part bounds. The bike driver and auto passenger are 468 and 444 triangles in one draw each.
+- Checked the circle, shelter, shops, profile, running hem, bike and auto in Low at 740×360 and 1280×800. All eight sampled centreline points at the circle left clearance for the player collision probe. Build, typecheck and all 194 tests passed. The railway station is next.
+
+## 2026-12-10 — Market sample and parody names
+
+- Merged `d64ff97` into the review branch with both sets of log entries. The market sample has eight open bays painted with recessed counters and stock, four closed shutters and six awnings below the bilingual signs. The approved old-city and colony buildings retain their geometry.
+- MAP-SPEC supplies the labels for 84 hospital pins, eight police stations, named civic places and bus stops, worship sites, market signs and hoardings. The map changes only name fields and grows by 9,961 bytes (207 bytes gzipped). All 68,754 footprints, building heights and terrain are identical.
+- At 4 m on Low, checked both sign lines and the clearance above each awning. The replacement stays in the shared atlas and adds approximately 0.83 MiB including mipmaps. The market sample still has one nearby ornament draw and six awnings.
+- Build, typecheck and all 194 tests passed. The game checks covered the two Low viewports, two F.1 pedestrian routes per street and the matching old-city house at 100 m and 30 m.
+- The Guide and bill still contain hard-coded institution references in protected UI files. Those references need a separate UI change before the whole game meets the parody-name requirement.
+
+## 2026-12-09 — Three-street building refinements
+
+- Rechecked the same old-city, colony and market frontages with F.1 from `4335e20`. The existing building paint tints the replacement wall faces in the regular chunks at every distance. Thin slabs and open railings, worn plaster, open compound gates, rooftop tanks, twelve bilingual sign bays and six awnings are in the samples.
+- At the matched Low street cameras, draw calls stayed at 39/69/92 on 740×360 and 38/62/79 on 1280×800, in street order. Triangle counts rose by 468/1,074/72 at both sizes. The map is still 5,630,581 bytes. Low's color atlas adds about 0.83 MiB including mipmaps, shared by all buildings.
+- For a citywide rollout, wall and sign faces can stay in the existing 250 m chunks with the same atlas. Geometry and chunk build time will grow with added face subdivisions. Group near ornaments spatially and use indexed road clearance so their render and startup costs can be measured and kept within the phone budget.
+- In the browser, F.1 pedestrians traversed two footpaths per sample with the existing collision world. Overhang clearance and elevated collision were checked separately. Build, typecheck and all 173 tests passed. Android frame rate and citywide startup cost still need measurement. Waiting for Bunny's review before more streets.
+
+## 2026-12-08 — Three building review streets
+
+- Old city near Marwari Street: worn facades, wooden doors and balconies. Near Lakshmi Nagar Colony: compound houses with exterior steps, covered sit-outs and rooftop tanks. Park Road near Raj Vihar: fictional bilingual signs, open and half-open shutters, and awnings where the road setback and headroom allow.
+- Each visible sample adds one merged draw on the shared atlas. The matched Low views add 222 triangles in the old city, 276 in the colony and 46 on Park Road. Low gates the samples at player distance. The map file is unchanged at 5,630,581 bytes.
+- Checked 740×360 and 1280×800 street-level before and after, collision for pedestrians and vehicles, walking up all three sets of steps, Low distance culling, and the visible OSM credit. Build, typecheck and 164 tests passed. Waiting for Bunny's OK before other streets.
 ## 2026-12-08 — F.7 vehicles and F.13 driving extras (merged into `main`)
 
 - New speeds; lorry, bus and SUV ram lighter vehicles away and break roadblocks; bicycle, bullock cart and SUV can be driven and bought. A friend's vehicle hurts you on foot.

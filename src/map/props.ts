@@ -7,6 +7,8 @@ import { roadY } from './roads';
 import { makeRng } from '../util/rng';
 import { densify, groundY, lowestGround } from './terrain';
 import { atKurnoolStation, platformCentre, STATION_PLATFORM_HEIGHT } from './stationWalkway';
+import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
+import signs from './signNames.json';
 
 // Street details (task K.3): black-and-yellow kerbs and dividers with street lights on
 // main roads, electric poles and wires, roadside neem trees, hoardings, temples, mosques
@@ -251,23 +253,11 @@ function busStopPosts(s: { x: number; z: number; a: number; shelter?: true }): P
 
 /* ---------- rendering ---------- */
 
-const ADS = [
-  ['SILKS & SAREES', '#b3123a', '#ffd84a'],
-  ['GOLD JEWELLERY', '#6a1b4d', '#ffcf5a'],
-  ['MOBILES', '#1d4fa8', '#ffffff'],
-  ['CEMENT', '#5b5b5b', '#ffde3b'],
-  ['ADMISSIONS OPEN', '#0f7a4a', '#ffffff'],
-  ['BIRYANI HOUSE', '#e2571e', '#fff4d6'],
-  ['TILES & GRANITE', '#3b3f8f', '#f4f1ea'],
-  ['MOTORS', '#c41e1e', '#ffffff'],
-  ['HOSPITAL 24x7', '#ffffff', '#0d6eaf'],
-  ['FURNITURE', '#7a4b23', '#ffe6b0'],
-  ['TEXTILES', '#d81b78', '#ffffff'],
-  ['SWEETS', '#ffb000', '#7a1f1f'],
-  ['COACHING CENTRE', '#14213d', '#fca311'],
-  ['PAINTS', '#00a6a6', '#ffffff'],
-  ['AUTO STAND', '#ffd400', '#111111'],
-  ['BUS STOP', '#164a77', '#ffffff'],
+const AD_PALETTES = [
+  ['#b3123a', '#ffd84a'], ['#6a1b4d', '#ffcf5a'], ['#1d4fa8', '#ffffff'], ['#5b5b5b', '#ffde3b'],
+  ['#0f7a4a', '#ffffff'], ['#e2571e', '#fff4d6'], ['#3b3f8f', '#f4f1ea'], ['#c41e1e', '#ffffff'],
+  ['#ffffff', '#0d6eaf'], ['#7a4b23', '#ffe6b0'], ['#d81b78', '#ffffff'], ['#ffb000', '#7a1f1f'],
+  ['#14213d', '#fca311'], ['#007f81', '#ffffff'], ['#ffd400', '#111111'], ['#164a77', '#ffffff'],
 ];
 const AD_COLS = 5;
 const AD_ROWS = 4;
@@ -287,32 +277,36 @@ function propAtlas(anisotropy: number): THREE.CanvasTexture {
   if (!g) throw new Error('2D canvas not available for hoardings');
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, c.width, c.height);
-  const rng = makeRng(311);
-  ADS.forEach(([text, bg, fg], i) => {
+  const labels = [...signs.hoardings, { name: 'AUTO STAND', nameTe: '' }, { name: 'BUS STOP', nameTe: '' }];
+  const draw = (telugu: boolean): void => AD_PALETTES.forEach(([bg, fg], i) => {
+    const { name, nameTe } = labels[i];
     const x = (i % AD_COLS) * cw;
     const y = Math.floor(i / AD_COLS) * ch;
     g.fillStyle = bg;
     g.fillRect(x, y, cw, ch);
     g.fillStyle = fg;
-    if (i < AUTO_STAND_AD) {
-      // A picture block and a stripe, like a printed flex banner.
-      g.globalAlpha = 0.35;
-      g.beginPath();
-      g.arc(x + cw - 22, y + 24, 16 + rng() * 6, 0, Math.PI * 2);
-      g.fill();
-      g.fillRect(x, y + ch - 12, cw, 6);
-      g.globalAlpha = 1;
+    const bilingual = telugu && nameTe;
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    if (bilingual) {
+      g.font = `bold 16px "${TELUGU_FONT}", sans-serif`;
+      g.fillText(nameTe, x + cw / 2, y + 26, cw - 14);
     }
-    g.font = `bold ${text.length > 11 ? 15 : 20}px sans-serif`;
-    g.textBaseline = 'middle';
-    g.fillText(text, x + 8, y + ch / 2 - 4, cw - 16);
+    g.font = `bold ${i < AUTO_STAND_AD ? 15 : 19}px sans-serif`;
+    g.fillText(name, x + cw / 2, y + (bilingual ? 49 : 37), cw - 14);
     g.strokeStyle = 'rgba(0,0,0,0.35)';
     g.lineWidth = 3;
     g.strokeRect(x + 1.5, y + 1.5, cw - 3, ch - 3);
   });
+  draw(false);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = anisotropy;
+  void loadTeluguFont().then(ok => {
+    if (!ok) return;
+    draw(true);
+    t.needsUpdate = true;
+  });
   return t;
 }
 

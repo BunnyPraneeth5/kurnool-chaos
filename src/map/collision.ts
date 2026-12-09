@@ -3,6 +3,7 @@ import { roadY, roadProfile, flyoverPiers } from './roads';
 import { groundY } from './terrain';
 import { pointInRing } from '../util/rng';
 import { compoundWall } from './buildingStyle';
+import { buildingSamples } from './buildingSamples';
 import { busShelterWalls } from './busShelter';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
 import { propWalls } from './props';
@@ -97,13 +98,13 @@ export class CollisionWorld {
   private readonly bz: Float64Array;
   private readonly ylo: Float64Array; // walls only block between these heights (railings up on decks)
   private readonly yhi: Float64Array;
-  private readonly kerb: Uint8Array; // 1 = kerb-like: stops slow vehicles, mounted at speed, walked over
+  private readonly kerb: Uint8Array; // 1 = kerb, 2 = solid to vehicles with a walkable step
   private readonly top: Float32Array; // height above the ground: people jumping higher clear it (task M.6)
   private readonly cells = new Map<number, number[]>();
   private readonly stamp: Uint32Array;
   private query = 0;
   private readonly decks = new ItemGrid<Seg>(CELL);
-  private readonly stationPlatforms = new ItemGrid<{ ring: Pt[]; y: number }>(CELL);
+  private readonly walkablePlatforms = new ItemGrid<{ ring: Pt[]; y: number }>(CELL);
   private readonly bounds: MapData['bounds'];
   readonly wallCount: number;
   private readonly out: CollideResult = { x: 0, z: 0, hit: false, broke: [] };
@@ -144,7 +145,7 @@ export class CollisionWorld {
         if (roofOnly || !atKurnoolStation(map, ...centre)) continue;
         const y = groundY(...centre) + STATION_PLATFORM_HEIGHT;
         const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
-        this.stationPlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+        this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
         for (let i = 0; i < ring.length; i++) {
           const a = ring[i], b = ring[(i + 1) % ring.length];
           addWall(...a, ...b, -1e9, y + 0.1, 1);
@@ -181,6 +182,20 @@ export class CollisionWorld {
       // Compound walls around colony houses (task K.2), open at the gate.
       const wall = compoundWall(b);
       if (wall) for (const line of wall) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
+    }
+
+    // Sample-street additions share their exact footprints and elevations with the renderer.
+    for (const street of buildingSamples(map)) for (const { ring, bottom, top: y, walk } of street.solids) {
+      for (let i = 0; i < ring.length; i++) {
+        // The approach edges of the courtyard steps admit walkers onto the
+        // registered tread. Keep the side walls and vehicle collision solid.
+        const stepEdge = street.kind === 'colony' && walk && i % 2 === 0;
+        addWall(...ring[i], ...ring[(i + 1) % ring.length], bottom, y, stepEdge ? 2 : 0);
+      }
+      if (walk) {
+        const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
+        this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+      }
     }
 
     // Solid street details (task K.3): poles, tree trunks, hoarding posts, temples, mosques, churches, autos, dividers.
@@ -359,7 +374,8 @@ export class CollisionWorld {
             if (this.stamp[e] === q) continue;
             this.stamp[e] = q;
             if (y !== undefined && (y < this.ylo[e] || y > this.yhi[e])) continue;
-            if (this.kerb[e] && !kerbs) continue;
+            const edge = this.kerb[e];
+            if ((edge === 1 && !kerbs) || (edge === 2 && !veh)) continue;
             if (clear > 0 && clear >= this.top[e]) continue; // jumped over it
             const ax = this.ax[e], az = this.az[e];
             const dx = this.bx[e] - ax, dz = this.bz[e] - az;
@@ -507,7 +523,7 @@ export class CollisionWorld {
     }
     if (lift > 0 && near < y + lift + 3) y += lift;
     if (onFoot) {
-      for (const deck of this.stationPlatforms.at(x, z)) if (deck.y > y && deck.y <= near + 1.5 && pointInRing(x, z, deck.ring)) y = deck.y;
+      for (const deck of this.walkablePlatforms.at(x, z)) if (deck.y > y && deck.y <= near + 1.5 && pointInRing(x, z, deck.ring)) y = deck.y;
     }
     for (const s of this.decks.at(x, z)) {
       if (s.pedestrian && !onFoot) continue;

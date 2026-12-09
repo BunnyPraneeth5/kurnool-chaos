@@ -18,7 +18,7 @@ import { Crosshair } from './ui/crosshair';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
 import { setDamageLook } from './vehicles/models';
-import { OnFootPlayer, PLAYER_RADIUS } from './player/onFoot';
+import { DEFAULT_PLAYER_SHIRT, OnFootPlayer, PLAYER_RADIUS } from './player/onFoot';
 import { ChaseCamera } from './player/chaseCamera';
 import { FreeCamera } from './player/freeCamera';
 import { Vehicle } from './vehicles/vehicle';
@@ -174,9 +174,9 @@ export class Game {
     this.world = new CollisionWorld(map);
     this.roads = new RoadIndex(map);
     this.shadows = opts.shadows;
-    this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, shirt);
+    this.shirt = shirt ?? DEFAULT_PLAYER_SHIRT;
+    this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, this.shirt);
     scene.add(this.player.figure);
-    this.shirt = shirt ?? 0xffc247;
     this.vehicles = spawnParkedVehicles(map, this.roads, this.world);
     this.shared = this.vehicles.slice();
     for (const v of this.vehicles) {

@@ -77,7 +77,9 @@ it('places at least one median on each main transport corridor', async () => {
     .map((index) => map.roads[index])
     .filter((road) => road.reviewed)
     .map((road) => road.carriageway));
-  for (const corridor of ['SH27', 'Railway Station Road', 'Raj Vihar – GGH – C-Camp']) {
+  const hospitalCorridor = map.roads.find(road => road.id === 239851256)?.carriageway;
+  expect(hospitalCorridor).toBeTruthy();
+  for (const corridor of ['SH27', 'Railway Station Road', hospitalCorridor]) {
     expect(dividedReviewed.has(corridor), corridor).toBe(true);
   }
 }, 30000);
@@ -128,7 +130,7 @@ it('uses the mapped landmark buildings and keeps the modeled entrance piers off 
 it('builds the civic landmarks and keeps the surveyed fixtures off the roads', async () => {
   const map = await loadRealMapWithTerrain();
   const roads = new RoadIndex(map);
-  const court = map.cityPlaces?.find((place) => place.name === 'Kurnool District Court');
+  const court = map.cityPlaces?.find((place) => place.kind === 'civic' && place.x === 2995.1 && place.z === -3057.3);
   expect(court).toBeDefined();
   const collectorate = map.buildings.find((b) => b.holes?.length === 2);
   expect(collectorate).toBeDefined();

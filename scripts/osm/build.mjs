@@ -14,6 +14,7 @@ import {
 } from './geo.mjs';
 import { contours } from './contour.mjs';
 import { SPECS, MANUAL_PINS, rankCandidates, loadLandmarkNames } from './landmarks.mjs';
+import { loadParodyNames, requireParody, signNames, signNamesPath } from './parody-names.mjs';
 
 /* ---------- settings ---------- */
 const ROAD_WIDTH = {
@@ -35,6 +36,8 @@ const byId = (a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : a.id - b.id
 
 const raw = await loadRaw();
 const names = await loadLandmarkNames();
+const parodies = await loadParodyNames();
+const parody = real => requireParody(parodies, real);
 const corrections = await loadCorrections();
 const details = await loadDetails();
 const eeGrids = await loadEarthEngine();
@@ -132,11 +135,13 @@ const corridorWays = new Map([
     .map(([id, width]) => [id, { name: 'Railway Station Road', width }]),
   ...[[279949235, 6.6], [623382577, 6.6], [279965088, 6.6], [743376915, 6.6], [617365832, 6.6], [627138891, 6.6]]
     .map(([id, width]) => [id, { name: 'Raj Vihar approaches', width }]),
+  // The curved Raj Vihar link has two narrow lanes around the raised garden.
+  [1436494149, { width: 6.6 }],
   ...[[239851256, 6.6], [616321771, 6.6], [239851255, 6.6], [619203160, 6.6], [239851252, 9.9], [620927532, 9.9],
      [616321812, 9.9], [620927533, 9.9], [239851253, 6.6], [616321813, 9.9], [616321801, 8.4], [627225994, 8.4],
-     [627225996, 8.4], [627225997, 8.4]].map(([id, width]) => [id, { name: 'Raj Vihar – GGH – C-Camp', width }]),
+     [627225996, 8.4], [627225997, 8.4]].map(([id, width]) => [id, { name: parody('Raj Vihar – GGH – C-Camp').name, width }]),
   ...[481804273, 991873943, 1165444340, 220215072, 1065916794, 1065916832, 1065916834, 1065916835, 279947197,
-    97689917, 377804616, 377804620, 743376914, 620839371, 627225995, 616321763, 616321764, 1436494149]
+    97689917, 377804616, 377804620, 743376914, 620839371, 627225995, 616321763, 616321764]
     .map((id) => [id, {}]),
 ]);
 
@@ -442,7 +447,10 @@ for (const el of [...main, ...wide]) if (el.tags) pool.set(uid(el), el);
 const landmarks = [];
 const missing = [];
 for (const spec of SPECS) {
-  const nm = names[spec.id];
+  const original = names[spec.id];
+  const renamed = spec.id === 'ggh' ? parody('Government General Hospital') :
+    spec.id === 'kmc' ? parody('Kurnool Medical College') : undefined;
+  const nm = renamed ? { en: renamed.name, te: renamed.nameTe } : original;
   const pin = corrections.landmarkPins[spec.id] ?? MANUAL_PINS[spec.id];
   if (corrections.landmarkPins[spec.id]) applied.push(`landmark pin ${spec.id}`);
   if (pin) {
@@ -1676,7 +1684,7 @@ for (const el of worshipEls) {
     const a = best ? Math.atan2(best.s.b[0] - best.s.a[0], best.s.b[1] - best.s.a[1]) : 0;
     rec = { x: r1(c[0]), z: r1(c[1]), a: Math.round(a * 1000) / 1000, w: size, d: size, r };
   }
-  if (t.name) rec.name = t.name;
+  Object.assign(rec, parody(t.name || { h: 'Unnamed temple', m: 'Unnamed mosque', c: 'Unnamed church' }[r]));
   worship.push(rec);
   for (let dx = -rec.w / 2; dx <= rec.w / 2; dx += 2) for (let dz = -rec.d / 2; dz <= rec.d / 2; dz += 2) markProp(rec.x + dx, rec.z + dz);
 }
@@ -1946,7 +1954,11 @@ for (const el of detailEls) {
       }
     }
   }
-  busStops.push({ x: r1(c[0]), z: r1(c[1]), name: t['name:en'] || t.name || 'Bus stop', ...(t['name:te'] ? { nameTe: t['name:te'] } : {}),
+  const stopName = t['name:en'] || t.name || 'Bus stop';
+  const stopLabel = ['Chowrasta', 'Bus stop'].includes(stopName)
+    ? { name: stopName, ...(t['name:te'] ? { nameTe: t['name:te'] } : {}) }
+    : parody(stopName);
+  busStops.push({ x: r1(c[0]), z: r1(c[1]), ...stopLabel,
     ...(nearest?.d < 30 ? { road: nearest.s.road } : {}), ...(sign ? { sign } : {}) });
 }
 
@@ -1957,16 +1969,18 @@ const placeTypes = new Map([
   [742784121, 'heritage'], [10840265044, 'transit'],
 ]);
 const cityPlaces = [];
+const publicPlaces = new Set(['Kurnool City Outdoor Stadium', 'Vinayaka Ghat Park', 'Abdul Wahab Gumbaj']);
 for (const el of new Map([...main, ...wide, ...detailEls].filter((e) => placeTypes.has(e.id)).map((e) => [uid(e), e])).values()) {
   const c = centreOf(el);
   const name = el.id === 10840265044 ? 'APSRTC Raj Vihar Bus Station' : el.tags?.['name:en'] || el.tags?.name;
   if (!name || !c || !inPA(c[0], c[1])) continue;
-  cityPlaces.push({ name, x: r1(c[0]), z: r1(c[1]), kind: placeTypes.get(el.id), ...(el.tags['name:te'] ? { nameTe: el.tags['name:te'] } : {}) });
+  const label = publicPlaces.has(name) ? { name, ...(el.tags['name:te'] ? { nameTe: el.tags['name:te'] } : {}) } : parody(name);
+  cityPlaces.push({ ...label, x: r1(c[0]), z: r1(c[1]), kind: placeTypes.get(el.id) });
 }
 // Mappls CB84SC and the district court's public entrance photography.
 const [courtX, courtZ] = project(15.836629, 78.047956);
 if (!buildings.some((b) => pointInRing(courtX, courtZ, b.pts))) throw new Error('Kurnool District Court pin no longer matches a footprint');
-cityPlaces.push({ name: 'Kurnool District Court', nameTe: 'కర్నూలు జిల్లా న్యాయస్థానము', kind: 'civic', x: r1(courtX), z: r1(courtZ) });
+cityPlaces.push({ ...parody('Kurnool District Court'), kind: 'civic', x: r1(courtX), z: r1(courtZ) });
 
 // FC.1: keep an explicit list of public stations. See MAP-SPEC for the source pins.
 const police = [];
@@ -2000,7 +2014,7 @@ for (const [name, c] of publicStations) {
   const ox = c[0] - px, oz = c[1] - pz;
   const ol = Math.hypot(ox, oz) || 1;
   const k = Math.min(hw + 1.5, ol);
-  const station = { name, x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 };
+  const station = { ...parody(name), x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 };
   if (name === townPolice) {
     const building = buildings.find((b) => pointInRing(c[0], c[1], b.pts));
     if (!building) throw new Error('II Town Police Station pin no longer matches a building footprint');
@@ -2036,7 +2050,9 @@ for (const el of [...detailEls, ...main].filter((e) => e.tags?.amenity === 'hosp
   const ox = c[0] - px, oz = c[1] - pz;
   const ol = Math.hypot(ox, oz) || 1;
   const k = Math.min(hw + 1.5, ol);
-  hospitals.push({ name: (el.tags.name || 'Hospital').slice(0, 60), x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 });
+  const sourceName = (el.tags.name || 'Hospital').slice(0, 60);
+  const label = parodies.get(`${sourceName} (OSM ${el.type} ${el.id})`) ?? parody(sourceName);
+  hospitals.push({ ...label, x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 });
 }
 hospitals.sort((p, q) => p.x - q.x || p.z - q.z);
 
@@ -2216,6 +2232,7 @@ const json = JSON.stringify({ ...map, graph: { nodes, edges: packedEdges }, buil
 await mkdir(dirname(MAP_OUT_PATH), { recursive: true });
 await writeFile(MAP_OUT_PATH, json);
 await writeFile(TERRAIN_OUT_PATH, terBin);
+await writeFile(signNamesPath, JSON.stringify(signNames(parodies), null, 2) + '\n');
 const terSha = createHash('sha256').update(terBin).digest('hex').slice(0, 16);
 const gzBytes = gzipSync(json, { level: 9 }).length;
 const sha = createHash('sha256').update(json).digest('hex').slice(0, 16);

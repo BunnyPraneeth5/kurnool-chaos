@@ -265,6 +265,8 @@ Codex (world, realism and models; hand over these):
 - [x] **FC.5 Traffic roads.** Mark the Jagannatha Gattu hill road and other roads that should have no traffic in the map data; check road classes so main roads are tagged as main. Needed by F.1.
 - [ ] **FC.6 Rayalaseema look.** People's clothes (lungi, saree, adult college outfits), cows and more autos, signboards and hoardings with local food and rice shop names (made up, no real brands). Pedestrian and player models are complete. Cows, autos and signs remain open.
 
+- [x] **Building review samples.** One old-city lane, one colony lane, and one market frontage, using the existing building and road data. Review wider rollout with Bunny.
+
 ## Phase L: Landscape, slim phone, new wording (Bunny, 2026-12-08)
 - [x] **L.1 Landscape play on mobiles.** Play and Join go full screen sideways on Android; an upright mobile in the game shows "Phone thippu ra!". Start screen and guide still work upright. Buttons laid out for 740x360, rare ones under More.
 - [x] **L.2 Slim SeemaFonu.** A tall, narrow phone with smaller text, the same on mobiles and laptops; you can walk and drive with it out. Settings and the guide turn it sideways.
