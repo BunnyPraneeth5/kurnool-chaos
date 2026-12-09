@@ -24,7 +24,7 @@ export const AREAS: Record<AreaId, Area> = {
   oldcity: { id: 'oldcity', name: 'Old city & fort', landmark: 'fort', blurb: 'Konda Reddy Fort and narrow lanes' },
   station: { id: 'station', name: 'Railway station', landmark: 'station', blurb: 'Station road and the tracks' },
   busstand: { id: 'busstand', name: 'Bus stand', landmark: 'busstand', blurb: 'Buses, autos and NH44' },
-  ccamp: { id: 'ccamp', name: 'C-Camp & GGH', landmark: 'ccamp', blurb: 'C-Camp circle and the hospital' },
+  ccamp: { id: 'ccamp', name: 'C-Camp & hospital', landmark: 'ccamp', blurb: 'C-Camp circle and the hospital' },
   river: { id: 'river', name: 'Tungabhadra', landmark: 'bridge', blurb: 'The river bridge and the ghats' },
 };
 

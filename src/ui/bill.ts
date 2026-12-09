@@ -1,4 +1,4 @@
-// The bill after an arrest (a police challan) or a knock-out (a GGH bill), task F.3: a small
+// The bill after an arrest (a police challan) or a knock-out (a hospital bill), task F.3: a small
 // paper slip that goes away by itself and never takes a tap.
 
 import type { Bill } from '../economy/rules';
@@ -17,8 +17,8 @@ export function showBill(b: Bill, paid: number, place: string | null, lost: stri
   }
   const challan = b.kind === 'challan';
   el.className = b.kind;
-  el.replaceChildren(h('b', 'bt', challan ? 'Police challan' : 'GGH bill'));
-  // The GGH bill stays a GGH bill at every hospital; the toast says which one it was.
+  el.replaceChildren(h('b', 'bt', challan ? 'Police challan' : 'Hospital bill'));
+  // The same hospital bill at every hospital; the toast says which one it was.
   if (challan && place) el.append(h('small', '', place));
   const row = (label: string, value: string, cls = ''): void => {
     const r = h('p', cls);
