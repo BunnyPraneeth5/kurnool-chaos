@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-10 — Raj Vihar reference pass and player outfit
+
+- Renamed 33 temple pins to Gudi (Temple) / గుడి in the parody table. The temple rebuild changes only those two name fields. Masjid and Church retain their labels.
+- Raj Vihar now has the narrower mapped curve around a solid terracotta garden island, a revised bus shelter and three street-facing shop blocks with glazed bays and parody names. The map changes only the width of way 1436494149 for this pass. The building footprints, heights and road graph compare equal.
+- The player wears swept hair, a moustache, rolled cuffs, an untucked shirt, dark trousers and sandals. Teal is the solo default, and rooms still supply each player's shirt colour. Standing stays at 546 triangles in six draws, with the original standing and seated part bounds. The bike driver and auto passenger are 468 and 444 triangles in one draw each.
+- Checked the circle, shelter, shops, profile, running hem, bike and auto in Low at 740×360 and 1280×800. All eight sampled centreline points at the circle left clearance for the player collision probe. Build, typecheck and all 194 tests passed. The railway station is next.
+
 ## 2026-12-10 — Market sample and parody names
 
 - Merged `d64ff97` into the review branch with both sets of log entries. The market sample has eight open bays painted with recessed counters and stock, four closed shutters and six awnings below the bilingual signs. The approved old-city and colony buildings retain their geometry.

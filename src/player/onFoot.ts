@@ -18,6 +18,7 @@ const RUN = 9; // m/s
 const CROUCH = 2; // m/s
 const TURN = 2.8; // rad/s
 export const PLAYER_RADIUS = 0.5;
+export const DEFAULT_PLAYER_SHIRT = 0x357e84;
 /** Jump: up speed and gravity give a peak of about 1.4 m and 0.75 s in the air. */
 const JUMP_V = 7.4;
 const GRAVITY = 20;
@@ -187,7 +188,7 @@ export class OnFootPlayer {
   private readonly armL: Limb;
   private readonly armR: Limb;
 
-  constructor(x: number, z: number, heading: number, private readonly shirt = 0xffc247) {
+  constructor(x: number, z: number, heading: number, private readonly shirt = DEFAULT_PLAYER_SHIRT) {
     this.x = x;
     this.z = z;
     this.a = heading;
