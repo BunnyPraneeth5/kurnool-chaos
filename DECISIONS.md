@@ -3,6 +3,8 @@
 | Date | Decision | Why |
 |---|---|---|
 | 2026-12-08 | The building review selects three frontages by their existing footprints. Details use the shared atlas and one merged mesh per street, culled by player distance on Low. | The sample stays local and shares checked collision footprints with its geometry |
+| 2026-12-08 | F.1: people cross only at junctions with 3 or more roads, when no moving vehicle can reach the crossing in the time it takes. After 12 s at the kerb they turn back. They never cross highways (trunk) | Friends complained that people step in front of fast cars |
+| 2026-12-08 | F.1: at most 30% of traffic starts on lanes and 70% off the main roads. When main roads near you run low, a far vehicle elsewhere is removed to make room. The total count stays the same | Busier main roads at no extra cost on phones |
 | 2026-12-08 | Local, remote and seated player figures share faceted avatar geometry and retain their assigned shirt colors. The big-heads effect swaps cached geometry in the same torso draw. | Existing poses, grips, collision and room messages remain compatible |
 | 2026-12-08 | FC.6 pedestrians are all adults. College outfits use adult proportions. Garment and skin dyes come from the existing room appearance code. | Everyone sees the same appearance in four instanced draws |
 | 2026-12-08 | FC.2 static parked models have solid walls derived from their rendered bounds. | Pedestrians and vehicles use the same city collision world |

@@ -203,7 +203,7 @@ export class RemotePlayers {
         // Their vehicle's damage (task M.12).
         const vd = pose.vd ?? 100;
         setDamageLook(v.car, vd, vd < 0);
-        this.carColliders.push({ x: pose.x, z: pose.z, a: pose.h, type: pose.mode, id: v.info.id });
+        this.carColliders.push({ x: pose.x, z: pose.z, a: pose.h, type: pose.mode, id: v.info.id, speed: pose.v });
       } else {
         if (v.car) v.car.visible = false;
         const f = v.figure;

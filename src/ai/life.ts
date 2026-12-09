@@ -28,7 +28,7 @@ export class Life {
   readonly peds: Pedestrians;
   private lastPos: { x: number; z: number } | null = null;
   /** Friends' people in the road (Phase S, set by the shared world): traffic stops for them too. */
-  readonly ghostInRoad: Bumper[] = [];
+  readonly ghostInRoad: { body: Bumper; down: boolean }[] = [];
   /** Set for the frame in which the player ran a red light: whether a cop or traffic policeman saw it. */
   ranRed: { seen: boolean } | null = null;
 
@@ -81,15 +81,16 @@ export class Life {
    * One frame. `parked` are vehicles that do not move, `moving` the player's own vehicle,
    * friends' vehicles and the player on foot (traffic stops for them).
    */
-  update(dt: number, focus: { x: number; z: number; a: number; speed: number; driving: boolean }, parked: readonly Bumper[], moving: readonly Bumper[]): CopEvent | null {
+  update(dt: number, focus: { x: number; z: number; a: number; speed: number; driving: boolean; walk?: number }, parked: readonly Bumper[], moving: readonly Bumper[]): CopEvent | null {
     this.crimeCd = Math.max(0, this.crimeCd - dt);
     const o = this.obstacles;
     o.length = 0;
     for (const b of parked) o.push({ body: b, still: true });
-    for (const b of moving) o.push({ body: b });
+    // The last one is the player: on foot they are only in the way when really in a vehicle's path.
+    moving.forEach((b, i) => o.push(i === moving.length - 1 && !focus.driving ? { body: b, person: true, still: Math.abs(focus.walk ?? 0) < 0.6 } : { body: b }));
     for (const c of this.cops.cops) o.push({ body: c });
-    for (const p of this.peds.inRoad) o.push({ body: p });
-    for (const p of this.ghostInRoad) o.push({ body: p });
+    for (const p of this.peds.inRoad) o.push({ body: p.body, person: true, still: p.down });
+    for (const p of this.ghostInRoad) o.push({ body: p.body, person: true, still: p.down });
     // Standing barricades and cones (Phase R.6): steer round them like a parked vehicle.
     for (const it of this.world.standingItems(focus.x, focus.z, 300)) o.push({ body: { x: it.x, z: it.z, a: it.a, type: 'bike' }, still: true });
     this.traffic.update(dt, focus, o);
@@ -97,8 +98,8 @@ export class Life {
     const movers: { b: Bumper; speed: number }[] = [];
     for (const c of this.traffic.cars) movers.push({ b: c, speed: c.speed });
     for (const c of this.cops.cops) movers.push({ b: c, speed: c.speed });
-    // Friends' vehicles have no speed here: treat them as moving. Your own figure on foot does not scare anyone.
-    for (const b of moving) movers.push({ b, speed: b.id ? 8 : ((b as { speed?: number }).speed ?? 0) });
+    // Your own figure on foot does not scare anyone.
+    for (const b of moving) movers.push({ b, speed: b.speed ?? 0 });
     const player = focus.driving ? movers[movers.length - 1] ?? null : null;
     if (player) player.speed = focus.speed;
     this.peds.update(dt, focus, movers, player);

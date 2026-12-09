@@ -7,6 +7,15 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Old city near Marwari Street: worn facades, wooden doors and balconies. Near Lakshmi Nagar Colony: compound houses with exterior steps, covered sit-outs and rooftop tanks. Park Road near Raj Vihar: fictional bilingual signs, open and half-open shutters, and awnings where the road setback and headroom allow.
 - Each visible sample adds one merged draw on the shared atlas. The matched Low views add 222 triangles in the old city, 276 in the colony and 46 on Park Road. Low gates the samples at player distance. The map file is unchanged at 5,630,581 bytes.
 - Checked 740×360 and 1280×800 street-level before and after, collision for pedestrians and vehicles, walking up all three sets of steps, Low distance culling, and the visible OSM credit. Build, typecheck and 164 tests passed. Waiting for Bunny's OK before other streets.
+## 2026-12-08 — F.1 people and traffic (merged into `main`)
+
+- People walk on strips beside the road that no road covers (`src/ai/footpaths.ts`). They cross only at junctions when nothing moving can reach them, look again at the kerb, and hurry if something fast turns up. Scared or jumping people never go from the footpath into the road.
+- Traffic ignores people who are not in its path, steers round someone lying or standing in the lane when it can, else stops. Buses still stop for a flag.
+- Main roads fill first (also ahead of you when driving), lanes stay light, roads tagged `none` get nothing.
+- Fixed an older bug: vehicles at C-Camp could wait for each other in a circle for ever.
+- Checked: simulated 5-minute drives on the main roads from C-Camp and in the old city (`tests/streetLife.test.ts`): nobody stepped out in front of the car, at least 3 vehicles on main roads within 300 m. In the game: 996 scares with nobody entering the road, no traffic on the hill road, bus flag, two-tab room. Build, typecheck and 173 tests pass.
+- Not checked: a real phone, and driving it by hand. About 1 in 7 people knocked into a gap between buildings stand there until you leave.
+- Next: F.3.
 
 ## 2026-12-08 — Player avatar review
 

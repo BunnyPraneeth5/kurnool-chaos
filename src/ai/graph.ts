@@ -1,4 +1,4 @@
-import type { MapData, Pt } from '../map/types';
+import type { MapData, Pt, Road } from '../map/types';
 
 // The road graph for local traffic and cops: which way you can go from each node, the
 // shape of each edge, the left-hand lane along it, and shortest paths.
@@ -24,6 +24,7 @@ export interface EdgePoint {
 }
 
 const CELL = 64;
+const MAX_HALF_W = 8; // m, half the widest road (14 m) and a little more
 const key = (i: number, j: number): number => (i + 2048) * 4096 + (j + 2048);
 
 export class RoadGraph {
@@ -79,6 +80,45 @@ export class RoadGraph {
       // Left of forward (ux, uz) is (uz, -ux).
       return [p[0] + (dz / l) * off, p[1] - (dx / l) * off];
     });
+  }
+
+  /** Edges passing within about `r` metres of a point (r up to one cell). */
+  edgesNear(x: number, z: number, r: number): Set<number> {
+    const out = new Set<number>();
+    for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) {
+      for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
+        for (const e of this.cells.get(key(i, j)) ?? []) out.add(e);
+      }
+    }
+    return out;
+  }
+
+  /** The widest road at ground level whose surface (plus `margin` metres) covers a point, or null. */
+  roadAt(x: number, z: number, margin = 0): Road | null {
+    let best = null as Road | null;
+    const R = MAX_HALF_W + margin;
+    for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) {
+      for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) {
+        for (const e of this.cells.get(key(i, j)) ?? []) {
+          const road = this.map.roads[this.map.graph.edges[e].road];
+          if (road.lift || road.bridge || (best && road.width <= best.width)) continue;
+          const reach = road.width / 2 + margin;
+          const pts = this.shapes[e];
+          for (let k = 1; k < pts.length; k++) {
+            const [ax, az] = pts[k - 1];
+            const [bx, bz] = pts[k];
+            if (x < Math.min(ax, bx) - reach || x > Math.max(ax, bx) + reach || z < Math.min(az, bz) - reach || z > Math.max(az, bz) + reach) continue;
+            const dx = bx - ax, dz = bz - az;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+            if ((x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2 < reach * reach) {
+              best = road;
+              break;
+            }
+          }
+        }
+      }
+    }
+    return best;
   }
 
   /** Closest point on any edge within `max` metres. */

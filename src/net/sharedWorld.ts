@@ -598,7 +598,7 @@ export class SharedWorld {
       g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
       this.pedList.push(g);
       // Our traffic stops for friends' people in the road, as for ours.
-      if (g.info.road || g.down) inRoad.push({ x: g.x, z: g.z, a: g.a, type: 'bike' });
+      if (g.info.road) inRoad.push({ body: { x: g.x, z: g.z, a: g.a, type: 'bike' }, down: g.down });
     }
     this.game.life.peds.extra = this.pedList;
     this.officerList.length = 0;

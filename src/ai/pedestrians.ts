@@ -1,21 +1,27 @@
 import * as THREE from 'three';
 import { createPedestrianMeshes, PEDESTRIAN_PROFILES } from '../world/pedestrianModels';
 import type { CollisionWorld } from '../map/collision';
-import type { Pt } from '../map/types';
 import { VEHICLES } from '../vehicles/params';
 import { hullDistance, type Bumper } from '../vehicles/hull';
-import { pointAlong, type Arc, type RoadGraph } from './graph';
+import type { RoadGraph } from './graph';
+import { Footpaths, awayFromRoad, crossingSafe, type Foot, type Link, type Mover } from './footpaths';
 import { Tumble, runOverForce } from '../combat/tumble';
 
-// Pedestrians (task H.8): people walking along the road edges around the player (fewer on
-// low quality), sometimes crossing at the end of a road. They jump out of the way of anything
-// coming at them and are never hurt. Outfits use instanced meshes shared by local and remote people.
+// Pedestrians (task H.8, reworked in F.1): people walking on the strips beside the roads around
+// the player (fewer on low quality; src/ai/footpaths.ts). They go over a road only at a junction
+// and only when nothing can reach them, and run away from the road when scared. The player can
+// run them over (F.2). Outfits use instanced meshes shared by local and remote people.
 
 const SPAWN_MIN = 35;
 const SPAWN_MAX = 150;
 const DESPAWN = 190;
 const WALK = 1.3; // m/s
-const CROSS_CHANCE = 0.3; // at the end of a road
+const CROSS_CHANCE = 0.45; // at a junction, go over a road (when it is safe)
+const CROSS_SPEED = 2; // m/s, people do not dawdle in the road
+const HURRY_SPEED = 3.8; // something fast turned up while they are in the road
+const KERB_WAIT_S = 12; // then they give up and walk on
+const CHECK_S = 0.4; // how often someone waiting looks again
+const STUCK_S = 2;
 const DODGE_SPEED = 6;
 const SHIRTS = [0xf4efe4, 0x3d8fd6, 0xd13b32, 0x49b08c, 0xf2b33d, 0xb25fc4, 0xf08a5d, 0x7a5cc4, 0xe0c9a6, 0x2f9e5b];
 
@@ -24,21 +30,23 @@ export interface Ped {
   nid: number;
   /** shirt colour index (SHIRTS), the same on every screen */
   shirt: number;
-  arc: Arc;
-  pts: Pt[];
-  len: number;
-  s: number;
-  /** +1 walks on the left of the road (as you face along the arc), -1 on the right */
-  side: number;
-  /** metres from the road centre */
-  off: number;
+  /** the strip they walk on (null: none near, they stand where they are) */
+  foot: Foot | null;
+  /** the point of it they are walking to, and which way along it */
+  i: number;
+  dir: 1 | -1;
   speed: number;
-  /** crossing: 0..1 progress from one side to the other */
-  cross: number;
-  crossFrom: number;
-  /** dodge push, decays back to the path */
-  ex: number;
-  ez: number;
+  /** going over a road right now */
+  crossing: boolean;
+  /** waiting at the kerb for this way over, and for how long */
+  wait: Link | null;
+  waited: number;
+  /** seconds to the next look (kerb, strip search) */
+  check: number;
+  stuck: number;
+  /** off their strip (ran, jumped or thrown): find the nearest one again */
+  lost: boolean;
+  /** dodge push, fades */
   vx: number;
   vz: number;
   x: number;
@@ -80,6 +88,7 @@ export class Pedestrians {
   readonly peds: Ped[] = [];
   private readonly models: THREE.InstancedMesh[];
   private readonly modelCounts: number[];
+  private readonly graph: RoadGraph;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
@@ -87,8 +96,9 @@ export class Pedestrians {
   private readonly modelScale = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly lie = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-  /** People in the road right now (crossing or dodging): traffic stops for them. */
-  readonly inRoad: Bumper[] = [];
+  /** People on the road surface right now: traffic stops for them, and steers round those lying down. */
+  readonly inRoad: { body: Bumper; down: boolean }[] = [];
+  readonly paths: Footpaths;
   /** The same people as `inRoad` (for the shared world's in-road flag, Phase S). */
   readonly inRoadPeds: Ped[] = [];
   /** Set for a frame when the player drove fast right past someone on the roadside. */
@@ -107,13 +117,18 @@ export class Pedestrians {
 
   constructor(
     scene: THREE.Scene,
-    private readonly graph: RoadGraph,
+    graph: RoadGraph,
     private readonly world: CollisionWorld,
     /** how many people around you (lowered by the automatic slow-down, task M.13); the mesh holds the first number */
     public count: number,
     /** network ids for new people (Phase S) */
     private readonly nextId: () => number = () => -1,
   ) {
+    this.paths = new Footpaths(graph, (x, z) => {
+      const r = world.collide(x, z, 0.35, world.heightAt(x, z, -1e9) + 0.3); // not by balconies overhead
+      return { x: r.x, z: r.z };
+    });
+    this.graph = graph;
     this.models = createPedestrianMeshes(count + EXTRA_CAP);
     this.modelCounts = this.models.map(() => 0);
     scene.add(...this.models);
@@ -123,7 +138,7 @@ export class Pedestrians {
    * One frame. `vehicles` are everything that can come at people (with speeds); `player` is
    * the player's vehicle, if driving (for the heat check).
    */
-  update(dt: number, focus: { x: number; z: number }, vehicles: readonly { b: Bumper; speed: number }[], player: { b: Bumper; speed: number } | null): void {
+  update(dt: number, focus: { x: number; z: number }, vehicles: readonly Mover[], player: Mover | null): void {
     for (let i = this.peds.length - 1; i >= 0; i--) {
       const p = this.peds[i];
       if (Math.hypot(p.x - focus.x, p.z - focus.z) > DESPAWN && this.others.every((o) => Math.hypot(p.x - o.x, p.z - o.z) > DESPAWN)) this.peds.splice(i, 1);
@@ -134,9 +149,9 @@ export class Pedestrians {
     this.inRoadPeds.length = 0;
     this.scared = false;
     for (const p of this.peds) {
-      this.walk(p, dt);
-      if (p.down <= 0) this.dodge(p, dt, vehicles, player);
-      if (player && Math.abs(player.speed) > 12 && hullDistance(player.b, p.x, p.z).d < 1.6 && p.cross === 0) this.scared = true;
+      this.walk(p, dt, vehicles);
+      if (p.down <= 0) this.dodge(p, vehicles, player);
+      if (player && Math.abs(player.speed) > 12 && hullDistance(player.b, p.x, p.z).d < 1.6 && !p.crossing) this.scared = true;
     }
     this.draw(dt);
   }
@@ -160,13 +175,25 @@ export class Pedestrians {
     this.runFrom(p, fromX, fromZ, 4);
   }
 
-  /** Scared by something at (x, z): run away for a few seconds. */
+  /** Scared by something at (x, z): run away for a few seconds, never into the road. */
   runFrom(p: Ped, fromX: number, fromZ: number, seconds = 3): void {
     const dx = p.x - fromX, dz = p.z - fromZ;
     const d = Math.hypot(dx, dz) || 1;
-    p.fx = dx / d;
-    p.fz = dz / d;
+    this.run(p, dx / d, dz / d, seconds);
+  }
+
+  private run(p: Ped, dx: number, dz: number, seconds: number): void {
+    const way = awayFromRoad(p.x, p.z, dx, dz, this.paths.onRoad) ?? [0, 0];
+    p.fx = way[0];
+    p.fz = way[1];
     p.flee = Math.max(p.flee, seconds);
+    p.crossing = false;
+    p.wait = null;
+    p.lost = true;
+  }
+
+  private make(nid: number, shirt: number, x: number, z: number, y: number, a: number): Ped {
+    return { nid, shirt, foot: null, i: 0, dir: 1, speed: WALK * (0.8 + Math.random() * 0.4), crossing: false, wait: null, waited: 0, check: 0, stuck: 0, lost: true, vx: 0, vz: 0, x, z, y, a, phase: Math.random() * 6, down: 0, flee: 0, fx: 0, fz: 0 };
   }
 
   /** Everyone within r of (x, z) runs away from it (a blast, a splat, gunfire). */
@@ -176,21 +203,7 @@ export class Pedestrians {
 
   /** A driver pulled out of their vehicle (carjack, task M.8): a person at (x, z) running from (ax, az). */
   addRunner(x: number, z: number, ax: number, az: number): void {
-    const e = this.graph.nearest(x, z, 60);
-    if (!e) return;
-    const edge = this.graph.map.graph.edges[e.edge];
-    const arc = this.graph.out[edge.a].find((a) => a.edge === e.edge);
-    if (!arc) return;
-    const p: Ped = { nid: this.nextId(), shirt: Math.floor(Math.random() * SHIRTS.length), arc, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x, z, y: this.world.heightAt(x, z), a: 0, phase: 0, down: 0, flee: 0, fx: 0, fz: 0 };
-    this.setArc(p, arc);
-    // Start exactly at the door: the path offset makes up the difference, then fades.
-    const road = this.graph.map.roads[arc.road];
-    const [cx, cz] = pointAlong(p.pts, p.s);
-    const [nx, nz] = pointAlong(p.pts, Math.min(p.len, p.s + 1));
-    const h = Math.atan2(nx - cx, nz - cz);
-    const off = road.width / 2 + 1.2;
-    p.ex = x - (cx + Math.cos(h) * off);
-    p.ez = z - (cz - Math.sin(h) * off);
+    const p = this.make(this.nextId(), Math.floor(Math.random() * SHIRTS.length), x, z, this.world.heightAt(x, z), 0);
     this.runFrom(p, ax, az, 5);
     if (this.peds.length >= this.count) this.peds.shift();
     this.peds.push(p);
@@ -198,44 +211,19 @@ export class Pedestrians {
 
   /**
    * Start running a person a friend's phone ran (Phase S, task S.7): same id and shirt,
-   * walking the road edge they were on, the way they faced, from exactly where they were.
+   * from exactly where they were, walking on the way they faced.
    */
   adopt(w: { id: number; x: number; z: number; y: number; a: number; shirt: number; down: boolean; run: boolean }): Ped | null {
-    const e = this.graph.nearest(w.x, w.z, 40);
-    if (!e) return null;
-    const edge = this.graph.map.graph.edges[e.edge];
-    const fwd = this.graph.out[edge.a].find((a) => a.edge === e.edge);
-    const back = this.graph.out[edge.b].find((a) => a.edge === e.edge);
-    if (!fwd) return null;
-    const p: Ped = { nid: w.id, shirt: w.shirt, arc: fwd, pts: [], len: 0, s: e.along, side: 1, off: 0, speed: WALK, cross: 0, crossFrom: 1, ex: 0, ez: 0, vx: 0, vz: 0, x: w.x, z: w.z, y: w.y, a: w.a, phase: 0, down: w.down ? KNOCK_DOWN_S : 0, flee: 0, fx: 0, fz: 0 };
-    this.setArc(p, fwd);
-    // Facing back along the edge: walk the other way.
-    const [cx, cz] = pointAlong(p.pts, Math.min(p.len, p.s));
-    const [nx, nz] = pointAlong(p.pts, Math.min(p.len, p.s + 1));
-    if (back && Math.cos(Math.atan2(nx - cx, nz - cz) - w.a) < 0) {
-      this.setArc(p, back);
-      p.s = p.len - e.along;
-    }
-    // Which side of the road they are on, and the offset to their exact spot (it fades).
-    const road = this.graph.map.roads[p.arc.road];
-    const [ax, az] = pointAlong(p.pts, Math.min(p.len, p.s));
-    const [bx, bz] = pointAlong(p.pts, Math.min(p.len, p.s + 1));
-    const h = Math.atan2(bx - ax, bz - az);
-    const left = (w.x - ax) * Math.cos(h) - (w.z - az) * Math.sin(h);
-    p.side = left >= 0 ? 1 : -1;
-    const off = (road.width / 2 + 1.2) * p.side;
-    p.ex = w.x - (ax + Math.cos(h) * off);
-    p.ez = w.z - (az - Math.sin(h) * off);
-    if (w.run) {
-      p.flee = 2;
-      p.fx = Math.sin(w.a);
-      p.fz = Math.cos(w.a);
-    }
+    const p = this.make(w.id, w.shirt, w.x, w.z, w.y, w.a);
+    p.down = w.down ? KNOCK_DOWN_S : 0;
+    p.fx = Math.sin(w.a);
+    p.fz = Math.cos(w.a);
+    if (w.run) this.run(p, p.fx, p.fz, 2);
     this.peds.push(p);
     return p;
   }
 
-  private walk(p: Ped, dt: number): void {
+  private walk(p: Ped, dt: number, vehicles: readonly Mover[]): void {
     if (p.down > 0) {
       // Flying, then lying where they fell (F.2).
       p.down -= dt;
@@ -244,101 +232,161 @@ export class Pedestrians {
         const d = tum.step(dt);
         if (d.dx !== 0 || d.dz !== 0) {
           const wx = p.x + d.dx, wz = p.z + d.dz;
-          const r = this.world.collide(wx, wz, 0.35);
+          const r = this.world.collide(wx, wz, 0.35, p.y + 0.3);
           if (Math.abs(r.x - wx) > 1e-3 || Math.abs(r.z - wz) > 1e-3) tum.stopSliding();
-          // The walking offset takes the flight, so they get up where they landed.
-          p.ex += r.x - p.x;
-          p.ez += r.z - p.z;
           p.x = r.x;
           p.z = r.z;
           p.y = this.world.heightAt(p.x, p.z, p.y);
         }
         if (p.down <= 0) tum.end();
       }
-      this.inRoad.push({ x: p.x, z: p.z, a: p.a, type: 'bike' });
-      this.inRoadPeds.push(p);
+      // Up again: they landed somewhere else, so pick the way to run from here.
+      if (p.down <= 0 && p.flee > 0) this.run(p, p.fx, p.fz, p.flee);
+      if (this.paths.onRoad(p.x, p.z)) this.markInRoad(p);
       return;
     }
+    // On their strip people are clear of the road; look only when they may not be.
+    if (Math.abs(p.vx) + Math.abs(p.vz) < 0.3) p.vx = p.vz = 0;
+    const off = p.lost || p.crossing || p.flee > 0 || p.vx !== 0 || p.vz !== 0;
+    const inRoad = off && this.paths.onRoad(p.x, p.z);
+    let mx = p.vx, mz = p.vz; // m/s
+    p.vx *= Math.max(0, 1 - dt * 3);
+    p.vz *= Math.max(0, 1 - dt * 3);
+    p.check -= dt;
+    let walking = false;
     if (p.flee > 0) {
       p.flee -= dt;
-      p.vx = p.fx * FLEE_SPEED;
-      p.vz = p.fz * FLEE_SPEED;
-    }
-    const road = this.graph.map.roads[p.arc.road];
-    const hw = road.width / 2;
-    if (p.cross > 0) {
-      // Crossing straight over the road.
-      p.cross += (dt * WALK) / (2 * (hw + 1.2));
-      if (p.cross >= 1) {
-        p.cross = 0;
-        p.side = -p.crossFrom;
-        this.nextRoad(p, false);
-      }
+      mx = p.fx * FLEE_SPEED;
+      mz = p.fz * FLEE_SPEED;
     } else {
-      p.s += p.speed * dt;
-      if (p.s >= p.len) this.nextRoad(p, true);
+      if (p.lost && p.check <= 0) this.findFoot(p);
+      if (p.wait) this.lookToCross(p, vehicles);
+      const aim = p.foot && !p.wait ? p.foot.pts[p.i] : null;
+      if (aim) {
+        const dx = aim[0] - p.x, dz = aim[1] - p.z;
+        const d = Math.hypot(dx, dz);
+        let v = p.speed;
+        if (inRoad) v = crossingSafe([p.x, p.z], aim, d / CROSS_SPEED, vehicles) ? CROSS_SPEED : HURRY_SPEED;
+        if (d < Math.max(0.3, v * dt)) this.reached(p);
+        else {
+          mx += (dx / d) * v;
+          mz += (dz / d) * v;
+          walking = true;
+        }
+      }
     }
-    const s = Math.min(p.s, p.len);
-    const [cx, cz] = pointAlong(p.pts, s);
-    const [nx, nz] = pointAlong(p.pts, Math.min(p.len, s + 1));
-    const heading = Math.atan2(nx - cx, nz - cz);
-    const off = hw + 1.2;
-    p.off = p.cross > 0 ? off * p.crossFrom * (1 - 2 * p.cross) : off * p.side;
-    // Left of forward (sin h, cos h) is (cos h, -sin h).
-    const bx = cx + Math.cos(heading) * p.off;
-    const bz = cz - Math.sin(heading) * p.off;
-    if (p.flee <= 0) {
-      p.vx *= Math.max(0, 1 - dt * 3);
-      p.vz *= Math.max(0, 1 - dt * 3);
+    let nx = p.x + mx * dt, nz = p.z + mz * dt;
+    // Nobody goes from the footpath into the road except on a crossing.
+    if (off && !inRoad && !p.crossing && this.paths.onRoad(nx, nz)) {
+      nx = p.x;
+      nz = p.z;
+      p.vx = p.vz = 0;
+      if (p.flee > 0) this.run(p, p.fx, p.fz, 0);
+      else p.lost = true;
     }
-    p.ex += p.vx * dt;
-    p.ez += p.vz * dt;
-    p.ex -= p.ex * Math.min(1, dt * 0.5);
-    p.ez -= p.ez * Math.min(1, dt * 0.5);
-    const r = this.world.collide(bx + p.ex, bz + p.ez, 0.35);
+    // One last look at the kerb: something may have turned up since they set off.
+    if (p.crossing && !inRoad && p.foot && this.paths.onRoad(nx, nz)) {
+      const to = p.foot.pts[p.i];
+      if (!crossingSafe([p.x, p.z], to, Math.hypot(to[0] - p.x, to[1] - p.z) / CROSS_SPEED, vehicles)) {
+        nx = p.x;
+        nz = p.z;
+        walking = false;
+        p.waited += dt;
+        if (p.waited > KERB_WAIT_S) {
+          p.waited = 0;
+          p.crossing = false;
+          p.lost = true;
+        }
+      }
+    }
+    const r = this.world.collide(nx, nz, 0.35, p.y + 0.3);
     const moving = Math.hypot(r.x - p.x, r.z - p.z);
-    if (moving > 0.01) p.a = p.cross > 0 ? heading - (Math.PI / 2) * p.crossFrom : Math.atan2(r.x - p.x, r.z - p.z);
+    if (moving > dt * 0.3) p.a = Math.atan2(r.x - p.x, r.z - p.z);
+    // Something in the way: turn round.
+    p.stuck = walking && moving < p.speed * dt * 0.3 ? p.stuck + dt : 0;
+    if (p.stuck > STUCK_S && p.foot) {
+      p.stuck = 0;
+      p.dir = p.dir > 0 ? -1 : 1;
+      p.i = Math.max(0, Math.min(p.foot.pts.length - 1, p.i + p.dir));
+      p.crossing = false;
+      p.lost = true;
+    }
     p.x = r.x;
     p.z = r.z;
     p.y = this.world.heightAt(p.x, p.z, p.y);
     p.phase += moving * (p.flee > 0 ? 9 : 6);
-    if (p.cross > 0 || Math.abs(p.off) < hw) {
-      this.inRoad.push({ x: p.x, z: p.z, a: p.a, type: 'bike' });
-      this.inRoadPeds.push(p);
-    }
+    if (inRoad) this.markInRoad(p);
   }
 
-  /** At the end of a road: carry on along another one, sometimes crossing first. */
-  private nextRoad(p: Ped, mayCross: boolean): void {
-    const outs = this.graph.out[p.arc.to].filter((a) => a.edge !== p.arc.edge && this.walkable(a));
-    if (mayCross && Math.random() < CROSS_CHANCE) {
-      p.cross = 0.001;
-      p.crossFrom = p.side;
-      p.s = p.len;
+  private markInRoad(p: Ped): void {
+    this.inRoad.push({ body: { x: p.x, z: p.z, a: p.a, type: 'bike' }, down: p.down > 0 });
+    this.inRoadPeds.push(p);
+  }
+
+  /** Off their strip: walk to the closest one, on the way they face. */
+  private findFoot(p: Ped): void {
+    p.check = 1 + Math.random();
+    const near = this.paths.nearest(p.x, p.z);
+    p.foot = near?.foot ?? null;
+    if (!near) return;
+    const pts = near.foot.pts;
+    p.i = near.i;
+    const a = pts[Math.max(0, near.i - 1)], b = pts[Math.min(pts.length - 1, near.i + 1)];
+    p.dir = (b[0] - a[0]) * Math.sin(p.a) + (b[1] - a[1]) * Math.cos(p.a) >= 0 ? 1 : -1;
+  }
+
+  /** At the point they were walking to: the next one, or a way on at the end of the strip. */
+  private reached(p: Ped): void {
+    const foot = p.foot!;
+    const crossed = p.crossing;
+    p.crossing = false;
+    p.lost = false;
+    const n = p.i + p.dir;
+    if (n >= 0 && n < foot.pts.length) {
+      p.i = n;
       return;
     }
-    const next = outs.length ? outs[Math.floor(Math.random() * outs.length)] : this.graph.out[p.arc.to].find((a) => a.edge === p.arc.edge);
-    if (!next) {
-      p.s = p.len;
-      return;
+    const links = this.paths.links(foot, p.dir);
+    const over = links.filter((l) => l.road);
+    const round = links.filter((l) => !l.road);
+    if (over.length && !crossed && (!round.length || Math.random() < CROSS_CHANCE)) {
+      p.wait = over[Math.floor(Math.random() * over.length)];
+      p.waited = 0;
+      p.check = 0;
+    } else if (round.length) this.take(p, round[Math.floor(Math.random() * round.length)]);
+    else this.turnBack(p);
+  }
+
+  private take(p: Ped, l: Link): void {
+    p.foot = l.foot;
+    p.i = l.i;
+    p.dir = l.dir;
+    p.crossing = l.road;
+  }
+
+  private turnBack(p: Ped): void {
+    p.dir = p.dir > 0 ? -1 : 1;
+    p.i += p.dir;
+  }
+
+  /** Waiting at the kerb: go when nothing can reach them on the way over. */
+  private lookToCross(p: Ped, vehicles: readonly Mover[]): void {
+    p.waited += CHECK_S * (p.check <= 0 ? 1 : 0);
+    if (p.check > 0) return;
+    p.check = CHECK_S;
+    const l = p.wait!;
+    const to = l.foot.pts[l.i];
+    if (crossingSafe([p.x, p.z], to, Math.hypot(to[0] - p.x, to[1] - p.z) / CROSS_SPEED, vehicles)) {
+      p.wait = null;
+      this.take(p, l);
+    } else if (p.waited > KERB_WAIT_S) {
+      p.wait = null;
+      this.turnBack(p);
     }
-    this.setArc(p, next);
-    p.s = 0;
-  }
-
-  private walkable(a: Arc): boolean {
-    const r = this.graph.map.roads[a.road];
-    return r.id !== -1 && !r.lift && !r.bridge && r.width >= 5 && !/^trunk/.test(r.kind);
-  }
-
-  private setArc(p: Ped, arc: Arc): void {
-    p.arc = arc;
-    p.pts = this.graph.points(arc);
-    p.len = this.graph.length(arc.edge);
   }
 
   /** Jump out of the way of anything coming; never end up inside a vehicle. */
-  private dodge(p: Ped, dt: number, vehicles: readonly { b: Bumper; speed: number }[], player: { b: Bumper; speed: number } | null): void {
+  private dodge(p: Ped, vehicles: readonly Mover[], player: Mover | null): void {
     for (const { b, speed } of vehicles) {
       const dx = p.x - b.x, dz = p.z - b.z;
       if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
@@ -355,8 +403,10 @@ export class Pedestrians {
       if (near.d < 0.45) {
         // Already touching: step clear at once.
         const d = Math.hypot(p.x - near.cx, p.z - near.cz) || 1;
-        p.ex += ((p.x - near.cx) / d) * (0.5 - near.d);
-        p.ez += ((p.z - near.cz) / d) * (0.5 - near.d);
+        const r = this.world.collide(p.x + ((p.x - near.cx) / d) * (0.5 - near.d), p.z + ((p.z - near.cz) / d) * (0.5 - near.d), 0.35, p.y + 0.3);
+        p.x = r.x;
+        p.z = r.z;
+        p.lost = true;
       }
       if (Math.abs(speed) < 2.5) continue;
       const fx = Math.sin(b.a) * Math.sign(speed), fz = Math.cos(b.a) * Math.sign(speed);
@@ -365,12 +415,20 @@ export class Pedestrians {
       // F.2: people see the player's vehicle late when it is fast, so fast drivers can hit them.
       const reach = mine ? Math.min(7, 2 + Math.abs(speed) * 0.3) : Math.min(14, 3 + Math.abs(speed) * 0.7);
       if (fw < 0 || fw > reach || Math.abs(lat) > VEHICLES[b.type].w / 2 + 1.2) continue;
-      // Jump sideways, away from the vehicle's line.
-      const away = lat >= 0 ? 1 : -1;
+      // Jump sideways, away from the vehicle's line, but never off the footpath into the road:
+      // then jump the other way if its line is close enough to clear, or stay put.
+      let away = lat >= 0 ? 1 : -1;
+      const road = (k: number): boolean => this.paths.onRoad(p.x + fz * k * 1.8, p.z - fx * k * 1.8);
+      if (!this.paths.onRoad(p.x, p.z) && road(away)) {
+        if (Math.abs(lat) > 0.6 || road(-away)) continue;
+        away = -away;
+      }
       p.vx = fz * away * DODGE_SPEED;
       p.vz = -fx * away * DODGE_SPEED;
+      p.wait = null;
+      p.crossing = false;
+      p.lost = true;
     }
-    void dt;
   }
 
   private spawn(focus: { x: number; z: number }): void {
@@ -378,46 +436,21 @@ export class Pedestrians {
     const dist = SPAWN_MIN + Math.random() * (SPAWN_MAX - SPAWN_MIN);
     const e = this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 40);
     if (!e) return;
-    const edge = this.graph.map.graph.edges[e.edge];
-    const arc = this.graph.out[edge.a].find((a) => a.edge === e.edge);
-    if (!arc || !this.walkable(arc) || Math.hypot(e.x - focus.x, e.z - focus.z) < SPAWN_MIN) return;
+    if (!this.paths.walkable(e.edge) || Math.hypot(e.x - focus.x, e.z - focus.z) < SPAWN_MIN) return;
     // Not next to a friend either (Phase S): they would see them pop up.
     if (this.others.some((o) => Math.hypot(e.x - o.x, e.z - o.z) < SPAWN_MIN)) return;
-    const p: Ped = {
-      nid: this.nextId(),
-      shirt: Math.floor(Math.random() * SHIRTS.length),
-      arc,
-      pts: [],
-      len: 0,
-      s: e.along,
-      side: Math.random() < 0.5 ? 1 : -1,
-      off: 0,
-      speed: WALK * (0.8 + Math.random() * 0.4) * (Math.random() < 0.5 ? 1 : 1),
-      cross: 0,
-      crossFrom: 1,
-      ex: 0,
-      ez: 0,
-      vx: 0,
-      vz: 0,
-      x: e.x,
-      z: e.z,
-      y: this.world.heightAt(e.x, e.z),
-      a: 0,
-      phase: Math.random() * 6,
-      down: 0,
-      flee: 0,
-      fx: 0,
-      fz: 0,
-    };
-    this.setArc(p, arc);
-    // Half of them walk the other way.
-    if (Math.random() < 0.5) {
-      const back = this.graph.out[edge.b].find((a) => a.edge === e.edge);
-      if (back) {
-        this.setArc(p, back);
-        p.s = p.len - e.along;
-      }
-    }
+    const feet = this.paths.feet(e.edge, Math.random() < 0.5 ? 1 : -1);
+    const foot = feet[Math.floor(Math.random() * feet.length)];
+    if (!foot) return;
+    const i = Math.floor(Math.random() * foot.pts.length);
+    const [x, z] = foot.pts[i];
+    const far = Math.hypot(x - focus.x, z - focus.z);
+    if (far < SPAWN_MIN || far > DESPAWN || this.others.some((o) => Math.hypot(x - o.x, z - o.z) < SPAWN_MIN)) return;
+    const p = this.make(this.nextId(), Math.floor(Math.random() * SHIRTS.length), x, z, this.world.heightAt(x, z), Math.random() * Math.PI * 2);
+    p.foot = foot;
+    p.i = i;
+    p.dir = Math.random() < 0.5 ? 1 : -1;
+    p.lost = false;
     this.peds.push(p);
   }
 

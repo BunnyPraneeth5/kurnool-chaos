@@ -4,7 +4,7 @@ import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
 import { overlap, type Bumper } from '../vehicles/hull';
 import { seatedFigure, setDamageLook } from '../vehicles/models';
 import { Agent, angDiff } from './agent';
-import type { Arc, RoadGraph } from './graph';
+import { pointAlong, type Arc, type RoadGraph } from './graph';
 import { junctionsOf, lightFor } from './junctions';
 import { bordersOf } from '../map/borders';
 import type { MapData, Road } from '../map/types';
@@ -24,6 +24,19 @@ const GHOST_S = 2.5;
 const SWERVE_M = 1.8;
 const BIG_ROAD_W = 9; // buses and lorries keep to roads at least this wide
 const MAIN_ROAD = /^(trunk|primary|secondary)/;
+/** F.1: how busy a road is. Main roads fill first, lanes stay light, `none` (the hill road) gets no traffic. */
+type Busy = 'main' | 'road' | 'lane' | 'none';
+export function busyOf(road: Road): Busy {
+  if (road.id === -1 || road.traffic === 'none') return 'none';
+  if (road.traffic === 'main') return 'main';
+  return road.width >= 7 ? 'road' : 'lane';
+}
+/** At most this share of the traffic starts on lanes, and off the main roads altogether. */
+const LANE_SHARE = 0.3;
+const OFF_MAIN_SHARE = 0.7;
+/** With fewer than this share on main roads (ahead of you when driving), move vehicles there. */
+const MAIN_SHARE = 0.35;
+const TURN_WEIGHT: Record<Busy, number> = { main: 3, road: 1, lane: 0.4, none: 0 };
 const supportsHeavyTraffic = (road: Road): boolean => road.width >= BIG_ROAD_W || (road.width >= 6.5 && MAIN_ROAD.test(road.kind));
 
 const CRUISE: Record<string, number> = { trunk: 13, primary: 12, secondary: 11, tertiary: 9, residential: 7, unclassified: 7, living_street: 5, service: 5 };
@@ -42,6 +55,9 @@ const FLAG_SIDE_M = 7;
 const FLAG_STOP_S = 10;
 const FLAG_COOL_S = 15;
 const AUTO_STAND_S = 8;
+const QUEUE_MAX = 20;
+const PERSON_R = 0.3; // m
+const ONE_SPOT = [0];
 const HONK_AFTER_S = 1.2;
 const HONK_GAP_S = 5;
 
@@ -49,6 +65,16 @@ const HONK_GAP_S = 5;
 export interface Obstacle {
   body: Bumper;
   still?: boolean;
+  /** Someone on foot (F.1): only in the way when really in the vehicle's path. */
+  person?: boolean;
+}
+
+/** The player: where they are, and which way and how fast they drive. */
+interface Focus {
+  x: number;
+  z: number;
+  a?: number;
+  speed?: number;
 }
 
 export class TrafficCar extends Agent {
@@ -58,6 +84,8 @@ export class TrafficCar extends Agent {
   ghost = 0;
   /** stopped for a red light, or queued behind someone who is (does not count as stuck) */
   waiting = false;
+  /** how many vehicles ahead in that queue */
+  queue = 0;
   /** the slow vehicle being overtaken */
   overtaking: TrafficCar | null = null;
   overtakeT = 0;
@@ -87,6 +115,8 @@ export class Traffic {
   private spawnWait = 0;
   readonly junctions;
   private readonly divided: Set<number>;
+  /** main-road edges and their middles (F.1) */
+  private readonly mains: { edge: number; len: number; x: number; z: number }[] = [];
   /** A vehicle honks (for the sound). */
   onHonk: (c: TrafficCar) => void = () => {};
   private readonly stands: { x: number; z: number }[] = [];
@@ -105,6 +135,12 @@ export class Traffic {
     this.junctions = junctionsOf(graph.map, graph);
     this.divided = bordersOf(graph.map).dividedRoads;
     this.busStops = graph.map.busStops;
+    graph.map.graph.edges.forEach((e, edge) => {
+      const road = graph.map.roads[e.road];
+      if (busyOf(road) !== 'main' || e.len < 12) return;
+      const [x, z] = pointAlong(road.pts.slice(e.i0, e.i1 + 1), e.len / 2);
+      this.mains.push({ edge, len: e.len, x, z });
+    });
     const a = graph.map.props.autoStands;
     for (let i = 0; i + 3 < a.length; i += 4) this.stands.push({ x: a[i] / 10, z: a[i + 1] / 10 });
   }
@@ -128,7 +164,7 @@ export class Traffic {
     for (const c of [...this.cars]) if (Math.hypot(c.x - x, c.z - z) < r) this.remove(c);
   }
 
-  update(dt: number, focus: { x: number; z: number }, others: readonly Obstacle[]): void {
+  update(dt: number, focus: Focus, others: readonly Obstacle[]): void {
     const far = (c: TrafficCar): boolean => Math.hypot(c.x - focus.x, c.z - focus.z) > DESPAWN && this.others.every((o) => Math.hypot(c.x - o.x, c.z - o.z) > DESPAWN);
     for (const c of [...this.cars]) if (far(c)) this.remove(c);
     // Count lowered: the farthest go first.
@@ -140,13 +176,40 @@ export class Traffic {
     if (this.cars.length === 0) this.first = true;
     this.spawnWait -= dt;
     const want = this.count - this.extraNear;
-    if (this.cars.length < want && (this.first || this.spawnWait <= 0)) {
+    if (this.first || this.spawnWait <= 0) {
+      const mains = this.mainsNear(focus);
+      if (!this.first && this.cars.length >= want && mains.length) this.freeForMain(focus, want);
       const tries = this.first ? this.count * 8 : 4;
-      for (let i = 0; i < tries && this.cars.length < want; i++) this.trySpawn(focus, this.first ? SPAWN_MIN_FIRST : SPAWN_MIN, others);
+      for (let i = 0; i < tries && this.cars.length < want; i++) this.trySpawn(focus, this.first ? SPAWN_MIN_FIRST : SPAWN_MIN, others, i % 2 === 0 ? mains : []);
       this.first = false;
       this.spawnWait = 0.25;
     }
     for (const c of [...this.cars]) this.drive(c, dt, others);
+  }
+
+  /** Main-road edges around the player, further out the way they drive. */
+  private mainsNear(focus: Focus): { edge: number; len: number }[] {
+    const ahead = Math.max(-100, Math.min(100, (focus.speed ?? 0) * 5));
+    const x = focus.x + Math.sin(focus.a ?? 0) * ahead, z = focus.z + Math.cos(focus.a ?? 0) * ahead;
+    return this.mains.filter((m) => Math.hypot(m.x - x, m.z - z) < SPAWN_MAX);
+  }
+
+  /** Full, but the main roads (ahead, when driving) are nearly empty: drop a far vehicle that is elsewhere. */
+  private freeForMain(focus: Focus, want: number): void {
+    const v = focus.speed ?? 0;
+    const sx = Math.sin(focus.a ?? 0) * Math.sign(v), cz = Math.cos(focus.a ?? 0) * Math.sign(v);
+    const useful = (c: TrafficCar): boolean =>
+      busyOf(this.graph.map.roads[c.arc.road]) === 'main' && (Math.abs(v) < 8 || (c.x - focus.x) * sx + (c.z - focus.z) * cz > 0);
+    if (this.cars.filter(useful).length >= want * MAIN_SHARE) return;
+    let far: TrafficCar | null = null;
+    let fd = SPAWN_MIN;
+    for (const c of this.cars) {
+      const d = Math.min(Math.hypot(c.x - focus.x, c.z - focus.z), ...this.others.map((o) => Math.hypot(c.x - o.x, c.z - o.z)));
+      if (d <= fd || c.wreck > 0 || useful(c)) continue;
+      fd = d;
+      far = c;
+    }
+    if (far) this.remove(far);
   }
 
   private drive(c: TrafficCar, dt: number, others: readonly Obstacle[]): void {
@@ -181,23 +244,25 @@ export class Traffic {
     let swerve = 0;
     let blocker = null as Bumper | null;
     if (c.ghost <= 0) {
-      const look = (o: Bumper, still: boolean): void => {
+      const look = (o: Bumper, still: boolean, person = false): void => {
         if (o === c.overtaking) return;
         const dx = o.x - c.x;
         const dz = o.z - c.z;
         if (Math.abs(dx) > 32 || Math.abs(dz) > 32) return;
         const ot = VEHICLES[o.type];
-        for (const off of ot.circles) {
+        const radius = person ? PERSON_R : ot.radius;
+        for (const off of person ? ONE_SPOT : ot.circles) {
           const ex = dx + Math.sin(o.a) * off;
           const ez = dz + Math.cos(o.a) * off;
           const fw = ex * sa + ez * ca;
           if (fw <= 0) continue;
           const left = ex * ca - ez * sa;
-          const clear = t.w / 2 + ot.radius + 0.15;
+          const clear = t.w / 2 + radius + (person ? 0 : 0.15);
           // A parked vehicle in our lane: steer right, round it.
-          if (still && fw < 22 && Math.abs(left - c.side) < clear) swerve = SWERVE_M;
+          // So too for someone standing or lying on the kerb side; in mid lane they are waited for.
+          if (still && fw < 22 && Math.abs(left - c.side) < clear && (!person || left - c.side > 0)) swerve = SWERVE_M;
           if (Math.abs(left) >= clear) continue;
-          const g = fw - t.len / 2 - ot.radius;
+          const g = fw - t.len / 2 - radius;
           if (g < gap) {
             gap = g;
             blocker = o;
@@ -205,7 +270,7 @@ export class Traffic {
         }
       };
       for (const o of this.cars) if (o !== c && o.ghost <= 0) look(o, false);
-      for (const o of others) look(o.body, !!o.still);
+      for (const o of others) look(o.body, !!o.still, o.person);
     }
 
     // Junction lights and traffic police (H.6): stop at the end of the lane unless green
@@ -310,7 +375,14 @@ export class Traffic {
     c.side += Math.max(-rate * dt, Math.min(rate * dt, want - c.side));
 
     if (gap < Infinity) target = Math.min(target, Math.max(0, (gap - 1.5) * 1.1));
-    c.waiting = atRed || c.pulledIn > 0 || (blocker instanceof TrafficCar && blocker.waiting && gap < 6);
+    // Vehicles waiting for each other in a circle count up past QUEUE_MAX: then they are stuck (F.1).
+    if (atRed || c.pulledIn > 0) {
+      c.waiting = true;
+      c.queue = 0;
+    } else {
+      c.waiting = blocker instanceof TrafficCar && blocker.waiting && blocker.queue < QUEUE_MAX && gap < 6;
+      c.queue = c.waiting ? (blocker as unknown as TrafficCar).queue + 1 : 0;
+    }
     // Honk when held up by something that is not waiting at a light.
     if (target < 1 && gap < 6 && !c.waiting) {
       c.blockedT += dt;
@@ -397,13 +469,16 @@ export class Traffic {
   private extend(c: TrafficCar): boolean {
     const here = c.arc.to;
     const all = this.graph.out[here].filter((a) => a.legal);
-    let options = all.filter((a) => a.edge !== c.arc.edge);
-    if (options.length === 0) options = all; // dead end: turn round
+    // Never onto a road without traffic (F.1), unless there is nothing else.
+    const open = all.filter((a) => busyOf(this.graph.map.roads[a.road]) !== 'none');
+    let options = open.filter((a) => a.edge !== c.arc.edge);
+    if (options.length === 0) options = open.length ? open : all.filter((a) => a.edge !== c.arc.edge); // dead end: turn round
+    if (options.length === 0) options = all;
     if (options.length === 0) return false;
     const big = VEHICLES[c.type].len > 6;
     const weight = (a: Arc): number => {
       const road = this.graph.map.roads[a.road];
-      return big && !supportsHeavyTraffic(road) ? 0.02 : (road.width - 3) ** 2;
+      return big && !supportsHeavyTraffic(road) ? 0.02 : Math.max(0.01, (road.width - 3) ** 2 * TURN_WEIGHT[busyOf(road)]);
     };
     let r = Math.random() * options.reduce((s, a) => s + weight(a), 0);
     const arc = options.find((a) => (r -= weight(a)) <= 0) ?? options[options.length - 1];
@@ -412,17 +487,36 @@ export class Traffic {
     return true;
   }
 
-  private trySpawn(focus: { x: number; z: number }, min: number, others: readonly Obstacle[]): void {
+  /** A main-road edge by length (F.1). */
+  private mainSpot(mains: readonly { edge: number; len: number }[]): { edge: number; x: number; z: number } {
+    let r = Math.random() * mains.reduce((s, m) => s + m.len, 0);
+    const m = mains.find((q) => (r -= q.len) <= 0) ?? mains[mains.length - 1];
+    const e = this.graph.map.graph.edges[m.edge];
+    const [x, z] = pointAlong(this.graph.map.roads[e.road].pts.slice(e.i0, e.i1 + 1), Math.random() * e.len);
+    return { edge: m.edge, x, z };
+  }
+
+  private trySpawn(focus: { x: number; z: number }, min: number, others: readonly Obstacle[], mains: readonly { edge: number; len: number }[]): void {
     const ang = Math.random() * Math.PI * 2;
     const dist = min + Math.random() * (SPAWN_MAX - min);
-    const p = this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 60);
-    if (!p || Math.hypot(p.x - focus.x, p.z - focus.z) < min) return;
+    const p = mains.length ? this.mainSpot(mains) : this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 60);
+    if (!p || Math.hypot(p.x - focus.x, p.z - focus.z) > DESPAWN || Math.hypot(p.x - focus.x, p.z - focus.z) < min) return;
     // Not in front of a friend either (Phase S): they would see it pop up.
     if (this.others.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < min)) return;
     const e = this.graph.map.graph.edges[p.edge];
     const road = this.graph.map.roads[e.road];
-    // Mostly the bigger roads.
-    if (road.id === -1 || (road.width < 7 && Math.random() < 0.7) || e.len < 12) return;
+    const busy = busyOf(road);
+    if (busy === 'none' || e.len < 12) return;
+    if (busy !== 'main') {
+      // Lanes stay light, and main roads always keep a share.
+      let lanes = 0, off = 0;
+      for (const c of this.cars) {
+        const b = busyOf(this.graph.map.roads[c.arc.road]);
+        if (b === 'lane') lanes++;
+        if (b !== 'main') off++;
+      }
+      if (off >= this.count * OFF_MAIN_SHARE || (busy === 'lane' && lanes >= this.count * LANE_SHARE)) return;
+    }
     let r = Math.random();
     let type = MIX.find(([, share]) => (r -= share) <= 0)?.[0] ?? 'car';
     if (VEHICLES[type].len > 6 && !supportsHeavyTraffic(road)) type = 'car';
@@ -434,6 +528,9 @@ export class Traffic {
     const f = Math.random();
     const x = lane[i][0] + (lane[i + 1][0] - lane[i][0]) * f;
     const z = lane[i][1] + (lane[i + 1][1] - lane[i][1]) * f;
+    // The spot on the lane can be far from p on a long edge.
+    if (Math.hypot(x - focus.x, z - focus.z) < min || this.others.some((o) => Math.hypot(x - o.x, z - o.z) < min)) return;
+    if (Math.hypot(x - focus.x, z - focus.z) > DESPAWN) return;
     const near = (o: { x: number; z: number }): boolean => Math.hypot(o.x - x, o.z - z) < SPACE;
     if (this.cars.some(near) || others.some((o) => near(o.body))) return;
     const heading = Math.atan2(lane[i + 1][0] - lane[i][0], lane[i + 1][1] - lane[i][1]);
