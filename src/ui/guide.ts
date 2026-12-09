@@ -145,7 +145,7 @@ const SECTIONS: Section[] = [
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
           'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',
-          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a GGH bill and get up at the nearest hospital (white HOSPITAL signs) with full health. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
+          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a hospital bill and get up at the nearest hospital (white HOSPITAL signs) with full health. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',
           'Police stars (up to 5): 1 star is one bike cop, at 2 cop cars join, at 3 roadblocks go up ahead and they ram, at 5 it is an all-out chase. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',
           'Police: hitting people or traffic gives a star, hitting cops two. At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
@@ -319,10 +319,10 @@ const PLACE_NOTES: Record<string, string> = {
   river: 'The Tungabhadra along the north of the city.',
   bridge: 'The NH44 bridges over the Tungabhadra to the north.',
   station: 'Kurnool City railway station, with its platforms and tracks.',
-  busstand: 'The main APSRTC bus station.',
+  busstand: 'The main bus station.',
   ccamp: 'C-Camp Centre, a busy junction.',
-  ggh: 'Government General Hospital.',
-  kmc: 'Kurnool Medical College, next to the hospital.',
+  ggh: 'The big government hospital near C-Camp.',
+  kmc: 'The medical college next to the hospital.',
   rajvihar: 'Raj Vihar Centre: the start point when you play alone.',
   akestate: 'Abdullah Khan Estate.',
 };
