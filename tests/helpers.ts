@@ -3,7 +3,7 @@ import type { MapData } from '../src/map/types';
 
 /** A round state for mode tests. */
 export function state(over: Partial<RoundState> = {}): RoundState {
-  return { round: 1, rev: 0, phase: 'playing', mode: 'chor', mins: 5, ready: [], players: [], scores: {}, roles: {}, data: {}, leftMs: 60000, elapsedMs: 0, votes: {}, area: '', areaRev: 0, ...over };
+  return { round: 1, rev: 0, phase: 'playing', mode: 'chor', mins: 5, ready: [], players: [], scores: {}, roles: {}, data: {}, leftMs: 60000, elapsedMs: 0, votes: {}, area: '', areaRev: 0, by: '', ...over };
 }
 
 /** Mode context with players at fixed positions. */

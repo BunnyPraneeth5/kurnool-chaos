@@ -22,6 +22,7 @@ import { mayHit } from '../combat/rules';
 import { FIX_MS } from '../map/collision';
 import { RoundController } from '../modes/round';
 import { GameUi } from '../modes/ui';
+import { gamesPage } from '../ui/gamesPage';
 import { Beacon, flashLightBars, setPoliceLook } from '../modes/visuals';
 import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
@@ -50,7 +51,7 @@ export function startRoomSession(
   map: MapData,
   scene: THREE.Scene,
   camera: THREE.Camera,
-  exits: { onLeave: () => void; onKicked: () => void; menu: Menu },
+  exits: { onLeave: () => void; onKicked: () => void; menu: Menu; event: () => { value: string; sub: string } | null },
 ): RoomSession {
   // Rooms gather on Jagannatha Gattu (G.1): plaza and sign, the shared cars parked
   // around it, and everyone spread over the plaza. Rounds start down in the city.
@@ -237,6 +238,8 @@ export function startRoomSession(
     game.toast(`Starting in ${AREAS[area].name}`);
   };
   const gameUi = new GameUi(rounds, r, camera);
+  // F.10: games are proposed and joined from the Aatalu app; whoever does not join keeps free roaming.
+  exits.menu.add(gamesPage(rounds, r, exits.event, () => exits.menu.refresh('games')), 'shop');
   const beacon = new Beacon(scene);
   const gateBeacon = new Beacon(scene, 0x6fe3d6);
   let lastPhase = rounds.state.phase;
@@ -246,7 +249,7 @@ export function startRoomSession(
     const out: Record<string, string> = {};
     for (const p of r.players) {
       if (s.phase === 'lobby') {
-        if (rounds.isReady(p.id)) out[p.id] = 'ready';
+        if (s.by && rounds.isReady(p.id)) out[p.id] = 'joined';
       } else if (s.players.includes(p.id)) {
         const role = s.roles[p.id];
         out[p.id] = `${role ? `${role} · ` : ''}${s.scores[p.id] ?? 0}`;
@@ -266,6 +269,8 @@ export function startRoomSession(
       }
     }
     gameUi.refresh();
+    exits.menu.refresh('games');
+    exits.menu.redrawHome();
     hud.setBadges(badges(s));
     // Chor–Police: one chor left.
     const lc = (s.data as { lastChor?: string }).lastChor;

@@ -283,6 +283,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       onKicked: () =>
         showError('You were removed from the room', `The host removed you from room ${code}.`, [{ label: 'Back to start', run: goToStart }]),
       menu,
+      event: () => events.widget(),
     });
     beforeUpdate = session.before;
     afterUpdate = session.after;

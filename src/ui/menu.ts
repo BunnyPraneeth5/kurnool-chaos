@@ -52,12 +52,13 @@ export const APP_INFO: Record<string, { icon: IconName; te?: string; en: string;
   cheats: { icon: 'wand', te: 'Dongaata', en: 'Cheats', tint: 'purple' },
   settings: { icon: 'gear', en: 'Settings', tint: 'cream' },
   room: { icon: 'people', te: 'Mana gang', en: 'Players', tint: 'yellow' },
+  games: { icon: 'flag', te: 'Aatalu', en: 'Games', tint: 'yellow' },
   gallery: { icon: 'photos', te: 'Photolu', en: 'Gallery', tint: 'blue' },
   stats: { icon: 'chart', te: 'Naa lekkalu', en: 'My stats', tint: 'yellow' },
   guide: { icon: 'book', te: 'Ela aadali', en: 'How to play', tint: 'cream' },
   about: { icon: 'info', en: 'About', tint: 'cream' },
 };
-const APP_ORDER = ['shop', 'chat', 'map', 'scores', 'camera', 'garage', 'cheats', 'settings'];
+const APP_ORDER = ['shop', 'chat', 'map', 'games', 'scores', 'camera', 'garage', 'cheats', 'settings'];
 /** Pages opened from inside another app, not from the home screen. */
 const SUB_PAGES: Record<string, string> = { room: 'chat', stats: 'scores', gallery: 'camera', guide: 'settings', about: 'settings' };
 /** Pages with a lot to read: the phone turns sideways for them. */

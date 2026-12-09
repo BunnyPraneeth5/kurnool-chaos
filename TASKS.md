@@ -247,8 +247,9 @@ Claude (mechanics, in this order):
   - Accept: 3 tabs: knock-downs and rampage show on all; results at the end; score resets, money stays.
 - [x] **F.9 Cops by stars, fight together.** Star ladder from bike cop to all-out chase; line-of-sight escape with a bonus; friends can ram and knock out cops hunting a friend.
   - Accept: each star level shows its cops; escaping pays; a friend's hits damage your cops on both screens.
-- [ ] **F.10 Events and modes from the phone.** Random events every few minutes (weapon drop, festival night, cows, most wanted, Sona Masuri lorry, faction convoy, race to the station); existing modes started from SeemaFonu, opt-in, never forcing others out of free roam.
+- [x] **F.10 Events and modes from the phone.** Random events every few minutes (weapon drop, festival night, cows, most wanted, Sona Masuri lorry, faction convoy, race to the station); existing modes started from SeemaFonu, opt-in, never forcing others out of free roam.
   - Accept: each event starts, ends and pays in a 2-tab room; a mode proposed on one phone can be joined from the other; a player who does not join keeps free roam.
+  - Built (2026-12-10, branch `bunny/f10-events`): six events (no cows yet: needs the cow model, FC.6) and the Aatalu app. Market and drop spot are stand-ins until FC.4. Bunny's phone check open.
 - [x] **F.11 Cheats.** Typed codes in SeemaFonu, host on/off (solo always), each paid: big heads, low gravity, full health, tomato rain, cops forget you.
   - Accept: each cheat works and costs its price; with the host switch off, codes are refused in the room.
 - [x] **F.12 Camera and gallery.** Photo mode from the phone; pictures saved on the device; share button.

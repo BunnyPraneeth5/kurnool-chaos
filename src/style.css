@@ -4727,3 +4727,44 @@ body.mapview #eventbar {
   display: none;
 }
 #menu .pw.event b { color: var(--yellow); }
+
+/* ---- Aatalu app (F.10): propose a game, the next event, where to go. ---- */
+#menu .gp {
+  margin: 0 0 14px;
+}
+#menu .gp h3 {
+  margin: 0 0 4px;
+  font: 800 15px var(--font-display);
+  color: var(--yellow);
+}
+#menu .gp p {
+  margin: 0 0 6px;
+  line-height: 1.35;
+}
+#menu .gp .gpsmall {
+  font-size: 12px;
+  opacity: 0.8;
+}
+#menu .gprow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+#menu .gpmodes {
+  display: grid;
+  gap: 6px;
+}
+#menu button.gpmode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+#menu button.gpmode span {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.8;
+}
