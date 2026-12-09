@@ -22,6 +22,7 @@ import { mayHit } from '../combat/rules';
 import { FIX_MS } from '../map/collision';
 import { RoundController } from '../modes/round';
 import { GameUi } from '../modes/ui';
+import { gamesPage } from '../ui/gamesPage';
 import { Beacon, flashLightBars, setPoliceLook } from '../modes/visuals';
 import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
@@ -50,7 +51,7 @@ export function startRoomSession(
   map: MapData,
   scene: THREE.Scene,
   camera: THREE.Camera,
-  exits: { onLeave: () => void; onKicked: () => void; menu: Menu },
+  exits: { onLeave: () => void; onKicked: () => void; menu: Menu; event: () => { value: string; sub: string } | null },
 ): RoomSession {
   // Rooms gather on Jagannatha Gattu (G.1): plaza and sign, the shared cars parked
   // around it, and everyone spread over the plaza. Rounds start down in the city.
@@ -145,6 +146,21 @@ export function startRoomSession(
   fr.hostId = () => r.hostId;
   fr.nickOf = (id) => byId(id)?.nick ?? nicks.get(id) ?? 'Someone';
   fr.quiet = () => rounds.inRound;
+  // Random city events (F.10): the host starts them; everyone in the room can take part.
+  const evd = game.events;
+  evd.myId = r.myId;
+  evd.isHost = () => r.isHost;
+  evd.hostId = () => r.hostId;
+  const soloPlayers = evd.players;
+  evd.players = () => {
+    const out = soloPlayers().map((p) => ({ ...p, id: r.myId }));
+    for (const p of r.players) {
+      if (p.id === r.myId) continue;
+      const pose = remotes.poseOf(p.id);
+      if (pose) out.push({ id: p.id, x: pose.x, z: pose.z });
+    }
+    return out;
+  };
   // Cheats (F.11): off in a room until the host turns them on; big heads show on every screen.
   fr.cheatsOn = false;
   fr.onCheats = (on) => {
@@ -222,6 +238,8 @@ export function startRoomSession(
     game.toast(`Starting in ${AREAS[area].name}`);
   };
   const gameUi = new GameUi(rounds, r, camera);
+  // F.10: games are proposed and joined from the Aatalu app; whoever does not join keeps free roaming.
+  exits.menu.add(gamesPage(rounds, r, exits.event, () => exits.menu.refresh('games')), 'shop');
   const beacon = new Beacon(scene);
   const gateBeacon = new Beacon(scene, 0x6fe3d6);
   let lastPhase = rounds.state.phase;
@@ -231,7 +249,7 @@ export function startRoomSession(
     const out: Record<string, string> = {};
     for (const p of r.players) {
       if (s.phase === 'lobby') {
-        if (rounds.isReady(p.id)) out[p.id] = 'ready';
+        if (s.by && rounds.isReady(p.id)) out[p.id] = 'joined';
       } else if (s.players.includes(p.id)) {
         const role = s.roles[p.id];
         out[p.id] = `${role ? `${role} · ` : ''}${s.scores[p.id] ?? 0}`;
@@ -251,6 +269,8 @@ export function startRoomSession(
       }
     }
     gameUi.refresh();
+    exits.menu.refresh('games');
+    exits.menu.redrawHome();
     hud.setBadges(badges(s));
     // Chor–Police: one chor left.
     const lc = (s.data as { lastChor?: string }).lastChor;
@@ -362,9 +382,10 @@ export function startRoomSession(
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
     world.receive(st.id, st.t, st.world, recv);
-    const { world: _w, econ, fround, ...pose } = st;
+    const { world: _w, econ, fround, events, ...pose } = st;
     void _w;
     if (fround) game.freeRound.receive(st.id, fround);
+    if (events) game.events.receive(st.id, events);
     remotes.push(pose, recv);
     const blocked = hud.isBlocked(st.id);
     game.econ.receive(st.id, blocked ? {} : (econ ?? {}), remotes.posOf(st.id));
@@ -433,13 +454,13 @@ export function startRoomSession(
       beacon.set(target, now);
       // Rounds have their own police: no local cops while one runs for us.
       game.life.calm = (s.phase === 'countdown' || s.phase === 'playing') && s.players.includes(r.myId) && s.mode !== 'chaos';
-      game.minimap.target = gameUi.mapTarget();
+      game.minimap.target = gameUi.mapTarget() ?? (rounds.inRound ? null : game.minimap.target);
       gateBeacon.set(gameUi.marker(), now);
       game.minimap.friends = [];
       for (const p of r.players) {
         if (p.id === r.myId) continue;
         const pose = remotes.poseOf(p.id);
-        if (pose) game.minimap.friends.push({ x: pose.x, z: pose.z, colour: colourOf(p), rampage: fr.isRampage(p.id) });
+        if (pose) game.minimap.friends.push({ x: pose.x, z: pose.z, colour: colourOf(p), rampage: fr.isRampage(p.id) || evd.isWanted(p.id) });
       }
       gameUi.update();
       document.body.classList.toggle('inround', rounds.inRound);

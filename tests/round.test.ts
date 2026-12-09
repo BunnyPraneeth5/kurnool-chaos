@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseRound, RoundController } from '../src/modes/round';
+import { parseRound, PROPOSE_MS, RoundController } from '../src/modes/round';
 import { huntMode } from '../src/modes/hunt';
 import { chorPoliceMode } from '../src/modes/chorPolice';
 import { chaosMode } from '../src/modes/chaos';
@@ -97,5 +97,66 @@ describe('round flow', () => {
     const r = make(room, fakeGame(), 'a');
     r.receive({ k: 'sync' }, 'b');
     expect(sent.at(-1)?.k).toBe('state');
+  });
+});
+
+describe('proposed games (F.10)', () => {
+  let now = 0;
+  beforeEach(() => {
+    now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.spyOn(chorPoliceMode, 'startSpot').mockReturnValue(spot());
+    vi.spyOn(huntMode, 'startSpot').mockReturnValue(spot());
+  });
+
+  it('a guest proposes, one friend joins, the one who did not join keeps free roaming', () => {
+    const { room } = fakeRoom('a', 'a');
+    room.players.push({ id: 'c' });
+    const r = make(room, fakeGame(), 'a');
+    r.receive({ k: 'propose', mode: 'hunt', mins: 3 }, 'b');
+    expect(r.state).toMatchObject({ phase: 'lobby', by: 'b', mode: 'hunt', mins: 3, ready: ['b'] });
+    r.receive({ k: 'propose', mode: 'chor', mins: 5 }, 'c'); // one at a time
+    expect(r.state.mode).toBe('hunt');
+    r.toggleReady(); // the host joins
+    now += PROPOSE_MS + 10;
+    r.update();
+    expect(r.state.phase).toBe('countdown');
+    expect(r.state.players.sort()).toEqual(['a', 'b']);
+    expect(r.state.by).toBe('');
+  });
+
+  it('nobody joins: the proposal lapses', () => {
+    const { room } = fakeRoom('a', 'a');
+    const r = make(room, fakeGame(), 'a');
+    r.propose('chor', 5);
+    expect(r.state.by).toBe('a');
+    now += PROPOSE_MS / 2;
+    r.update();
+    expect(r.state.by).toBe('a');
+    now += PROPOSE_MS;
+    r.update();
+    expect(r.state).toMatchObject({ phase: 'lobby', by: '', ready: [] });
+  });
+
+  it('the proposer can start at once with 2, or cancel; others cannot', () => {
+    const { room } = fakeRoom('a', 'a');
+    room.players.push({ id: 'c' });
+    const r = make(room, fakeGame(), 'a');
+    r.receive({ k: 'propose', mode: 'chor', mins: 5 }, 'b');
+    r.receive({ k: 'go' }, 'b'); // alone: not yet
+    expect(r.state.phase).toBe('lobby');
+    r.receive({ k: 'cancel' }, 'c'); // not theirs
+    expect(r.state.by).toBe('b');
+    r.receive({ k: 'ready', on: true }, 'c');
+    r.receive({ k: 'go' }, 'b');
+    expect(r.state.phase).toBe('countdown');
+    expect(r.state.players.sort()).toEqual(['b', 'c']);
+  });
+
+  it('a guest sends its proposal to the host', () => {
+    const { room, sent } = fakeRoom('b', 'a');
+    const r = make(room, fakeGame(), 'b');
+    r.propose('hunt', 10);
+    expect(sent.at(-1)).toEqual({ k: 'propose', mode: 'hunt', mins: 10 });
   });
 });

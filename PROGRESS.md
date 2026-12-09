@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-10 — F.10 events and games from the phone (branch `bunny/f10-events`, not merged)
+
+- Every 2.5 to 4.5 minutes (first after 1.5) the host starts one city event for the room, with a banner, a bar at the top (time left, how far), a ring on the map and a beacon: weapon drop at the fort (rocket launcher + 100), race to the railway station (150), most wanted (3 stars on one player: 150 for getting away, 200 to whoever knocks them out), festival night (crackers in the sky, a box of crackers, 100 for everyone at the end), the Tella SUV gang (3 white SUVs on a route: 100 for each one wrecked or taken), the Sona Masuri lorry (stop or take it, drive it to the market: 250). First claim wins; the host pays. `src/events/events.ts` (rules, tested) and `src/events/play.ts` (world and screen). The SUVs and the lorry drive the same route on every screen from the host's seed, so they need no messages of their own.
+- Games from the phone: the new Aatalu app on SeemaFonu. Anyone proposes Chor–Police, Landmark hunt, a race and so on; friends get an invite card (Join / No thanks), it starts after 30 s with whoever joined (or at once when everyone joined, or when the proposer presses Start now). Whoever does not join keeps free roaming. The start-area vote moved into Aatalu. The old lobby card with the host's Start button is gone.
+- Checked in the game: every event in solo (start, claim, pay, result banner, the bursts in the sky); in a 2-tab room the drop (guest paid once), convoy, rice lorry (holder shown on the other screen, delivered), most wanted (red ring on the hunter's map, 3 stars for the target, 200 for the knock-out). A proposal from the guest's phone: No thanks then timed out with nobody playing; Landmark hunt joined from the other tab and started for both. Build, typecheck and all tests pass.
+- Not checked: a real phone; a 3-player room where one does not join (tests only); a real knock-out between two players for the bounty (the claim was made by hand).
+- Stand-ins: the market is between the fort and Raj Vihar, the crate on the road nearest the fort. Move both to FC.4's spots when Codex delivers. Cows on Bellary Road wait for FC.6.
+
 ## 2026-12-08 — F.7 vehicles and F.13 driving extras (merged into `main`)
 
 - New speeds; lorry, bus and SUV ram lighter vehicles away and break roadblocks; bicycle, bullock cart and SUV can be driven and bought. A friend's vehicle hurts you on foot.

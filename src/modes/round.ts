@@ -12,11 +12,13 @@ import { isArea, winningArea, type AreaId } from '../world/areas';
 
 export const COUNTDOWN_MS = 3500; // "3, 2, 1" then Go
 export const RESULTS_MS = 10000;
+/** F.10: a proposed game waits this long for friends to join, then starts with whoever did. */
+export const PROPOSE_MS = 30000;
 const KEEPALIVE_MS = 4000;
 const PHASES: readonly Phase[] = ['lobby', 'countdown', 'playing', 'results'];
 
 function freshState(): RoundState {
-  return { round: 0, rev: 0, phase: 'lobby', mode: 'chor', mins: 5, ready: [], players: [], scores: {}, roles: {}, data: {}, leftMs: 0, elapsedMs: 0, votes: {}, area: '', areaRev: 0 };
+  return { round: 0, rev: 0, phase: 'lobby', mode: 'chor', mins: 5, ready: [], players: [], scores: {}, roles: {}, data: {}, leftMs: 0, elapsedMs: 0, votes: {}, area: '', areaRev: 0, by: '' };
 }
 
 function strArray(v: unknown): string[] {
@@ -59,6 +61,7 @@ export function parseRound(v: unknown, modes: Record<ModeId, GameMode>): RoundSt
     votes: Object.fromEntries(Object.entries(strRecord(o.votes)).filter(([, a]) => isArea(a)).slice(0, 16)),
     area: isArea(o.area) ? o.area : '',
     areaRev: typeof o.areaRev === 'number' && Number.isFinite(o.areaRev) ? Math.max(0, Math.floor(o.areaRev)) : 0,
+    by: typeof o.by === 'string' && o.by.length <= 64 ? o.by : '',
   };
 }
 
@@ -142,10 +145,16 @@ export class RoundController {
     this.commit({ ...this.state, mins });
   }
 
-  /** Host: start a round with everyone in the room. */
+  /** Who joined the proposed game and is still here. */
+  joined(): string[] {
+    const here = new Set(this.room.players.map((p) => p.id));
+    return this.state.ready.filter((id) => here.has(id));
+  }
+
+  /** Host: start a round: with who joined the proposed game, or with everyone if none was proposed. */
   start(): boolean {
     if (!this.isHost || this.state.phase !== 'lobby') return false;
-    const players = this.room.players.map((p) => p.id);
+    const players = this.state.by ? this.joined() : this.room.players.map((p) => p.id);
     if (players.length < 2) return false;
     const setup = this.modes[this.state.mode].setup(players, this.state.mins, this.ctx);
     this.commit({
@@ -156,10 +165,34 @@ export class RoundController {
       phase: 'countdown',
       players,
       ready: [],
+      by: '',
       leftMs: COUNTDOWN_MS,
       elapsedMs: 0,
     });
     return true;
+  }
+
+  // --- F.10: anyone proposes a game from SeemaFonu; friends join on their own phone ---
+
+  /** Propose a game. Whoever joins plays; everyone else keeps free roaming. */
+  propose(mode: ModeId, mins: number): void {
+    if (this.state.phase !== 'lobby' || this.state.by) return;
+    if (this.isHost) this.setProposal(this.room.myId, mode, mins);
+    else this.room.sendGame({ k: 'propose', mode, mins });
+  }
+
+  /** The proposer calls it off. */
+  cancel(): void {
+    if (this.state.phase !== 'lobby' || this.state.by !== this.room.myId) return;
+    if (this.isHost) this.dropProposal(this.room.myId);
+    else this.room.sendGame({ k: 'cancel' });
+  }
+
+  /** The proposer starts it now, without waiting for the timer. */
+  goNow(): void {
+    if (this.state.phase !== 'lobby' || this.state.by !== this.room.myId) return;
+    if (this.isHost) this.go(this.room.myId);
+    else this.room.sendGame({ k: 'go' });
   }
 
   /** Host: go to the area with the most votes now, without waiting for everyone. */
@@ -188,8 +221,9 @@ export class RoundController {
     return this.state.ready.includes(id);
   }
 
+  /** Join or leave the proposed game. */
   toggleReady(): void {
-    if (this.state.phase !== 'lobby') return;
+    if (this.state.phase !== 'lobby' || !this.state.by) return;
     const on = !this.isReady(this.room.myId);
     if (this.isHost) this.setReady(this.room.myId, on);
     else {
@@ -217,6 +251,12 @@ export class RoundController {
       this.setReady(from, p.on === true);
     } else if (p.k === 'vote' && this.isHost && isArea(p.area)) {
       this.setVote(from, p.area);
+    } else if (p.k === 'propose' && this.isHost && typeof p.mode === 'string' && typeof p.mins === 'number') {
+      this.setProposal(from, p.mode as ModeId, p.mins);
+    } else if (p.k === 'cancel' && this.isHost) {
+      this.dropProposal(from);
+    } else if (p.k === 'go' && this.isHost) {
+      this.go(from);
     } else if (p.k === 'claim' && this.isHost && p.c && typeof p.c === 'object') {
       this.handleClaim(from, p.c as Claim);
     }
@@ -236,7 +276,12 @@ export class RoundController {
       } else if (s.phase === 'playing' && (now >= this.phaseEndAt || this.mode.done(s, this.ctx) || !s.players.some((id) => this.ctx.present(id)))) {
         this.finishRound();
       } else if (s.phase === 'results' && now >= this.phaseEndAt) {
-        this.commit({ ...s, phase: 'lobby', ready: [], leftMs: 0, elapsedMs: 0 });
+        this.commit({ ...s, phase: 'lobby', ready: [], by: '', leftMs: 0, elapsedMs: 0 });
+      } else if (s.phase === 'lobby' && s.by && (now >= this.phaseEndAt || !this.room.players.some((p) => p.id === s.by))) {
+        // Time is up (or the proposer left): start with whoever joined, or let it go.
+        if (!this.start()) this.commit({ ...s, by: '', ready: [], leftMs: 0 });
+      } else if (s.phase === 'lobby' && s.by && this.joined().length >= 2 && this.joined().length === this.room.players.length) {
+        this.start(); // everyone joined: no need to wait
       } else if (now - this.lastSent > KEEPALIVE_MS) {
         // Also in the lobby (P.4): a lost state would leave a friend behind after an area vote.
         this.broadcast();
@@ -284,8 +329,27 @@ export class RoundController {
     this.commit(next);
   }
 
+  private setProposal(from: string, mode: ModeId, mins: number): void {
+    const s = this.state;
+    if (s.phase !== 'lobby' || s.by || !(mode in this.modes) || this.modes[mode].available === false) return;
+    if (!this.room.players.some((p) => p.id === from)) return;
+    const m = (ROUND_MINUTES as readonly number[]).includes(mins) ? mins : 5;
+    this.commit({ ...s, mode, mins: m, by: from, ready: [from], leftMs: PROPOSE_MS, elapsedMs: 0 });
+  }
+
+  private dropProposal(from: string): void {
+    const s = this.state;
+    if (s.phase !== 'lobby' || !s.by || from !== s.by) return;
+    this.commit({ ...s, by: '', ready: [], leftMs: 0 });
+  }
+
+  private go(from: string): void {
+    const s = this.state;
+    if (s.phase === 'lobby' && s.by && from === s.by) this.start();
+  }
+
   private setReady(id: string, on: boolean): void {
-    if (this.state.phase !== 'lobby') return;
+    if (this.state.phase !== 'lobby' || !this.state.by) return;
     const ready = this.state.ready.filter((x) => x !== id);
     if (on) ready.push(id);
     this.commit({ ...this.state, ready });
@@ -312,7 +376,8 @@ export class RoundController {
   private commit(next: RoundState): void {
     const now = performance.now();
     // Durations are measured from now.
-    if (next.phase === this.state.phase && next.round === this.state.round && next.phase !== 'lobby') {
+    const sameProposal = next.phase === 'lobby' && !!next.by && next.by === this.state.by && this.state.phase === 'lobby';
+    if (next.phase === this.state.phase && next.round === this.state.round && (next.phase !== 'lobby' || sameProposal)) {
       next.leftMs = this.leftMs(now);
       next.elapsedMs = this.elapsedMs(now);
     }

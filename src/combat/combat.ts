@@ -358,9 +358,10 @@ export class Combat {
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
     const lost = loseCurrent(this.inv);
     g.player.setWeapon(this.inv.current);
-    g.freeRound.knockedOut(Date.now(), (by) =>
-      g.settle(knockOutBill(by, this.tally.hurt, this.tally.out, by ? g.freeRound.nickOf(by) : ''), h?.name ?? null, lost ? WEAPONS[lost].name : null),
-    );
+    g.freeRound.knockedOut(Date.now(), (by) => {
+      g.events.down(by);
+      return g.settle(knockOutBill(by, this.tally.hurt, this.tally.out, by ? g.freeRound.nickOf(by) : ''), h?.name ?? null, lost ? WEAPONS[lost].name : null);
+    });
     this.tally.clear();
     g.toast(h ? `Poyav ra! Knocked out, getting up at ${h.name}` : 'Poyav ra! Knocked out', 'bad');
     this.holdT = -1;

@@ -19,7 +19,7 @@ function card(cls: string, value: string, sub: string, run?: () => void): HTMLEl
   return el;
 }
 
-export function phoneWidgets(game: Game, menu: Menu): () => HTMLElement[] {
+export function phoneWidgets(game: Game, menu: Menu, event: () => { value: string; sub: string } | null = () => null): () => HTMLElement[] {
   return () => {
     const out: HTMLElement[] = [];
     const money = game.econ.wallet.money;
@@ -30,6 +30,9 @@ export function phoneWidgets(game: Game, menu: Menu): () => HTMLElement[] {
     } else {
       out.push(card('', String(game.chaos.total), 'Chaos'));
     }
+    // F.10: the city event on now, or when the next one comes.
+    const ev = event();
+    if (ev) out.push(card('event', ev.value, ev.sub));
     const heat = game.life.cops.heat;
     if (heat > 0) {
       const max = MAX_HEAT;

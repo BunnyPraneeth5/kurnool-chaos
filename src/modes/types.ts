@@ -38,6 +38,8 @@ export interface RoundState {
   area: string;
   /** Bumped each time the room goes to an area, so everyone moves once. */
   areaRev: number;
+  /** F.10: who proposed the next game ('' = no game proposed). `ready` lists who joined it. */
+  by: string;
 }
 
 export interface Spot {

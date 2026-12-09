@@ -36,6 +36,7 @@ export function wireFreeRoam(game: Game, menu: Menu): void {
 
   fr.onKo = (victim, money) => {
     game.chaos.add(KO_POINTS, `Knocked down ${fr.nickOf(victim)}`, money);
+    game.events.koed(victim);
   };
   fr.onRampage = (id) => {
     sound.cue('star');

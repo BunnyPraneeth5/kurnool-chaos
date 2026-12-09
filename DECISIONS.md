@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-10 | F.10: the host picks and times city events; players claim, the first claim wins, the host pays. All of it rides on the regular state messages (`ev`, `evp`, `evc`) | No extra message type; same pattern as knock-outs |
+| 2026-12-10 | F.10: the convoy and the lorry are moved on every screen from the host's seed and the time since the start, not sent | Costs no network; small drift between screens is fine for a chase |
+| 2026-12-10 | F.10: games are proposed by anyone from the Aatalu app; 30 s to join; start with whoever joined (at least 2). The host's Start button for everyone is gone | Bunny: modes opt-in, never forcing friends out of free roam |
+| 2026-12-10 | F.10: stand-ins until FC.4: market between the fort and Raj Vihar, drop crate on the road nearest the fort. Gang name "Tella SUV gang" (made up) | No real market spot in the map yet; no real gang or party names |
 | 2026-12-08 | F.7: a vehicle 1.8 times heavier than the other, faster than 6 m/s, knocks it away and keeps most of its speed (`src/vehicles/ram.ts`). Friends' vehicles too: each screen moves its own. Parked vehicles still do not move | Parked places are not sent over the network |
 | 2026-12-08 | F.7: a friend's vehicle hurts you on foot from 18 km/h, by speed and weight; the victim's screen decides (Bunny OK) | Being nudged by a lorry felt weak |
 | 2026-12-08 | F.7: on a bicycle the cops only notice you within 12 m and go where they last saw you. Street traffic keeps its old pick-up | "Cops ignore you" without making the chase stop dead |

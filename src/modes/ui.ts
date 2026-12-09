@@ -2,10 +2,9 @@ import { finishTime, isRace, raceClock } from './streetRace';
 import * as THREE from 'three';
 import type { Room } from '../net/room';
 import type { RoundController } from './round';
-import { ROUND_MINUTES, type ModeId, type RoundState } from './types';
-import { AREAS, AREA_IDS, isArea, winningArea } from '../world/areas';
+import type { RoundState } from './types';
 
-// Game-round screens (TASKS G.2): the lobby card (mode, length, Ready, Start),
+// Game-round screens (TASKS G.2): the invite card (F.10: Join, Start now),
 // the 3-2-1-GO countdown, the round bar (timer, role, goal, arrow to the target)
 // and the results card. All player text goes through textContent.
 
@@ -38,6 +37,9 @@ export class GameUi {
   private readonly results = el('div');
   /** Mobiles start with the card folded: open, it covers the road. */
   private collapsed = window.matchMedia('(pointer: coarse)').matches;
+  /** "No thanks" on this invite. */
+  private dismissed = false;
+  private readonly inviteClock = el('span', 'count');
   private readonly fwd = new THREE.Vector3();
 
   constructor(
@@ -66,6 +68,7 @@ export class GameUi {
 
   /** Per frame: countdown number, timer, goal and arrow. */
   update(): void {
+    this.tickInvite();
     const c = this.ctrl;
     const s = c.state;
     const now = performance.now();
@@ -126,110 +129,71 @@ export class GameUi {
     return hud.beacon && hud.target ? hud.target : null;
   }
 
+  /**
+   * F.10: the invite. Shown while a game is proposed: who wants to play what, who joined,
+   * time left, and Join / No thanks (the proposer: Start now / Cancel). Games are proposed
+   * from the Aatalu app on SeemaFonu; whoever does not join keeps free roaming.
+   */
   private renderCard(): void {
     const c = this.ctrl;
     const s = c.state;
-    this.card.hidden = s.phase !== 'lobby';
+    if (!s.by) this.dismissed = false;
+    this.card.hidden = s.phase !== 'lobby' || !s.by || this.dismissed;
     if (this.card.hidden) return;
-    const host = this.room.isHost;
-    const ready = this.room.players.filter((p) => c.isReady(p.id)).length;
-    const title = this.collapsed ? `▸ ${c.mode.name} · ${ready}/${this.room.players.length} ready` : `▾ Next game: ${c.mode.name} · ${s.mins} min`;
-    const head = el('button', 'cardhead', title);
+    const me = this.room.myId;
+    const mine = s.by === me;
+    const joined = c.joined();
+    const meIn = joined.includes(me);
+    const nick = (id: string): string => (id === me ? 'You' : (this.room.players.find((p) => p.id === id)?.nick ?? 'Someone'));
+    const title = mine ? `You proposed ${c.mode.name} · ${s.mins} min` : `${nick(s.by)} wants to play ${c.mode.name} · ${s.mins} min`;
+    const head = el('button', 'cardhead', `${this.collapsed ? '▸' : '▾'} ${title}`);
     head.type = 'button';
     head.addEventListener('click', () => {
       this.collapsed = !this.collapsed;
       this.renderCard();
     });
     const parts: HTMLElement[] = [head];
-    if (!this.collapsed) {
-      if (host) {
-        const modes = el('div', 'choices');
-        for (const m of Object.values(c.modes)) {
-          const b = el('button', m.id === s.mode ? 'on' : '', m.name);
-          b.type = 'button';
-          if (m.available === false) {
-            b.disabled = true;
-            b.title = m.blurb;
-          }
-          b.addEventListener('click', () => c.setMode(m.id as ModeId));
-          modes.append(b);
-        }
-        const mins = el('div', 'choices');
-        for (const n of ROUND_MINUTES) {
-          const b = el('button', n === s.mins ? 'on' : '', `${n} min`);
-          b.type = 'button';
-          b.addEventListener('click', () => c.setMins(n));
-          mins.append(b);
-        }
-        parts.push(modes, mins);
-      }
-      parts.push(el('p', 'blurb', c.mode.blurb));
-      parts.push(...this.voteRows());
-      const n = this.room.players.length;
-      const row = el('div', 'actions readyrow');
-      const meReady = c.isReady(this.room.myId);
-      const readyBtn = el('button', meReady ? 'on' : '', meReady ? 'Ready ✓' : "I'm ready");
-      readyBtn.type = 'button';
-      readyBtn.addEventListener('click', () => c.toggleReady());
-      row.append(el('span', 'count', `${ready}/${n} ready`), readyBtn);
-      if (host) {
-        const allReady = ready >= n;
-        const start = el('button', 'start', n < 2 ? 'Need 2 players' : 'Start');
-        start.type = 'button';
-        start.disabled = n < 2;
-        start.addEventListener('click', () => {
-          if (!allReady && !start.classList.contains('armed')) {
-            start.classList.add('armed');
-            start.textContent = 'Start anyway?';
-            window.setTimeout(() => {
-              start.classList.remove('armed');
-              start.textContent = 'Start';
-            }, 3000);
-            return;
-          }
-          c.start();
+    const row = el('div', 'actions readyrow');
+    row.append(this.inviteClock);
+    if (mine) {
+      const go = el('button', 'start', joined.length < 2 ? 'Waiting for friends' : 'Start now');
+      go.type = 'button';
+      go.disabled = joined.length < 2;
+      go.addEventListener('click', () => c.goNow());
+      const no = el('button', '', 'Cancel');
+      no.type = 'button';
+      no.addEventListener('click', () => c.cancel());
+      row.append(go, no);
+    } else {
+      const join = el('button', meIn ? 'on' : 'start', meIn ? 'Joined ✓' : 'Join');
+      join.type = 'button';
+      join.addEventListener('click', () => c.toggleReady());
+      row.append(join);
+      if (!meIn) {
+        const no = el('button', '', 'No thanks');
+        no.type = 'button';
+        no.addEventListener('click', () => {
+          this.dismissed = true;
+          this.renderCard();
         });
-        row.append(start);
-      }
-      parts.push(row);
-      if (!host) {
-        const hostNick = this.room.players.find((p) => p.id === this.room.hostId)?.nick ?? 'the host';
-        parts.push(el('p', 'wait', `Waiting for ${hostNick} to start. Drive around meanwhile!`));
+        row.append(no);
       }
     }
+    if (!this.collapsed) {
+      parts.push(el('p', 'blurb', c.mode.blurb));
+      parts.push(el('p', 'count', `${joined.length} joined: ${joined.map(nick).join(', ')}`));
+    }
+    parts.push(row);
+    if (!this.collapsed) parts.push(el('p', 'wait', 'It starts with whoever joined. Everyone else keeps free roaming.'));
     this.card.replaceChildren(...parts);
+    this.tickInvite();
   }
 
-  /** Task P.4: where does the room start? Everyone votes; the host can go before all have. */
-  private voteRows(): HTMLElement[] {
+  /** The invite's time left. */
+  private tickInvite(): void {
     const c = this.ctrl;
-    const s = c.state;
-    const counts = new Map<string, number>();
-    for (const v of Object.values(s.votes)) counts.set(v, (counts.get(v) ?? 0) + 1);
-    const mine = s.votes[this.room.myId];
-    const head = el('p', 'votehead', isArea(s.area) ? `Playing in ${AREAS[s.area].name}. Vote to move somewhere else:` : 'Where do we start? Vote:');
-    const box = el('div', 'choices areas');
-    for (const id of AREA_IDS) {
-      const n = counts.get(id) ?? 0;
-      const b = el('button', id === mine ? 'on' : '', n ? `${AREAS[id].name} · ${n}` : AREAS[id].name);
-      b.type = 'button';
-      b.title = AREAS[id].blurb;
-      b.addEventListener('click', () => c.vote(id));
-      box.append(b);
-    }
-    const voted = this.room.players.filter((p) => p.id in s.votes).length;
-    const out: HTMLElement[] = [head, box];
-    const row = el('div', 'actions');
-    row.append(el('span', 'count', `${voted}/${this.room.players.length} voted`));
-    const win = winningArea(s.votes);
-    if (this.room.isHost && win) {
-      const go = el('button', 'start', `Go to ${AREAS[win].name}`);
-      go.type = 'button';
-      go.addEventListener('click', () => c.goArea());
-      row.append(go);
-    }
-    out.push(row);
-    return out;
+    if (this.card.hidden || !c.state.by) return;
+    setText(this.inviteClock, `⏱ ${clock(c.leftMs())}`);
   }
 
   private renderResults(): void {

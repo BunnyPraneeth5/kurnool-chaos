@@ -35,6 +35,7 @@ import { aboutPage, settingsPage, statsPage } from './ui/menuPages';
 import { garagePage, shopPage } from './ui/shopPages';
 import { phoneWidgets } from './ui/phoneWidgets';
 import { wireFreeRoam } from './ui/roundUi';
+import { EventPlay } from './events/play';
 import { cheatsPage } from './ui/cheatsPage';
 import { PhotoMode, galleryPage } from './ui/photos';
 import type { MapData } from './map/types';
@@ -257,7 +258,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   menu.add(shopPage(game, () => menu.refresh('shop')));
   menu.add({ ...garagePage(game, () => menu.refresh('garage')), badge: () => game.econ.garageNews });
   // Round 2: home-screen widgets and the free roam round (F.8).
-  menu.setWidgets(phoneWidgets(game, menu));
+  // Random city events (F.10): made before the room session, which adds friends to them.
+  const events = new EventPlay(game, scene, camera);
+  menu.setWidgets(phoneWidgets(game, menu, () => events.widget()));
   wireFreeRoam(game, menu);
   menu.add(cheatsPage(game, () => menu.refresh('cheats')));
   // Camera and gallery (F.12).
@@ -280,6 +283,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       onKicked: () =>
         showError('You were removed from the room', `The host removed you from room ${code}.`, [{ label: 'Back to start', run: goToStart }]),
       menu,
+      event: () => events.widget(),
     });
     beforeUpdate = session.before;
     afterUpdate = session.after;
@@ -331,8 +335,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       beforeUpdate(dt);
       game.update(dt);
       afterUpdate();
+      events.update(dt);
     };
-    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown() });
+    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown() });
   }
 
   const fps = createFpsMeter(quality.level);
@@ -367,6 +372,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     beforeUpdate(dt);
     game.update(dt);
     afterUpdate();
+    events.update(dt);
     junctionScene.update(Date.now());
     borderMeshes.update();
     sky.update(camera);
