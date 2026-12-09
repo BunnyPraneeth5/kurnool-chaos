@@ -94,6 +94,7 @@ export interface Worship {
   d: number;
   r: 'h' | 'm' | 'c';
   name?: string;
+  nameTe?: string;
 }
 
 /** Street details (task K.3). Flat arrays are in whole decimetres. */
@@ -133,9 +134,9 @@ export interface MapData {
     terminal: { pts: Pt[] };
   };
   /** Public police station roadside spots (FC.1). */
-  police?: { name: string; x: number; z: number; a: number }[];
+  police?: { name: string; nameTe?: string; x: number; z: number; a: number }[];
   /** OSM hospitals (task M.7): where players get up when their health runs out */
-  hospitals?: { name: string; x: number; z: number; a: number }[];
+  hospitals?: { name: string; nameTe?: string; x: number; z: number; a: number }[];
   spawn: { x: number; z: number; heading: number };
   meta: { osmBase: string; overtureRelease?: string; credit: string };
 }

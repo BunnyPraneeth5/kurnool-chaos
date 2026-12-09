@@ -78,7 +78,9 @@ describe('borders', () => {
     expect(city.buildings.some((building) => building.kind === 'filler')).toBe(false);
     expect(city.pedestrianWays?.length).toBeGreaterThan(30);
     expect(city.busStops?.map((stop) => stop.name)).toContain('Chowrasta');
-    expect(city.cityPlaces?.map((place) => place.name)).toContain('TGV Park');
+    expect(city.cityPlaces?.some(place =>
+      place.kind === 'park' && place.x === 2397.2 && place.z === -3573.2 && !!place.nameTe
+    )).toBe(true);
     expect(city.landmarks.some((landmark) => landmark.id === 'akestate')).toBe(true);
   }, 30000);
 });

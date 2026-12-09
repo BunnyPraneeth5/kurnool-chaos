@@ -1,0 +1,144 @@
+{
+  "market": [
+    {
+      "name": "Mungili Malle Kirana",
+      "nameTe": "ముంగిలి మల్లె కిరాణా"
+    },
+    {
+      "name": "Tolakari Cloth Stores",
+      "nameTe": "తొలకరి వస్త్ర దుకాణం"
+    },
+    {
+      "name": "Chiguru Ruchi Tiffins",
+      "nameTe": "చిగురు రుచి టిఫిన్లు"
+    },
+    {
+      "name": "Chukkala Veedhi Bangles",
+      "nameTe": "చుక్కల వీధి గాజులు"
+    },
+    {
+      "name": "Malle Deepam Electricals",
+      "nameTe": "మల్లె దీపం ఎలక్ట్రికల్స్"
+    },
+    {
+      "name": "Koyila Peta Sweets",
+      "nameTe": "కోయిల పేట స్వీట్లు"
+    },
+    {
+      "name": "Merupu Chettu Stationery",
+      "nameTe": "మెరుపు చెట్టు స్టేషనరీ"
+    },
+    {
+      "name": "Tolakari Steps Footwear",
+      "nameTe": "తొలకరి అడుగులు పాదరక్షలు"
+    },
+    {
+      "name": "Vennela Veedhi Grains",
+      "nameTe": "వెన్నెల వీధి ధాన్యాలు"
+    },
+    {
+      "name": "Poddu Vanam Silks",
+      "nameTe": "పొద్దు వనం పట్టు వస్త్రాలు"
+    },
+    {
+      "name": "Chiguru Chettu Pickles",
+      "nameTe": "చిగురు చెట్టు పచ్చళ్లు"
+    },
+    {
+      "name": "Merupu Mungili Vessels",
+      "nameTe": "మెరుపు ముంగిలి పాత్రలు"
+    }
+  ],
+  "hoardings": [
+    {
+      "name": "Malle Mungili Sarees",
+      "nameTe": "మల్లె ముంగిలి చీరలు"
+    },
+    {
+      "name": "Velugu Vennela Gold",
+      "nameTe": "వెలుగు వెన్నెల బంగారం"
+    },
+    {
+      "name": "Chukkala Thodu Mobiles",
+      "nameTe": "చుక్కల తోడు మొబైల్స్"
+    },
+    {
+      "name": "Raathi Vanam Cement",
+      "nameTe": "రాతి వనం సిమెంట్"
+    },
+    {
+      "name": "Merupu Vanam School",
+      "nameTe": "మెరుపు వనం పాఠశాల"
+    },
+    {
+      "name": "Chaitra Peta Biryani",
+      "nameTe": "చైత్ర పేట బిర్యానీ"
+    },
+    {
+      "name": "Mungili Cheruvu Tiles",
+      "nameTe": "ముంగిలి చెరువు టైల్స్"
+    },
+    {
+      "name": "Naalugu Daarulu Motors",
+      "nameTe": "నాలుగు దారులు మోటార్స్"
+    },
+    {
+      "name": "Rayala Janaseva Hospital",
+      "nameTe": "రాయల జనసేవ ఆసుపత్రి"
+    },
+    {
+      "name": "Chiguru Mungili Furniture",
+      "nameTe": "చిగురు ముంగిలి ఫర్నిచర్"
+    },
+    {
+      "name": "Koyila Veedhi Textiles",
+      "nameTe": "కోయిల వీధి వస్త్రాలు"
+    },
+    {
+      "name": "Tolakari Peta Sweets",
+      "nameTe": "తొలకరి పేట స్వీట్లు"
+    },
+    {
+      "name": "Merupu Dari Coaching",
+      "nameTe": "మెరుపు దారి శిక్షణ కేంద్రం"
+    },
+    {
+      "name": "Harivillu Mungili Paints",
+      "nameTe": "హరివిల్లు ముంగిలి రంగులు"
+    }
+  ],
+  "civic": {
+    "district-court": {
+      "name": "Rayala District Court",
+      "nameTe": "రాయల జిల్లా న్యాయస్థానం"
+    },
+    "college-library": {
+      "name": "Rayala Vaidya Library",
+      "nameTe": "రాయల వైద్య గ్రంథాలయం"
+    },
+    "ii-town-police": {
+      "name": "Buruzu Veedhi Police Station",
+      "nameTe": "బురుజు వీధి పోలీస్ స్టేషన్"
+    },
+    "municipal-office": {
+      "name": "Rayala City Council",
+      "nameTe": "రాయల నగర మండలి"
+    },
+    "collectorate": {
+      "name": "Rayala District Office",
+      "nameTe": "రాయల జిల్లా కార్యాలయం"
+    },
+    "indoor-stadium": {
+      "name": "Rayala Indoor Arena",
+      "nameTe": "రాయల ఇండోర్ క్రీడా ప్రాంగణం"
+    },
+    "raj-vihar-stop": {
+      "name": "Raj Vihar Bus Station",
+      "nameTe": "రాజ్ విహార్ బస్ స్టేషన్"
+    },
+    "busstand": {
+      "name": "Kurnool Bus Stand",
+      "nameTe": "కర్నూలు బస్ స్టాండ్"
+    }
+  }
+}

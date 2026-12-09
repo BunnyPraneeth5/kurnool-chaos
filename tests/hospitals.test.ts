@@ -19,7 +19,8 @@ describe('hospital comeback spots (real map)', () => {
       expect(world.collide(s.x, s.z, 1.0).hit, s.name).toBe(false);
       expect(Math.hypot(s.x - list[i].x, s.z - list[i].z)).toBeLessThan(250);
     });
-    const ggh = spots.find((s) => /General Hospital/.test(s.name))!;
+    const hospitalName = map.landmarks.find(pin => pin.id === 'ggh')?.nameEn;
+    const ggh = spots.find(s => s.name === hospitalName)!;
     expect(ggh).toBeTruthy();
     expect(map.roads[ggh.road].kind).toMatch(/^(trunk|primary|secondary|tertiary)/);
     console.log(`GGH spot ${ggh.x.toFixed(1)}, ${ggh.z.toFixed(1)} on ${map.roads[ggh.road].kind} road ${ggh.road}; moved`, spots.filter((s, i) => Math.hypot(s.x - list[i].x, s.z - list[i].z) > 5).length, 'of 84');

@@ -20,6 +20,9 @@ const streets = [
   ] },
 ] as const;
 
+// Eight open bays and four closed shutters. The sign index stays independent of the display.
+const marketDisplays = [0, 1, 6, 3, 7, 2, 1, 6, 7, 1, 2, 5] as const;
+
 export interface SamplePanel {
   host: Building;
   edge: number;
@@ -102,7 +105,7 @@ export function buildingSamples(map: MapData): SampleStreet[] {
       const at = (u: number, d: number): Pt => [a[0] + ux * u + nx * d, a[1] + uz * u + nz * d];
       const panel = (u: number, v: number, bottom: number, top: number, row: SamplePanel['row'], tile: number): void => {
         const ends = [at(u, 0), at(v, 0)] as const;
-        panels.push({ host: b, edge, a: ends[side === 1 ? 1 : 0], b: ends[side === 1 ? 0 : 1], normal: [nx, nz], bottom, top, tile: tile % 8, row });
+        panels.push({ host: b, edge, a: ends[side === 1 ? 1 : 0], b: ends[side === 1 ? 0 : 1], normal: [nx, nz], bottom, top, tile: row === 'sign' ? tile : tile % 8, row });
       };
       const solid = (u: number, d: number, w: number, l: number, bottom: number, top: number, color: number, walk = false, fixed = false): boolean => {
         const [cx, cz] = at(u, d);
@@ -191,15 +194,16 @@ export function buildingSamples(map: MapData): SampleStreet[] {
         const count = Math.max(1, Math.round(len / 4.1));
         for (let k = 0; k < count; k++) {
           const u = len * k / count, v = len * (k + 1) / count;
-          const h = Math.min(3.12, roof - base - roofBand);
-          const band = base + h - 0.49;
+          const h = Math.min(3.34, roof - base - roofBand);
+          const band = base + h - 0.62;
           const tile = shop++;
-          panel(u, v, base, band, 'shop', tile);
+          panel(u, v, base, band, 'shop', marketDisplays[tile]);
           panel(u, v, band, base + h, 'sign', tile);
-          const awningBottom = band - 0.14;
+          const awningTop = band - 0.23;
+          const awningBottom = awningTop - 0.10;
           const streetY = Math.max(groundY(...at(u + 0.15, 0.65)), groundY(...at(v - 0.15, 0.65)));
           if (edge === 0 && awningBottom >= streetY + 2.12) {
-            awnings.push(() => solid((u + v) / 2, 0.35, v - u - 0.16, 0.71, awningBottom, awningBottom + 0.10,
+            awnings.push(() => solid((u + v) / 2, 0.31, v - u - 0.16, 0.63, awningBottom, awningTop,
               [0xc35443, 0x39877a, 0xe0a948, 0x456e9a][tile % 4]));
           }
         }

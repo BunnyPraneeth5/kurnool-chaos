@@ -1,50 +1,140 @@
 import { TELUGU_FONT } from '../util/fonts';
+import signs from './signNames.json';
 
 export const SAMPLE_ROWS = { wood: 8, worn: 9, porch: 10, shop: 11, terrace: 12, balcony: 13, sign: 14 } as const;
 export const ATLAS_ROWS = SAMPLE_ROWS.sign;
-export const SIGN_HEIGHT = 256;
+export const SIGN_ROWS = signs.market.length / 2;
+export const SIGN_HEIGHT = SIGN_ROWS * 64;
+export const DISPLAY_TILE_HEIGHT = 96;
+export const DISPLAY_HEIGHT = 2 * DISPLAY_TILE_HEIGHT;
 
-// All names are fictional. Each Telugu line names the same shop as the English line.
-const shops = [
-  ['Sri Vennela Kirana', 'శ్రీ వెన్నెల కిరాణా'],
-  ['Siri Cloth Stores', 'సిరి వస్త్ర దుకాణం'],
-  ['Navaruchi Tiffins', 'నవరుచి టిఫిన్లు'],
-  ['Sri Tulasi Bangles', 'శ్రీ తులసి గాజులు'],
-  ['Navadeepam Electricals', 'నవదీపం ఎలక్ట్రికల్స్'],
-  ['Madhura Sweets', 'మధుర స్వీట్స్'],
-  ['Harivillu Stationery', 'హరివిల్లు స్టేషనరీ'],
-  ['Sri Sravani Footwear', 'శ్రీ శ్రావణి ఫుట్‌వేర్'],
-] as const;
-const boards = ['#246d51', '#b73d37', '#285488', '#913864', '#e8ad3d', '#ad452c', '#f1cc58', '#257979'];
+const boards = ['#246d51', '#b73d37', '#285488', '#913864', '#e8ad3d', '#ad452c', '#f1cc58', '#257979',
+  '#5a438c', '#e9a452', '#326a40', '#2b5782'];
 
 export function paintSampleSigns(g: CanvasRenderingContext2D, telugu: boolean): void {
   g.save();
-  for (const [i, [english, label]] of shops.entries()) {
+  for (const [i, { name, nameTe }] of signs.market.entries()) {
     const x = (i % 2) * 256, y = ATLAS_ROWS * 64 + Math.floor(i / 2) * 64;
     g.fillStyle = boards[i];
     g.fillRect(x, y, 256, 64);
-    const ink = i === 4 || i === 6 ? '#352721' : '#fff4d6';
+    const ink = [4, 6, 9].includes(i) ? '#352721' : '#fff4d6';
     g.strokeStyle = ink;
     g.lineWidth = 2;
     g.strokeRect(x + 5, y + 5, 246, 54);
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.fillStyle = ink;
-    g.font = 'bold 20px sans-serif';
-    g.fillText(english, x + 128, y + 52, 231);
+    g.font = 'bold 22px sans-serif';
+    g.fillText(name, x + 128, y + 53, 231);
     if (telugu) {
-      g.font = 'bold 21px "' + TELUGU_FONT + '"';
-      g.fillText(label, x + 128, y + 29, 231);
+      g.font = 'bold 23px "' + TELUGU_FONT + '"';
+      g.fillText(nameTe, x + 128, y + 29, 231);
     }
   }
   g.restore();
+}
+
+/** Painted shop interiors have visible depth and keep the existing solid frontage. */
+export function paintShopDisplays(g: CanvasRenderingContext2D): void {
+  for (let bay = 0; bay < 8; bay++) {
+    g.save();
+    g.translate(bay % 4 * 128, ATLAS_ROWS * 64 + SIGN_HEIGHT + Math.floor(bay / 4) * DISPLAY_TILE_HEIGHT);
+    const rect = (color: string | CanvasGradient, x: number, y: number, w: number, h: number): void => {
+      g.fillStyle = color;
+      g.fillRect(x, y, w, h);
+    };
+    const poly = (color: string, ...points: [number, number][]): void => {
+      g.fillStyle = color;
+      g.beginPath();
+      for (const [i, [x, y]] of points.entries()) {
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.closePath();
+      g.fill();
+    };
+    const oval = (color: string, x: number, y: number, rx: number, ry: number): void => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+    };
+    rect('#3e3936', 0, 0, 128, 96);
+    const closed = bay >= 6;
+    const shutterBottom = closed ? 94 : 13;
+    rect(bay === 7 ? '#756960' : '#687477', 3, 0, 122, shutterBottom);
+    for (let y = 4; y < shutterBottom; y += 5) {
+      rect('#4b5151', 3, y, 122, 1);
+      rect('#8b8a81', 3, y + 1, 122, 1);
+    }
+    rect('#aaa094', 3, shutterBottom - 2, 122, 2);
+    if (closed) {
+      rect('#322b25', 56, 78, 16, 5);
+      g.restore();
+      continue;
+    }
+
+    rect('#654e3a', 20, 27, 88, 47);
+    poly('#47392f', [3, 13], [20, 27], [20, 74], [3, 94]);
+    poly('#47392f', [125, 13], [108, 27], [108, 74], [125, 94]);
+    poly('#816348', [3, 13], [125, 13], [108, 27], [20, 27]);
+    poly('#a47b58', [20, 74], [108, 74], [125, 94], [3, 94]);
+    const light = g.createRadialGradient(64, 27, 2, 64, 35, 52);
+    light.addColorStop(0, '#ffdb8bbd');
+    light.addColorStop(1, '#ffdb8b00');
+    rect(light, 20, 26, 88, 49);
+    rect('#fff0b4', 47, 21, 34, 2);
+    rect('#493126', 22, 54, 84, 3);
+    rect('#4c3224', 22, 73, 84, 4);
+    rect('#b88356', 18, 73, 92, 2);
+
+    if (bay === 0) {
+      for (const [x, y] of [[28, 55], [54, 56], [41, 69], [74, 68], [18, 76]]) {
+        poly('#c89d58', [x + 4, y], [x + 18, y], [x + 23, y + 11], [x + 20, y + 17], [x + 2, y + 17], [x, y + 11]);
+        rect('#eac17a', x + 4, y + 2, 14, 2);
+        rect('#755039', x + 6, y + 11, 11, 2);
+      }
+    } else if (bay === 1 || bay === 3) {
+      const fabric = ['#d84c4e', '#d7a44e', '#48a593', '#557bbb', '#bf6896', '#ea8a47'];
+      for (const [i, color] of fabric.entries()) {
+        const x = 23 + (i % 3) * 27, y = i < 3 ? 46 : 65;
+        rect(color, x + 4, y - 5, 17, 10);
+        oval('#e5c38d', x + 4, y, 5, 5);
+        oval(color, x + 4, y, 3, 3);
+        rect('#eac67a', x + 14, y - 5, 1, 10);
+      }
+      if (bay === 3) {
+        for (let x = 85; x <= 106; x += 7) {
+          oval('#eeb749', x, 81, 4, 6);
+          oval('#705146', x, 81, 2.5, 4);
+        }
+      }
+    } else if (bay === 2 || bay === 4) {
+      const goods = ['#bc602a', '#dcab35', '#858641', '#ad4430'];
+      for (const [i, color] of goods.entries()) {
+        const x = 25 + i * 18, y = i % 2 ? 71 : 53;
+        rect('#ead4a0', x, y - 13, 13, 13);
+        rect(color, x + 1, y - 9, 11, 8);
+        rect('#ce4e34', x - 1, y - 15, 15, 3);
+        rect('#f1d27e', x + 2, y - 7, 8, 2);
+      }
+    } else {
+      for (const [x, y, r] of [[36, 53, 8], [61, 53, 10], [84, 52, 7], [42, 74, 12], [76, 73, 13], [95, 88, 10]]) {
+        poly('#aba69a', [x - r, y - 11], [x + r, y - 11], [x + r - 3, y], [x - r + 3, y]);
+        oval('#e1d7be', x, y - 11, r, 3);
+        oval('#76685a', x, y - 11, r - 2, 1.5);
+      }
+    }
+    rect('#62564b', 0, 93, 128, 3);
+    g.restore();
+  }
 }
 
 /** Wall tiles use a neutral plaster ground. The building supplies the paint color. */
 export function paintSampleWalls(g: CanvasRenderingContext2D): void {
   g.save();
   for (let bay = 0; bay < 8; bay++) {
-    for (const kind of ['wood', 'worn', 'shop', 'porch', 'terrace', 'balcony'] as const) {
+    for (const kind of ['wood', 'worn', 'porch', 'terrace', 'balcony'] as const) {
       g.save();
       g.translate(bay * 64, (ATLAS_ROWS - 1 - SAMPLE_ROWS[kind]) * 64);
       const rect = (c: string, x: number, y: number, w: number, h: number): void => {
@@ -62,22 +152,16 @@ export function paintSampleWalls(g: CanvasRenderingContext2D): void {
         for (let stripe = 2; stripe < w; stripe += 4) rect('#92674c', x + stripe, y + 1, 2, 63 - y);
         rect('#bf9b53', x + w - 6, y + 20, 2, 3);
       };
-      const shutter = (x: number, y: number, w: number, half: boolean): void => {
+      const shutter = (x: number, y: number, w: number): void => {
         rect('#343438', x, y, w, 64 - y);
-        const end = half ? 39 : 63;
-        if (half) {
-          rect('#6b4f38', x + 1, 52, w - 2, 10);
-          for (let n = 0; n < 6; n++) rect(['#aa7e54', '#749080', '#c0a35d'][n % 3], x + 3 + n * (w - 5) / 6, 49 + n % 2 * 3, 4, 4);
-        }
+        const end = 63;
         rect('#697277', x + 1, y, w - 2, end - y);
         for (let n = y + 3; n < end; n += 3) rect('#444a4b', x + 1, n, w - 2, 1);
         rect('#aaa19a', x + 1, end - 1, w - 2, 1.5);
         rect('#be9f74', x + w / 2 - 2, end - 5, 4, 2);
       };
       rect('#ffffff', 0, 0, 64, 64);
-      if (kind === 'shop') {
-        shutter(0, 0, 64, bay % 3 !== 1);
-      } else if (kind === 'porch') {
+      if (kind === 'porch') {
         rect('#e2dfd7', 0, 3, 64, 5);
         rect('#cdc8c0', 0, 56, 64, 8);
         window(5, 22, 25, 29);
@@ -103,7 +187,7 @@ export function paintSampleWalls(g: CanvasRenderingContext2D): void {
           if (kind === 'wood') patch(58, 53, -1);
         }
         if (kind === 'wood') {
-          if (bay % 3 === 1) shutter(18, 22, 28, false);
+          if (bay % 3 === 1) shutter(18, 22, 28);
           else {
             door(bay % 2 ? 27 : 12, 20, 20);
             window(bay % 2 ? 7 : 43, 29, 12, 14);

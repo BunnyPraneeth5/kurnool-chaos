@@ -7,7 +7,10 @@ import { makeRng, pointInRing } from '../util/rng';
 import { STYLE, WALL_H, compoundWall } from './buildingStyle';
 import { groundY, lowestGround } from './terrain';
 import { buildingSamples, type SamplePanel } from './buildingSamples';
-import { ATLAS_ROWS, SAMPLE_ROWS, SIGN_HEIGHT, paintSampleSigns, paintSampleWalls } from './buildingSampleAtlas';
+import {
+  ATLAS_ROWS, DISPLAY_HEIGHT, DISPLAY_TILE_HEIGHT, SAMPLE_ROWS, SIGN_HEIGHT, SIGN_ROWS,
+  paintSampleSigns, paintSampleWalls, paintShopDisplays,
+} from './buildingSampleAtlas';
 import { loadTeluguFont } from '../util/fonts';
 
 // Extruded building footprints merged per 250 m chunk (MAP-SPEC: Buildings), one material.
@@ -22,7 +25,7 @@ export const BUILDING_CHUNK = 250;
 const FLOOR_M = 3.2; // one window bay / one floor
 const BAYS = 8; // the atlas is 8 bays wide
 const ROWS = ATLAS_ROWS;
-const ATLAS_HEIGHT = ROWS * 64 + SIGN_HEIGHT;
+const ATLAS_HEIGHT = ROWS * 64 + SIGN_HEIGHT + DISPLAY_HEIGHT;
 const TEX_M = FLOOR_M * BAYS; // metres of wall per texture width
 const PARAPET = 0.5;
 const TANK_CHANCE = 0.15;
@@ -183,6 +186,7 @@ function atlasTextures(anisotropy: number): { map: THREE.CanvasTexture; lit: THR
   };
   paintSampleWalls(g);
   paintSampleSigns(g, false);
+  paintShopDisplays(g);
   const map = make(wall);
   void loadTeluguFont().then((ok) => {
     if (!ok) return;
@@ -214,12 +218,22 @@ vec4 atlasSample(sampler2D tex, vec2 uv) {
     float bay = floor(uv.x * 8.0);
     vec2 gradients = vec2(uv.x * 4.0, vf * 64.0 / ${ATLAS_HEIGHT.toFixed(1)});
     vec2 signUv = vec2((mod(bay, 2.0) + fract(uv.x * 8.0)) * 0.5,
-      (3.0 - floor(bay / 2.0) + y) * 64.0 / ${ATLAS_HEIGHT.toFixed(1)});
+      (${(SIGN_ROWS - 1).toFixed(1)} - floor(bay / 2.0) + y) * 64.0 / ${ATLAS_HEIGHT.toFixed(1)} +
+      ${(DISPLAY_HEIGHT / ATLAS_HEIGHT).toFixed(9)});
     return textureGrad(tex, signUv, dFdx(gradients), dFdy(gradients));
+  }
+  if (s == ${SAMPLE_ROWS.shop.toFixed(1)}) {
+    atlasUntint = 1.0;
+    float bay = floor(uv.x * 8.0);
+    float tileHeight = ${(DISPLAY_TILE_HEIGHT / ATLAS_HEIGHT).toFixed(9)};
+    vec2 gradients = vec2(uv.x * 2.0, vf * tileHeight);
+    vec2 displayUv = vec2((mod(bay, 4.0) + fract(uv.x * 8.0)) * 0.25,
+      (1.0 - floor(bay / 4.0) + y) * tileHeight);
+    return textureGrad(tex, displayUv, dFdx(gradients), dFdy(gradients));
   }
   atlasUntint = row == ${ROW.shops.toFixed(1)} ? 1.0 : 0.0;
   vec2 cont = vec2(uv.x, vf * 64.0 / ${ATLAS_HEIGHT.toFixed(1)});
-  vec2 auv = vec2(uv.x, (${SIGN_HEIGHT.toFixed(1)} + (row + y) * 64.0) / ${ATLAS_HEIGHT.toFixed(1)});
+  vec2 auv = vec2(uv.x, (${(SIGN_HEIGHT + DISPLAY_HEIGHT).toFixed(1)} + (row + y) * 64.0) / ${ATLAS_HEIGHT.toFixed(1)});
   return textureGrad(tex, auv, dFdx(cont), dFdy(cont));
 }
 `;

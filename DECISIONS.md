@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-10 | The MAP-SPEC parody table supplies the map export and generated bilingual market, hoarding and civic signs. Resolve source locations separately from the labels players see. | Bunny can edit names in one place without moving facilities or changing their footprints |
 | 2026-12-09 | The three building samples replace selected wall faces in their regular chunks and use the original building tint. Bilingual shop signs share a higher-resolution atlas region. Low can cull small 3D ornaments by player distance. | Wall paint and texture stay consistent as players approach, and the three street views keep the same draw calls |
 | 2026-12-08 | The building review selects three frontages by their existing footprints. Details use the shared atlas and one merged mesh per street, culled by player distance on Low. | The sample stays local and shares checked collision footprints with its geometry |
 | 2026-12-08 | F.7: a vehicle 1.8 times heavier than the other, faster than 6 m/s, knocks it away and keeps most of its speed (`src/vehicles/ram.ts`). Friends' vehicles too: each screen moves its own. Parked vehicles still do not move | Parked places are not sent over the network |

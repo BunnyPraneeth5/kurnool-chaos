@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-10 — Market sample and parody names
+
+- Merged `d64ff97` into the review branch with both sets of log entries. The market sample has eight open bays painted with recessed counters and stock, four closed shutters and six awnings below the bilingual signs. The approved old-city and colony buildings retain their geometry.
+- MAP-SPEC supplies the labels for 84 hospital pins, eight police stations, named civic places and bus stops, worship sites, market signs and hoardings. The map changes only name fields and grows by 9,961 bytes (207 bytes gzipped). All 68,754 footprints, building heights and terrain are identical.
+- At 4 m on Low, checked both sign lines and the clearance above each awning. The replacement stays in the shared atlas and adds approximately 0.83 MiB including mipmaps. The market sample still has one nearby ornament draw and six awnings.
+- Build, typecheck and all 194 tests passed. The game checks covered the two Low viewports, two F.1 pedestrian routes per street and the matching old-city house at 100 m and 30 m.
+- The Guide and bill still contain hard-coded institution references in protected UI files. Those references need a separate UI change before the whole game meets the parody-name requirement.
+
 ## 2026-12-09 — Three-street building refinements
 
 - Rechecked the same old-city, colony and market frontages with F.1 from `4335e20`. The existing building paint tints the replacement wall faces in the regular chunks at every distance. Thin slabs and open railings, worn plaster, open compound gates, rooftop tanks, twelve bilingual sign bays and six awnings are in the samples.
