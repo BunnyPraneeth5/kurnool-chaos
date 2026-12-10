@@ -257,7 +257,7 @@ Claude (mechanics, in this order):
   - Accept: each cheat works and costs its price; with the host switch off, codes are refused in the room.
 - [x] **F.12 Camera and gallery.** Photo mode from the phone; pictures saved on the device; share button.
   - Accept: a photo is taken, shown in the gallery after a reload, and shared through the phone's share sheet.
-- [ ] **F.13 Driving extras.** (Drift, nitro and damage stages built 2026-12-08; ramps and jumps on FC.4's 8 ramps built 2026-12-11, branch `bunny/ramps-market`. Bunny check open.) Handbrake drift, nitro, ramps and jumps at spots from FC.4, visible car damage before a blast.
+- [ ] **F.13 Driving extras.** (Drift, nitro and damage stages built 2026-12-08; ramps and jumps on FC.4's 8 ramps built 2026-12-11, merged into `main` 2026-12-11. Bunny check open.) Handbrake drift, nitro, ramps and jumps at spots from FC.4, visible car damage before a blast.
   - Accept: drift and nitro on touch and keys; damage shows in stages; Bunny check: driving feels better.
 
 Codex (world, realism and models; hand over these):
