@@ -51,6 +51,11 @@ it('audits mapped road and rail bridge piers and every mapped underpass', async 
       crossings(other.segments, segments).filter(height => height > 0.75)),
     rail: rails.flatMap(run => crossings(run.segments, segments).filter(height => height > 0.75)),
   }));
+  // Current OSM maps this crossing as two NH44 decks above an ordinary road.
+  const estateRoad = examinedUnderpasses.find(row => row.id === 1073480603);
+  expect(estateRoad?.rail).toEqual([]);
+  expect(estateRoad?.road).toHaveLength(2);
+  expect(estateRoad?.road.every(height => height > 5)).toBe(true);
   const pillars = flyoverPiers(map);
   const railPillars = railBridgePiers(map);
   const barrierCount = (x: number, z: number, top: number, r: number): number => roads.reduce((n, row) =>
@@ -62,6 +67,12 @@ it('audits mapped road and rail bridge piers and every mapped underpass', async 
     })), 0);
   const culprits = pillars.filter(([x, z, , top]) => barrierCount(x, z, top, 1.4));
   const railCulprits = railPillars.filter(({ x, z, top }) => barrierCount(x, z, top, 2));
+  const canopies = map.props.canopies ?? [];
+  expect(canopies.map(({ id }) => id)).toEqual([616323627, 619408489]);
+  for (const { posts, clearance } of canopies) {
+    expect(posts.length).toBeGreaterThanOrEqual(2);
+    for (const [x, z] of posts) expect(barrierCount(x, z, groundY(x, z) + clearance, 0.2)).toBe(0);
+  }
   console.log(JSON.stringify({ examinedUnderpasses, examinedBridges, railBridges: rails.filter(run => run.bridge).map(run => run.id),
     roadPiers: pillars.length, railPiers: railPillars.length, culprits, railCulprits }));
   expect(examinedUnderpasses).toHaveLength(tunnels.length);

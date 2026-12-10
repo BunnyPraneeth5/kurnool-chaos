@@ -136,6 +136,33 @@ const roadWays = main.flatMap((el) => {
       tags.width ??= String(ROAD_WIDTH[tags.highway] ?? ROAD_WIDTH[override.kind]);
       tags.highway = override.kind;
     }
+    if (override.width !== undefined) tags.width = String(override.width);
+    if (override.tunnel !== undefined) tags.tunnel = override.tunnel ? 'yes' : 'no';
+    if (override.segments) {
+      // The refreshed OSM splits share the original node coordinates and graph connections.
+      // Later raw snapshots may already carry the refreshed ways.
+      if (override.segments.every(({ id }) => main.some((way) => way.type === 'way' && way.id === id))) {
+        return DRIVABLE.has(tags.highway) ? [{ ...el, tags }] : [];
+      }
+      let start = 0;
+      const segments = override.segments.map(({ id, endNode, bridge }) => {
+        const end = el.nodes.indexOf(endNode, start + 1);
+        if (end < 0) throw new Error(`Road ${el.id}: split endpoint ${endNode} is missing or out of sequence`);
+        if (id !== el.id && main.some((way) => way.type === 'way' && way.id === id)) {
+          throw new Error(`Road ${el.id}: split would duplicate existing way ${id}`);
+        }
+        const segment = {
+          ...el, id,
+          nodes: el.nodes.slice(start, end + 1),
+          geometry: el.geometry.slice(start, end + 1),
+          tags: { ...tags, bridge: bridge ? 'yes' : undefined },
+        };
+        start = end;
+        return segment;
+      });
+      if (start !== el.nodes.length - 1) throw new Error(`Road ${el.id}: split leaves an unassigned road segment`);
+      return segments;
+    }
     return [{ ...el, tags, clipToPlayArea: override.clipToPlayArea }];
   }
   return DRIVABLE.has(el.tags.highway) ? [el] : [];
@@ -676,6 +703,8 @@ function fitBuilding(ring, c, stats, source) {
 
 const bStats = { osm: 0, outside: 0, tiny: 0, broken: 0, shrunk: 0, dropped: 0, kept: 0 };
 const buildings = [];
+const canopyWays = new Map(corrections.canopyWays.map((entry) => [entry.id, entry]));
+const canopies = [];
 const buildingFloors = new Map(corrections.buildingFloors.map((entry) => [entry.id, entry]));
 const osmFootprints = []; // every usable OSM outline before road clean-up, so Overture never re-adds one
 for (const el of main) {
@@ -702,6 +731,19 @@ for (const el of main) {
     continue;
   }
   osmFootprints.push(ring);
+  const canopy = el.type === 'way' ? canopyWays.get(el.id) : undefined;
+  if (canopy) {
+    if (t.building !== 'roof') throw new Error(`Canopy ${el.id} needs an OSM building=roof outline`);
+    canopyWays.delete(el.id);
+    const roof = finishRing(ring);
+    const posts = roof.map((p) => p.map((v, axis) => r1(v + (c[axis] - v) * 0.12))).filter((p) =>
+      ![...segGrid.query(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1)].some((s) =>
+        segDist(...p, ...s.a, ...s.b) < s.hw + 0.8));
+    if (posts.length < 2) throw new Error(`Canopy ${el.id} needs at least two supports clear of all road surfaces`);
+    canopies.push({ id: el.id, pts: roof, posts, clearance: canopy.clearance });
+    applied.push(`canopy ${el.id}: ${canopy.note}`);
+    continue;
+  }
   const fr = fitBuilding(ring, c, bStats, `OSM ${uid(el)}`);
   if (!fr) continue;
   const override = el.type === 'way' ? buildingFloors.get(el.id) : undefined;
@@ -777,10 +819,17 @@ function osmCover(ring, c) {
 }
 
 const overture = await loadOverture();
+const deferOverture = new Map(corrections.deferOverture.map((entry) => [entry.id, entry]));
 const oStats = { total: 0, outside: 0, tiny: 0, broken: 0, onOsm: 0, shrunk: 0, dropped: 0, kept: 0, realHeight: 0, realFloors: 0 };
 const oBySource = {};
 for (const f of overture.buildings) {
   oStats.total++;
+  const deferred = deferOverture.get(f.id);
+  if (deferred) {
+    deferOverture.delete(f.id);
+    applied.push(`Overture footprint ${f.id}: ${deferred.note}`);
+    continue;
+  }
   let ring = toRing(f.ring.map(([lon, lat]) => [lat, lon]));
   if (ring.length < 3) {
     oStats.broken++;
@@ -827,6 +876,8 @@ for (const f of overture.buildings) {
 }
 
 if (buildingFloors.size) throw new Error(`Unmatched building floor overrides: ${[...buildingFloors.keys()].join(', ')}`);
+if (canopyWays.size) throw new Error(`Unmatched canopy ways: ${[...canopyWays.keys()].join(', ')}`);
+if (deferOverture.size) throw new Error(`Unmatched Overture footprint deferrals: ${[...deferOverture.keys()].join(', ')}`);
 
 /* ================= WATER, RAIL, PARKS ================= */
 const clipPA = (r) => clipRingToRect(r, PA.minX, PA.minZ, PA.maxX, PA.maxZ);
@@ -1903,7 +1954,7 @@ for (const gate of corrections.boundaryGates) {
   if (inPA(...at) && !gateNodes.has(gate.id)) gateNodes.set(gate.id, { at, w: gate.width });
 }
 const boundaryGates = [...gateNodes.values()];
-const props = { poles: poleRuns, trees, hoardings, worship, autoStands, crossings, platforms, bumps, boundaryWays, boundaryGates };
+const props = { poles: poleRuns, trees, hoardings, worship, autoStands, crossings, platforms, bumps, boundaryWays, boundaryGates, canopies };
 for (const q of clearZones) applied.push(`props cleared around ${q.c.at} (${q.r} m)${q.c.note ? ': ' + q.c.note : ''}`);
 
 // Hand corrections to buildings (K.4).

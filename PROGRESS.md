@@ -2,6 +2,11 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-11 — Underpass and footprint follow-up
+
+- Compared the three flagged crossings and 32 service-road footprint conflicts with current OSM and Esri imagery. Updated the twin NH44 bridges at Industrial Estate Road and removed the obsolete lower-road terrain cut. Restored two verified roofs as open canopies and corrected an overly wide western housing lane.
+- The [follow-up review](docs/map-review-followup-2026-12-11.md) records each site, the two remaining tunnel questions and the NH44 road-graph handoff. Posted clearance and canopy elevations still need a ground check.
+
 ## 2026-12-11 — Raj Vihar and grade separation
 
 - Restored the main Raj Vihar building and gave it a bilingual parody frontage. Four buildings returned after resolving conflicting service traces. Checked current OSM and Overture for road classes, retained the mapped east-boundary driveway, and logged the changed road areas for Claude.
