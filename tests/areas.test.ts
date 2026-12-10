@@ -2,17 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseRound, RoundController } from '../src/modes/round';
 import { huntMode } from '../src/modes/hunt';
 import { chorPoliceMode } from '../src/modes/chorPolice';
-import { chaosMode } from '../src/modes/chaos';
-import { streetRace } from '../src/modes/streetRace';
-import { climbMode } from '../src/modes/climb';
+import { raceMode } from '../src/modes/streetRace';
+import type { MapData } from '../src/map/types';
 import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
 import { winningArea } from '../src/world/areas';
 import { ctx } from './helpers';
 
 // Task P.4: the room votes on where to start; the host's state moves everyone there once.
-const modes = { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(null),
-  fortRun: streetRace('fortRun', null), stationRun: streetRace('stationRun', null) };
+const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode };
 
 /** Three phones in one room, wired so the host's messages reach the others. */
 function threeTabs() {

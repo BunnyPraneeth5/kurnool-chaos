@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-11 | Games cut to Race, Landmark hunt and Chor–Police; the proposer picks the places (race from/to any two landmarks, hunt landmarks in order or random, Chor–Police area from the start-area list). The pick rides in the round state as `data.pick`, checked by the host | Bunny: fewer games, players decide where they play |
+| 2026-12-11 | Chor–Police area: 500 m round the area's landmark; a chor outside for 8 s is out (counts as caught by nobody); police outside only get a warning | Simple rule, no walls needed; lag-tolerant host check |
+| 2026-12-11 | Weapon drop: a random road node 300 to 1200 m from a random player, never the same as the last one. Festival night stays in the code but is out of the rotation (`HELD_KINDS`) | Bunny: random drop places; no night sky yet |
+| 2026-12-11 | Race results save as `from-to` (for example `rajvihar-fort`) in `race_results.race_id` | One race mode with many courses; no schema change |
 | 2026-12-10 | F.10: the host picks and times city events; players claim, the first claim wins, the host pays. All of it rides on the regular state messages (`ev`, `evp`, `evc`) | No extra message type; same pattern as knock-outs |
 | 2026-12-10 | F.10: the convoy and the lorry are moved on every screen from the host's seed and the time since the start, not sent | Costs no network; small drift between screens is fine for a chase |
 | 2026-12-10 | F.10: games are proposed by anyone from the Aatalu app; 30 s to join; start with whoever joined (at least 2). The host's Start button for everyone is gone | Bunny: modes opt-in, never forcing friends out of free roam |

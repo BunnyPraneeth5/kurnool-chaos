@@ -49,11 +49,9 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 ];
 
 const MODES: { title: string; text: string }[] = [
-  { title: 'Chor–Police', text: 'Police hunt the chors, who show up only on a radar ping every 12 s. A caught chor joins the police.' },
-  { title: 'Chaos', text: 'Crash into traffic, drift, near-miss and keep the cops busy. Most chaos points wins.' },
-  { title: 'Landmark hunt', text: 'Race to Kurnool landmarks one by one. First to arrive scores.' },
-  { title: 'Hill climb', text: 'Race from the foot of Jagannatha Gattu up the road to the summit. First up wins.' },
-  { title: 'Street races', text: 'Fort Run and Station Sprint: checkpoint races on real Kurnool roads.' },
+  { title: 'Race', text: 'Pick a start and a finish anywhere in Kurnool. Checkpoints on the real roads; fastest wins.' },
+  { title: 'Landmark hunt', text: 'Pick the landmarks and their order, or leave it to chance. First to each one scores.' },
+  { title: 'Chor–Police', text: 'Pick an area to play in. Police hunt the chors, who show up only on a radar ping every 12 s.' },
 ];
 
 const keys = (a: Action): string => [...new Set(KEYS[a].map(keyLabel))].join(' / ');
@@ -292,7 +290,7 @@ export function runLobby(linkCode: string | null, openGuide: () => void, onStart
     }
     feat.append(fgrid);
 
-    const modes = section('lp-modes', 'With friends', 'Game modes', 'Rooms meet on top of Jagannatha Gattu. The host picks a mode and a length, everyone taps Ready, and the round starts down in the city.');
+    const modes = section('lp-modes', 'With friends', 'Game modes', 'Free roam the city together. Anyone can propose a game on SeemaFonu and pick where it happens; whoever joins plays, the rest keep roaming.');
     const mgrid = make('ul', { className: 'cards modes' });
     MODES.forEach((m, i) => {
       const li = make('li', { className: 'card' });

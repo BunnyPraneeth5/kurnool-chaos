@@ -1,7 +1,7 @@
 import { finishTime, isRace, raceClock } from './streetRace';
 import * as THREE from 'three';
 import type { Room } from '../net/room';
-import type { RoundController } from './round';
+import { pickOf, type RoundController } from './round';
 import type { RoundState } from './types';
 
 // Game-round screens (TASKS G.2): the invite card (F.10: Join, Start now),
@@ -145,7 +145,9 @@ export class GameUi {
     const joined = c.joined();
     const meIn = joined.includes(me);
     const nick = (id: string): string => (id === me ? 'You' : (this.room.players.find((p) => p.id === id)?.nick ?? 'Someone'));
-    const title = mine ? `You proposed ${c.mode.name} · ${s.mins} min` : `${nick(s.by)} wants to play ${c.mode.name} · ${s.mins} min`;
+    const pick = pickOf(s);
+    const where = pick ? c.mode.pickText?.(pick, c.ctx.map) : '';
+    const title = `${mine ? `You proposed ${c.mode.name}` : `${nick(s.by)} wants to play ${c.mode.name}`}${where ? ` · ${where}` : ''} · ${s.mins} min`;
     const head = el('button', 'cardhead', `${this.collapsed ? '▸' : '▾'} ${title}`);
     head.type = 'button';
     head.addEventListener('click', () => {
