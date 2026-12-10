@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-11 | Export the market, cow stretch, ramps and stalls from the OSM build. Merge ramp and stall geometry into existing prop chunks and place bilingual stall boards in three unused prop atlas cells. | The gameplay handoff uses reproducible positions and each stall shares the existing draw call and texture |
 | 2026-12-11 | Games cut to Race, Landmark hunt and Chor–Police; the proposer picks the places (race from/to any two landmarks, hunt landmarks in order or random, Chor–Police area from the start-area list). The pick rides in the round state as `data.pick`, checked by the host | Bunny: fewer games, players decide where they play |
 | 2026-12-11 | Chor–Police area: 500 m round the area's landmark; a chor outside for 8 s is out (counts as caught by nobody); police outside only get a warning | Simple rule, no walls needed; lag-tolerant host check |
 | 2026-12-11 | Weapon drop: a random road node 300 to 1200 m from a random player, never the same as the last one. Festival night stays in the code but is out of the rotation (`HELD_KINDS`) | Bunny: random drop places; no night sky yet |

@@ -263,8 +263,8 @@ Claude (mechanics, in this order):
 Codex (world, realism and models; hand over these):
 - [x] **FC.1 Police stations.** All public Kurnool police stations (I, II, III, IV Town, Taluk, Rural, Traffic, Women) in `map.police` with their roadside spot and heading; remove non-public offices (battalion, SC/ST cell) from the respawn list. Needed by F.3.
 - [x] **FC.2 New vehicle models.** Bicycle, bullock cart (with bulls) and white SUV, low-poly from references, same style and budget as today's vehicles; parked ones in fitting places (carts in the old city). Needed by F.7.
-- [ ] **FC.3 Food stalls.** Roadside tiffin and meals stalls at real busy spots (bus stand, railway station, old city, Raj Vihar), Telugu and English boards; F.6 makes them sell ragi sangati and natukodi pulusu.
-- [ ] **FC.4 Places for play.** Real spots for events and stunts, as data in the map: a market for the Sona Masuri lorry, a fort drop point, the Bellary Road cow stretch, a few ramps and jumps where they look natural (canal banks, flyover ends). Needed by F.10 and F.13.
+- [x] **FC.3 Food stalls.** Roadside tea, tiffin and meals stalls with bilingual parody signs, merged into props. F.6 owns sales.
+- [x] **FC.4 Places for play.** Market Yard delivery bay, Bellary Road cow stretch and eight verge ramps exported by the map build. F.10 and F.13 own event and stunt mechanics.
 - [x] **FC.5 Traffic roads.** Mark the Jagannatha Gattu hill road and other roads that should have no traffic in the map data; check road classes so main roads are tagged as main. Needed by F.1.
 - [ ] **FC.6 Rayalaseema look.** People's clothes (lungi, saree, adult college outfits), cows and more autos, signboards and hoardings with local food and rice shop names (made up, no real brands). Pedestrian and player models are complete. Cows, autos and signs remain open.
 

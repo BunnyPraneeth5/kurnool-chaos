@@ -2274,6 +2274,64 @@ for (const [kind, id, radius] of [
   parkedScenery.push({ kind, x: best.x, z: best.z, a: best.a });
 }
 
+// FC.4: pick usable verges from the mapped road network, after buildings and props.
+function roadsideSpot(anchor, radius, reserve) {
+  let best;
+  let distance = radius;
+  for (const road of roads) {
+    if (road.bridge || road.lift || !/^(primary|secondary|tertiary|residential|unclassified|service)$/.test(road.kind)) continue;
+    if (reserve.mainRoad && road.traffic !== 'main') continue;
+    walkRoad(road.pts, 3, 2, (x, z, ux, uz) => {
+      if (Math.hypot(x - anchor[0], z - anchor[1]) > radius + 15) return;
+      for (const side of [-1, 1]) for (const extra of [0, 2, 4]) {
+        const off = side * (road.width / 2 + reserve.radius + 0.8 + extra);
+        const px = r1(x - uz * off), pz = r1(z + ux * off);
+        const d = Math.hypot(px - anchor[0], pz - anchor[1]);
+        if (d >= distance || nearJunction(px, pz, reserve.junction)) continue;
+        if (!reserve.along.every(s => spotFree(px + ux * s, pz + uz * s, reserve.radius, 0.15))) continue;
+        best = { x: px, z: pz, heading: Math.atan2(ux, uz) };
+        distance = d;
+      }
+    });
+  }
+  if (!best) throw new Error(`No clear verge near ${anchor.join(', ')}`);
+  return best;
+}
+
+const yard = detailEls.find(el => el.type === 'way' && el.id === 265077165 && el.tags?.amenity === 'marketplace');
+if (!yard) throw new Error('Missing OSM Market Yard polygon');
+const market = {
+  ...roadsideSpot(ringCentroid(closedRings(yard)[0]), 200, { radius: 1.8, along: [-5, -2.5, 0, 2.5, 5], junction: 15 }),
+  name: 'Paddy Courtyard Market', nameTe: 'వడ్ల మండువ సంత',
+};
+const bellary = roads.find(r => r.id === 220215064);
+const cowStretch = [];
+walkRoad(bellary.pts, 25, 100, (x, z) => {
+  if (cowStretch.length < 25) cowStretch.push([r1(x), r1(z)]);
+});
+const ramps = [[-1750, -4950], [1300, -1820], [1500, -990], [3500, -1610], [1790, 1250], [-1050, 4650], [-1850, 6150], [3100, 4100]]
+  .map(at => ({
+    ...roadsideSpot(at, 440, { radius: 2.25, along: [0, 2, 4, 6, 8, 10, 12, 14, 16], junction: 18 }),
+    length: 8, height: 1.1,
+  }));
+
+// FC.3: fictional vendors near real foot-traffic destinations.
+const stallNames = {
+  tea: { name: 'Chukka Irani Chai', nameTe: 'చుక్క ఇరానీ చాయ్' },
+  tiffin: { name: 'Gavva Tiffins', nameTe: 'గవ్వ టిఫిన్లు' },
+  meals: { name: 'Muvva Meals', nameTe: 'మువ్వ భోజనం' },
+};
+const foodStalls = [
+  [lmById.busstand, 'tiffin'], [lmById.station, 'tea'], [lmById.fort, 'meals'],
+  [lmById.rajvihar, 'tiffin'], [lmById.ccamp, 'meals'],
+  [{ x: -300, z: -1680 }, 'tea'], [{ x: 2165, z: -1008 }, 'tea'],
+  [{ x: 2656, z: 479 }, 'tea'],
+].map(([anchor, kind], index) => {
+  const spot = roadsideSpot([anchor.x, anchor.z], 230, { radius: 2.2, along: [0], junction: 9, mainRoad: index >= 5 });
+  markProp(spot.x, spot.z);
+  return { ...spot, kind, ...stallNames[kind] };
+});
+
 const map = {
   version: 2,
   center: { lat: CENTER.lat, lon: CENTER.lon },
@@ -2292,6 +2350,10 @@ const map = {
   waterways,
   landmarks,
   props,
+  market,
+  cowStretch,
+  ramps,
+  foodStalls,
   parkedScenery,
   airport: { runway, terminal },
   terrain,

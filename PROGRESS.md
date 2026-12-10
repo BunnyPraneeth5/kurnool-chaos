@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-11 — FC.4 places for play and FC.3 food stalls
+
+- `map.market: { x, z, heading, name, nameTe }` is a lorry stopping pose beside OSM Market Yard way 265077165. English and Telugu are fictional display labels. [OSM](https://www.openstreetmap.org/way/265077165), [Esri](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/119398/187891)
+- `map.cowStretch: [x, z][]` is an ordered 600 m run sampled every 25 m along the Bellary Road centreline on OSM way 220215064.
+- `map.ramps: { x, z, heading, length, height }[]` gives eight ramp toes. Travel is along `(sin(heading), cos(heading))` from the toe to the lip at `length` metres. The lip rises `height` metres above local terrain. The map renders the ramp; stunt movement is for F.13.
+- `map.foodStalls: { x, z, heading, kind: "tea" | "tiffin" | "meals", name, nameTe }[]` gives eight vend locations at busy verges. Heading is parallel to the adjacent road. Coordinates, lengths and heights are metres, and headings are radians. F.6 owns buying and effects.
+- Matched Low views at 740×360 and 1280×800. Raj Vihar stayed at 90 and 74 draw calls and gained 240 triangles in each view. The KC Canal ramp stayed at 79 and 70 calls and gained 246 triangles in each view. These were desktop browser captures. The physical phone frame rate and live cow behaviour were not measured.
+
 ## 2026-12-11 — Games choice (branch `bunny/games-choice`, not merged)
 
 - Aatalu now has three games: Race, Landmark hunt, Chor–Police. Chaos and Hill climb are gone (files and tests removed; free-roam chaos points stay). Fort Run and Station Sprint became one Race.
