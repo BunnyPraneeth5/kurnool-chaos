@@ -1001,6 +1001,7 @@ export class Game {
     buzz(20);
     setRider(c.mesh, null);
     c.park();
+    if (c.y > this.world.heightAt(c.x, c.z, c.y) + 0.5) c.settle(this.world); // out in mid-air: it drops
   }
 
   /** Put the player (or their car) back on the nearest road, facing along it. */

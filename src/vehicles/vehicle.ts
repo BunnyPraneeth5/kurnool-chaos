@@ -14,6 +14,13 @@ const HARD_HIT = 9; // m/s; faster wall hits lose half their speed
 const HARD_BUMP = 10; // m/s; faster vehicle hits are crashes
 const RAM_ONCE_S = 0.8; // a vehicle we rammed counts again after this
 const RIDE_Y = 0.12; // wheels sit on the road layers
+// Jumps (F.13): when the ground falls away faster than this in one frame while we were going
+// up (the lip of a ramp), we fly: we keep the upward speed, a bit more for fun, and fall.
+const LIP_DROP = 0.3; // m in one frame
+const MIN_CLIMB = 1; // m/s upward to count as leaving a lip
+const LAUNCH = 1.5; // upward speed kept off the lip, times
+const GRAVITY = 12; // m/s², a bit floaty-heavy for an arcade feel
+const HARD_LANDING = 7; // m/s down: shake and thud
 
 export type VehicleKind = 'parked' | 'player';
 
@@ -65,6 +72,11 @@ export class Vehicle implements Bumper {
   /** hits of the last moment, so each vehicle counts once (two at a time in a roadblock) */
   private rams: { o: Bumper; t: number }[] = [];
   private roll = 0;
+  /** Flying off a ramp (F.13): upward speed in m/s while in the air. */
+  air = false;
+  vy = 0;
+  /** Upward speed while on the ground (smoothed), to launch with. */
+  private climb = 0;
   private wasHit = false;
   private acc = 0;
 
@@ -96,6 +108,11 @@ export class Vehicle implements Bumper {
   /** Sit on the ground (or bridge deck) and tilt with the slope. */
   settle(world: CollisionWorld, blend = 1): void {
     // The surface nearest the vehicle's height: stays under a flyover or on it.
+    if (blend >= 1) {
+      // A full settle puts us on the ground (spawns, teleports, landings).
+      this.air = false;
+      this.vy = this.climb = 0;
+    }
     const ground = world.heightAt(this.x, this.z, this.y) + RIDE_Y;
     this.y += (ground - this.y) * blend;
     const reach = this.t.len * 0.3; // from the centre to where the wheels touch
@@ -119,9 +136,35 @@ export class Vehicle implements Bumper {
       this.acc -= SUBSTEP;
       crash = Math.max(crash, this.step(SUBSTEP, inp, world, others));
     }
-    this.settle(world, Math.min(1, dt * 10));
+    crash = Math.max(crash, this.fly(dt, world));
     this.sync();
     return crash;
+  }
+
+  /** Ground or air for this frame (F.13). Returns a landing shake (0 for none). */
+  private fly(dt: number, world: CollisionWorld): number {
+    const ground = world.heightAt(this.x, this.z, this.y) + RIDE_Y;
+    if (this.air) {
+      this.vy -= GRAVITY * dt;
+      this.y += this.vy * dt;
+      this.pitch += (-0.2 - this.pitch) * Math.min(1, dt * 1.5); // nose drops slowly
+      if (this.y > ground) return 0;
+      const hit = -this.vy;
+      this.air = false;
+      this.vy = 0;
+      this.climb = 0;
+      this.settle(world, 1);
+      return hit > HARD_LANDING ? Math.min(1, (hit - HARD_LANDING) / 8 + 0.3) : 0;
+    }
+    const before = this.y;
+    if (dt > 0 && before - ground > LIP_DROP && this.climb > MIN_CLIMB && Math.abs(this.speed) > 4) {
+      this.air = true;
+      this.vy = this.climb * LAUNCH;
+      return 0;
+    }
+    this.settle(world, Math.min(1, dt * 10));
+    if (dt > 0) this.climb += ((this.y - before) / dt - this.climb) * Math.min(1, dt * 20);
+    return 0;
   }
 
   private step(h: number, inp: MoveInput, world: CollisionWorld, others: readonly Bumper[]): number {
@@ -258,6 +301,8 @@ export class Vehicle implements Bumper {
     this.kind = 'parked';
     this.speed = 0;
     this.roll = this.slip = this.kvx = this.kvz = 0;
+    this.air = false;
+    this.vy = this.climb = 0;
     this.va = this.a;
     this.sync();
   }

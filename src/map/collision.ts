@@ -49,6 +49,9 @@ export const FIX_MS = 120000;
 /** How tall each breakable piece is: someone jumping higher clears it (task M.6). */
 const BREAK_TOP: Record<BreakItem['kind'], number> = { rail: 1.1, barrier: 1.0, cone: 0.75, fence: 1.8 };
 
+/** Half the drawn ramp width (props.ts draws ±1.6 m). */
+const RAMP_HW = 1.6;
+
 interface Seg {
   ax: number;
   az: number;
@@ -254,6 +257,13 @@ export class CollisionWorld {
         roadSegs.add(s, Math.min(x0, x1) - m, Math.min(z0, z1) - m, Math.max(x0, x1) + m, Math.max(z0, z1) + m);
 
       }
+    }
+    // Stunt ramps (FC.4, F.13): a sloped deck from the toe up to the lip, as wide as the drawn
+    // ramp (props.ts). Vehicles climb it like a flyover ramp and fly off the lip (vehicle.ts).
+    for (const { x, z, heading, length, height } of map.ramps ?? []) {
+      const bx = x + Math.sin(heading) * length, bz = z + Math.cos(heading) * length;
+      const s: Seg = { ax: x, az: z, bx, bz, hw: RAMP_HW, y: groundY(x, z) + 0.04, yb: groundY(bx, bz) + height };
+      this.decks.add(s, Math.min(x, bx) - RAMP_HW, Math.min(z, bz) - RAMP_HW, Math.max(x, bx) + RAMP_HW, Math.max(z, bz) + RAMP_HW);
     }
     // Decks: bridges run straight between their banks and flyovers stand on their ramps (see
     // roadProfile); the ground or deck under a car is the one nearest its height (heightAt).

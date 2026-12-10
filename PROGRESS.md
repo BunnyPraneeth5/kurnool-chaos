@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-11 — Ramps and the real market (branch `bunny/ramps-market`, not merged)
+
+- F.13 jumps: Codex's 8 ramps are now climbable (sloped decks). Off the lip a car keeps its climb speed and flies. In a desktop browser at about 95 km/h: 0.8 s in the air, 1.5 m up, about 21 m far. Hard landings shake. Slow cars and low steps never launch. Getting out in mid-air drops the car to the ground. Friends see the jump (height is already in the state message).
+- All 8 ramps sit off the lanes (1.5 m or more beyond the road edge), so traffic does not touch them.
+- The Sona Masuri lorry now delivers to Paddy Courtyard Market at the Market Yard (FC.4) instead of the stand-in.
+- Build, typecheck, 217 tests pass (new: tests/jumps.test.ts). Checked a jump and the lorry goal in the game.
+- Not checked: a real phone; a full lorry delivery drive to the new market; how the jump feels with touch controls.
+
 ## 2026-12-11 — FC.4 places for play and FC.3 food stalls
 
 - `map.market: { x, z, heading, name, nameTe }` is a lorry stopping pose beside OSM Market Yard way 265077165. English and Telugu are fictional display labels. [OSM](https://www.openstreetmap.org/way/265077165), [Esri](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/119398/187891)
