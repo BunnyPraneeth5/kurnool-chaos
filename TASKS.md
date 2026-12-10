@@ -252,7 +252,7 @@ Claude (mechanics, in this order):
   - Built (2026-12-10, branch `bunny/f10-events`, merged into `main` 2026-12-10): six events (no cows yet: needs the cow model, FC.6) and the Aatalu app. Market and drop spot are stand-ins until FC.4. Bunny's phone check open.
 - [ ] **F.10b Games choice** (Bunny, 2026-12-11, branch `bunny/games-choice`). Only three games: Race, Landmark hunt, Chor–Police (Chaos and Hill climb removed; Fort Run and Station Sprint became one Race). The proposer picks where: race start and finish, the hunt's landmarks in order (or random), a Chor–Police play area. Weapon drop at a random road spot near the players; festival night held until day and night exist.
   - Accept: in a 2-tab room each game can be set up, proposed, joined and played with the picked places; a chor leaving the area is out; the drop lands in a different place each time; festival night never comes up.
-  - Built and checked in a 2-tab room 2026-12-11; Bunny's phone check open.
+  - Built and checked in a 2-tab room 2026-12-11, merged into `main` 2026-12-11; Bunny's phone check open.
 - [x] **F.11 Cheats.** Typed codes in SeemaFonu, host on/off (solo always), each paid: big heads, low gravity, full health, tomato rain, cops forget you.
   - Accept: each cheat works and costs its price; with the host switch off, codes are refused in the room.
 - [x] **F.12 Camera and gallery.** Photo mode from the phone; pictures saved on the device; share button.
