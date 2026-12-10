@@ -6,8 +6,8 @@ import { compoundWall } from './buildingStyle';
 import { buildingSamples } from './buildingSamples';
 import { busShelterWalls } from './busShelter';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
-import { propWalls } from './props';
-import { railWalls } from './rail';
+import { boxRing, canopyBottom, CANOPY_POST, CANOPY_THICKNESS, propWalls } from './props';
+import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
 import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
@@ -200,6 +200,17 @@ export class CollisionWorld {
 
     // Solid street details (task K.3): poles, tree trunks, hoarding posts, temples, mosques, churches, autos, dividers.
     for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...civicFixtureWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
+    for (const { pts, posts, clearance } of map.props.canopies ?? []) {
+      const bottom = canopyBottom(pts, clearance);
+      const roofTop = bottom + CANOPY_THICKNESS;
+      for (let i = 0; i < pts.length; i++) addWall(...pts[i], ...pts[(i + 1) % pts.length], bottom, roofTop);
+      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+      this.walkablePlatforms.add({ ring: pts, y: roofTop }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+      for (const [x, z] of posts) {
+        const ring = boxRing(x, z, 0, CANOPY_POST, CANOPY_POST);
+        for (let i = 0; i < ring.length; i++) addWall(...ring[i], ...ring[(i + 1) % ring.length], groundY(x, z), bottom);
+      }
+    }
 
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.
     const borders = bordersOf(map);
@@ -325,6 +336,13 @@ export class CollisionWorld {
         [x - ux * 0.8 + nx * 1.2, z - uz * 0.8 + nz * 1.2],
       ];
       for (let k = 0; k < 4; k++) addWall(c[k][0], c[k][1], c[(k + 1) % 4][0], c[(k + 1) % 4][1], g - 2, top);
+    }
+    for (const { x, z, heading, bottom, top } of railBridgePiers(map)) {
+      const ring = boxRing(x, z, heading, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH);
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        addWall(a[0], a[1], b[0], b[1], bottom, top);
+      }
     }
 
     this.ax = Float64Array.from(ax);

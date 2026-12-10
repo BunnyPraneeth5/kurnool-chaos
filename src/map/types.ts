@@ -106,6 +106,9 @@ export interface Props {
   autoStands: number[]; // [x, z, headingDeg, count, ...], autos parked along the heading
   crossings: { x: number; z: number; a: number; hw: number }[]; // OSM level crossings: point, road heading, road half width
   platforms: { pts: Pt[]; roof: boolean; roofOnly?: true }[]; // ground platforms and separately mapped shelters
+  boundaryWays?: { id: number; pts: Pt[]; kind: 'wall' | 'fence'; h: number }[];
+  boundaryGates?: { at: Pt; w: number }[];
+  canopies?: { id: number; pts: Pt[]; posts: Pt[]; clearance: number }[];
   bumps?: number[]; // speed breakers (R.3): [x, z, headingDeg, halfWidth, ...] in decimetres
 }
 

@@ -161,6 +161,7 @@ const CIVIC_PINS = {
   'abdul-wahab-gumbaj': [2846.8, -2023.3],
   'district-court': [2995.1, -3057.3],
   'indoor-stadium': [1671.1, 5542.6],
+  'raj-vihar-hotel': [1940, -2186],
 } satisfies Record<string, Pt>;
 
 type CivicFacade = keyof typeof CIVIC_PINS;
@@ -205,6 +206,7 @@ export function landmarkWallColours(map: MapData): Map<Building, number> {
     'college-library': 0xe2d9bb, 'ii-town-police': 0xe4d6c9, collectorate: 0xc9bb9b,
     'municipal-office': 0x40576b, 'abdul-wahab-gumbaj': 0xa69b87,
     'district-court': 0xe0d6c7, 'indoor-stadium': 0xe1d7c9,
+    'raj-vihar-hotel': 0xe4e0cf,
   };
   return new Map([...facadeBuildings(map)].map(([id, b]) => [b, colours[id]]));
 }
@@ -645,7 +647,7 @@ function tombModel(b: Building): THREE.Group {
 function civicFacadeModel(id: CivicFacade, b: Building): THREE.Group | null {
   if (id === 'abdul-wahab-gumbaj') return tombModel(b);
   const label = placeSigns.civic[id];
-  const front = id === 'college-library' ? buildingFront(b, [0, 1]) :
+  const front = id === 'college-library' || id === 'raj-vihar-hotel' ? buildingFront(b, [0, 1]) :
     id === 'indoor-stadium' ? buildingFront(b, [1, 1]) :
     eastFront(b, id === 'district-court' ? -3047 : id === 'collectorate' ? -968 : undefined);
   if (!front) return null;
@@ -654,7 +656,26 @@ function civicFacadeModel(id: CivicFacade, b: Building): THREE.Group | null {
   const width = front.width - 0.5;
   const h = b.h;
   const glass = 0x3a4748;
-  if (id === 'district-court') {
+  if (id === 'raj-vihar-hotel') {
+    const bays = Math.max(4, Math.round(width / 4.7));
+    const stride = width / bays;
+    for (const floor of [1, 2]) {
+      const sill = h * (floor + 0.5) / 3;
+      for (let i = 0; i < bays; i++) {
+        const x = (i + 0.5 - bays / 2) * stride;
+        m.box(x, sill, 0.04, stride * 0.80, 1.28, 0.12, 0xb8bcae);
+        for (const u of [-0.24, 0, 0.24]) m.box(x + stride * u, sill, 0.12, stride * 0.216, 0.89, 0.07, 0x3a4545);
+        m.box(x + stride * 0.29, sill - 0.84, 0.16, 0.60, 0.31, 0.18, 0xa6a69e);
+      }
+    }
+    for (const u of [-0.34, -0.12, 0.13, 0.36]) {
+      const x = u * width;
+      m.box(x, 1.43, 0.08, stride * 1.31, 2.23, 0.16, glass);
+      m.box(x, 2.77, 0.29, stride * 1.45, 0.14, 0.58, 0x974c3e);
+    }
+    m.box(0, h - 0.16, 0.06, width, 0.28, 0.17, 0x9ea79e);
+    board(group, label.name, label.nameTe, 7.8, 0.83, 0.13 * width, 3.32, 0.12, '#6a3933', '#fff2d5');
+  } else if (id === 'district-court') {
     for (const x of [-width * 0.29, 0, width * 0.29]) {
       arch(m, x, 0.48, width * 0.23, 3.45, 0xb37865, 0x55483f);
       arch(m, x, 5.10, width * 0.23, 2.70, 0xdac9b6, 0x5d544b);

@@ -30,6 +30,7 @@ const QUERY = `[out:json][timeout:300][maxsize:268435456];
   node["natural"="tree"](${b});
   nwr["advertising"](${b});
   way["barrier"~"^(wall|fence)$"](${b});
+  node["barrier"~"^(gate|lift_gate|sliding_gate|entrance)$"](${b});
   nwr["railway"~"^(platform|station|halt|level_crossing|crossing|platform_edge|buffer_stop)$"](${b});
   nwr["public_transport"="platform"](${b});
   way["building"~"^(train_station|transportation)$"](${b});

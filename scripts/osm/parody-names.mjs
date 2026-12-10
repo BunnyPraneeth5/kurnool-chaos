@@ -45,6 +45,7 @@ export function signNames(names) {
       collectorate: 'District Collectorate Office',
       'indoor-stadium': 'Sardar Vallabhbhai Patel Indoor Stadium',
       'raj-vihar-stop': 'APSRTC Raj Vihar Bus Station',
+      'raj-vihar-hotel': 'Hotel Rajavihar',
       busstand: 'A.P.S.R.T.C. BUS STATION, KURNOOL',
     }).map(([id, real]) => [id, label(real)])),
   };

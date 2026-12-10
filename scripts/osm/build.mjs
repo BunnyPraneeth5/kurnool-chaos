@@ -123,9 +123,51 @@ class Grid {
 }
 
 /* ================= ROADS + GRAPH ================= */
-const roadWays = main.filter(
-  (el) => el.type === 'way' && el.tags?.highway && DRIVABLE.has(el.tags.highway) && el.geometry && el.nodes,
-);
+const roadOverrides = new Map(corrections.roadOverrides.map((entry) => [entry.id, entry]));
+const roadWays = main.flatMap((el) => {
+  if (el.type !== 'way' || !el.tags?.highway || !el.geometry || !el.nodes) return [];
+  const override = roadOverrides.get(el.id);
+  if (override) {
+    roadOverrides.delete(el.id);
+    applied.push(`road ${el.id}: ${override.note}`);
+    if (override.remove) return [];
+    const tags = { ...el.tags };
+    if (override.kind) {
+      tags.width ??= String(ROAD_WIDTH[tags.highway] ?? ROAD_WIDTH[override.kind]);
+      tags.highway = override.kind;
+    }
+    if (override.width !== undefined) tags.width = String(override.width);
+    if (override.tunnel !== undefined) tags.tunnel = override.tunnel ? 'yes' : 'no';
+    if (override.segments) {
+      // The refreshed OSM splits share the original node coordinates and graph connections.
+      // Later raw snapshots may already carry the refreshed ways.
+      if (override.segments.every(({ id }) => main.some((way) => way.type === 'way' && way.id === id))) {
+        return DRIVABLE.has(tags.highway) ? [{ ...el, tags }] : [];
+      }
+      let start = 0;
+      const segments = override.segments.map(({ id, endNode, bridge }) => {
+        const end = el.nodes.indexOf(endNode, start + 1);
+        if (end < 0) throw new Error(`Road ${el.id}: split endpoint ${endNode} is missing or out of sequence`);
+        if (id !== el.id && main.some((way) => way.type === 'way' && way.id === id)) {
+          throw new Error(`Road ${el.id}: split would duplicate existing way ${id}`);
+        }
+        const segment = {
+          ...el, id,
+          nodes: el.nodes.slice(start, end + 1),
+          geometry: el.geometry.slice(start, end + 1),
+          tags: { ...tags, bridge: bridge ? 'yes' : undefined },
+        };
+        start = end;
+        return segment;
+      });
+      if (start !== el.nodes.length - 1) throw new Error(`Road ${el.id}: split leaves an unassigned road segment`);
+      return segments;
+    }
+    return [{ ...el, tags, clipToPlayArea: override.clipToPlayArea }];
+  }
+  return DRIVABLE.has(el.tags.highway) ? [el] : [];
+});
+if (roadOverrides.size) throw new Error(`Unmatched road overrides: ${[...roadOverrides.keys()].join(', ')}`);
 
 // Reviewed against the corridor imagery in MAP-SPEC. The two sides share a
 // corridor only where the road geometry shows separate opposing carriageways.
@@ -192,6 +234,73 @@ function roadDetails(t, id) {
   return out;
 }
 
+// A mapped building roof takes precedence over a minor service way traced through it.
+// Keep usable approaches on either side and preserve their original OSM junction nodes.
+const minorRoadBuildings = new Grid(32);
+for (const el of main) {
+  const tags = el.tags;
+  if (!tags?.building || tags.building === 'roof' || tags.building === 'construction' || tags.passage) continue;
+  for (const ring of closedRings(el)) {
+    // Courtyards and marked building passages need a site review.
+    if (el.members?.some((m) => m.role === 'inner') || Math.abs(ringArea(ring)) < MIN_BUILDING_AREA || selfIntersects(ring)) continue;
+    minorRoadBuildings.add({ el, ring }, ...ringBounds(ring));
+  }
+}
+const minorCuts = new Map();
+
+function minorRoadSamples(w, ids, geo) {
+  const plain = () => ids.map((id, i) => [id, geo[i] ? P([geo[i].lat, geo[i].lon]) : null]);
+  const tags = w.tags;
+  if (tags.highway !== 'service' || tags.bridge || tags.tunnel || tags.covered || (tags.layer && Number(tags.layer) !== 0)) return plain();
+  const original = plain();
+  const crossed = new Set();
+  for (let i = 1; i < original.length; i++) {
+    const a = original[i - 1][1], b = original[i][1];
+    if (!a || !b) continue;
+    for (const entry of minorRoadBuildings.query(...ringBounds([a, b]))) {
+      const { ring } = entry;
+      if (pointInRing(...a, ring) || pointInRing(...b, ring) ||
+        ring.some((p, j) => segSegDist(a, b, p, ring[(j + 1) % ring.length]) < 0.01)) crossed.add(entry);
+    }
+  }
+  if (!crossed.size) return original;
+  const half = roadDetails(tags, w.id).width / 2 + ROAD_CLEARANCE + 0.8;
+  const blocked = ([x, z]) => [...crossed].some(({ ring }) =>
+    pointInRing(x, z, ring) || ring.some((p, j) => segDist(x, z, ...p, ...ring[(j + 1) % ring.length]) <= half));
+  const out = [];
+  for (let i = 0; i < original.length; i++) {
+    const [id, b] = original[i];
+    const a = original[i - 1]?.[1];
+    if (a && b) {
+      const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5);
+      let previousBlocked = blocked(a);
+      for (let j = 1; j <= steps; j++) {
+        const sample = (k) => [a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps];
+        const current = blocked(sample(j));
+        if (current !== previousBlocked) {
+          if (current && j > 1) out.push([`cut:${w.id}:${i}:${j}:end`, sample(j - 1)]);
+          out.push([null, null]);
+          if (!current && j < steps) out.push([`cut:${w.id}:${i}:${j}:start`, sample(j)]);
+        }
+        previousBlocked = current;
+      }
+    }
+    out.push([id, b && !blocked(b) ? b : null]);
+  }
+  minorCuts.set(w.id, [...new Set([...crossed].map(({ el }) => uid(el)))]);
+  return out;
+}
+
+function edgePoint(a, b) {
+  const box = [[PA.minX, PA.maxX], [PA.minZ, PA.maxZ]];
+  let t = 1;
+  for (let i = 0; i < 2; i++) {
+    const [lo, hi] = box[i];
+    if (b[i] < lo || b[i] > hi) t = Math.min(t, ((b[i] < lo ? lo : hi) - a[i]) / (b[i] - a[i]));
+  }
+  return a.map((v, i) => v + (b[i] - v) * t);
+}
+
 // Split each way into runs that stay inside the play area.
 const runs = [];
 for (const w of roadWays) {
@@ -212,15 +321,26 @@ for (const w of roadWays) {
     if (cur && cur.ids.length > 1) runs.push(cur);
     cur = null;
   };
-  for (let i = 0; i < ids.length; i++) {
-    const g = geo[i];
-    const xz = g ? P([g.lat, g.lon]) : null;
+  const samples = minorRoadSamples(w, ids, geo);
+  for (let i = 0; i < samples.length; i++) {
+    const [id, xz] = samples[i];
     if (!xz || !inPA(xz[0], xz[1])) {
+      if (w.clipToPlayArea && xz && cur) {
+        cur.ids.push(`box:${w.id}:${i}:end`);
+        cur.xz.push(edgePoint(cur.xz.at(-1), xz));
+      }
       flush();
       continue;
     }
-    if (!cur) cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, name: t.name || '', street: roadDetails(t, w.id), ids: [], xz: [] };
-    cur.ids.push(ids[i]);
+    if (!cur) {
+      cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, name: t.name || '', street: roadDetails(t, w.id), ids: [], xz: [] };
+      const previous = samples[i - 1]?.[1];
+      if (w.clipToPlayArea && previous && !inPA(...previous)) {
+        cur.ids.push(`box:${w.id}:${i}:start`);
+        cur.xz.push(edgePoint(xz, previous));
+      }
+    }
+    cur.ids.push(id);
     cur.xz.push(xz);
   }
   flush();
@@ -413,7 +533,7 @@ for (const road of roads.filter((r) => !r.bridge && !r.lift)) {
     const extent = Math.max(Math.hypot(...offsets[i - 1]), Math.hypot(...offsets[i])) * halfWidth;
     if (extent <= road.width / 2 + ROAD_CLEARANCE - 0.1) continue;
     const ring = [edge(i - 1, 1), edge(i - 1, -1), edge(i, -1), edge(i, 1)];
-    pavementCorners.add(ring, ...ringBounds(ring));
+    pavementCorners.add({ ring, road }, ...ringBounds(ring));
   }
 }
 
@@ -424,18 +544,20 @@ for (const [name, ring] of Object.entries(transportGrounds)) {
 const onTransportGround = (ring) => [...transportExclusions.query(...ringBounds(ring))].some((zone) => ringsTouch(ring, zone));
 
 /** True if a ring runs into a road or its required clearance. */
-function overlapsRoad(ring) {
+function overlapsRoad(ring, blockers) {
   const [x0, z0, x1, z1] = ringBounds(ring);
   for (const pavement of pavementCorners.query(x0, z0, x1, z1)) {
-    if (ringsTouch(ring, pavement)) return true;
+    if (!ringsTouch(ring, pavement.ring)) continue;
+    if (!blockers) return true;
+    blockers.add(pavement.road);
   }
   const m = maxHalfWidth + ROAD_CLEARANCE;
   for (const s of segGrid.query(x0 - m, z0 - m, x1 + m, z1 + m)) {
     const need = s.hw + ROAD_CLEARANCE;
-    if (pointInRing(s.a[0], s.a[1], ring) || pointInRing(s.b[0], s.b[1], ring)) return true;
-    for (let i = 0, n = ring.length; i < n; i++) {
-      if (segSegDist(ring[i], ring[(i + 1) % n], s.a, s.b) < need) return true;
-    }
+    if (!pointInRing(...s.a, ring) && !pointInRing(...s.b, ring) &&
+      !ring.some((p, i) => segSegDist(p, ring[(i + 1) % ring.length], s.a, s.b) < need)) continue;
+    if (!blockers) return true;
+    blockers.add(roads[s.road]);
   }
   return false;
 }
@@ -544,11 +666,12 @@ function floorsFor(rng, x, z) {
 }
 
 const SHRINK = [0.85, 0.7, 0.55];
+const conflictAudit = process.argv.includes('--audit') ? [] : undefined;
 /**
  * Road clean-up shared by every building source: rings that block a road are shrunk toward
  * their centre (85/70/55%). Returns the finished ring, or a reason string when it is dropped.
  */
-function fitBuilding(ring, c, stats) {
+function fitBuilding(ring, c, stats, source) {
   if (overlapsRoad(ring)) {
     let fixed = null;
     for (const f of SHRINK) {
@@ -560,6 +683,11 @@ function fitBuilding(ring, c, stats) {
     }
     if (!fixed) {
       stats.dropped++;
+      if (conflictAudit && source) {
+        const blockers = new Set();
+        overlapsRoad(ring, blockers);
+        conflictAudit.push({ source, at: unproject(...c), roads: [...blockers].map(({ id, kind }) => ({ id, kind })) });
+      }
       return null;
     }
     ring = fixed;
@@ -575,6 +703,9 @@ function fitBuilding(ring, c, stats) {
 
 const bStats = { osm: 0, outside: 0, tiny: 0, broken: 0, shrunk: 0, dropped: 0, kept: 0 };
 const buildings = [];
+const canopyWays = new Map(corrections.canopyWays.map((entry) => [entry.id, entry]));
+const canopies = [];
+const buildingFloors = new Map(corrections.buildingFloors.map((entry) => [entry.id, entry]));
 const osmFootprints = []; // every usable OSM outline before road clean-up, so Overture never re-adds one
 for (const el of main) {
   const t = el.tags;
@@ -600,9 +731,27 @@ for (const el of main) {
     continue;
   }
   osmFootprints.push(ring);
-  const fr = fitBuilding(ring, c, bStats);
+  const canopy = el.type === 'way' ? canopyWays.get(el.id) : undefined;
+  if (canopy) {
+    if (t.building !== 'roof') throw new Error(`Canopy ${el.id} needs an OSM building=roof outline`);
+    canopyWays.delete(el.id);
+    const roof = finishRing(ring);
+    const posts = roof.map((p) => p.map((v, axis) => r1(v + (c[axis] - v) * 0.12))).filter((p) =>
+      ![...segGrid.query(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1)].some((s) =>
+        segDist(...p, ...s.a, ...s.b) < s.hw + 0.8));
+    if (posts.length < 2) throw new Error(`Canopy ${el.id} needs at least two supports clear of all road surfaces`);
+    canopies.push({ id: el.id, pts: roof, posts, clearance: canopy.clearance });
+    applied.push(`canopy ${el.id}: ${canopy.note}`);
+    continue;
+  }
+  const fr = fitBuilding(ring, c, bStats, `OSM ${uid(el)}`);
   if (!fr) continue;
-  const levels = parseFloat(t['building:levels']);
+  const override = el.type === 'way' ? buildingFloors.get(el.id) : undefined;
+  if (override) {
+    buildingFloors.delete(el.id);
+    applied.push(`building ${el.id}: ${override.note}`);
+  }
+  const levels = override?.floors ?? parseFloat(t['building:levels']);
   const rng = makeRng(hash32('b', el.type, el.id));
   const floors = Number.isFinite(levels) && levels > 0 && levels < 40 ? levels : floorsFor(rng, c[0], c[1], false);
   const b = { pts: fr, h: r1(floors * FLOOR_H), seed: hash32('b', el.type, el.id), real: floors === levels };
@@ -670,10 +819,17 @@ function osmCover(ring, c) {
 }
 
 const overture = await loadOverture();
+const deferOverture = new Map(corrections.deferOverture.map((entry) => [entry.id, entry]));
 const oStats = { total: 0, outside: 0, tiny: 0, broken: 0, onOsm: 0, shrunk: 0, dropped: 0, kept: 0, realHeight: 0, realFloors: 0 };
 const oBySource = {};
 for (const f of overture.buildings) {
   oStats.total++;
+  const deferred = deferOverture.get(f.id);
+  if (deferred) {
+    deferOverture.delete(f.id);
+    applied.push(`Overture footprint ${f.id}: ${deferred.note}`);
+    continue;
+  }
   let ring = toRing(f.ring.map(([lon, lat]) => [lat, lon]));
   if (ring.length < 3) {
     oStats.broken++;
@@ -697,7 +853,7 @@ for (const f of overture.buildings) {
     oStats.onOsm++;
     continue;
   }
-  const fr = fitBuilding(ring, c, oStats);
+  const fr = fitBuilding(ring, c, oStats, `Overture ${f.id}`);
   if (!fr) continue;
   let h;
   let real = true;
@@ -718,6 +874,10 @@ for (const f of overture.buildings) {
   const src = f.src.join('+');
   oBySource[src] = (oBySource[src] || 0) + 1;
 }
+
+if (buildingFloors.size) throw new Error(`Unmatched building floor overrides: ${[...buildingFloors.keys()].join(', ')}`);
+if (canopyWays.size) throw new Error(`Unmatched canopy ways: ${[...canopyWays.keys()].join(', ')}`);
+if (deferOverture.size) throw new Error(`Unmatched Overture footprint deferrals: ${[...deferOverture.keys()].join(', ')}`);
 
 /* ================= WATER, RAIL, PARKS ================= */
 const clipPA = (r) => clipRingToRect(r, PA.minX, PA.minZ, PA.maxX, PA.maxZ);
@@ -1775,7 +1935,26 @@ roads.forEach((road, ri) => {
   addBump(m[0], m[1]);
 });
 
-const props = { poles: poleRuns, trees, hoardings, worship, autoStands, crossings, platforms, bumps };
+const boundaryWays = detailEls.flatMap((el) => {
+  const kind = el.tags?.barrier;
+  if (el.type !== 'way' || !['wall', 'fence'].includes(kind) || !el.geometry?.length) return [];
+  const pts = el.geometry.map(({ lat, lon }) => P([lat, lon]).map(r1));
+  if (pts.length < 2 || !pts.every(([x, z]) => inPA(x, z))) return [];
+  const height = metres(el.tags.height);
+  return [{ id: el.id, pts, kind, h: height >= 0.6 && height <= 5 ? height : kind === 'wall' ? 1.9 : 1.65 }];
+});
+const gateNodes = new Map();
+for (const el of detailEls) {
+  if (el.type !== 'node' || !/^(gate|lift_gate|sliding_gate|entrance)$/.test(el.tags?.barrier ?? '')) continue;
+  const at = P([el.lat, el.lon]).map(r1);
+  if (inPA(...at)) gateNodes.set(el.id, { at, w: metres(el.tags.width) || (el.tags.barrier === 'entrance' ? 2 : 4) });
+}
+for (const gate of corrections.boundaryGates) {
+  const at = P(gate.at).map(r1);
+  if (inPA(...at) && !gateNodes.has(gate.id)) gateNodes.set(gate.id, { at, w: gate.width });
+}
+const boundaryGates = [...gateNodes.values()];
+const props = { poles: poleRuns, trees, hoardings, worship, autoStands, crossings, platforms, bumps, boundaryWays, boundaryGates, canopies };
 for (const q of clearZones) applied.push(`props cleared around ${q.c.at} (${q.r} m)${q.c.note ? ': ' + q.c.note : ''}`);
 
 // Hand corrections to buildings (K.4).
@@ -1832,7 +2011,8 @@ function elevAt(x, z) {
   const raw = c(i, j) * (1 - fx) * (1 - fy) + c(i + 1, j) * fx * (1 - fy) + c(i, j + 1) * (1 - fx) * fy + c(i + 1, j + 1) * fx * fy;
   return raw / 10 + tgrid.base;
 }
-const terrainRef = r1(elevAt(spawn.x, spawn.z));
+// Keep the elevation datum fixed when edits change the nearest drivable spawn node.
+const terrainRef = r1(elevAt(spawnLm.x, spawnLm.z));
 const terX0 = Math.floor((bounds.minX - TER_MARGIN) / TER_CELL) * TER_CELL;
 const terZ0 = Math.floor((bounds.minZ - TER_MARGIN) / TER_CELL) * TER_CELL;
 const terW = Math.ceil((bounds.maxX + TER_MARGIN - terX0) / TER_CELL) + 1;
@@ -2255,6 +2435,12 @@ console.log(
 );
 console.log(`  Overture added by source: ${Object.entries(oBySource).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log(`Buildings total: ${buildings.length} = OSM ${bStats.kept} + Overture ${oStats.kept} - ${inWater} in water - ${removeBuilding.size} replaced by temples, mosques, churches (corrections listed below)`);
+console.log('Minor service way conflicts (OSM way followed by building IDs):', JSON.stringify(Object.fromEntries(minorCuts)));
+if (conflictAudit) {
+  const dir = new URL('./.cache/', import.meta.url);
+  await mkdir(dir, { recursive: true });
+  await writeFile(new URL('building-road-conflicts.json', dir), JSON.stringify(conflictAudit));
+}
 console.log(`Styles (K.2): ${Object.entries(styleCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}; ${walled} colony houses with compound walls`);
 console.log(`  from ${zoneCount} land-use/amenity areas, ${shopCount} shops and businesses, ${places.length} named places (${places.filter((p) => p.kind === 'old').map((p) => p.name).join(', ')} = old city)`);
 console.log(

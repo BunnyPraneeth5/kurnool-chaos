@@ -1,6 +1,11 @@
 {
   "_help": [
-    "Hand fixes applied by build.mjs (task K.4). Positions are [lat, lon] from Google Maps (right-click a spot, click the numbers to copy).",
+    "Hand fixes applied by build.mjs (task K.4). Positions are [lat, lon]. Record the OSM, Overture, approved imagery or local survey evidence in the note.",
+    "roadOverrides: [{ \"id\": 123, \"remove\": true, \"note\": \"\" }] removes an OSM way. Use \"kind\", \"width\", \"tunnel\", or \"clipToPlayArea\" for local corrections. Use \"segments\": [{ \"id\": 456, \"endNode\": 789, \"bridge\": true }, ...] to keep the original geometry and apply a current OSM way split.",
+    "buildingFloors: [{ \"id\": 123, \"floors\": 3, \"note\": \"\" }] overrides the floor count for an OSM building way.",
+    "canopyWays: [{ \"id\": 123, \"clearance\": 4.6, \"note\": \"\" }] draws a reviewed OSM raised roof without a solid building below it. Clearance is in metres.",
+    "deferOverture: [{ \"id\": \"<Overture building id>\", \"note\": \"\" }] holds a footprint out of the map pending confirmation.",
+    "boundaryGates: [{ \"id\": 123, \"at\": [lat, lon], \"width\": 4, \"note\": \"\" }] supplies OSM gate nodes missing from the bundled details snapshot.",
     "landmarkPins: { \"<landmark id>\": [lat, lon] } places a landmark OSM lacks or has wrong (ids in docs/MAP-SPEC.md).",
     "removeBuildings: [{ \"at\": [lat, lon], \"radius\": 0, \"note\": \"\" }] removes the building under the point, or every building centred within radius metres.",
     "addBuildings: [{ \"pts\": [[lat, lon], ...], \"floors\": 2, \"style\": \"market\", \"note\": \"\" }] adds a building. Styles: plain, old, colony, market, campus, outskirts, industrial.",
@@ -9,6 +14,49 @@
     "A correction that matches nothing stops the build with an error, so typos never pass silently."
   ],
   "landmarkPins": {},
+  "roadOverrides": [
+    { "id": 616321777, "remove": true, "note": "Raj Vihar: obsolete parking-aisle trace crosses the hotel shell (OSM building 616321776, Esri imagery and hotel facade photographs)." },
+    { "id": 1417461897, "kind": "tertiary", "note": "Southeast NH150C approach: Service Road in OSM revision 2 and the 2026-11-18 Overture transportation release." },
+    { "id": 1417461906, "kind": "tertiary", "note": "Southeast NH150C approach: Service Road in OSM revision 2 and the 2026-11-18 Overture transportation release." },
+    { "id": 742777834, "clipToPlayArea": true, "note": "Eastern play boundary near the dental campus: export this mapped driveway up to the map edge. Its next mapped node is outside the box." },
+    { "id": 1073480603, "tunnel": false, "note": "Industrial Estate Road runs below the two NH44 bridge spans. OSM way revision 4 removed tunnel=yes and Esri shows the highway on the elevated alignment." },
+    { "id": 240045256, "segments": [
+      { "id": 1545391724, "endNode": 2478131861 },
+      { "id": 1545391723, "endNode": 2478131853, "bridge": true },
+      { "id": 240045256, "endNode": 2478131833 }
+    ], "note": "NH44 Bengaluru carriageway at Industrial Estate Road. Current OSM splits the same ordered nodes at the bridge visible in Esri imagery." },
+    { "id": 240048036, "segments": [
+      { "id": 240048036, "endNode": 2478131855 },
+      { "id": 1545391725, "endNode": 2712622270, "bridge": true },
+      { "id": 1545391726, "endNode": 2478131869 }
+    ], "note": "NH44 Hyderabad carriageway at Industrial Estate Road. Current OSM splits the same ordered nodes at the bridge visible in Esri imagery." },
+    { "id": 991868228, "width": 3, "note": "Western housing lane at 15.8270, 78.0113. Esri shows a single-car access lane between housing rows. The mapped centreline is retained and its previously inferred 5 m width is reduced." }
+  ],
+  "buildingFloors": [
+    { "id": 616321776, "floors": 3, "note": "Raj Vihar main hotel, ground floor and two window floors in the circle-facing facade photographs." }
+  ],
+  "canopyWays": [
+    { "id": 616323627, "clearance": 4.6, "note": "Current OSM tags this as a raised roof. Esri shows the freestanding roof inside the drive loop at 15.803275, 78.046742. Use game canopy clearance pending a survey." },
+    { "id": 619408489, "clearance": 4.6, "note": "Current OSM tags this as a raised roof. Esri and OSM agree it covers the driveway at 15.762016, 78.036681. Use game canopy clearance pending a survey." }
+  ],
+  "deferOverture": [
+    { "id": "66a1c99b-36be-4bc6-b25f-5bdd43e98d3f", "note": "The narrowed western housing lane would admit this footprint. Esri shows continuous deep shadow with no separable roof over this outline; retain the existing omission pending a clear view." }
+  ],
+  "boundaryGates": [
+    {"id":5803733863,"at":[15.7753851,78.0583966],"width":4,"note":"OSM gate node on boundary way 620839382"},
+    {"id":5848026861,"at":[15.8166504,78.0404487],"width":4,"note":"OSM gate node on boundary way 620839373"},
+    {"id":5853339297,"at":[15.8141675,78.0398936],"width":4,"note":"OSM gate node on boundary way 619402228"},
+    {"id":5853360949,"at":[15.81462,78.0373249],"width":4,"note":"OSM gate node on boundary way 619401762"},
+    {"id":5865344501,"at":[15.7770672,78.0575371],"width":4,"note":"OSM gate node on boundary way 620839382"},
+    {"id":5866001353,"at":[15.8245938,78.039667],"width":4,"note":"OSM gate node on boundary way 620921177"},
+    {"id":5866053400,"at":[15.8242102,78.0378049],"width":4,"note":"OSM gate node on boundary way 620921177"},
+    {"id":5901799559,"at":[15.8145061,78.0377193],"width":4,"note":"OSM gate node on boundary way 619401762"},
+    {"id":5901966308,"at":[15.7769555,78.0575942],"width":4,"note":"OSM gate node on boundary way 620839382"},
+    {"id":5904525362,"at":[15.8240052,78.0369802],"width":4,"note":"OSM gate node on boundary way 625330758"},
+    {"id":5904525363,"at":[15.8238876,78.0369245],"width":4,"note":"OSM gate node on boundary way 620921177"},
+    {"id":5921182650,"at":[15.8137445,78.0404276],"width":4,"note":"OSM gate node on boundary way 619402228"},
+    {"id":9901190051,"at":[15.774554,78.0587154],"width":4,"note":"OSM gate node on boundary way 620839382"}
+  ],
   "removeBuildings": [],
   "addBuildings": [],
   "waterWidths": [],

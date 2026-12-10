@@ -20,6 +20,16 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Checked in the game: every event in solo (start, claim, pay, result banner, the bursts in the sky); in a 2-tab room the drop (guest paid once), convoy, rice lorry (holder shown on the other screen, delivered), most wanted (red ring on the hunter's map, 3 stars for the target, 200 for the knock-out). A proposal from the guest's phone: No thanks then timed out with nobody playing; Landmark hunt joined from the other tab and started for both. Build, typecheck and all tests pass.
 - Not checked: a real phone; a 3-player room where one does not join (tests only); a real knock-out between two players for the bounty (the claim was made by hand).
 - Stand-ins: the market is between the fort and Raj Vihar, the crate on the road nearest the fort. Move both to FC.4's spots when Codex delivers. Cows on Bellary Road wait for FC.6.
+## 2026-12-11 — Underpass and footprint follow-up
+
+- Compared the three flagged crossings and 32 service-road footprint conflicts with current OSM and Esri imagery. Updated the twin NH44 bridges at Industrial Estate Road and removed the obsolete lower-road terrain cut. Restored two verified roofs as open canopies and corrected an overly wide western housing lane.
+- The [follow-up review](docs/map-review-followup-2026-12-11.md) records each site, the two remaining tunnel questions and the NH44 road-graph handoff. Posted clearance and canopy elevations still need a ground check.
+
+## 2026-12-11 — Raj Vihar and grade separation
+
+- Restored the main Raj Vihar building and gave it a bilingual parody frontage. Four buildings returned after resolving conflicting service traces. Checked current OSM and Overture for road classes, retained the mapped east-boundary driveway, and logged the changed road areas for Claude.
+- Audited bridge and crossing geometry, connected pier caps to decks, cleared supports from lanes and removed rail ballast faces blocking the view under rail overpasses. Added mapped compound boundaries and gate openings, plus solid roadside water barriers.
+- [Map review](docs/map-review-2026-12-11.md) records crossing uncertainties, remaining route and campus checks, and the limits of the available imagery. Build, typecheck and 195 tests pass. Verified matched Low views at both desktop-browser sizes. Android frame rate awaits a phone run.
 
 ## 2026-12-10 — Raj Vihar reference pass and player outfit
 

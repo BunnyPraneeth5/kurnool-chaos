@@ -50,11 +50,11 @@ Goal (Bunny, 2026-11-25): the street layout matches, but the city must look and 
   - Accept: the named areas look clearly different; phone still 30+ fps on low.
 - [ ] **K.3 Street details.** Black-and-yellow kerbs and dividers on main roads, electric poles, temples, mosques and churches where OSM has places of worship, hoardings, auto stands, roadside neem trees. Instanced or merged so phones stay fast.
   - Accept: visible on main roads and at places of worship; phone still 30+ fps on low.
-- [ ] **K.4 Corrections file.** `scripts/osm/corrections.json` applied by `build.mjs`: remove or add buildings, change water width, landmark pins (Abdullah Khan Estate). Bunny's reported wrong spots go here.
+- [x] **K.4 Corrections file.** `scripts/osm/corrections.json` applies map corrections on rebuild. Records the Raj Vihar hotel and aisle, verified road classes and mapped gates. Bunny's reported wrong spots go here.
   - Accept: at least one real correction applied and visible; rebuild identical.
 - [ ] **K.5 Railway, KC Canal and rivers.** (Bunny, 2026-11-25) Draw the OSM railway (main line, sidings, bridges, overhead line on the electrified line, level crossings); KC Canal with walls, its aqueduct over the Handri; river banks. Widths of the KC Canal and the Handri from satellite water maps (Google Earth Engine, Bunny registering).
   - Accept: tracks visible and in the right place, the Tungabhadra rail bridge on piers, canal and aqueduct visible; driving routes still pass; phone still 30+ fps on low.
-- Status (checked 2026-12-05): K.1 to K.5 built and merged into `main` (2026-11-27). K.1 (Overture snapshot and `overture.py`), K.2, K.3 and K.5 wait for Bunny's phone check (30+ fps on low). K.4: `corrections.json` and its build step work, but the file is still empty; it needs one real correction (the Abdullah Khan Estate pin or a wrong spot Bunny has seen).
+- Status (checked 2026-12-11): K.4 has sourced corrections on the building-samples branch. K.1, K.2, K.3 and K.5 still need Bunny's phone check (30+ fps on Low). Current road alignment, campus bounds and grade-separation measurements with incomplete evidence are listed in the December map review.
 - Landmark models from Bunny's photos are task 4.1.
 
 ## Phase G: Lobby and game modes (Bunny, 2026-11-26; on the multiplayer branch)

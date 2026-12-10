@@ -18,6 +18,10 @@ import signs from './signNames.json';
 // and one set of wires.
 
 export const PROP_CHUNK = 500;
+export const CANOPY_POST = 0.26;
+export const CANOPY_THICKNESS = 0.22;
+export const canopyBottom = (pts: Pt[], clearance: number): number =>
+  Math.max(...pts.map(([x, z]) => groundY(x, z))) + clearance;
 const KERB_ROADS = new Set(['trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link']);
 const KERB_W = 0.25;
 const KERB_H = 0.3; // R.3: taller kerbs (they stop slow vehicles, see borders.ts)
@@ -609,6 +613,26 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
   const roofC = new THREE.Color(0x7a3b2e);
   const stationRoof = new THREE.Color(0x34658a);
   const colC = new THREE.Color(0x8a8f93);
+  for (const { pts, posts, clearance } of map.props.canopies ?? []) {
+    const [cx, cz] = platformCentre(pts);
+    const mb = propMb(cx, cz);
+    const bottom = canopyBottom(pts, clearance);
+    const top = bottom + CANOPY_THICKNESS;
+    const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
+    const upper = pts.map(([x, z]) => mb.vertex(x, top, z, 0, 1, 0, WHITE_U, WHITE_V, roofC));
+    const lower = pts.map(([x, z]) => mb.vertex(x, bottom, z, 0, -1, 0, WHITE_U, WHITE_V, roofC));
+    for (const [a, b, c] of tris) {
+      mb.tri(upper[a], upper[b], upper[c]);
+      mb.tri(lower[c], lower[b], lower[a]);
+    }
+    for (let i = 0; i < pts.length; i++) {
+      const [x, z] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+      const length = Math.hypot(bx - x, bz - z);
+      if (length < 0.01) continue;
+      box(mb, (x + bx) / 2, (z + bz) / 2, Math.atan2(bx - x, bz - z), length, 0.04, bottom, top, roofC);
+    }
+    for (const [x, z] of posts) box(mb, x, z, 0, CANOPY_POST, CANOPY_POST, groundY(x, z), bottom, colC);
+  }
   for (const pl of map.props.platforms) {
     const ring = pl.pts;
     const [cx, cz] = platformCentre(ring);
