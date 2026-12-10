@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-11 | F.13 jumps: ramps are sloped decks in the collision world; a vehicle flies when the ground drops over 0.3 m in a frame while it was climbing over 1 m/s, keeping 1.5 times its climb speed, gravity 12 m/s². Hard landings shake. No extra network: friends already get our height | Simple and general: any sharp lip launches, kerbs and gentle slopes do not |
+| 2026-12-11 | The Sona Masuri lorry delivers to FC.4's market bay (Paddy Courtyard Market); without it the event is off with a console error | No stand-ins once the real spot exists |
 | 2026-12-11 | Export the market, cow stretch, ramps and stalls from the OSM build. Merge ramp and stall geometry into existing prop chunks and place bilingual stall boards in three unused prop atlas cells. | The gameplay handoff uses reproducible positions and each stall shares the existing draw call and texture |
 | 2026-12-11 | Games cut to Race, Landmark hunt and Chor–Police; the proposer picks the places (race from/to any two landmarks, hunt landmarks in order or random, Chor–Police area from the start-area list). The pick rides in the round state as `data.pick`, checked by the host | Bunny: fewer games, players decide where they play |
 | 2026-12-11 | Chor–Police area: 500 m round the area's landmark; a chor outside for 8 s is out (counts as caught by nobody); police outside only get a warning | Simple rule, no walls needed; lag-tolerant host check |

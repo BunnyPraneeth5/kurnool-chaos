@@ -33,8 +33,6 @@ const STOP_HP = 55;
 /** Event vehicles further than this are taken out of the world (the game tidies others at 400 m). */
 const KEEP_M = 380;
 
-/** Stand-in market until the real one comes with Codex's FC.4: between the fort and Raj Vihar. */
-const MARKET_BETWEEN = ['fort', 'rajvihar'] as const;
 const SPARKS = [0xff4fa3, 0x4fe0ff, 0xffd23f, 0x7dff6a, 0xff6a3d, 0xc58bff];
 export const GANG_NAME = 'Tella SUV gang';
 
@@ -185,8 +183,9 @@ export class EventPlay {
       return l ? road(l.x, l.z) : null;
     };
     this.station = lm('station');
-    const [a, b] = MARKET_BETWEEN.map((id) => map.landmarks.find((m) => m.id === id));
-    this.market = a && b ? road((a.x + b.x) / 2, (a.z + b.z) / 2) : null;
+    // The lorry's delivery bay at the Market Yard (FC.4).
+    this.market = map.market ? { x: map.market.x, z: map.market.z } : null;
+    if (!map.market) console.error('Sona Masuri lorry: no market in the map; the event is off');
 
     this.beacon = new Beacon(scene, 0xff8a1a);
     this.crate = new THREE.Group();
@@ -552,7 +551,7 @@ export class EventPlay {
         return `Stop the white SUVs: ${left} left`;
       }
       case 'rice':
-        if (e.holder === self) return 'Drive the lorry to the market';
+        if (e.holder === self) return `Drive the lorry to ${this.game.map.market?.name ?? 'the market'}`;
         if (e.holder) return `Stop ${this.nick(e.holder)} before the market`;
         return e.done & TAKEN ? 'The lorry is stopped: get in' : 'Stop the rice lorry';
     }
