@@ -271,7 +271,9 @@ const BUS_STOP_AD = 15;
 const WHITE_U = (AD_COLS - 0.5) / AD_COLS;
 const WHITE_V = 0.5 / AD_ROWS; // bottom row in texture space
 
-function propAtlas(anisotropy: number): THREE.CanvasTexture {
+const FOOD_AD = { tea: 16, tiffin: 17, meals: 18 };
+
+function propAtlas(anisotropy: number, map: MapData): THREE.CanvasTexture {
   const cw = 128;
   const ch = 64;
   const c = document.createElement('canvas');
@@ -282,7 +284,10 @@ function propAtlas(anisotropy: number): THREE.CanvasTexture {
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, c.width, c.height);
   const labels = [...signs.hoardings, { name: 'AUTO STAND', nameTe: '' }, { name: 'BUS STOP', nameTe: '' }];
-  const draw = (telugu: boolean): void => AD_PALETTES.forEach(([bg, fg], i) => {
+  for (const stall of map.foodStalls ?? []) labels[FOOD_AD[stall.kind]] = stall;
+  const draw = (telugu: boolean): void => labels.forEach((label, i) => {
+    if (!label) return;
+    const [bg, fg] = AD_PALETTES[i] ?? AD_PALETTES[(i + 3) % AUTO_STAND_AD];
     const { name, nameTe } = labels[i];
     const x = (i % AD_COLS) * cw;
     const y = Math.floor(i / AD_COLS) * ch;
@@ -683,6 +688,54 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
     mb.lift(g0, g);
   }
 
+  const rampTop = new THREE.Color(0x986d4e);
+  const rampSide = new THREE.Color(0x6f4c37);
+  for (const { x, z, heading, length, height } of map.ramps ?? []) {
+    const mb = propMb(x, z);
+    const ux = Math.sin(heading), uz = Math.cos(heading);
+    const point = (along: number, side: number, lift: number): THREE.Vector3 => {
+      const px = x + ux * along + uz * side, pz = z + uz * along - ux * side;
+      return new THREE.Vector3(px, groundY(px, pz) + lift, pz);
+    };
+    const a = point(0, -1.6, 0.04), b = point(0, 1.6, 0.04);
+    const c = point(length, -1.6, height), d = point(length, 1.6, height);
+    const e = point(length, -1.6, -0.12), f = point(length, 1.6, -0.12);
+    const triangle = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, color: THREE.Color): void => {
+      const n = q.clone().sub(p).cross(r.clone().sub(p)).normalize();
+      const vertex = (v: THREE.Vector3) => mb.vertex(v.x, v.y, v.z, n.x, n.y, n.z, WHITE_U, WHITE_V, color);
+      mb.tri(vertex(p), vertex(q), vertex(r));
+    };
+    triangle(a, c, b, rampTop);
+    triangle(b, c, d, rampTop);
+    triangle(a, e, c, rampSide);
+    triangle(b, d, f, rampSide);
+    triangle(c, e, d, rampSide);
+    triangle(d, e, f, rampSide);
+  }
+
+  const stallRoof = new THREE.Color(0x48786e);
+  const stallFrame = new THREE.Color(0x5c4436);
+  const stallCounter = new THREE.Color(0xd0a45c);
+  const stallGoods = new THREE.Color(0xb96a30);
+  for (const { x, z, heading, kind } of map.foodStalls ?? []) {
+    const mb = propMb(x, z), g = groundY(x, z);
+    const w = kind === 'meals' ? 3.35 : 2.7;
+    const ux = Math.sin(heading), uz = Math.cos(heading);
+    const at = (s: number, d: number): Pt => [x + s * ux + d * uz, z + s * uz - d * ux];
+    box(mb, x, z, heading, w, 1.65, g - 0.12, g + 1.02, stallFrame);
+    box(mb, x, z, heading, w + 0.12, 1.8, g + 0.98, g + 1.12, stallCounter);
+    for (const s of [-w / 2 + 0.1, w / 2 - 0.1]) for (const d of [-0.76, 0.76]) {
+      box(mb, ...at(s, d), heading, 0.08, 0.08, g + 1.1, g + 2.38, stallFrame);
+    }
+    box(mb, x, z, heading, w + 0.38, 2.06, g + 2.34, g + 2.46, stallRoof);
+    const ad = FOOD_AD[kind], u = (ad % AD_COLS) / AD_COLS, v = 1 - Math.floor(ad / AD_COLS) / AD_ROWS;
+    const uv: [number, number, number, number] = [u, v - 1 / AD_ROWS, u + 1 / AD_COLS, v];
+    for (const d of [-0.98, 0.98]) box(mb, ...at(0, d), heading + (d > 0 ? Math.PI : 0), w - 0.18, 0.06, g + 1.87, g + 2.34, stallCounter, uv);
+    for (const s of [-0.65, 0, 0.65]) {
+      box(mb, ...at(s, 0.1), heading, 0.33, 0.38, g + 1.12, g + (kind === 'tea' ? 1.56 : 1.26), kind === 'tiffin' ? stallGoods : postC);
+    }
+  }
+
   /* Auto stands: parked autos and a sign. */
   const AUTO_TINTS = [0x2f8f4a, 0xf2c21b, 0x2f8f4a, 0x2f8f4a];
   autoSpots(map).forEach(([x, z, a], i) => {
@@ -727,7 +780,7 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
   }
 
   // Meshes.
-  const propMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: propAtlas(anisotropy) });
+  const propMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: propAtlas(anisotropy, map) });
   for (const [k, mb] of props) {
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), propMat);

@@ -130,6 +130,10 @@ export interface MapData {
   waterways: Waterway[];
   landmarks: Landmark[];
   props: Props;
+  market?: RoadsidePlace & { name: string; nameTe: string };
+  cowStretch?: Pt[];
+  ramps?: (RoadsidePlace & { length: number; height: number })[];
+  foodStalls?: (RoadsidePlace & { kind: 'tea' | 'tiffin' | 'meals'; name: string; nameTe: string })[];
   parkedScenery?: { kind: 'bicycle' | 'bullockCart' | 'suv'; x: number; z: number; a: number }[];
   terrain: TerrainMeta; // ground heights grid in a separate file (public/map/terrain.bin)
   airport: {
@@ -142,4 +146,10 @@ export interface MapData {
   hospitals?: { name: string; nameTe?: string; x: number; z: number; a: number }[];
   spawn: { x: number; z: number; heading: number };
   meta: { osmBase: string; overtureRelease?: string; credit: string };
+}
+
+export interface RoadsidePlace {
+  x: number;
+  z: number;
+  heading: number;
 }
