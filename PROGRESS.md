@@ -2,6 +2,17 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-11 — Games choice (branch `bunny/games-choice`, not merged)
+
+- Aatalu now has three games: Race, Landmark hunt, Chor–Police. Chaos and Hill climb are gone (files and tests removed; free-roam chaos points stay). Fort Run and Station Sprint became one Race.
+- Whoever proposes picks where: the race's start and finish (any two landmarks with a road route; the distance shows), the hunt's landmarks in order (2 to 6, or none for random ones), the Chor–Police area (whole city or one of the start areas). The invite card shows it ("Rajvihar Centre to Konda Reddy Fort · 1.4 km").
+- Chor–Police area: everyone starts round the area's landmark; outside the 500 m circle a chor gets a countdown and is out after 8 s; police get a "go back" warning.
+- Weapon drop lands on a random road 300 to 1200 m from a player ("near C-Camp Centre"), not the fort. Festival night is held (code kept for when day and night come).
+- Landing page game list updated.
+- Checked in a 2-tab room: race from Raj Vihar to the fort start to results; Chor–Police in the old city with a chor leaving the area; hunt with a picked order; the drop at the same spot on both screens. Build, typecheck, 213 tests pass.
+- Found, not fixed: saving a race time online gets a 404 from Supabase for `race_results` (the table seems missing in the project). Not caused by this change.
+- Not checked: a real phone; how the place picker feels on a small screen.
+
 ## 2026-12-10 — F.10 events and games from the phone (branch `bunny/f10-events`, not merged)
 
 - Every 2.5 to 4.5 minutes (first after 1.5) the host starts one city event for the room, with a banner, a bar at the top (time left, how far), a ring on the map and a beacon: weapon drop at the fort (rocket launcher + 100), race to the railway station (150), most wanted (3 stars on one player: 150 for getting away, 200 to whoever knocks them out), festival night (crackers in the sky, a box of crackers, 100 for everyone at the end), the Tella SUV gang (3 white SUVs on a route: 100 for each one wrecked or taken), the Sona Masuri lorry (stop or take it, drive it to the market: 250). First claim wins; the host pays. `src/events/events.ts` (rules, tested) and `src/events/play.ts` (world and screen). The SUVs and the lorry drive the same route on every screen from the host's seed, so they need no messages of their own.

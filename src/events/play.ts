@@ -9,9 +9,9 @@ import { pickUp } from '../combat/weapons';
 import { sound } from '../audio/sound';
 import { h } from '../ui/menu';
 import { mmss } from '../ui/phoneWidgets';
-import { CONVOY_SIZE, EVENT_PAY, TAKEN, type EventDirector, type EventKind, type LiveEvent, type Payout, type PayWhy, type Player } from './events';
+import { CONVOY_SIZE, EVENT_PAY, dropNode, TAKEN, type EventDirector, type EventKind, type LiveEvent, type Payout, type PayWhy, type Player } from './events';
 
-// Random city events on screen (task F.10): the crate at the fort, the convoy and the rice
+// Random city events on screen (task F.10): the crate (anywhere near the players), the convoy and the rice
 // lorry driving their route, festival crackers in the sky, the banner, the event bar with the
 // time left and how far, the map ring and the beacon. Every screen builds the same convoy and
 // lorry route from the host's seed and moves them by the time since the start, so they need
@@ -51,7 +51,7 @@ interface Text {
 }
 
 const TEXT: Record<EventKind, Text> = {
-  drop: { icon: '📦', title: 'Weapon drop', big: 'Aayudham drop!', small: `A crate with a rocket launcher at the fort. First one there takes it and ${EVENT_PAY.drop} Kasulu` },
+  drop: { icon: '📦', title: 'Weapon drop', big: 'Aayudham drop!', small: `A crate with a rocket launcher. First one there takes it and ${EVENT_PAY.drop} Kasulu` },
   race: { icon: '🏁', title: 'Station race', big: 'Station ki race!', small: `First to the railway station gets ${EVENT_PAY.race} Kasulu` },
   wanted: { icon: '⭐', title: 'Most wanted', big: 'Most Wanted!', small: '' },
   festival: { icon: '🎆', title: 'Festival night', big: 'Pandaga raatri!', small: `Crackers in the sky for 2 minutes. A box of crackers now, ${EVENT_PAY.festival} Kasulu at the end` },
@@ -151,7 +151,9 @@ export function startNode(graph: RoadGraph, map: MapData, rand: () => number, pl
 
 export class EventPlay {
   private readonly ev: EventDirector;
-  private readonly fort: Spot | null;
+  private drop: Spot | null = null;
+  private dropAt = -1;
+  private dropPlace = '';
   private readonly station: Spot | null;
   private readonly market: Spot | null;
   private readonly beacon: Beacon;
@@ -182,7 +184,6 @@ export class EventPlay {
       const l = map.landmarks.find((m) => m.id === id);
       return l ? road(l.x, l.z) : null;
     };
-    this.fort = lm('fort');
     this.station = lm('station');
     const [a, b] = MARKET_BETWEEN.map((id) => map.landmarks.find((m) => m.id === id));
     this.market = a && b ? road((a.x + b.x) / 2, (a.z + b.z) / 2) : null;
@@ -223,7 +224,7 @@ export class EventPlay {
 
   /** Host: can this kind start here, and where. -1 = no. */
   private canStart(kind: EventKind, rand: () => number, players: Player[]): number {
-    if (kind === 'drop') return this.fort ? 0 : -1;
+    if (kind === 'drop') return (this.dropAt = dropNode(this.game.map, rand, players, this.dropAt));
     if (kind === 'race') return this.station ? 0 : -1;
     if (kind === 'rice' && !this.market) return -1;
     if (kind === 'convoy' || kind === 'rice') return startNode(this.game.life.graph, this.game.map, rand, players);
@@ -245,6 +246,11 @@ export class EventPlay {
     this.clearMovers();
     this.claimed = '';
     this.festSeen = false;
+    if (e.kind === 'drop') {
+      const n = this.game.map.graph.nodes[e.at];
+      this.drop = n ? { x: n[0], z: n[1] } : null;
+      this.dropPlace = this.drop ? this.placeNear(this.drop) : '';
+    }
     if (e.kind === 'convoy' || e.kind === 'rice') {
       this.route = buildRoute(this.game.life.graph, this.game.map, e.at, e.seed);
       const n = e.kind === 'convoy' ? CONVOY_SIZE : 1;
@@ -285,7 +291,21 @@ export class EventPlay {
       const got = pickUp(this.game.combat.inv, 'cracker');
       if (got) this.game.toast(`Pandaga gift: ${got}`);
     }
-    this.showBanner(t.big, t.small);
+    this.showBanner(t.big, e.kind === 'drop' && this.dropPlace ? `Near ${this.dropPlace}. ${t.small}` : t.small);
+  }
+
+  /** The name of the landmark nearest a spot, for "near …". */
+  private placeNear(s: Spot): string {
+    let best = '';
+    let bd = Infinity;
+    for (const l of this.game.map.landmarks) {
+      const d = Math.hypot(l.x - s.x, l.z - s.z);
+      if (d < bd) {
+        bd = d;
+        best = l.nameEn;
+      }
+    }
+    return best;
   }
 
   private finished(e: LiveEvent): void {
@@ -334,9 +354,9 @@ export class EventPlay {
     if (!e) this.clearMovers();
     const quiet = this.quiet || !e;
     this.updateMovers(e, quiet);
-    this.crate.visible = !quiet && !!e && e.kind === 'drop' && !e.over && !!this.fort;
-    if (this.crate.visible && this.fort) {
-      this.crate.position.set(this.fort.x, this.game.world.heightAt(this.fort.x, this.fort.z, -1e9), this.fort.z);
+    this.crate.visible = !quiet && !!e && e.kind === 'drop' && !e.over && !!this.drop;
+    if (this.crate.visible && this.drop) {
+      this.crate.position.set(this.drop.x, this.game.world.heightAt(this.drop.x, this.drop.z, -1e9), this.drop.z);
       this.crate.rotation.y += dt * 1.5;
     }
     if (quiet || !e || e.over) {
@@ -360,8 +380,8 @@ export class EventPlay {
     const once = (key: string, f: () => void): void => this.claimOnce(key, f);
     switch (e.kind) {
       case 'drop':
-        if (near(this.fort, CRATE_TAKE_M) && !this.game.player.down) once(`got:${e.n}`, () => ev.claim('got'));
-        return this.fort;
+        if (near(this.drop, CRATE_TAKE_M) && !this.game.player.down) once(`got:${e.n}`, () => ev.claim('got'));
+        return this.drop;
       case 'race':
         if (near(this.station, STATION_REACH_M)) once(`got:${e.n}`, () => ev.claim('got'));
         return this.station;
@@ -520,7 +540,7 @@ export class EventPlay {
     const self = this.ev.self;
     switch (e.kind) {
       case 'drop':
-        return 'Get to the crate at the fort';
+        return this.dropPlace ? `Get to the crate near ${this.dropPlace}` : 'Get to the crate';
       case 'race':
         return 'Race to the railway station';
       case 'wanted':

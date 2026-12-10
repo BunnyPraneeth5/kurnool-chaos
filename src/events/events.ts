@@ -1,12 +1,32 @@
 // Random city events (task F.10, docs/design/free-roam.md section 4). Every few minutes the
-// host starts one event for the whole room: a weapon drop at the fort, a race to the railway
+// host starts one event for the whole room: a weapon drop somewhere near the players, a race to the railway
 // station, a most-wanted bounty on one player, a festival night, a gang convoy to stop, or a
 // rice lorry to take to the market. Rules only (no Three.js): the host decides and keeps the
 // state, players claim (first claim wins), the host pays out, and everything rides on the
 // regular state messages (fields ev, evp, evc). Times on the wire are durations, never clocks.
 
+import type { MapData } from '../map/types';
+
 export const EVENT_KINDS = ['drop', 'race', 'wanted', 'festival', 'convoy', 'rice'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
+const DROP_MIN_M = 300;
+const DROP_MAX_M = 1200;
+
+/** Weapon drop (Bunny, 2026-12-11): a random road spot 300 to 1200 m from a random player, never the same place twice in a row. */
+export function dropNode(map: MapData, rand: () => number, players: Player[], not = -1): number {
+  if (!players.length) return -1;
+  const p = players[Math.floor(rand() * players.length)];
+  const nodes = map.graph.nodes;
+  const ok: number[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const d = Math.hypot(nodes[i][0] - p.x, nodes[i][1] - p.z);
+    if (d >= DROP_MIN_M && d <= DROP_MAX_M && i !== not) ok.push(i);
+  }
+  return ok.length ? ok[Math.floor(rand() * ok.length)] : -1;
+}
+
+/** Kinds kept out of the random rotation for now (Bunny, 2026-12-11): no night sky yet for the festival. */
+export const HELD_KINDS: readonly EventKind[] = ['festival'];
 
 /** How long each event runs. */
 export const EVENT_MS: Record<EventKind, number> = {
@@ -186,7 +206,7 @@ export class EventDirector {
     if (!this.isHost()) return false;
     const players = this.players();
     if (!players.length) return false;
-    const kinds = want ? [want] : EVENT_KINDS.filter((k) => k !== this.last);
+    const kinds = want ? [want] : EVENT_KINDS.filter((k) => k !== this.last && !HELD_KINDS.includes(k));
     // Shuffled, so a kind that cannot start here (no road for a convoy) lets another go.
     const order = [...kinds].sort(() => this.rand() - 0.5);
     for (const kind of order) {

@@ -3,7 +3,8 @@ import type { RoadIndex } from '../map/roadIndex';
 
 // Game rounds (TASKS Phase G): shapes shared by the round flow and the modes.
 
-export type ModeId = 'hunt' | 'chor' | 'chaos' | 'climb' | 'fortRun' | 'stationRun';
+// Bunny, 2026-12-11: only these three; the proposer picks the places (race ends, hunt order, chor area).
+export type ModeId = 'race' | 'hunt' | 'chor';
 export type Phase = 'lobby' | 'countdown' | 'playing' | 'results';
 export const ROUND_MINUTES = [3, 5, 10] as const;
 
@@ -93,8 +94,12 @@ export interface GameMode {
   blurb: string;
   /** false: shown greyed out with the blurb saying why, cannot be picked */
   available?: boolean;
-  /** Host: roles, data and starting scores for a new round. */
-  setup(players: string[], mins: number, ctx: ModeCtx): Pick<RoundState, 'roles' | 'data' | 'scores'>;
+  /** Host: the proposer's picked places, checked; null = not usable (the mode picks for them). */
+  cleanPick?(raw: unknown, ctx: ModeCtx): Record<string, unknown> | null;
+  /** The pick in words, for invites ("Raj Vihar to Konda Reddy Fort · 3.1 km"). */
+  pickText?(pick: Record<string, unknown>, map: MapData): string;
+  /** Host: roles, data and starting scores for a new round, from the proposer's pick if any. */
+  setup(players: string[], mins: number, ctx: ModeCtx, pick?: Record<string, unknown> | null): Pick<RoundState, 'roles' | 'data' | 'scores'>;
   /** Everyone: where this player starts (always in their slot's car). */
   startSpot(id: string, s: RoundState, ctx: ModeCtx): Spot;
   /** Everyone: extra time this player is held after Go (police head start). */

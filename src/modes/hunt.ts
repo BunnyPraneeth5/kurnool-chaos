@@ -1,6 +1,7 @@
 import { spawnPoint } from '../net/spawn';
 import { shuffle } from '../util/rng';
-import type { Claim, GameMode, RoundState, Target } from './types';
+import type { MapData } from '../map/types';
+import type { Claim, GameMode, ModeCtx, RoundState, Target } from './types';
 
 // Landmark hunt (TASKS G.4, H.11): a list of landmarks, one at a time. The first player
 // to reach the current one gets a point, then everyone heads for the next.
@@ -11,6 +12,8 @@ import type { Claim, GameMode, RoundState, Target } from './types';
 const REACH_M = 30; // you are "there" within this distance (on your own screen)
 const HOST_CHECK_M = 90; // the host accepts a claim if it sees you this close (lag)
 const SKIP = new Set(['river']); // the river pin sits next to the bridge
+/** The proposer picks 2 to this many landmarks, in order. */
+export const MAX_PICK = 6;
 
 const CP_M = 14; // checkpoint and gate size
 const CP_RADIUS = 35; // checkpoints round Raj Vihar circle
@@ -50,41 +53,67 @@ function progress(idx: number): void {
   gateAt = -Infinity;
 }
 
+/** A landmark as a hunt target, with its challenge (Raj Vihar checkpoints, the fort gate). */
+function makeTarget(l: MapData['landmarks'][number], ctx: ModeCtx): HuntTarget {
+  const t: HuntTarget = { x: l.x, z: l.z, label: l.nameEn, id: l.id };
+  if (l.id === 'rajvihar' && ctx.roads) {
+    // Three checkpoints on the roads round the circle.
+    const cps: [number, number][] = [];
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI * 2) / 3;
+      const p = ctx.roads.nearest(l.x + Math.sin(a) * CP_RADIUS, l.z + Math.cos(a) * CP_RADIUS);
+      if (p && !cps.some((c) => Math.hypot(c[0] - p.x, c[1] - p.z) < 15)) cps.push([p.x, p.z]);
+    }
+    if (cps.length === 3) t.cps = cps;
+  }
+  if (l.id === 'fort' && ctx.roads) {
+    // The gate: on the biggest road about 100 m out.
+    let best: { x: number; z: number; hw: number } | null = null;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const p = ctx.roads.nearest(l.x + Math.sin(a) * GATE_M, l.z + Math.cos(a) * GATE_M, 40);
+      if (p && (!best || p.hw > best.hw)) best = p;
+    }
+    if (best) t.gate = [best.x, best.z];
+  }
+  return t;
+}
+
 export const huntMode: GameMode = {
   id: 'hunt',
   name: 'Landmark hunt',
-  blurb: 'Race to Kurnool landmarks one by one. First to arrive scores.',
+  blurb: 'Pick 2 to 6 landmarks in order (or leave it to chance). Everyone races to each one; first to arrive scores.',
 
-  setup(players, mins, ctx) {
-    // Shuffle, then skip targets right next to the one before.
-    const pool = shuffle(ctx.map.landmarks.filter((l) => !SKIP.has(l.id)));
+  pickText(pick, map) {
+    const ids = Array.isArray(pick.ids) ? (pick.ids as unknown[]) : [];
+    return ids.map((id) => map.landmarks.find((l) => l.id === id)?.nameEn ?? '?').join(' → ');
+  },
+
+  cleanPick(raw, ctx) {
+    const ids = raw && typeof raw === 'object' ? (raw as { ids?: unknown }).ids : null;
+    if (!Array.isArray(ids)) return null;
+    const ok = ids.filter((id, i): id is string => typeof id === 'string' && ids.indexOf(id) === i && !SKIP.has(id) && ctx.map.landmarks.some((l) => l.id === id));
+    return ok.length >= 2 && ok.length <= MAX_PICK && ok.length === ids.length ? { ids: ok } : null;
+  },
+
+  setup(players, mins, ctx, pick) {
+    const ids = Array.isArray(pick?.ids) ? (pick.ids as string[]) : null;
     const picked: HuntTarget[] = [];
-    for (const l of pool) {
-      if (picked.length >= targetCount(mins)) break;
-      const last = picked[picked.length - 1];
-      if (last && Math.hypot(l.x - last.x, l.z - last.z) < 400) continue;
-      const t: HuntTarget = { x: l.x, z: l.z, label: l.nameEn, id: l.id };
-      if (l.id === 'rajvihar' && ctx.roads) {
-        // Three checkpoints on the roads round the circle.
-        const cps: [number, number][] = [];
-        for (let k = 0; k < 3; k++) {
-          const a = (k * Math.PI * 2) / 3;
-          const p = ctx.roads.nearest(l.x + Math.sin(a) * CP_RADIUS, l.z + Math.cos(a) * CP_RADIUS);
-          if (p && !cps.some((c) => Math.hypot(c[0] - p.x, c[1] - p.z) < 15)) cps.push([p.x, p.z]);
-        }
-        if (cps.length === 3) t.cps = cps;
+    if (ids) {
+      // The proposer's landmarks, in their order.
+      for (const id of ids) {
+        const l = ctx.map.landmarks.find((m) => m.id === id);
+        if (l) picked.push(makeTarget(l, ctx));
       }
-      if (l.id === 'fort' && ctx.roads) {
-        // The gate: on the biggest road about 100 m out.
-        let best: { x: number; z: number; hw: number } | null = null;
-        for (let k = 0; k < 8; k++) {
-          const a = (k * Math.PI) / 4;
-          const p = ctx.roads.nearest(l.x + Math.sin(a) * GATE_M, l.z + Math.cos(a) * GATE_M, 40);
-          if (p && (!best || p.hw > best.hw)) best = p;
-        }
-        if (best) t.gate = [best.x, best.z];
+    } else {
+      // Shuffle, then skip targets right next to the one before.
+      const pool = shuffle(ctx.map.landmarks.filter((l) => !SKIP.has(l.id)));
+      for (const l of pool) {
+        if (picked.length >= targetCount(mins)) break;
+        const last = picked[picked.length - 1];
+        if (last && Math.hypot(l.x - last.x, l.z - last.z) < 400) continue;
+        picked.push(makeTarget(l, ctx));
       }
-      picked.push(t);
     }
     const scores: Record<string, number> = {};
     for (const id of players) scores[id] = 0;

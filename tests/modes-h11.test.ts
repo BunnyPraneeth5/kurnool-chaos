@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chorPoliceMode as chor } from '../src/modes/chorPolice';
 import { huntMode as hunt } from '../src/modes/hunt';
-import { climbMode } from '../src/modes/climb';
 import { ctx, state } from './helpers';
 
 describe('Chor–Police upgrades', () => {
@@ -46,30 +45,5 @@ describe('Landmark hunt challenges', () => {
     const s = state({ mode: 'hunt', players: ['p'], scores: { p: 0 }, data: { targets: [{ x: 0, z: 0, label: 'Fort', gate: [100, 0] }], idx: 0, winners: [] } });
     expect(hunt.claim(s, 'p', { kind: 'reach', idx: 0, via: true }, ctx({ p: { x: 5, z: 0 } }))).toBe(true);
     expect(s.scores.p).toBe(2);
-  });
-});
-
-describe('Hill climb', () => {
-  const course = { starts: Array.from({ length: 8 }, (_, i) => ({ x: i * 9, z: 0, heading: 0 })), finish: { x: 0, z: 3000 }, length: 3000 };
-  const m = climbMode(course);
-
-  it('scores by place, riders with their driver, ends when everyone is up', () => {
-    const s = state({ mode: 'climb', players: ['a', 'b', 'c'], scores: { a: 0, b: 0, c: 0 }, data: { times: {} } });
-    const top = { x: 0, z: 2990 };
-    const c = { ...ctx({ a: top, b: top, c: top }), rideOf: (id: string) => (id === 'c' ? 'b' : null) };
-    s.elapsedMs = 150000;
-    expect(m.claim(s, 'a', { kind: 'finish' }, c)).toBe(true);
-    s.elapsedMs = 160000;
-    expect(m.claim(s, 'b', { kind: 'finish' }, c)).toBe(true);
-    expect(m.claim(s, 'b', { kind: 'finish' }, c)).toBe(false);
-    expect(s.scores.b).toBe(7);
-    expect(s.scores.c).toBe(7);
-    expect(m.done(s, c)).toBe(true);
-  });
-
-  it('refuses a finish far from the summit, and is unavailable without a course', () => {
-    const s = state({ mode: 'climb', players: ['a'], scores: { a: 0 }, data: { times: {} } });
-    expect(m.claim(s, 'a', { kind: 'finish' }, ctx({ a: { x: 0, z: 0 } }))).toBe(false);
-    expect(climbMode(null).available).toBe(false);
   });
 });

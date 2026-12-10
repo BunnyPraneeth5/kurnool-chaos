@@ -2,14 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRound, PROPOSE_MS, RoundController } from '../src/modes/round';
 import { huntMode } from '../src/modes/hunt';
 import { chorPoliceMode } from '../src/modes/chorPolice';
-import { chaosMode } from '../src/modes/chaos';
-import { climbMode } from '../src/modes/climb';
 import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
 import { ctx } from './helpers';
 
-import { streetRace } from '../src/modes/streetRace';
-const modes = { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(null), fortRun: streetRace('fortRun', null), stationRun: streetRace('stationRun', null) };
+import { raceMode } from '../src/modes/streetRace';
+import type { MapData } from '../src/map/types';
+const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode };
 
 function fakeRoom(myId: string, host: string) {
   const sent: Record<string, unknown>[] = [];
@@ -157,6 +156,6 @@ describe('proposed games (F.10)', () => {
     const { room, sent } = fakeRoom('b', 'a');
     const r = make(room, fakeGame(), 'b');
     r.propose('hunt', 10);
-    expect(sent.at(-1)).toEqual({ k: 'propose', mode: 'hunt', mins: 10 });
+    expect(sent.at(-1)).toEqual({ k: 'propose', mode: 'hunt', mins: 10, pick: null });
   });
 });

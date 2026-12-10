@@ -21,6 +21,12 @@ function freshState(): RoundState {
   return { round: 0, rev: 0, phase: 'lobby', mode: 'chor', mins: 5, ready: [], players: [], scores: {}, roles: {}, data: {}, leftMs: 0, elapsedMs: 0, votes: {}, area: '', areaRev: 0, by: '' };
 }
 
+/** The proposer's checked pick while a game is proposed (kept in `data.pick` until it starts). */
+export function pickOf(s: RoundState): Record<string, unknown> | null {
+  const p = s.data.pick;
+  return s.phase === 'lobby' && p && typeof p === 'object' ? (p as Record<string, unknown>) : null;
+}
+
 function strArray(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 16) : [];
 }
@@ -156,7 +162,7 @@ export class RoundController {
     if (!this.isHost || this.state.phase !== 'lobby') return false;
     const players = this.state.by ? this.joined() : this.room.players.map((p) => p.id);
     if (players.length < 2) return false;
-    const setup = this.modes[this.state.mode].setup(players, this.state.mins, this.ctx);
+    const setup = this.modes[this.state.mode].setup(players, this.state.mins, this.ctx, pickOf(this.state));
     this.commit({
       ...this.state,
       ...setup,
@@ -175,10 +181,10 @@ export class RoundController {
   // --- F.10: anyone proposes a game from SeemaFonu; friends join on their own phone ---
 
   /** Propose a game. Whoever joins plays; everyone else keeps free roaming. */
-  propose(mode: ModeId, mins: number): void {
+  propose(mode: ModeId, mins: number, pick: Record<string, unknown> | null = null): void {
     if (this.state.phase !== 'lobby' || this.state.by) return;
-    if (this.isHost) this.setProposal(this.room.myId, mode, mins);
-    else this.room.sendGame({ k: 'propose', mode, mins });
+    if (this.isHost) this.setProposal(this.room.myId, mode, mins, pick);
+    else this.room.sendGame({ k: 'propose', mode, mins, pick });
   }
 
   /** The proposer calls it off. */
@@ -252,7 +258,7 @@ export class RoundController {
     } else if (p.k === 'vote' && this.isHost && isArea(p.area)) {
       this.setVote(from, p.area);
     } else if (p.k === 'propose' && this.isHost && typeof p.mode === 'string' && typeof p.mins === 'number') {
-      this.setProposal(from, p.mode as ModeId, p.mins);
+      this.setProposal(from, p.mode as ModeId, p.mins, p.pick);
     } else if (p.k === 'cancel' && this.isHost) {
       this.dropProposal(from);
     } else if (p.k === 'go' && this.isHost) {
@@ -279,7 +285,7 @@ export class RoundController {
         this.commit({ ...s, phase: 'lobby', ready: [], by: '', leftMs: 0, elapsedMs: 0 });
       } else if (s.phase === 'lobby' && s.by && (now >= this.phaseEndAt || !this.room.players.some((p) => p.id === s.by))) {
         // Time is up (or the proposer left): start with whoever joined, or let it go.
-        if (!this.start()) this.commit({ ...s, by: '', ready: [], leftMs: 0 });
+        if (!this.start()) this.commit({ ...s, by: '', ready: [], data: {}, leftMs: 0 });
       } else if (s.phase === 'lobby' && s.by && this.joined().length >= 2 && this.joined().length === this.room.players.length) {
         this.start(); // everyone joined: no need to wait
       } else if (now - this.lastSent > KEEPALIVE_MS) {
@@ -329,18 +335,19 @@ export class RoundController {
     this.commit(next);
   }
 
-  private setProposal(from: string, mode: ModeId, mins: number): void {
+  private setProposal(from: string, mode: ModeId, mins: number, raw: unknown = null): void {
     const s = this.state;
     if (s.phase !== 'lobby' || s.by || !(mode in this.modes) || this.modes[mode].available === false) return;
     if (!this.room.players.some((p) => p.id === from)) return;
     const m = (ROUND_MINUTES as readonly number[]).includes(mins) ? mins : 5;
-    this.commit({ ...s, mode, mins: m, by: from, ready: [from], leftMs: PROPOSE_MS, elapsedMs: 0 });
+    const pick = raw == null ? null : (this.modes[mode].cleanPick?.(raw, this.ctx) ?? null);
+    this.commit({ ...s, mode, mins: m, by: from, ready: [from], data: pick ? { pick } : {}, leftMs: PROPOSE_MS, elapsedMs: 0 });
   }
 
   private dropProposal(from: string): void {
     const s = this.state;
     if (s.phase !== 'lobby' || !s.by || from !== s.by) return;
-    this.commit({ ...s, by: '', ready: [], leftMs: 0 });
+    this.commit({ ...s, by: '', ready: [], data: {}, leftMs: 0 });
   }
 
   private go(from: string): void {

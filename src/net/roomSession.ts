@@ -26,9 +26,7 @@ import { gamesPage } from '../ui/gamesPage';
 import { Beacon, flashLightBars, setPoliceLook } from '../modes/visuals';
 import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
-import { chaosMode } from '../modes/chaos';
-import { finishTime, isRace, streetCourse, streetRace } from '../modes/streetRace';
-import { climbCourse, climbMode } from '../modes/climb';
+import { finishTime, isRace, raceMode } from '../modes/streetRace';
 import type { ModeCtx, RoundState } from '../modes/types';
 
 // Everything that runs while you are in a room: spawn point, friends' models,
@@ -205,9 +203,6 @@ export function startRoomSession(
     }
   };
   markSeen();
-  // Hill climb: from the foot of Jagannatha Gattu up to the plaza.
-  const course = climbCourse(game.life.graph, lobby, map.spawn);
-  if (!course) console.error('Hill climb: no road route found from Jagannatha Gattu to the city; the mode is unavailable');
   const ctx: ModeCtx = {
     map,
     roads: game.roads,
@@ -228,10 +223,7 @@ export function startRoomSession(
     const st = rounds.state;
     return isArea(st.area) ? areaStart(map, game.roads, st.area, ctx.slotOf(id), st.areaRev) : lobbySpot(lobby, ctx.slotOf(id));
   };
-  const rounds: RoundController = new RoundController(r, game, ctx, { chor: chorPoliceMode, hunt: huntMode, chaos: chaosMode, climb: climbMode(course),
-    fortRun: streetRace('fortRun', streetCourse(map, game.life.graph, 'fortRun')),
-    stationRun: streetRace('stationRun', streetCourse(map, game.life.graph, 'stationRun')),
-  }, homeSpot);
+  const rounds: RoundController = new RoundController(r, game, ctx, { race: raceMode(map, game.life.graph), hunt: huntMode, chor: chorPoliceMode }, homeSpot);
   rounds.onArea = (area, rev) => {
     const sp = areaStart(map, game.roads, area, r.self.slot, rev);
     game.toFoot(sp.x, sp.z, sp.heading);
@@ -264,7 +256,7 @@ export function startRoomSession(
       const ms = finishTime(s, r.myId);
       if (ms !== undefined) {
         savedRound = s.round;
-        void r.saveRace(s.mode, game.car?.type ?? game.ride?.type ?? 'foot', ms)
+        void r.saveRace(`${String(s.data.from)}-${String(s.data.to)}`, game.car?.type ?? game.ride?.type ?? 'foot', ms)
           .catch(() => chat.notice('Your finish time could not be saved online.'));
       }
     }
@@ -453,7 +445,7 @@ export function startRoomSession(
       const target = gameUi.beaconTarget();
       beacon.set(target, now);
       // Rounds have their own police: no local cops while one runs for us.
-      game.life.calm = (s.phase === 'countdown' || s.phase === 'playing') && s.players.includes(r.myId) && s.mode !== 'chaos';
+      game.life.calm = (s.phase === 'countdown' || s.phase === 'playing') && s.players.includes(r.myId);
       game.minimap.target = gameUi.mapTarget() ?? (rounds.inRound ? null : game.minimap.target);
       gateBeacon.set(gameUi.marker(), now);
       game.minimap.friends = [];

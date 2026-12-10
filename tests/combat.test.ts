@@ -165,11 +165,10 @@ describe('who may hit whom (task M.11)', () => {
     expect(mayHit(st({ players: ['a'] }), 'b', 'a')).toBe(false);
   });
 
-  it('Chaos yes; Landmark hunt and Hill climb no; not during the countdown', () => {
-    expect(mayHit(st({ mode: 'chaos' }), 'a', 'b')).toBe(true);
+  it('Landmark hunt and Race no; Chor–Police not during the countdown', () => {
     expect(mayHit(st({ mode: 'hunt' }), 'a', 'b')).toBe(false);
-    expect(mayHit(st({ mode: 'climb' }), 'a', 'b')).toBe(false);
-    expect(mayHit(st({ mode: 'chaos', phase: 'countdown' }), 'a', 'b')).toBe(false);
+    expect(mayHit(st({ mode: 'race' }), 'a', 'b')).toBe(false);
+    expect(mayHit(st({ mode: 'chor', phase: 'countdown', roles: { a: 'police', b: 'chor' } }), 'a', 'b')).toBe(false);
   });
 
   it('Chor–Police: police and chors only, not your own team', () => {
