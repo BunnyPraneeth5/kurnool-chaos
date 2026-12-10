@@ -161,6 +161,7 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Raj Vihar Shop 2 | Rayala Arcade | రాయల ఆర్కేడ్ |
 | Raj Vihar Shop 3 | Malle Peta Bakery | మల్లె పేట బేకరీ |
 | Raj Vihar Shop 4 | Tolakari Mobile House | తొలకరి మొబైల్ దుకాణం |
+| Hotel Rajavihar | Malle Chavadi Hotel | మల్లె చావడి హోటల్ |
 | Hoarding SILKS & SAREES | Malle Mungili Sarees | మల్లె ముంగిలి చీరలు |
 | Hoarding GOLD JEWELLERY | Velugu Vennela Gold | వెలుగు వెన్నెల బంగారం |
 | Hoarding MOBILES | Chukkala Thodu Mobiles | చుక్కల తోడు మొబైల్స్ |

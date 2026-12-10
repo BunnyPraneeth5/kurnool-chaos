@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-11 — Raj Vihar and grade separation
+
+- Restored the main Raj Vihar building and gave it a bilingual parody frontage. Four buildings returned after resolving conflicting service traces. Checked current OSM and Overture for road classes, retained the mapped east-boundary driveway, and logged the changed road areas for Claude.
+- Audited bridge and crossing geometry, connected pier caps to decks, cleared supports from lanes and removed rail ballast faces blocking the view under rail overpasses. Added mapped compound boundaries and gate openings, plus solid roadside water barriers.
+- [Map review](docs/map-review-2026-12-11.md) records crossing uncertainties, remaining route and campus checks, and the limits of the available imagery. Build, typecheck and 195 tests pass. Verified matched Low views at both desktop-browser sizes. Android frame rate awaits a phone run.
+
 ## 2026-12-10 — Raj Vihar reference pass and player outfit
 
 - Renamed 33 temple pins to Gudi (Temple) / గుడి in the parody table. The temple rebuild changes only those two name fields. Masjid and Church retain their labels.

@@ -3,6 +3,7 @@ import type { MapData, Pt, RailRun } from './types';
 import { SolidMeshBuilder } from './meshBuilder';
 import { box, boxRing, offsetLine } from './props';
 import { groundY } from './terrain';
+import { pierClearance } from './roads';
 
 // Railway (follow-up to Phase K): the Guntakal - Kurnool - Dhone main line and the station
 // sidings from OSM. Ballast and sleepers come from one repeating texture, the two rails are
@@ -20,6 +21,10 @@ const GROUND_Y = 0.05; // ballast top on the ground (under the road layers, so r
 const BRIDGE_H = 6;
 const RAMP = 60; // m from a high bridge's ends to full height
 const PIER_EVERY = 30;
+const HIGH_DECK_DEPTH = 1.4;
+const LOW_DECK_DEPTH = 0.65;
+export const RAIL_PIER_LENGTH = 1.6;
+export const RAIL_PIER_WIDTH = DECK_W - 0.6;
 const MAST_EVERY = 55;
 const MAST_OFF = 2.7;
 const WIRE_H = 5.6;
@@ -68,7 +73,7 @@ function trackTexture(): THREE.CanvasTexture {
  * on the ground it follows the terrain; high bridges run straight from the ground at one end to
  * the ground at the other, raised by the bridge height in the middle.
  */
-function profile(run: RailRun, step: number): { p: Pt; h: number }[] {
+export function railProfile(run: RailRun, step = 10): { p: Pt; h: number }[] {
   const pts = run.pts;
   // The build stores the track bed height at each point (the undug ground); fall back to the terrain.
   const base = run.y && run.y.length === pts.length ? run.y : pts.map(([x, z]) => groundY(x, z));
@@ -101,6 +106,36 @@ function profile(run: RailRun, step: number): { p: Pt; h: number }[] {
     }
   }
   return out;
+}
+
+export function railBridgePiers(map: MapData): { x: number; z: number; heading: number; bottom: number; top: number }[] {
+  const piers: ReturnType<typeof railBridgePiers> = [];
+  const clear = pierClearance(map, 2.2, false);
+  for (const run of map.rail) {
+    if (!run.bridge) continue;
+    const prof = railProfile(run);
+    const depth = run.overWater ? HIGH_DECK_DEPTH : LOW_DECK_DEPTH;
+    let along = 0;
+    let next = PIER_EVERY / 2;
+    for (let i = 1; i < prof.length; i++) {
+      const { p: a, h: ya } = prof[i - 1], { p: b, h: yb } = prof[i];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const length = Math.hypot(dx, dz);
+      if (length < 0.01) continue;
+      while (next <= along + length) {
+        const t = (next - along) / length;
+        const x = a[0] + dx * t, z = a[1] + dz * t;
+        const ground = groundY(x, z), deck = ya + (yb - ya) * t;
+        const top = deck + GROUND_Y - depth;
+        if (top - ground > 1.4 && clear(x, z, top)) piers.push({
+          x, z, heading: Math.atan2(dx, dz), bottom: ground - 0.5, top,
+        });
+        next += PIER_EVERY;
+      }
+      along += length;
+    }
+  }
+  return piers;
 }
 
 export interface LevelCrossing {
@@ -186,7 +221,7 @@ export function buildRail(map: MapData): THREE.Group {
   const mastC = new THREE.Color(0x8a8f93);
 
   for (const run of map.rail) {
-    const prof = profile(run, 10);
+    const prof = railProfile(run);
     const pts = prof.map((q) => q.p);
     const high = !!run.overWater;
     const bedW = high ? DECK_W : BALLAST_W;
@@ -194,7 +229,6 @@ export function buildRail(map: MapData): THREE.Group {
     const R = offsetLine(pts, -bedW / 2);
     const rails = [offsetLine(pts, GAUGE / 2), offsetLine(pts, -GAUGE / 2)];
     let along = 0;
-    let nextPier = PIER_EVERY / 2;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
       const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -202,6 +236,10 @@ export function buildRail(map: MapData): THREE.Group {
       const mb = mbAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       const y0 = prof[i - 1].h + GROUND_Y;
       const y1 = prof[i].h + GROUND_Y;
+      const thickness = high ? HIGH_DECK_DEPTH : LOW_DECK_DEPTH;
+      // The terrain is excavated on tagged road underpasses. Keep the ballast over
+      // that cut at track height instead of filling the opening with a vertical face.
+      const suspended = !!run.bridge || (y0 + y1) / 2 - groundY((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) > 1.4;
       const u0 = along / SLEEPER_REPEAT, u1 = (along + seg) / SLEEPER_REPEAT;
       const dx = (b[0] - a[0]) / seg, dz = (b[1] - a[1]) / seg;
       // Ballast top with sleepers.
@@ -216,7 +254,8 @@ export function buildRail(map: MapData): THREE.Group {
       for (const [E, s] of [[L, 1], [R, -1]] as const) {
         const nx = -dz * s, nz = dx * s;
         const ga = groundY(E[i - 1][0], E[i - 1][1]), gb = groundY(E[i][0], E[i][1]);
-        const lo0 = high ? Math.max(ga, y0 - 1.4) : Math.min(ga, y0) - 0.1, lo1 = high ? Math.max(gb, y1 - 1.4) : Math.min(gb, y1) - 0.1;
+        const lo0 = suspended ? Math.min(y0, Math.max(ga - 0.1, y0 - thickness)) : Math.min(ga, y0) - 0.1;
+        const lo1 = suspended ? Math.min(y1, Math.max(gb - 0.1, y1 - thickness)) : Math.min(gb, y1) - 0.1;
         const hi0 = high ? y0 + 1.0 : y0, hi1 = high ? y1 + 1.0 : y1; // girder sides stand 1 m above the deck
         const p0 = mb.vertex(E[i - 1][0], lo0, E[i - 1][1], nx, 0, nz, 0.875, 0.125, sideC);
         const p1 = mb.vertex(E[i][0], lo1, E[i][1], nx, 0, nz, 0.875, 0.125, sideC);
@@ -231,6 +270,14 @@ export function buildRail(map: MapData): THREE.Group {
           mb.tri(q0, q1, p2);
           mb.tri(q0, p2, p3);
         }
+      }
+      if (suspended) {
+        const soffit = (p: Pt, y: number): number =>
+          mb.vertex(p[0], y - thickness, p[1], 0, -1, 0, 0.875, 0.125, sideC);
+        const l0 = soffit(L[i - 1], y0), l1 = soffit(L[i], y1);
+        const r0 = soffit(R[i - 1], y0), r1 = soffit(R[i], y1);
+        mb.tri(l0, r0, l1);
+        mb.tri(l1, r0, r1);
       }
       // Low side rails on ground-level bridges (over drains and roads).
       if (run.bridge && !high) {
@@ -262,23 +309,15 @@ export function buildRail(map: MapData): THREE.Group {
           mb.tri(f0, f2, f3);
         }
       }
-      // Piers under high bridges.
-      if (high) {
-        while (nextPier <= along + seg) {
-          const t = (nextPier - along) / seg;
-          const deck = prof[i - 1].h + (prof[i].h - prof[i - 1].h) * t;
-          const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
-          const g = groundY(x, z);
-          if (deck - g > 2) box(mb, x, z, Math.atan2(dx, dz), 1.6, DECK_W - 0.6, g - 0.5, deck - 1.3, concrete);
-          nextPier += PIER_EVERY;
-        }
-        // Overhead wire on the high bridge too, carried by the girders (no masts in the river).
-        if (run.electric) wireAt(a[0], a[1]).push(a[0], y0 + WIRE_H, a[1], b[0], y1 + WIRE_H, b[1]);
-      } else if (run.electric) {
+      if (run.electric) {
         wireAt(a[0], a[1]).push(a[0], y0 + WIRE_H, a[1], b[0], y1 + WIRE_H, b[1]);
       }
       along += seg;
     }
+  }
+
+  for (const { x, z, heading, bottom, top } of railBridgePiers(map)) {
+    box(mbAt(x, z), x, z, heading, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH, bottom, top, concrete);
   }
 
   // Overhead line masts with a cantilever arm over the track.

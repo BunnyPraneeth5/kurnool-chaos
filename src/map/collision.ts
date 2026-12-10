@@ -6,8 +6,8 @@ import { compoundWall } from './buildingStyle';
 import { buildingSamples } from './buildingSamples';
 import { busShelterWalls } from './busShelter';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
-import { propWalls } from './props';
-import { railWalls } from './rail';
+import { boxRing, propWalls } from './props';
+import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
 import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
@@ -325,6 +325,13 @@ export class CollisionWorld {
         [x - ux * 0.8 + nx * 1.2, z - uz * 0.8 + nz * 1.2],
       ];
       for (let k = 0; k < 4; k++) addWall(c[k][0], c[k][1], c[(k + 1) % 4][0], c[(k + 1) % 4][1], g - 2, top);
+    }
+    for (const { x, z, heading, bottom, top } of railBridgePiers(map)) {
+      const ring = boxRing(x, z, heading, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH);
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        addWall(a[0], a[1], b[0], b[1], bottom, top);
+      }
     }
 
     this.ax = Float64Array.from(ax);

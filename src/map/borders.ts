@@ -90,6 +90,7 @@ export interface Borders {
   islands: { ring: Pt[]; y: number }[];
   bumps: { x: number; z: number; a: number; hw: number }[];
   stationWalls: Pt[][];
+  compoundWalls: { a: Pt; b: Pt; h: number; fence: boolean }[];
   bridgeRails: { pts: Pt[]; y: number[] }[];
   stoneEdges: [Pt, Pt][];
   bunds: [Pt, Pt][];
@@ -263,7 +264,7 @@ function build(map: MapData): Borders {
   const ctx = new Context(map);
   const out: Borders = {
     walls: [], kerbs: [], breakables: [], raised: [], medians: [], lights: [], barriers: [], footpaths: [], islands: [], bumps: [],
-    stationWalls: [], bridgeRails: [], stoneEdges: [], bunds: [], ghats: [], works: [], booths: [], dividedRoads: new Set(),
+    stationWalls: [], compoundWalls: [], bridgeRails: [], stoneEdges: [], bunds: [], ghats: [], works: [], booths: [], dividedRoads: new Set(),
   };
   const jGrid = new PointGrid(junctions(map, 4));
   const addBreak = (kind: BreakKind, a: Pt, b: Pt, y: number, solid: boolean): void => {
@@ -471,6 +472,29 @@ function build(map: MapData): Borders {
     out.raised.push({ ax: x - Math.cos(a) * hw, az: z + Math.sin(a) * hw, bx: x + Math.cos(a) * hw, bz: z - Math.sin(a) * hw, hw: BUMP_HW, h: BUMP_H, bump: true });
   }
 
+  // Mapped compound boundaries share the static collision and geometry chunks.
+  // Leave mapped entrances and mapped carriageways clear.
+  for (const wall of map.props.boundaryWays ?? []) {
+    const gates = (map.props.boundaryGates ?? []).filter(({ at }) =>
+      wall.pts.some((p, i) => i > 0 && segDist(...at, ...wall.pts[i - 1], ...p) <= 0.65));
+    const clearPoint = (x: number, z: number): boolean => !ctx.nearRoad(x, z, 0.4) &&
+      !gates.some(({ at, w }) => Math.hypot(x - at[0], z - at[1]) < w / 2) &&
+      !ctx.inBuilding(x, z) && !ctx.inWater(x, z);
+    for (let i = 1; i < wall.pts.length; i++) {
+      const line = densify([wall.pts[i - 1], wall.pts[i]], 1);
+      for (const run of clipRuns(line, clearPoint)) {
+        for (const [a, b] of pieces(run, 6)) {
+          const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+          if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.2 || !clearPoint(mx, mz)) continue;
+          const bottom = Math.min(groundY(...a), groundY(...b));
+          const top = Math.max(groundY(...a), groundY(...b)) + wall.h;
+          out.compoundWalls.push({ a, b, h: wall.h, fence: wall.kind === 'fence' });
+          out.walls.push({ pts: [a, b], lo: bottom - 0.2, hi: top, top: wall.h });
+        }
+      }
+    }
+  }
+
   /* R.4: railway walls round the station, fences along the line in the city. */
   const station = map.landmarks.find((l) => l.id === 'station');
   const crossings = map.props.crossings;
@@ -518,7 +542,7 @@ function build(map: MapData): Borders {
     for (const side of [1, -1]) {
       const edge = offsetLine(densify(c.pts, 8), side * (c.w / 2 + 0.125));
       const keep = (x: number, z: number): boolean => ctx.city(x, z) && !ctx.nearRoad(x, z, 2) && ctx.nearRoad(x, z, 25);
-      for (const r of clipRuns(edge, keep)) railings(r, (x, z) => groundY(x, z) + 0.7, false);
+      for (const r of clipRuns(edge, keep)) railings(r, (x, z) => groundY(x, z) + 0.45, true);
     }
   }
   // Water edges in 4 m pieces (like the collision banks): stone edge by roads, embankment elsewhere on the rivers.
@@ -534,8 +558,9 @@ function build(map: MapData): Borders {
           const b: Pt = [p[0] + ((q[0] - p[0]) * (k + 1)) / n, p[1] + ((q[1] - p[1]) * (k + 1)) / n];
           const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
           if (!ctx.city(mx, mz) || ctx.nearRoad(mx, mz, 1)) continue; // roads crossing: gaps, as the banks
-          if (ctx.nearRoad(mx, mz, 8)) {
+          if (!canalNear(mx, mz) && ctx.nearRoad(mx, mz, 12) && !ctx.inBuilding(mx, mz)) {
             out.stoneEdges.push([a, b]);
+            out.walls.push({ pts: [a, b], hi: Math.max(groundY(...a), groundY(...b)) + 0.8, top: 0.8 });
             continue;
           }
           if (canalNear(mx, mz)) continue;
@@ -561,10 +586,17 @@ function build(map: MapData): Borders {
   out.bunds = out.bunds.filter(([a, c]) => clear((a[0] + c[0]) / 2, (a[1] + c[1]) / 2));
   out.raised = out.raised.filter((r) => !r.bump || r.hw !== BUND_HW || clear((r.ax + r.bx) / 2, (r.az + r.bz) / 2));
   for (const road of map.roads) {
-    if (!road.bridge || road.id === -1) continue;
+    if ((!road.bridge && !road.lift) || road.id === -1) continue;
     const p = roadProfile(road);
     const hw = road.width / 2 + 0.3;
-    for (const side of [1, -1]) out.bridgeRails.push({ pts: offsetLine(p.pts, side * hw), y: p.y });
+    for (const side of [1, -1]) {
+      const edge = offsetLine(p.pts, side * hw);
+      if (road.bridge) out.bridgeRails.push({ pts: edge, y: p.y });
+      else for (let i = 1; i < edge.length; i++) {
+        if (Math.min(p.y[i] - groundY(...p.pts[i]), p.y[i - 1] - groundY(...p.pts[i - 1])) < 0.85) continue;
+        out.bridgeRails.push({ pts: edge.slice(i - 1, i + 1), y: p.y.slice(i - 1, i + 1) });
+      }
+    }
   }
 
   /* R.6: barricades and cones. */

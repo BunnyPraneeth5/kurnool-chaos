@@ -170,6 +170,26 @@ export class BorderMeshes {
         box(at(x, z), x, z, h, L + 0.05, 0.32, g + 2.2, g + 2.35, WALL_CAP);
       }
     }
+    for (const { a, b: end, h, fence } of b.compoundWalls) {
+      const x = (a[0] + end[0]) / 2, z = (a[1] + end[1]) / 2;
+      const heading = Math.atan2(end[0] - a[0], end[1] - a[1]);
+      const length = Math.hypot(end[0] - a[0], end[1] - a[1]);
+      const bottom = Math.min(groundY(...a), groundY(...end));
+      const top = Math.max(groundY(...a), groundY(...end)) + h;
+      const mb = at(x, z);
+      if (fence) {
+        box(mb, x, z, heading, length + 0.03, 0.14, bottom - 0.18, bottom + 0.28, WALL);
+        for (const y of [bottom + 0.38, top - 0.1]) box(mb, x, z, heading, length + 0.03, 0.06, y, y + 0.08, STEEL);
+        const posts = Math.max(2, Math.ceil(length / (low ? 1.35 : 0.8)));
+        for (let i = 0; i < posts; i++) {
+          const t = i / posts;
+          box(mb, a[0] + (end[0] - a[0]) * t, a[1] + (end[1] - a[1]) * t, heading, 0.1, 0.1, bottom, top, STEEL);
+        }
+      } else {
+        box(mb, x, z, heading, length + 0.04, 0.26, bottom - 0.24, top - 0.12, WALL);
+        box(mb, x, z, heading, length + 0.04, 0.32, top - 0.12, top, WALL_CAP);
+      }
+    }
     for (const rl of b.bridgeRails) {
       for (let i = 1; i < rl.pts.length; i++) {
         const [x0, z0] = rl.pts[i - 1], [x1, z1] = rl.pts[i];
@@ -191,7 +211,7 @@ export class BorderMeshes {
       const x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2;
       const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
       const g = groundY(x, z);
-      box(at(x, z), x, z, Math.atan2(c[0] - a[0], c[1] - a[1]), L + 0.05, 0.4, g - 0.4, g + 0.55, STONE);
+      box(at(x, z), x, z, Math.atan2(c[0] - a[0], c[1] - a[1]), L + 0.05, 0.4, g - 0.4, g + 0.8, STONE);
     }
     /* Embankments: an earth mound along the river. */
     for (const [a, c] of b.bunds) {

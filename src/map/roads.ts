@@ -77,7 +77,9 @@ export function roadProfile(road: Road): { pts: Pt[]; y: number[] } {
     pts,
     y: pts.map((p, i) => {
       if (i) along += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-      return y0 + ((y1 - y0) * along) / total + layer + lift[i];
+      // Blend the layer offset into the adjoining roads at the bridge abutments.
+      const bridgeRise = Math.min(1, Math.min(along, total - along) / 10) * BRIDGE_LIFT;
+      return y0 + ((y1 - y0) * along) / total + layer - BRIDGE_LIFT + bridgeRise + lift[i];
     }),
   };
 }
@@ -86,41 +88,63 @@ const PIER_EVERY = 25; // m along flyovers
 const SLAB = 1.2; // deck thickness under the road surface
 const PARAPET_H = 1.0;
 
+/** Banked at grade, flat across the deck once an elevated ramp clears the ground. */
+function ribbonHeight(road: Road, centre: Pt, y: number, x: number, z: number): number {
+  if (road.bridge) return y;
+  const base = groundY(...centre);
+  const atGrade = road.lift ? 1 - Math.min(1, Math.max(0, (y - base - roadY(road.kind, false)) / 1.2)) : 1;
+  return y + (groundY(x, z) - base) * atGrade;
+}
+
 /** How high a road's surface is above the ground under it, at each profile point. */
 function liftAbove(road: Road, p: { pts: Pt[]; y: number[] }): number[] {
   const layer = roadY(road.kind, road.bridge);
   return p.pts.map(([x, z], i) => p.y[i] - layer - groundY(x, z));
 }
 
-/** Flyover piers: [x, z, heading, top] every 25 m where a deck is 3 m+ up, never on a road below. */
-export function flyoverPiers(map: MapData): [number, number, number, number][] {
+/** Look up transport corridors that a pier would intersect below its cap. */
+export function pierClearance(map: MapData, padding: number, protectRail: boolean) {
   const cell = 32;
-  const grid = new Map<string, { a: Pt; b: Pt; r: number }[]>();
-  for (const road of map.roads) {
-    if (road.lift || road.bridge) continue;
-    const r = road.width / 2 + 1.5;
-    for (let i = 1; i < road.pts.length; i++) {
-      const a = road.pts[i - 1], b = road.pts[i];
+  type Clearance = { a: Pt; b: Pt; r: number; road?: Road; ya: number; yb: number };
+  const grid = new Map<string, Clearance[]>();
+  const index = (pts: Pt[], r: number, road?: Road, y?: number[]): void => {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const segment = { a, b, r, road, ya: y?.[i - 1] ?? -Infinity, yb: y?.[i] ?? -Infinity };
       for (let x = Math.floor((Math.min(a[0], b[0]) - r) / cell); x <= Math.floor((Math.max(a[0], b[0]) + r) / cell); x++) {
         for (let z = Math.floor((Math.min(a[1], b[1]) - r) / cell); z <= Math.floor((Math.max(a[1], b[1]) + r) / cell); z++) {
           const k = `${x},${z}`;
           let l = grid.get(k);
           if (!l) grid.set(k, (l = []));
-          l.push({ a, b, r });
+          l.push(segment);
         }
       }
     }
+  };
+  for (const road of map.roads) {
+    if (road.bridge || road.lift) {
+      const profile = roadProfile(road);
+      index(profile.pts, road.width / 2 + padding, road, profile.y);
+    } else index(road.pts, road.width / 2 + padding, road);
   }
-  const onRoadBelow = (x: number, z: number): boolean =>
-    (grid.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`) ?? []).some((s) => {
+  if (protectRail) for (const run of map.rail) index(run.pts, 4);
+  return (x: number, z: number, top: number, owner?: Road): boolean =>
+    !(grid.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`) ?? []).some((s) => {
+      if (owner && s.road === owner) return false;
       const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1];
       const l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (z - s.a[1]) * dz) / l2));
+      if (Number.isFinite(s.ya) && s.ya + (s.yb - s.ya) * t > top + 0.3) return false;
       return Math.hypot(x - (s.a[0] + dx * t), z - (s.a[1] + dz * t)) < s.r;
     });
+}
+
+/** Road bridge piers: [x, z, heading, top] every 25 m on clear ground or river bed. */
+export function flyoverPiers(map: MapData): [number, number, number, number][] {
+  const clear = pierClearance(map, 1.5, true);
   const out: [number, number, number, number][] = [];
   for (const road of map.roads) {
-    if (!road.lift) continue;
+    if (!road.lift && !road.bridge) continue;
     const p = roadProfile(road);
     const up = liftAbove(road, p);
     let along = 0;
@@ -132,8 +156,8 @@ export function flyoverPiers(map: MapData): [number, number, number, number][] {
         const t = (next - along) / (L || 1);
         const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
         const h = up[i - 1] + (up[i] - up[i - 1]) * t;
-        const top = p.y[i - 1] + (p.y[i] - p.y[i - 1]) * t - roadY(road.kind, road.bridge) - SLAB;
-        if (h > 3 && !onRoadBelow(x, z)) out.push([x, z, Math.atan2(b[0] - a[0], b[1] - a[1]), top]);
+        const top = p.y[i - 1] + (p.y[i] - p.y[i - 1]) * t - SLAB;
+        if (h > 3 && clear(x, z, top, road)) out.push([x, z, Math.atan2(b[0] - a[0], b[1] - a[1]), top]);
         next += PIER_EVERY;
       }
       along += L;
@@ -143,10 +167,16 @@ export function flyoverPiers(map: MapData): [number, number, number, number][] {
 }
 
 /** Concrete deck sides, parapets and piers of flyovers and their ramps. */
-function buildFlyovers(map: MapData): THREE.Mesh | null {
-  const mb = new SolidMeshBuilder();
+function addFlyovers(map: MapData, group: THREE.Group): void {
+  const chunks = new Map<string, SolidMeshBuilder>();
+  const chunk = (x: number, z: number): SolidMeshBuilder => {
+    const key = `${Math.floor(x / ROAD_CHUNK)},${Math.floor(z / ROAD_CHUNK)}`;
+    let builder = chunks.get(key);
+    if (!builder) chunks.set(key, (builder = new SolidMeshBuilder()));
+    return builder;
+  };
   const c = new THREE.Color(0xb7b0a6);
-  const quad = (p: Pt, q: Pt, y0a: number, y0b: number, y1a: number, y1b: number, nx: number, nz: number): void => {
+  const quad = (mb: SolidMeshBuilder, p: Pt, q: Pt, y0a: number, y0b: number, y1a: number, y1b: number, nx: number, nz: number): void => {
     const a0 = mb.vertex(p[0], y0a, p[1], nx, 0, nz, 0, 0, c);
     const b0 = mb.vertex(q[0], y0b, q[1], nx, 0, nz, 0, 0, c);
     const b1 = mb.vertex(q[0], y1b, q[1], nx, 0, nz, 0, 0, c);
@@ -155,7 +185,7 @@ function buildFlyovers(map: MapData): THREE.Mesh | null {
     mb.tri(a0, b1, a1);
   };
   for (const road of map.roads) {
-    if (!road.lift) continue;
+    if (!road.lift && !road.bridge) continue;
     const p = roadProfile(road);
     const up = liftAbove(road, p);
     const hw = road.width / 2;
@@ -163,17 +193,18 @@ function buildFlyovers(map: MapData): THREE.Mesh | null {
     for (let i = 1; i < p.pts.length; i++) {
       if (up[i - 1] < 0.6 && up[i] < 0.6) continue;
       const a = p.pts[i - 1], b = p.pts[i];
+      const mb = chunk((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       const dx = b[0] - a[0], dz = b[1] - a[1];
       const L = Math.hypot(dx, dz) || 1;
       for (const side of [1, -1]) {
         const pa: Pt = [a[0] + off[i - 1][0] * hw * side, a[1] + off[i - 1][1] * hw * side];
         const pb: Pt = [b[0] + off[i][0] * hw * side, b[1] + off[i][1] * hw * side];
         const nx = (-dz / L) * side, nz = (dx / L) * side;
-        const ya = p.y[i - 1], yb = p.y[i];
+        const ya = ribbonHeight(road, a, p.y[i - 1], ...pa), yb = ribbonHeight(road, b, p.y[i], ...pb);
         // Slab side down to the ground on low ramps, else SLAB deep; parapet on top, both faces.
         const lowA = Math.max(groundY(pa[0], pa[1]) - 0.2, ya - SLAB), lowB = Math.max(groundY(pb[0], pb[1]) - 0.2, yb - SLAB);
-        quad(pa, pb, lowA, lowB, ya + PARAPET_H, yb + PARAPET_H, nx, nz);
-        quad(pa, pb, ya, yb, ya + PARAPET_H, yb + PARAPET_H, -nx, -nz);
+        quad(mb, pa, pb, lowA, lowB, ya + PARAPET_H, yb + PARAPET_H, nx, nz);
+        quad(mb, pa, pb, ya, yb, ya + PARAPET_H, yb + PARAPET_H, -nx, -nz);
       }
       // Underside where the deck is clear of the ground.
       if (up[i - 1] > SLAB + 0.5 && up[i] > SLAB + 0.5) {
@@ -192,6 +223,7 @@ function buildFlyovers(map: MapData): THREE.Mesh | null {
   }
   // Piers: a column 1.6 m x 2.4 m from the ground to under the slab.
   for (const [x, z, h, top] of flyoverPiers(map)) {
+    const mb = chunk(x, z);
     const ux = Math.sin(h), uz = Math.cos(h);
     const nx = -uz, nz = ux;
     const g = groundY(x, z) - 0.3;
@@ -205,13 +237,15 @@ function buildFlyovers(map: MapData): THREE.Mesh | null {
       const p = pts[k], q = pts[(k + 1) % 4];
       const ex = q[0] - p[0], ez = q[1] - p[1];
       const l = Math.hypot(ex, ez) || 1;
-      quad(p, q, g, g, top, top, ez / l, -ex / l);
+      quad(mb, p, q, g, g, top, top, ez / l, -ex / l);
     }
   }
-  if (mb.empty) return null;
-  const mesh = new THREE.Mesh(mb.build(), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }));
-  mesh.name = 'flyovers';
-  return mesh;
+  const material = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+  for (const [key, mb] of chunks) {
+    const mesh = new THREE.Mesh(mb.build(), material);
+    mesh.name = `bridge structures ${key}`;
+    group.add(mesh);
+  }
 }
 
 /** All drivable roads as chunked ribbon meshes plus discs that fill junctions. */
@@ -241,7 +275,7 @@ export function buildRoads(map: MapData): THREE.Group {
       // Edge points sit on the ground under them too (roads lie across slopes).
       const ya = y[i], yb = y[i + 1];
       const side = (px: number, pz: number, cy: number, cx: number, cz: number): number =>
-        road.bridge ? cy : cy + groundY(px, pz) - groundY(cx, cz);
+        ribbonHeight(road, [cx, cz], cy, px, pz);
       const l0 = mb.vertex(a[0] + off[i][0] * hw, side(a[0] + off[i][0] * hw, a[1] + off[i][1] * hw, ya, a[0], a[1]), a[1] + off[i][1] * hw, color);
       const r0 = mb.vertex(a[0] - off[i][0] * hw, side(a[0] - off[i][0] * hw, a[1] - off[i][1] * hw, ya, a[0], a[1]), a[1] - off[i][1] * hw, color);
       const l1 = mb.vertex(b[0] + off[i + 1][0] * hw, side(b[0] + off[i + 1][0] * hw, b[1] + off[i + 1][1] * hw, yb, b[0], b[1]), b[1] + off[i + 1][1] * hw, color);
@@ -321,8 +355,7 @@ export function buildRoads(map: MapData): THREE.Group {
   });
   const group = new THREE.Group();
   group.name = 'roads';
-  const fly = buildFlyovers(map);
-  if (fly) group.add(fly);
+  addFlyovers(map, group);
   for (const [key, mb] of chunks) {
     if (mb.empty) continue;
     const mesh = new THREE.Mesh(mb.build(), mat);

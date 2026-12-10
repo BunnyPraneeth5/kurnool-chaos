@@ -67,7 +67,7 @@ export async function loadCorrections() {
   }
   const isLatLon = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
   const bad = [];
-  for (const k of ['removeBuildings', 'addBuildings', 'waterWidths', 'clearProps']) if (!Array.isArray(c[k])) bad.push(`${k} must be a list`);
+  for (const k of ['removeBuildings', 'addBuildings', 'waterWidths', 'clearProps', 'roadOverrides', 'buildingFloors', 'boundaryGates']) if (!Array.isArray(c[k])) bad.push(`${k} must be a list`);
   if (!c.landmarkPins || typeof c.landmarkPins !== 'object') bad.push('landmarkPins must be an object');
   if (!bad.length) {
     for (const [id, p] of Object.entries(c.landmarkPins)) if (!isLatLon(p)) bad.push(`landmarkPins.${id}: needs [lat, lon]`);
@@ -75,6 +75,20 @@ export async function loadCorrections() {
     c.clearProps.forEach((r, i) => (!isLatLon(r.at) || !(r.radius > 0)) && bad.push(`clearProps[${i}]: needs at [lat, lon] and radius > 0`));
     c.addBuildings.forEach((b, i) => (!Array.isArray(b.pts) || b.pts.length < 3 || !b.pts.every(isLatLon) || !(b.floors > 0)) && bad.push(`addBuildings[${i}]: needs 3+ pts [lat, lon] and floors > 0`));
     c.waterWidths.forEach((w, i) => (typeof w.name !== 'string' || !(w.width > 1 && w.width < 300)) && bad.push(`waterWidths[${i}]: needs name and width 1..300`));
+    for (const [key, valid] of [
+      ['roadOverrides', (r) => r.remove === true ? r.kind === undefined && !r.clipToPlayArea :
+        DRIVABLE.has(r.kind) || r.kind === undefined && r.clipToPlayArea === true],
+      ['buildingFloors', (r) => Number.isInteger(r.floors) && r.floors > 0 && r.floors < 40],
+      ['boundaryGates', (r) => isLatLon(r.at) && r.width > 0 && r.width <= 16],
+    ]) {
+      const ids = new Set();
+      c[key].forEach((r, i) => {
+        if (!Number.isSafeInteger(r.id) || r.id <= 0 || ids.has(r.id) || !valid(r) || !r.note?.trim()) {
+          bad.push(`${key}[${i}]: needs a unique positive OSM way id, a valid override and a source note`);
+        }
+        ids.add(r.id);
+      });
+    }
   }
   if (bad.length) throw new Error(`scripts/osm/corrections.json:\n  ${bad.join('\n  ')}`);
   return c;
