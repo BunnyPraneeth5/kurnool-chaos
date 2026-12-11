@@ -250,6 +250,7 @@ Claude (mechanics, in this order):
 - [x] **F.10 Events and modes from the phone.** Random events every few minutes (weapon drop, festival night, cows, most wanted, Sona Masuri lorry, faction convoy, race to the station); existing modes started from SeemaFonu, opt-in, never forcing others out of free roam.
   - Accept: each event starts, ends and pays in a 2-tab room; a mode proposed on one phone can be joined from the other; a player who does not join keeps free roam.
   - Built (2026-12-10, branch `bunny/f10-events`, merged into `main` 2026-12-10): six events (no cows yet: needs the cow model, FC.6) and the Aatalu app. Market and drop spot are stand-ins until FC.4. Bunny's phone check open.
+  - Cows (2026-12-12, branch `bunny/cows-autos`): seventh event, 'Cows on Bellary Road'. Eight cows (FC.6 model) wander the FC.4 stretch; first to drive it end to end in a vehicle gets 120 Kasulu. Cows are solid for players and traffic.
 - [ ] **F.10b Games choice** (Bunny, 2026-12-11, branch `bunny/games-choice`). Only three games: Race, Landmark hunt, Chor–Police (Chaos and Hill climb removed; Fort Run and Station Sprint became one Race). The proposer picks where: race start and finish, the hunt's landmarks in order (or random), a Chor–Police play area. Weapon drop at a random road spot near the players; festival night held until day and night exist.
   - Accept: in a 2-tab room each game can be set up, proposed, joined and played with the picked places; a chor leaving the area is out; the drop lands in a different place each time; festival night never comes up.
   - Built and checked in a 2-tab room 2026-12-11, merged into `main` 2026-12-11; Bunny's phone check open.
@@ -266,7 +267,7 @@ Codex (world, realism and models; hand over these):
 - [x] **FC.3 Food stalls.** Roadside tea, tiffin and meals stalls with bilingual parody signs, merged into props. F.6 owns sales.
 - [x] **FC.4 Places for play.** Market Yard delivery bay, Bellary Road cow stretch and eight verge ramps exported by the map build. F.10 and F.13 own event and stunt mechanics.
 - [x] **FC.5 Traffic roads.** Mark the Jagannatha Gattu hill road and other roads that should have no traffic in the map data; check road classes so main roads are tagged as main. Needed by F.1.
-- [ ] **FC.6 Rayalaseema look.** Pedestrians, the standalone cow model, longer parked auto rows and bilingual food and rice hoardings are ready for review. The moving auto mix and cow event remain with their gameplay owners.
+- [ ] **FC.6 Rayalaseema look.** Pedestrians, the standalone cow model, longer parked auto rows and bilingual food and rice hoardings are ready for review. Moving auto mix and cow event done on `bunny/cows-autos` (2026-12-12).
 - [ ] **Compound walls and banks.** Extended house walls, added two imagery-reviewed campus segments and added solid barriers to mapped named banks. Remaining campus boundaries and access points need verification.
 
 - [x] **Building review samples.** One old-city lane, one colony lane, and one market frontage, using the existing building and road data. Review wider rollout with Bunny.

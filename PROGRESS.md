@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-12 — Cows on Bellary Road and more autos (branch `bunny/cows-autos`, not merged)
+
+- New event 'Cows on Bellary Road' (`src/events/cows.ts`, `play.ts`): 8 cows from the FC.6 model wander the cow stretch and across it, the same on every screen. Drive the stretch end to end in a vehicle first: 120 Kasulu. Cows block cars and traffic steers round them (`game.eventSolids`).
+- Traffic mix: autos 36% (was 30%), cars 22% (was 28%).
+- Checked: typecheck, 222 tests, build; in the game solo: banner and bar, 8 cows on the road, car stops at a cow, traffic never within 4.4 m of a cow, win pays 120. Not checked: two players at once, phone.
+
 ## 2026-12-12 — Compound walls, banks and FC.6
 
 - The prop build traces visible segments by the Collectorate and station forecourt, supplementing mapped campus walls and gate nodes. Campus walls now leave mapped footpaths clear. Existing gates without measured widths use 4 m. The house rule generates 7,876 walls with a 1.2 m height and 4.6 m street-side opening. It rejects mapped shops, obstructions and footprints that leave no space for the opening.

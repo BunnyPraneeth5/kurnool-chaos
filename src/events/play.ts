@@ -3,6 +3,9 @@ import type { Game } from '../game';
 import type { MapData } from '../map/types';
 import type { RoadGraph } from '../ai/graph';
 import { Vehicle } from '../vehicles/vehicle';
+import { buildCowMesh } from '../vehicles/models';
+import type { Bumper } from '../vehicles/hull';
+import { cowPoses, stretchEnds } from './cows';
 import { Beacon } from '../modes/visuals';
 import { makeRng } from '../util/rng';
 import { pickUp } from '../combat/weapons';
@@ -20,6 +23,7 @@ import { CONVOY_SIZE, EVENT_PAY, dropNode, TAKEN, type EventDirector, type Event
 const BANNER_MS = 5000;
 const CRATE_TAKE_M = 4;
 const STATION_REACH_M = 25;
+const COW_END_M = 25; // reach an end of the cow stretch
 const MARKET_REACH_M = 22;
 const START_MIN_M = 140;
 const START_MAX_M = 320;
@@ -54,6 +58,7 @@ const TEXT: Record<EventKind, Text> = {
   wanted: { icon: '⭐', title: 'Most wanted', big: 'Most Wanted!', small: '' },
   festival: { icon: '🎆', title: 'Festival night', big: 'Pandaga raatri!', small: `Crackers in the sky for 2 minutes. A box of crackers now, ${EVENT_PAY.festival} Kasulu at the end` },
   convoy: { icon: '🚙', title: GANG_NAME, big: `${GANG_NAME} vasthunnaru!`, small: `Three white SUVs passing through. Stop each one (wreck it or take it): ${EVENT_PAY.convoy} Kasulu each` },
+  cows: { icon: '🐄', title: 'Cows on Bellary Road', big: 'Aavulu road meeda!', small: `A herd on Bellary Road. First to drive the whole stretch through them gets ${EVENT_PAY.cows} Kasulu` },
   rice: { icon: '🌾', title: 'Sona Masuri lorry', big: 'Sona Masuri lorry!', small: `Stop the rice lorry and drive it to the market: ${EVENT_PAY.rice} Kasulu` },
 };
 
@@ -65,6 +70,7 @@ const PAY_LABEL: Record<PayWhy, string> = {
   festival: 'Pandaga bonus',
   convoy: 'Stopped a gang SUV',
   rice: 'Rice delivered',
+  cows: 'Through the herd',
 };
 
 interface Route {
@@ -163,6 +169,9 @@ export class EventPlay {
   private route: Route | null = null;
   private claimed = '';
   private festSeen = false;
+  /** Cows on Bellary Road: the meshes (made once), and which end of the stretch we entered at (-1 none). */
+  private cows: ReturnType<typeof buildCowMesh>[] = [];
+  private cowFrom = -1;
   private festT = 0;
   private barKey = '';
   private readonly look = new THREE.Vector3();
@@ -226,6 +235,7 @@ export class EventPlay {
     if (kind === 'drop') return (this.dropAt = dropNode(this.game.map, rand, players, this.dropAt));
     if (kind === 'race') return this.station ? 0 : -1;
     if (kind === 'rice' && !this.market) return -1;
+    if (kind === 'cows') return (this.game.map.cowStretch?.length ?? 0) >= 2 ? 0 : -1;
     if (kind === 'convoy' || kind === 'rice') return startNode(this.game.life.graph, this.game.map, rand, players);
     return 0;
   }
@@ -245,6 +255,7 @@ export class EventPlay {
     this.clearMovers();
     this.claimed = '';
     this.festSeen = false;
+    this.cowFrom = -1;
     if (e.kind === 'drop') {
       const n = this.game.map.graph.nodes[e.at];
       this.drop = n ? { x: n[0], z: n[1] } : null;
@@ -353,6 +364,7 @@ export class EventPlay {
     if (!e) this.clearMovers();
     const quiet = this.quiet || !e;
     this.updateMovers(e, quiet);
+    this.updateCows(e, quiet);
     this.crate.visible = !quiet && !!e && e.kind === 'drop' && !e.over && !!this.drop;
     if (this.crate.visible && this.drop) {
       this.crate.position.set(this.drop.x, this.game.world.heightAt(this.drop.x, this.drop.z, -1e9), this.drop.z);
@@ -367,7 +379,7 @@ export class EventPlay {
     if (e.kind === 'festival') this.fireworks(dt);
     const target = this.check(e);
     this.game.minimap.target = target;
-    this.beacon.set(target && (e.kind === 'drop' || e.kind === 'race' || (e.kind === 'rice' && e.holder === ev.self)) ? target : null, performance.now());
+    this.beacon.set(target && (e.kind === 'drop' || e.kind === 'race' || e.kind === 'cows' || (e.kind === 'rice' && e.holder === ev.self)) ? target : null, performance.now());
     this.drawBar(e, target, now);
   }
 
@@ -401,6 +413,16 @@ export class EventPlay {
           }
         }
         return best;
+      }
+      case 'cows': {
+        const ends = stretchEnds(this.game.map.cowStretch ?? []);
+        if (!ends) return null;
+        // In a vehicle: reach one end, then the other.
+        const at = this.game.car ? ends.findIndex((p) => near(p, COW_END_M)) : -1;
+        if (this.cowFrom < 0 && at >= 0) this.cowFrom = at;
+        else if (this.cowFrom >= 0 && at === 1 - this.cowFrom) once(`got:${e.n}`, () => ev.claim('got'));
+        if (this.cowFrom >= 0) return ends[1 - this.cowFrom];
+        return Math.hypot(ends[0].x - me.x, ends[0].z - me.z) < Math.hypot(ends[1].x - me.x, ends[1].z - me.z) ? ends[0] : ends[1];
       }
       case 'rice': {
         const lorry = this.movers[0];
@@ -477,6 +499,34 @@ export class EventPlay {
     f();
   }
 
+  /** Cows on Bellary Road: the same herd on every screen, solid for vehicles and traffic. */
+  private updateCows(e: LiveEvent | null, quiet: boolean): void {
+    const g = this.game;
+    const on = !!e && e.kind === 'cows' && !quiet;
+    if (!on) {
+      for (const c of this.cows) c.mesh.visible = false;
+      g.eventSolids.length = 0;
+      return;
+    }
+    const poses = cowPoses(g.map.cowStretch ?? [], e.seed, this.ev.elapsed() / 1000);
+    while (this.cows.length < poses.length) {
+      const c = buildCowMesh();
+      this.scene.add(c.mesh);
+      this.cows.push(c);
+    }
+    g.eventSolids.length = 0;
+    poses.forEach((p, i) => {
+      const c = this.cows[i];
+      c.mesh.visible = true;
+      c.mesh.position.set(p.x, g.world.heightAt(p.x, p.z, -1e9), p.z);
+      c.mesh.rotation.y = p.a;
+      c.walk(p.phase, 1);
+      // A cow is about a bike's size; it does not move when hit (no shove), so cars bounce off.
+      const body: Bumper = { x: p.x, z: p.z, a: p.a, type: 'bike', speed: 0 };
+      g.eventSolids.push(body);
+    });
+  }
+
   /** In the world (drawn, hit, enterable) or not. */
   private place(m: Mover, on: boolean): void {
     const g = this.game;
@@ -550,6 +600,9 @@ export class EventPlay {
         const left = CONVOY_SIZE - [0, 1, 2].filter((i) => e.done & (1 << i)).length;
         return `Stop the white SUVs: ${left} left`;
       }
+      case 'cows':
+        if (!this.game.car) return 'Get a vehicle and drive the cow stretch end to end';
+        return this.cowFrom < 0 ? 'Drive to either end of the cow stretch' : 'Now through the herd to the other end!';
       case 'rice':
         if (e.holder === self) return `Drive the lorry to ${this.game.map.market?.name ?? 'the market'}`;
         if (e.holder) return `Stop ${this.nick(e.holder)} before the market`;
