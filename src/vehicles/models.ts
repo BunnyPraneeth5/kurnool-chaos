@@ -321,6 +321,64 @@ export function buildVehicleMesh(type: VehicleType, colour: number, shadow = tru
   return mesh;
 }
 
+let cowGeometry: THREE.BufferGeometry | undefined;
+
+/** A standalone cow facing +Z. Phase is in radians and amount is 0 at rest. */
+export function buildCowMesh(): { mesh: THREE.SkinnedMesh; walk: (phase: number, amount?: number) => void } {
+  const coat = 0xdfc6a2, patch = 0x82533a, hoof = 0x392b28;
+  const root = new THREE.Bone();
+  const pivots = [[0, 1.14, 0.47], [-0.24, 0.69, 0.47], [0.24, 0.69, 0.47],
+    [-0.24, 0.69, -0.48], [0.24, 0.69, -0.48]];
+  const joints = pivots.map(([x, y, z]) => {
+    const b = new THREE.Bone();
+    b.position.set(x, y, z);
+    root.add(b);
+    return b;
+  });
+  if (!cowGeometry) {
+    const pieces: Part[][] = [[
+      [0.68, 0.69, 1.55, 0, 0.96, 0, coat, 'taper'],
+      [0.52, 0.46, 0.65, 0, 1.24, 0.41, patch, 'taper'],
+      [0.36, 0.22, 0.42, 0, 0.64, -0.33, 0xc99880, 'taper'],
+      [0.085, 0.6, 0.09, 0, 0.9, -0.83, patch, 'taper', -0.22],
+    ], [
+      [0.29, 0.46, 0.42, 0, 1.08, 0.66, coat, 'taper', 0.25],
+      [0.34, 0.35, 0.47, 0, 1.28, 0.91, coat, 'taper'],
+      [0.29, 0.19, 0.23, 0, 1.17, 1.16, 0xac8071, 'taper'],
+      [0.52, 0.1, 0.14, 0, 1.37, 0.86, patch],
+      ...[-1, 1].map((s): Part => [0.08, 0.18, 0.08, s * 0.14, 1.48, 0.88, 0xf1e7c5, 'taper']),
+    ], ...pivots.slice(1).map(([x, , z]): Part[] => [
+      [0.14, 0.68, 0.16, x, 0.38, z, coat, 'taper'],
+      [0.15, 0.12, 0.19, x, 0.06, z, hoof],
+    ])];
+    const geos = pieces.map((parts, joint) => {
+      const geo = mergeParts(parts);
+      const count = geo.attributes.position.count;
+      const indices = new Uint16Array(count * 4), weights = new Float32Array(count * 4);
+      for (let i = 0; i < count; i++) {
+        indices[i * 4] = joint;
+        weights[i * 4] = 1;
+      }
+      geo.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4));
+      geo.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
+      return geo;
+    });
+    cowGeometry = mergeGeometries(geos) ?? undefined;
+    geos.forEach(geo => geo.dispose());
+    if (!cowGeometry) throw new Error('Could not build cow geometry');
+  }
+  const mesh = new THREE.SkinnedMesh(cowGeometry, bodyMat);
+  mesh.add(root);
+  mesh.bind(new THREE.Skeleton([root, ...joints]));
+  mesh.computeBoundingSphere();
+  return { mesh, walk(phase, amount = 1) {
+    const swing = Math.sin(phase) * 0.33 * amount;
+    joints[0].rotation.x = Math.sin(phase * 2) * 0.09 * amount;
+    joints[1].rotation.x = joints[4].rotation.x = swing;
+    joints[2].rotation.x = joints[3].rotation.x = -swing;
+  } };
+}
+
 // Damage looks (tasks M.12, F.13): the same vertex colours, duller at each stage, on a more bent
 // body. Materials and bodies are shared, so a dented car costs no extra draw.
 const stageMats = [bodyMat, ...[0xcdc7c0, 0xa29a92, 0x6f6963].map((color) => new THREE.MeshLambertMaterial({ vertexColors: true, color }))];

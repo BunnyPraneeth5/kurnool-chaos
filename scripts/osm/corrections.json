@@ -14,6 +14,18 @@
     "A correction that matches nothing stops the build with an error, so typos never pass silently."
   ],
   "landmarkPins": {},
+  "campusWalls": [
+    {
+      "id": -21, "kind": "fence", "height": 1.7,
+      "pts": [[15.8332662, 78.0333352], [15.8330081, 78.033303], [15.8327759, 78.0332547]],
+      "note": "Railway forecourt east boundary, visible north of the access road in Esri z18 tiles 119393/187895 and 119392/187895. Ends before vehicle access."
+    },
+    {
+      "id": -22, "kind": "wall", "height": 1.8,
+      "pts": [[15.8185364, 78.0427766], [15.8183042, 78.0427551], [15.81801, 78.042739]],
+      "note": "Visible straight west edge of the walled yard east of the Collectorate, Esri z18 tile 119404/187901. Tree-covered continuations not traced."
+    }
+  ],
   "roadOverrides": [
     { "id": 616321777, "remove": true, "note": "Raj Vihar: obsolete parking-aisle trace crosses the hotel shell (OSM building 616321776, Esri imagery and hotel facade photographs)." },
     { "id": 1417461897, "kind": "tertiary", "note": "Southeast NH150C approach: Service Road in OSM revision 2 and the 2026-11-18 Overture transportation release." },

@@ -1577,13 +1577,26 @@ function orientedBox(ring, pad) {
 const bOcc = new Uint8Array(ovW * ovH);
 for (const b of buildings) scanRing(b.pts, (k) => (bOcc[k] = 1));
 const wallOcc = new Uint8Array(ovW * ovH);
+const wallPaths = new Grid(32);
+for (const { pts, width } of pedestrianWays) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    wallPaths.add({ a, b, width }, ...ringBounds([a, b]));
+  }
+}
 let walled = 0;
 buildings.forEach((b) => {
-  if (b.style !== STYLE.colony) return;
+  if (b.style !== STYLE.colony && !([STYLE.old, STYLE.plain, STYLE.outskirts].includes(b.style) &&
+    /^(house|detached|residential|semidetached_house|terrace)$/.test(b.kind ?? ''))) return;
   const area = Math.abs(ringArea(b.pts));
-  if (area < 40 || area > 350 || b.pts.length > 8) return;
+  if (area < 24 || area > 420 || b.pts.length > 12) return;
   const box = orientedBox(b.pts, WALL_GAP);
   if (box.some((p) => !inPA(p[0], p[1])) || overlapsRoad(box) || onTransportGround(box)) return;
+  const [x0, z0, x1, z1] = ringBounds(box);
+  for (const { a, b, width } of wallPaths.query(x0 - 6, z0 - 6, x1 + 6, z1 + 6)) {
+    if (pointInRing(...a, box) || pointInRing(...b, box) ||
+      box.some((p, i) => segSegDist(p, box[(i + 1) % 4], a, b) < width / 2 + 0.5)) return;
+  }
   let clash = false;
   scanRing(box, (k) => {
     if (clash) return;
@@ -1608,6 +1621,7 @@ buildings.forEach((b) => {
       }
     }
   }
+  if (gd === Infinity || polyLen([box[gate], box[(gate + 1) % 4]]) < 5.25) return;
   b.gate = gate;
   scanRing(box, (k) => (wallOcc[k] = 1));
   walled++;
@@ -1876,7 +1890,8 @@ for (const id of STAND_AT) {
   const ux = (best.b[0] - best.a[0]) / best.L, uz = (best.b[1] - best.a[1]) / best.L;
   const off = best.hw - 1.3;
   const x = (best.a[0] + best.b[0]) / 2 + uz * off, z = (best.a[1] + best.b[1]) / 2 - ux * off;
-  autoStands.push(dm(x), dm(z), Math.round((Math.atan2(ux, uz) * 180) / Math.PI), 4);
+  autoStands.push(dm(x), dm(z), Math.round((Math.atan2(ux, uz) * 180) / Math.PI),
+    ['busstand', 'station', 'fort'].includes(id) ? 6 : 4);
 }
 
 // Level crossings: only where OSM marks one (railway=level_crossing), on the road through it.
@@ -1943,6 +1958,11 @@ const boundaryWays = detailEls.flatMap((el) => {
   const height = metres(el.tags.height);
   return [{ id: el.id, pts, kind, h: height >= 0.6 && height <= 5 ? height : kind === 'wall' ? 1.9 : 1.65 }];
 });
+for (const wall of corrections.campusWalls) {
+  const pts = wall.pts.map(p => P(p).map(r1));
+  if (!pts.every(p => inPA(...p))) throw new Error(`Campus wall ${wall.id} is outside the play area`);
+  boundaryWays.push({ id: wall.id, pts, kind: wall.kind, h: wall.height });
+}
 const gateNodes = new Map();
 for (const el of detailEls) {
   if (el.type !== 'node' || !/^(gate|lift_gate|sliding_gate|entrance)$/.test(el.tags?.barrier ?? '')) continue;

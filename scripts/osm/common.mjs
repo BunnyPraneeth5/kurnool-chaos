@@ -70,6 +70,12 @@ export async function loadCorrections() {
   for (const k of ['removeBuildings', 'addBuildings', 'waterWidths', 'clearProps', 'roadOverrides', 'buildingFloors', 'boundaryGates', 'canopyWays', 'deferOverture']) if (!Array.isArray(c[k])) bad.push(`${k} must be a list`);
   if (!c.landmarkPins || typeof c.landmarkPins !== 'object') bad.push('landmarkPins must be an object');
   if (!bad.length) {
+    if (!Array.isArray(c.campusWalls) || c.campusWalls.some(w => !Number.isSafeInteger(w.id) || w.id >= 0 ||
+      !['wall', 'fence'].includes(w.kind) || !(w.height >= 1 && w.height <= 4) ||
+      !Array.isArray(w.pts) || w.pts.length < 2 || !w.pts.every(isLatLon) || !w.note?.trim()) ||
+      new Set(c.campusWalls.map(w => w.id)).size !== c.campusWalls.length) {
+      bad.push('campusWalls: needs unique negative IDs, a wall or fence, height, outline and source note');
+    }
     const overtureIds = new Set();
     for (const entry of c.deferOverture) {
       if (!/^[a-z0-9-]+$/i.test(entry.id) || typeof entry.id !== 'string' || !entry.note?.trim() || overtureIds.has(entry.id)) {

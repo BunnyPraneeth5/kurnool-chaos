@@ -266,7 +266,8 @@ Codex (world, realism and models; hand over these):
 - [x] **FC.3 Food stalls.** Roadside tea, tiffin and meals stalls with bilingual parody signs, merged into props. F.6 owns sales.
 - [x] **FC.4 Places for play.** Market Yard delivery bay, Bellary Road cow stretch and eight verge ramps exported by the map build. F.10 and F.13 own event and stunt mechanics.
 - [x] **FC.5 Traffic roads.** Mark the Jagannatha Gattu hill road and other roads that should have no traffic in the map data; check road classes so main roads are tagged as main. Needed by F.1.
-- [ ] **FC.6 Rayalaseema look.** People's clothes (lungi, saree, adult college outfits), cows and more autos, signboards and hoardings with local food and rice shop names (made up, no real brands). Pedestrian and player models are complete. Cows, autos and signs remain open.
+- [ ] **FC.6 Rayalaseema look.** Pedestrians, the standalone cow model, longer parked auto rows and bilingual food and rice hoardings are ready for review. The moving auto mix and cow event remain with their gameplay owners.
+- [ ] **Compound walls and banks.** Extended house walls, added two imagery-reviewed campus segments and added solid barriers to mapped named banks. Remaining campus boundaries and access points need verification.
 
 - [x] **Building review samples.** One old-city lane, one colony lane, and one market frontage, using the existing building and road data. Review wider rollout with Bunny.
 

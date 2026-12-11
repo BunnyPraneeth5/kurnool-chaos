@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-12 | Mark traceable campus wall segments in K.4. Use mapped footpaths as exclusion corridors for both campus traces and generated house walls, and keep residential openings at 4.6 m. | Visible and solid walls share geometry without sealing mapped access |
+| 2026-12-12 | Close mapped exterior edges near named river and canal lines using the existing border meshes and collision. Keep the cow pose API independent of event logic. | The map and model changes can be reviewed before the gameplay handoff |
 | 2026-12-11 | F.13 jumps: ramps are sloped decks in the collision world; a vehicle flies when the ground drops over 0.3 m in a frame while it was climbing over 1 m/s, keeping 1.5 times its climb speed, gravity 12 m/s². Hard landings shake. No extra network: friends already get our height | Simple and general: any sharp lip launches, kerbs and gentle slopes do not |
 | 2026-12-11 | The Sona Masuri lorry delivers to FC.4's market bay (Paddy Courtyard Market); without it the event is off with a console error | No stand-ins once the real spot exists |
 | 2026-12-11 | Export the market, cow stretch, ramps and stalls from the OSM build. Merge ramp and stall geometry into existing prop chunks and place bilingual stall boards in three unused prop atlas cells. | The gameplay handoff uses reproducible positions and each stall shares the existing draw call and texture |

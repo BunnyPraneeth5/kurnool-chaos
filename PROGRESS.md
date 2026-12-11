@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-12 — Compound walls, banks and FC.6
+
+- The prop build traces visible segments by the Collectorate and station forecourt, supplementing mapped campus walls and gate nodes. Campus walls now leave mapped footpaths clear. Existing gates without measured widths use 4 m. The house rule generates 7,876 walls with a 1.2 m height and 4.6 m street-side opening. It rejects mapped shops, obstructions and footprints that leave no space for the opening.
+- Added solid, chunked parapets on the exterior mapped wet edges of the named Tungabhadra, Handri and KC Canal sections. Existing ghats and mapped bridge openings are retained. Overlapping water-strip interiors are excluded.
+- `buildCowMesh(): { mesh, walk(phase, amount?) }` is exported from `src/vehicles/models.ts`. It faces +Z, submits one 216-triangle mesh, uses radians for phase, and uses zero amount at rest. Head and opposing leg pairs move independently for each instance. The cow is ready for the Bellary Road event without adding runtime behaviour.
+- The bus stand, railway station and old-city auto rows now seat six each. The moving traffic mix is in `src/ai/traffic.ts`, outside the map and model scope. Food and rice shop hoardings reuse two slots in the bilingual atlas.
+- Unverified portions include the tree-covered Collectorate and hospital boundaries, rear railway grounds, obscured dental-campus stretches, school perimeters without clear imagery, outlying Tungabhadra and Handri floodplain paths and intermittent KC Canal access. Actual gates, seasonal shore changes and heavy-vehicle steering manoeuvres need local confirmation.
+
 ## 2026-12-11 — Ramps and the real market (branch `bunny/ramps-market`, not merged)
 
 - F.13 jumps: Codex's 8 ramps are now climbable (sloped decks). Off the lip a car keeps its climb speed and flies. In a desktop browser at about 95 km/h: 0.8 s in the air, 1.5 m up, about 21 m far. Hard landings shake. Slow cars and low steps never launch. Getting out in mid-air drops the car to the ground. Friends see the jump (height is already in the state message).
