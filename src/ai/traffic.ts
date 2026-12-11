@@ -40,7 +40,8 @@ const TURN_WEIGHT: Record<Busy, number> = { main: 3, road: 1, lane: 0.4, none: 0
 const supportsHeavyTraffic = (road: Road): boolean => road.width >= BIG_ROAD_W || (road.width >= 6.5 && MAIN_ROAD.test(road.kind));
 
 const CRUISE: Record<string, number> = { trunk: 13, primary: 12, secondary: 11, tertiary: 9, residential: 7, unclassified: 7, living_street: 5, service: 5 };
-const MIX: [VehicleType, number][] = [['auto', 0.3], ['bike', 0.32], ['car', 0.28], ['bus', 0.05], ['lorry', 0.05]];
+// Autos are everywhere on Kurnool roads: more of them, fewer cars (FC.6, Bunny 2026-12-12).
+const MIX: [VehicleType, number][] = [['auto', 0.36], ['bike', 0.32], ['car', 0.22], ['bus', 0.05], ['lorry', 0.05]];
 const SPEED_FACTOR: Record<VehicleType, number> = { car: 1, auto: 0.8, bike: 1.05, bus: 0.8, lorry: 0.75, suv: 1, bicycle: 0.3, bullockCart: 0.15 };
 // How briskly traffic pulls away (m/s^2). Its own numbers: the players' got quicker in F.7, the street did not.
 const PULL: Record<VehicleType, number> = { car: 8.25, auto: 4.95, bike: 11, bus: 3.3, lorry: 3.85, suv: 7.7, bicycle: 2.75, bullockCart: 1.4 };

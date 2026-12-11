@@ -1,13 +1,14 @@
 // Random city events (task F.10, docs/design/free-roam.md section 4). Every few minutes the
 // host starts one event for the whole room: a weapon drop somewhere near the players, a race to the railway
-// station, a most-wanted bounty on one player, a festival night, a gang convoy to stop, or a
-// rice lorry to take to the market. Rules only (no Three.js): the host decides and keeps the
+// station, a most-wanted bounty on one player, a festival night, a gang convoy to stop, a
+// rice lorry to take to the market, or cows on Bellary Road to drive through. Rules only (no Three.js): the host decides and keeps the
 // state, players claim (first claim wins), the host pays out, and everything rides on the
 // regular state messages (fields ev, evp, evc). Times on the wire are durations, never clocks.
 
 import type { MapData } from '../map/types';
 
-export const EVENT_KINDS = ['drop', 'race', 'wanted', 'festival', 'convoy', 'rice'] as const;
+// New kinds go at the end: the wire sends the index.
+export const EVENT_KINDS = ['drop', 'race', 'wanted', 'festival', 'convoy', 'rice', 'cows'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 const DROP_MIN_M = 300;
 const DROP_MAX_M = 1200;
@@ -36,10 +37,11 @@ export const EVENT_MS: Record<EventKind, number> = {
   festival: 120_000,
   convoy: 180_000,
   rice: 210_000,
+  cows: 150_000,
 };
 
 /** What a win pays (convoy: per vehicle stopped). Festival pays everyone who saw it. */
-export const EVENT_PAY = { drop: 100, race: 150, wanted: 200, survive: 150, festival: 100, convoy: 100, rice: 250 } as const;
+export const EVENT_PAY = { drop: 100, race: 150, wanted: 200, survive: 150, festival: 100, convoy: 100, rice: 250, cows: 120 } as const;
 
 export const FIRST_GAP_MS = 90_000;
 export const GAP_MS: readonly [number, number] = [150_000, 270_000];
@@ -260,7 +262,7 @@ export class EventDirector {
     let changed = false;
     switch (c.what) {
       case 'got':
-        if (e.kind === 'drop' || e.kind === 'race' || (e.kind === 'rice' && e.holder === from)) {
+        if (e.kind === 'drop' || e.kind === 'race' || e.kind === 'cows' || (e.kind === 'rice' && e.holder === from)) {
           e.winner = from;
           this.payout(from, EVENT_PAY[e.kind], e.kind, now);
           this.end(e, now);
