@@ -17,8 +17,8 @@ export type StyleId = (typeof STYLE)[keyof typeof STYLE];
 // Compound walls around colony houses: a rectangle around the house, this far out,
 // with a gate gap on one side (side index stored per building by the build).
 export const WALL_GAP = 1.8; // m from the house to the wall
-export const WALL_H = 1.5; // m
-export const GATE_W = 3; // m
+export const WALL_H = 1.2; // m
+export const GATE_W = 4.6; // m
 
 /** Oriented box around a ring, aligned to its longest edge: corners c0..c3 (counter-clockwise in x,z). */
 export function orientedBox(ring: Pt[], pad: number): Pt[] {

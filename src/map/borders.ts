@@ -474,10 +474,17 @@ function build(map: MapData): Borders {
 
   // Mapped compound boundaries share the static collision and geometry chunks.
   // Leave mapped entrances and mapped carriageways clear.
+  const campusPaths = new Grid<{ a: Pt; b: Pt; r: number }>(32);
+  for (const path of map.pedestrianWays ?? []) for (let i = 1; i < path.pts.length; i++) {
+    const a = path.pts[i - 1], b = path.pts[i], r = path.width / 2 + 0.5;
+    campusPaths.add({ a, b, r }, Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r,
+      Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r);
+  }
   for (const wall of map.props.boundaryWays ?? []) {
     const gates = (map.props.boundaryGates ?? []).filter(({ at }) =>
       wall.pts.some((p, i) => i > 0 && segDist(...at, ...wall.pts[i - 1], ...p) <= 0.65));
     const clearPoint = (x: number, z: number): boolean => !ctx.nearRoad(x, z, 0.4) &&
+      !campusPaths.near(x, z).some(({ a, b, r }) => segDist(x, z, ...a, ...b) < r) &&
       !gates.some(({ at, w }) => Math.hypot(x - at[0], z - at[1]) < w / 2) &&
       !ctx.inBuilding(x, z) && !ctx.inWater(x, z);
     for (let i = 1; i < wall.pts.length; i++) {
@@ -530,6 +537,16 @@ function build(map: MapData): Borders {
 
   /* R.5: canal railings, river embankments and ghats, stone edges, bridge railings. */
   const canals = map.waterways.filter((w) => w.kind === 'canal' && !w.part);
+  const namedBank = (name = ''): boolean => /tungabhadra|handri|cudd?app?ah/i.test(name);
+  const bankChannels = new Grid<{ a: Pt; b: Pt; r: number }>(64);
+  for (const w of map.waterways.filter(w => !w.part && namedBank(w.name))) {
+    for (let i = 1; i < w.pts.length; i++) {
+      const a = w.pts[i - 1], b = w.pts[i], r = w.w / 2 + (w.kind === 'canal' ? 12 : 110);
+      bankChannels.add({ a, b, r }, Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r,
+        Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r);
+    }
+  }
+  const closedBanks: [Pt, Pt][] = [];
   const canalSegs = new Grid<{ a: Pt; b: Pt; r: number }>(32);
   for (const c of canals) {
     for (let i = 1; i < c.pts.length; i++) {
@@ -539,6 +556,7 @@ function build(map: MapData): Borders {
   }
   const canalNear = (x: number, z: number): boolean => canalSegs.near(x, z).some((c) => segDist(x, z, c.a[0], c.a[1], c.b[0], c.b[1]) < c.r);
   for (const c of canals) {
+    if (namedBank(c.name)) continue;
     for (const side of [1, -1]) {
       const edge = offsetLine(densify(c.pts, 8), side * (c.w / 2 + 0.125));
       const keep = (x: number, z: number): boolean => ctx.city(x, z) && !ctx.nearRoad(x, z, 2) && ctx.nearRoad(x, z, 25);
@@ -552,11 +570,28 @@ function build(map: MapData): Borders {
       for (let i = 0; i < rng.length; i++) {
         const p = rng[i], q = rng[(i + 1) % rng.length];
         const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (len < 0.01) continue;
         const n = Math.max(1, Math.ceil(len / 4));
         for (let k = 0; k < n; k++) {
           const a: Pt = [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
           const b: Pt = [p[0] + ((q[0] - p[0]) * (k + 1)) / n, p[1] + ((q[1] - p[1]) * (k + 1)) / n];
           const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+          if (bankChannels.near(mx, mz).some(c => segDist(mx, mz, ...c.a, ...c.b) < c.r)) {
+            const nx = -(q[1] - p[1]) / len, nz = (q[0] - p[0]) / len;
+            const wetLeft = ctx.inWater(mx + nx * 0.35, mz + nz * 0.35);
+            const wetRight = ctx.inWater(mx - nx * 0.35, mz - nz * 0.35);
+            if (wetLeft && wetRight) continue; // internal edge between overlapping water strips
+            const bridge = ctx.roadSegs.some(mx, mz, 18, s => map.roads[s.road].bridge &&
+              segDist(mx, mz, s.ax, s.az, s.bx, s.bz) < s.hw + 0.75);
+            if (!bridge) {
+              closedBanks.push([a, b]);
+              if (wetLeft !== wetRight && ctx.city(mx, mz)) {
+                const side = wetLeft ? -1 : 1;
+                bankSpots.push({ x: mx, z: mz, nx: side * nx, nz: side * nz });
+              }
+            }
+            continue;
+          }
           if (!ctx.city(mx, mz) || ctx.nearRoad(mx, mz, 1)) continue; // roads crossing: gaps, as the banks
           if (!canalNear(mx, mz) && ctx.nearRoad(mx, mz, 12) && !ctx.inBuilding(mx, mz)) {
             out.stoneEdges.push([a, b]);
@@ -583,6 +618,11 @@ function build(map: MapData): Borders {
   // Ghats on the real water's edge; no embankment right there.
   out.ghats.push(...pickGhats(map, bankSpots));
   const clear = (x: number, z: number): boolean => !out.ghats.some((g) => Math.hypot(g.x - x, g.z - z) < 10);
+  for (const [a, b] of closedBanks) {
+    if (!clear((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
+    out.stoneEdges.push([a, b]);
+    out.walls.push({ pts: [a, b], hi: Math.max(groundY(...a), groundY(...b)) + 0.8, top: 0.8 });
+  }
   out.bunds = out.bunds.filter(([a, c]) => clear((a[0] + c[0]) / 2, (a[1] + c[1]) / 2));
   out.raised = out.raised.filter((r) => !r.bump || r.hw !== BUND_HW || clear((r.ax + r.bx) / 2, (r.az + r.bz) / 2));
   for (const road of map.roads) {

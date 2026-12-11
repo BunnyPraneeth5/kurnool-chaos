@@ -167,7 +167,7 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Hoarding MOBILES | Chukkala Thodu Mobiles | చుక్కల తోడు మొబైల్స్ |
 | Hoarding CEMENT | Raathi Vanam Cement | రాతి వనం సిమెంట్ |
 | Hoarding ADMISSIONS OPEN | Merupu Vanam School | మెరుపు వనం పాఠశాల |
-| Hoarding BIRYANI HOUSE | Chaitra Peta Biryani | చైత్ర పేట బిర్యానీ |
+| Hoarding BIRYANI HOUSE | Jonna Mungili Meals | జొన్న ముంగిలి భోజనం |
 | Hoarding TILES & GRANITE | Mungili Cheruvu Tiles | ముంగిలి చెరువు టైల్స్ |
 | Hoarding MOTORS | Naalugu Daarulu Motors | నాలుగు దారులు మోటార్స్ |
 | Hoarding HOSPITAL 24x7 | Rayala Janaseva Hospital | రాయల జనసేవ ఆసుపత్రి |
@@ -175,7 +175,7 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Hoarding TEXTILES | Koyila Veedhi Textiles | కోయిల వీధి వస్త్రాలు |
 | Hoarding SWEETS | Tolakari Peta Sweets | తొలకరి పేట స్వీట్లు |
 | Hoarding COACHING CENTRE | Merupu Dari Coaching | మెరుపు దారి శిక్షణ కేంద్రం |
-| Hoarding PAINTS | Harivillu Mungili Paints | హరివిల్లు ముంగిలి రంగులు |
+| Hoarding PAINTS | Varikoka Rice Shop | వరికోక బియ్యం దుకాణం |
 | masid | Masjid | మసీదు |
 | SUNKULAMMA DEVALAYAM | Gudi (Temple) | గుడి |
 | Hanuman Temple | Gudi (Temple) | గుడి |
