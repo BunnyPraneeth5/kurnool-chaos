@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-12 — Road crossings and boundary recheck
+
+- Checked the KC Canal aqueduct over the SH27 pair (620907579 and 620907581) and the two railway cuts north of Kurnool City Station (374243404 and 1130927090) against current OSM tags and Esri imagery. Raised the game aqueduct profile where the two lanes cross its approach and made its lane-safe supports solid. The actual posted clearance is unknown. [Aqueduct imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/119399/187894), [Railway imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/119390/187894)
+- The offline export now keeps tunnel tags. Generated divider segments, kerbs and roadwork blocks stay clear of tunnel portals. Railway masts stand clear of excavated road cuts. The road graph and mapped footpath routes are preserved.
+- The parapet mesh follows the same endpoint heights along the bank and uses the existing border chunks. Reviewed the outer Tungabhadra floodplain, southern Handri and KC Canal path by the railway. The imagery did not establish permanent openings at the floodplain paths, a complete inventory of seasonal canal access, or the hidden ends of the medical and dental campus walls. Existing gate positions and ghat openings were retained. [Tungabhadra imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/119373/187883), [Handri imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/119444/187879), [Canal path imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/119398/187893)
+- Drove the in-game lorry 13 m through each of the medical and dental campus gates, 28.4 and 26.7 m through the railway underpass pair, and 14 m through each aqueduct lane. All six runs recorded zero impact. The gate runs used straight approaches, so tight turning manoeuvres remain unverified.
+
 ## 2026-12-12 — Compound walls, banks and FC.6
 
 - The prop build traces visible segments by the Collectorate and station forecourt, supplementing mapped campus walls and gate nodes. Campus walls now leave mapped footpaths clear. Existing gates without measured widths use 4 m. The house rule generates 7,876 walls with a 1.2 m height and 4.6 m street-side opening. It rejects mapped shops, obstructions and footprints that leave no space for the opening.

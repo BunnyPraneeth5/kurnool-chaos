@@ -4,6 +4,7 @@ import { FlatMeshBuilder, SolidMeshBuilder } from './meshBuilder';
 import { box, clipRuns, offsetLine } from './props';
 import { LAYER_Y } from './ground';
 import { densify, groundY } from './terrain';
+import { pierClearance } from './roads';
 
 // Rivers and canals that OSM only has as centre lines (follow-up to Phase K): the KC
 // (Kurnool-Cuddapah) Canal gets low concrete walls along both banks, with gaps where roads
@@ -75,7 +76,7 @@ function wall(mb: SolidMeshBuilder, line: Pt[], h: number, c: THREE.Color): void
 }
 
 /** The aqueduct: raised trough with water, side walls, slab and piers. */
-function aqueduct(mb: SolidMeshBuilder, water: FlatMeshBuilder, ww: Waterway, concrete: THREE.Color, blue: THREE.Color): void {
+function aqueductProfile(ww: Waterway, nearRoad: (x: number, z: number) => boolean) {
   // Resample to 5 m pieces with a height profile that ramps up from both ends.
   const pts: Pt[] = [];
   const hs: number[] = [];
@@ -101,11 +102,44 @@ function aqueduct(mb: SolidMeshBuilder, water: FlatMeshBuilder, ww: Waterway, co
     }
     along += L;
   }
+  // Keep the crossing open even at the end of the mapped aqueduct, where the
+  // decorative approach profile would otherwise dip into the lower carriageways.
+  const minimum = pts.map((p, i) => nearRoad(...p) ? Math.max(0, groundY(...p) + 5.8 - hs[i]) : 0);
+  for (let i = 0; i < pts.length; i++) {
+    hs[i] += Math.max(...minimum.map((raise, k) =>
+      Math.max(0, raise - 0.17 * Math.hypot(pts[i][0] - pts[k][0], pts[i][1] - pts[k][1]))));
+  }
+  return { pts, hs };
+}
+
+export function aqueductPiers(map: MapData, ww: Waterway, profile = aqueductProfile(ww, roadNear(map))) {
+  const { pts, hs } = profile;
+  const clear = pierClearance(map, ww.w / 2 + 1, true);
+  const piers: { x: number; z: number; heading: number; bottom: number; top: number }[] = [];
+  let along = 0, next = PIER_EVERY / 2;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+    const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz);
+    if (length < 0.01) continue;
+    while (next <= along + length) {
+      const t = (next - along) / length;
+      const x = ax + dx * t, z = az + dz * t;
+      const top = hs[i - 1] + (hs[i] - hs[i - 1]) * t + LAYER_Y.water - 1;
+      const bottom = groundY(x, z) - 0.4;
+      if (top - bottom > 1.2 && clear(x, z, top)) piers.push({ x, z, heading: Math.atan2(dx, dz), bottom, top });
+      next += PIER_EVERY;
+    }
+    along += length;
+  }
+  return piers;
+}
+
+function aqueduct(map: MapData, mb: SolidMeshBuilder, water: FlatMeshBuilder, ww: Waterway, concrete: THREE.Color, blue: THREE.Color): void {
+  const profile = aqueductProfile(ww, roadNear(map));
+  const { pts, hs } = profile;
   const hw = ww.w / 2;
   const inL = offsetLine(pts, hw), inR = offsetLine(pts, -hw);
   const outL = offsetLine(pts, hw + 0.5), outR = offsetLine(pts, -hw - 0.5);
-  let nextPier = PIER_EVERY / 2;
-  along = 0;
   for (let i = 1; i < pts.length; i++) {
     const y0 = hs[i - 1] + LAYER_Y.water, y1 = hs[i] + LAYER_Y.water;
     const dx = pts[i][0] - pts[i - 1][0], dz = pts[i][1] - pts[i - 1][1];
@@ -138,15 +172,9 @@ function aqueduct(mb: SolidMeshBuilder, water: FlatMeshBuilder, ww: Waterway, co
       mb.tri(b[0], b[1], b[2]);
       mb.tri(b[0], b[2], b[3]);
     }
-    while (nextPier <= along + L) {
-      const t = (nextPier - along) / L;
-      const deck = hs[i - 1] + (hs[i] - hs[i - 1]) * t;
-      const px = pts[i - 1][0] + dx * t, pz = pts[i - 1][1] + dz * t;
-      const g = groundY(px, pz);
-      if (deck - g > 1.5) box(mb, px, pz, Math.atan2(dx, dz), 1.0, ww.w + 0.6, g - 0.5, deck - 0.95, concrete);
-      nextPier += PIER_EVERY;
-    }
-    along += L;
+  }
+  for (const { x, z, heading, bottom, top } of aqueductPiers(map, ww, profile)) {
+    box(mb, x, z, heading, 1, ww.w + 0.6, bottom, top, concrete);
   }
 }
 
@@ -178,7 +206,7 @@ export function buildWaterways(map: MapData): THREE.Group {
   for (const ww of map.waterways) {
     if (ww.part === 'culvert') continue;
     if (ww.part === 'aqueduct') {
-      aqueduct(solidAt(ww.pts[0][0], ww.pts[0][1]), trough, ww, concrete, blue);
+      aqueduct(map, solidAt(ww.pts[0][0], ww.pts[0][1]), trough, ww, concrete, blue);
       continue;
     }
     if (ww.kind === 'canal') {

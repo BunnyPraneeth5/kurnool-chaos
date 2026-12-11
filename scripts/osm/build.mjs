@@ -389,6 +389,7 @@ for (const r of runs) {
     start = i;
   }
   roads.push({ id: r.id, kind: r.kind, ...r.street, oneway: r.oneway, bridge: r.bridge, pts: out });
+  if (r.tunnel) roads[roadIdx].tunnel = true;
   roadTunnel.push(r.tunnel);
   roadNames.push(r.name);
 }
