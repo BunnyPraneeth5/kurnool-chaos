@@ -267,6 +267,9 @@ function build(map: MapData): Borders {
     stationWalls: [], compoundWalls: [], bridgeRails: [], stoneEdges: [], bunds: [], ghats: [], works: [], booths: [], dividedRoads: new Set(),
   };
   const jGrid = new PointGrid(junctions(map, 4));
+  const nearTunnel = (x: number, z: number, margin: number): boolean =>
+    ctx.roadSegs.some(x, z, margin + 12, s => !!map.roads[s.road].tunnel &&
+      segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.hw + margin);
   const addBreak = (kind: BreakKind, a: Pt, b: Pt, y: number, solid: boolean): void => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 0.3 && kind !== 'cone') return;
@@ -310,7 +313,7 @@ function build(map: MapData): Borders {
   /* Two-way roads with a mapped divider. Older maps used road class and width. */
   const openings: { x: number; z: number; a: number; y: number }[] = [];
   map.roads.forEach((road, ri) => {
-    if (road.oneway || road.bridge || road.lift || road.id === -1) return;
+    if (road.oneway || road.bridge || road.lift || road.tunnel || road.id === -1) return;
     if (mappedStreets ? !road.divider : !MAJOR.test(road.kind) || road.width < (road.kind === 'secondary' ? 11 : 12)) return;
     out.dividedRoads.add(ri);
     const y = roadY(road.kind, road.bridge);
@@ -321,7 +324,8 @@ function build(map: MapData): Borders {
       const p = pointAt(road.pts, s + OPENING / 2);
       if (!jGrid.near(p[0], p[1])) openings.push({ x: p[0], z: p[1], a: headingAt(road.pts, s + OPENING / 2), y });
     }
-    for (const run of clipRuns(road.pts, (x, z, along) => !jGrid.near(x, z) && (mappedStreets || along % OPENING_EVERY > OPENING))) {
+    for (const run of clipRuns(road.pts, (x, z, along) => !jGrid.near(x, z) && !nearTunnel(x, z, 8) &&
+      (mappedStreets || along % OPENING_EVERY > OPENING))) {
       const c = densify(run, 12);
       median(offsetLine(c, MEDIAN_W / 2), offsetLine(c, -MEDIAN_W / 2), y, rail, c);
       lightsAlong(c, y);
@@ -329,7 +333,7 @@ function build(map: MapData): Borders {
   });
 
   /* R.2 (a): twin one-way roads side by side (NH44, NH40, ...). */
-  const twinRoads = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => r.oneway && !r.bridge && !r.lift && r.id !== -1 && (mappedStreets ? !!r.carriageway : MAJOR.test(r.kind)));
+  const twinRoads = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => r.oneway && !r.bridge && !r.lift && !r.tunnel && r.id !== -1 && (mappedStreets ? !!r.carriageway : MAJOR.test(r.kind)));
   const samples = new Grid<{ road: number; x: number; z: number; dx: number; dz: number }>(24);
   const sampleOf = new Map<number, { x: number; z: number; dx: number; dz: number }[]>();
   for (const { r, i } of twinRoads) {
@@ -371,7 +375,8 @@ function build(map: MapData): Borders {
       }
       const hwB = best ? map.roads[best.road].width / 2 : 0;
       const gap = best ? best.d - hwA - hwB : -1;
-      if (!best || gap < 0.5 || gap > TWIN_MAX_GAP || jGrid.near(s.x, s.z) || jGrid.near(best.x, best.z)) {
+      if (!best || gap < 0.8 || gap > TWIN_MAX_GAP || jGrid.near(s.x, s.z) || jGrid.near(best.x, best.z) ||
+        nearTunnel(s.x, s.z, 8) || nearTunnel(best.x, best.z, 8)) {
         flush();
         continue;
       }
@@ -412,6 +417,7 @@ function build(map: MapData): Borders {
 
   /* R.3: kerbs, footpaths, islands, speed breakers. */
   for (const kerb of kerbLines(map)) {
+    if (map.roads[kerb.road]?.tunnel) continue;
     out.kerbs.push(kerb.pts);
     if (!mappedStreets) continue;
     const width = FOOTPATH_WIDE;
@@ -645,7 +651,7 @@ function build(map: MapData): Borders {
     !!map.roads[s.road].reviewed && segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.hw + 18
   );
   for (const j of junctionsOf(map).list) {
-    if (j.police || nearReviewed(j.x, j.z)) continue;
+    if (j.police || nearReviewed(j.x, j.z) || nearTunnel(j.x, j.z, 20)) continue;
     // Channel the widest way in: a short row on its centre line before the stop line.
     const ap = j.approaches.reduce((p, q) => (q.hw > p.hw ? q : p), j.approaches[0]);
     if (!ap) continue;
@@ -665,7 +671,8 @@ function build(map: MapData): Borders {
     const { r } = candidates[Math.floor(rng() * candidates.length)];
     const s = 40 + rng() * (polyLen(r.pts) - 80);
     const [x, z] = pointAt(r.pts, s);
-    if (!ctx.city(x, z) || jGrid.near(x, z) || nearReviewed(x, z) || worksSpots.some((w) => Math.hypot(w[0] - x, w[1] - z) < 800)) continue;
+    if (!ctx.city(x, z) || jGrid.near(x, z) || nearReviewed(x, z) || nearTunnel(x, z, 24) ||
+      worksSpots.some((w) => Math.hypot(w[0] - x, w[1] - z) < 800)) continue;
     worksSpots.push([x, z]);
     const h = headingAt(r.pts, s);
     const ux = Math.sin(h), uz = Math.cos(h);

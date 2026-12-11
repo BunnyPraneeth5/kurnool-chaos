@@ -174,7 +174,9 @@ function masts(map: MapData): [number, number, number][] {
       while (next <= along + L) {
         const t = (next - along) / L;
         const la = left[i - 1], lb = left[i];
-        out.push([la[0] + (lb[0] - la[0]) * t, la[1] + (lb[1] - la[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])]);
+        const x = la[0] + (lb[0] - la[0]) * t, z = la[1] + (lb[1] - la[1]) * t;
+        const trackHeight = run.y ? run.y[i - 1] + (run.y[i] - run.y[i - 1]) * t : groundY(x, z);
+        if (trackHeight - groundY(x, z) < 1.4) out.push([x, z, Math.atan2(b[0] - a[0], b[1] - a[1])]);
         next += MAST_EVERY;
       }
       along += L;

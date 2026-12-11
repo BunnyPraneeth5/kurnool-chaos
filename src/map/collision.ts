@@ -7,6 +7,7 @@ import { buildingSamples } from './buildingSamples';
 import { busShelterWalls } from './busShelter';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
 import { boxRing, canopyBottom, CANOPY_POST, CANOPY_THICKNESS, propWalls } from './props';
+import { aqueductPiers } from './waterways';
 import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
@@ -216,6 +217,14 @@ export class CollisionWorld {
     }
 
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.
+    for (const canal of map.waterways.filter(w => w.part === 'aqueduct')) {
+      for (const pier of aqueductPiers(map, canal)) {
+        const ring = boxRing(pier.x, pier.z, pier.heading, 1, canal.w + 0.6);
+        for (let i = 0; i < ring.length; i++) {
+          addWall(...ring[i], ...ring[(i + 1) % ring.length], pier.bottom, pier.top);
+        }
+      }
+    }
     const borders = bordersOf(map);
     for (const w of borders.walls) for (let i = 1; i < w.pts.length; i++) addWall(w.pts[i - 1][0], w.pts[i - 1][1], w.pts[i][0], w.pts[i][1], w.lo, w.hi, 0, w.top);
     for (const line of borders.kerbs) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1], -1e9, 1e9, 1);

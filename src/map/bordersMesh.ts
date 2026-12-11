@@ -209,9 +209,20 @@ export class BorderMeshes {
     }
     for (const [a, c] of b.stoneEdges) {
       const x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2;
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      const g = groundY(x, z);
-      box(at(x, z), x, z, Math.atan2(c[0] - a[0], c[1] - a[1]), L + 0.05, 0.4, g - 0.4, g + 0.8, STONE);
+      const dx = c[0] - a[0], dz = c[1] - a[1], length = Math.hypot(dx, dz);
+      if (length < 0.01) continue;
+      const nx = -dz / length, nz = dx / length, mb = at(x, z);
+      const edge = (p: Pt, side: number, h: number): V =>
+        [[p[0] + nx * side * 0.2, p[1] + nz * side * 0.2], groundY(...p) + h];
+      for (const side of [-1, 1]) {
+        quad(mb, edge(a, side, -0.4), edge(c, side, -0.4), edge(c, side, 0.8), edge(a, side, 0.8),
+          [nx * side, 0, nz * side], STONE);
+      }
+      quad(mb, edge(a, -1, 0.8), edge(c, -1, 0.8), edge(c, 1, 0.8), edge(a, 1, 0.8), up(), STONE);
+      for (const [p, sign] of [[a, -1], [c, 1]] as const) {
+        quad(mb, edge(p, -1, -0.4), edge(p, 1, -0.4), edge(p, 1, 0.8), edge(p, -1, 0.8),
+          [dx * sign / length, 0, dz * sign / length], STONE);
+      }
     }
     /* Embankments: an earth mound along the river. */
     for (const [a, c] of b.bunds) {
