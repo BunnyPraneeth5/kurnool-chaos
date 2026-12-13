@@ -1,9 +1,11 @@
 import { TELUGU_FONT } from '../util/fonts';
 import signs from './signNames.json';
+import plots from '../../scripts/osm/busstand-plots.json';
 
 export const SAMPLE_ROWS = { wood: 8, worn: 9, porch: 10, shop: 11, terrace: 12, balcony: 13, sign: 14 } as const;
-export const DEVELOPED_ROWS = { walls: 15, shops: 16, glass: 17, parking: 18 } as const;
-export const ATLAS_ROWS = DEVELOPED_ROWS.parking + 1;
+export const DEVELOPED_ROWS = { walls: 15, shops: 16, glass: 17, parking: 18, signs: 19 } as const;
+export const ATLAS_ROWS = DEVELOPED_ROWS.signs + 1;
+export const hubSignTile = (id: string): number => plots.findIndex(plot => plot.id === id);
 export const SIGN_ROWS = signs.market.length / 2;
 export const SIGN_HEIGHT = SIGN_ROWS * 64;
 export const DISPLAY_TILE_HEIGHT = 96;
@@ -28,6 +30,18 @@ export function paintDevelopedWalls(g: CanvasRenderingContext2D, lit: CanvasRend
     g.fillStyle = colour;
     g.fillRect(x, y, width, height);
   };
+  for (const [bay, plot] of plots.entries()) tile(DEVELOPED_ROWS.signs, bay, () => {
+    rect('#335762', 0, 0, 64, 64);
+    rect('#e0b878', 0, 5, 64, 3);
+    rect('#e0b878', 0, 56, 64, 3);
+    g.fillStyle = '#fff3d7';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 9px sans-serif';
+    g.translate(64, 0);
+    g.scale(-1, 1);
+    g.fillText(plot.name, 32, 32, 58);
+  });
   for (const [bay, name] of shops.entries()) {
     tile(DEVELOPED_ROWS.walls, bay, () => {
       rect('#ebe5de', 0, 0, 64, 4);
@@ -53,6 +67,8 @@ export function paintDevelopedWalls(g: CanvasRenderingContext2D, lit: CanvasRend
       g.fillStyle = '#fff1dc';
       g.textAlign = 'center';
       g.font = 'bold 8px sans-serif';
+      g.translate(64, 0);
+      g.scale(-1, 1);
       g.fillText(name, 32, 14, 55);
       rect('#534c48', 6, 23, 52, 37);
       rect('#9a9390', 8, 25, 48, 33);

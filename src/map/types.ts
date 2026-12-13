@@ -133,7 +133,11 @@ export interface MapData {
   rail: RailRun[];
   waterways: Waterway[];
   landmarks: Landmark[];
-  pilot?: { landmark: string; radius: number };
+  pilot?: {
+    landmark: string;
+    radius: number;
+    autoTaxi?: { x: number; z: number; name: string; canopy: { pts: Pt[]; posts: Pt[]; clearance: number } };
+  };
   props: Props;
   market?: RoadsidePlace & { name: string; nameTe: string };
   cowStretch?: Pt[];
