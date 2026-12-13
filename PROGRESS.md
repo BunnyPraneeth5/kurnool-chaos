@@ -2,6 +2,10 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — No Go to during games (branch `bunny/no-goto-in-games`)
+
+- Go to is off in your own round and during city events (not the festival). The room menu shows "Go to (off now)" with the reason; a menu opened earlier is checked again on click. Checked in a two-player room: works in free roam (moved 407 m), off during the station race and in a round (did not move, notice shown). Tests in `tests/goto.test.ts`.
+
 ## 2026-12-13 — SUVs as ordinary vehicles (branch `bunny/suv-traffic`, not merged)
 
 - SUVs drive in traffic (6%, taken from cars) and come in silver, black, maroon, navy or grey; the shop sells "SUV". The gang convoy keeps its white SUVs (`play.ts` sets white itself).

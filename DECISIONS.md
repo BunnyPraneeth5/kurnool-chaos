@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Go to a friend is off while you are in a game round (countdown or playing) and while a city event is on, except the festival; the button says why, and the jump itself checks again (`src/modes/goTo.ts`) | Bunny: no jumping to the leader or the target during races, hunts or anything like that; free roam keeps it |
 | 2026-12-13 | SUVs are ordinary vehicles: 6% of traffic (cars 22% to 16%), parked and in the shop as "SUV", in silver, black, maroon, navy or grey. White stays the gang convoy's until the gang gets its own SUV design | Bunny: SUVs are normal vehicles too; white keeps the gang easy to spot |
 | 2026-12-12 | Cows event: 8 cows on the FC.4 stretch, placed from the event seed and the time since start (no messages); win = drive one end to the other in a vehicle, 120 Kasulu. Cows are fixed obstacles (bike-sized) for players and traffic. Traffic autos 30% to 36%, cars 28% to 22% | Same herd on every screen for free; simplest goal that makes you weave through them. Autos are the most common vehicle on Kurnool roads |
 | 2026-12-12 | Mark traceable campus wall segments in K.4. Use mapped footpaths as exclusion corridors for both campus traces and generated house walls, and keep residential openings at 4.6 m. | Visible and solid walls share geometry without sealing mapped access |

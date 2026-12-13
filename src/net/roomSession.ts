@@ -28,6 +28,7 @@ import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
 import { finishTime, isRace, raceMode } from '../modes/streetRace';
 import type { ModeCtx, RoundState } from '../modes/types';
+import { goToBlocked } from '../modes/goTo';
 
 // Everything that runs while you are in a room: spawn point, friends' models,
 // sending our state, the room panel (go to, block, kick, rename, leave), chat,
@@ -102,9 +103,16 @@ export function startRoomSession(
     },
   });
 
+  const goToOff = (): string | null => goToBlocked(rounds.inRound, game.events.live);
   const hud = new RoomHud(r.code, r.myId, {
     hostId: () => r.hostId,
     goTo: (id) => {
+      // Checked here too, not only on the button: the menu may have been open when a game started.
+      const off = goToOff();
+      if (off) {
+        chat.notice(off);
+        return;
+      }
       const p = byId(id);
       const pose = remotes.poseOf(id);
       if (!p || !pose) {
@@ -119,6 +127,7 @@ export function startRoomSession(
       game.teleport(to.x, to.z, to.heading);
       chat.notice(`Went to ${p.nick}`);
     },
+    goToBlocked: () => goToOff(),
     setBlocked: (id, blocked) => remotes.setBlocked(id, blocked),
     kick: (id) => {
       if (!r.kick(id)) chat.notice('Could not remove them right now');

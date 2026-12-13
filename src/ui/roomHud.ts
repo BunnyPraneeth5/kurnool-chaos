@@ -8,6 +8,8 @@ import { cssColour, playerColour, type PlayerInfo, type RoomStatus } from '../ne
 export interface RoomHudActions {
   hostId(): string;
   goTo(id: string): void;
+  /** Why Go to is off right now (in a game or a city event), or null. */
+  goToBlocked(): string | null;
   setBlocked(id: string, blocked: boolean): void;
   kick(id: string): void;
   rename(nick: string): Promise<boolean>;
@@ -166,6 +168,12 @@ export class RoomHud {
     const m = document.createElement('div');
     m.className = 'pmenu';
     const goTo = button('Go to');
+    const off = this.act.goToBlocked();
+    if (off) {
+      goTo.disabled = true;
+      goTo.title = off;
+      goTo.textContent = 'Go to (off now)';
+    }
     goTo.addEventListener('click', () => {
       this.menuFor = null;
       this.act.goTo(p.id);
