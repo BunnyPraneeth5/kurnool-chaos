@@ -40,6 +40,11 @@ export interface VehicleParams {
   roof: number;
 }
 
+/** Reverse (Bunny, 2026-12-13): every vehicle backs up at this share of its own top speed, */
+export const REVERSE_TOP = 0.3;
+/** picking up at this share of its own forward pick-up. */
+export const REVERSE_ACC = 0.7;
+
 // The car is the demo sedan, retuned for narrow streets: two 1.0 m circles instead of one
 // 1.6 m circle, so it fits lanes about 2.5 m wide and does not catch on walls with its corners.
 export const VEHICLES: Record<VehicleType, VehicleParams> = {

@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { CollisionWorld } from '../map/collision';
 import type { MoveInput } from '../player/input';
-import { VEHICLES, type VehicleParams, type VehicleType } from './params';
+import { REVERSE_ACC, REVERSE_TOP, VEHICLES, type VehicleParams, type VehicleType } from './params';
 import { buildVehicleMesh } from './models';
 import { bump, flingDir } from './ram';
 import { overlap, type Bumper } from './hull';
@@ -177,8 +177,10 @@ export class Vehicle implements Bumper {
     const acc = boost ? t.acc * 1.8 : t.acc;
     if (thr > 0) this.speed += (this.speed < 0 ? 32 : acc * (1 - clamp(this.speed / top, 0, 1))) * thr * h;
     else if (thr < 0) {
-      this.speed += (this.speed > 0 ? 34 : 10) * thr * h;
-      if (this.speed < -11) this.speed = -11;
+      // Brake hard while still rolling forwards, then back up at the vehicle's own reverse pace.
+      this.speed += (this.speed > 0 ? 34 : t.acc * REVERSE_ACC) * thr * h;
+      const back = -t.top * REVERSE_TOP;
+      if (this.speed < back) this.speed = back;
     }
     this.speed -= this.speed * 0.04 * h;
     if (thr === 0) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 2.5 * h);
