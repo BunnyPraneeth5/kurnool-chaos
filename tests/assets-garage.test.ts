@@ -62,7 +62,7 @@ describe('Garage vehicles (budget, bounds, caching, colours, beacons)', () => {
     }
   });
 
-  it.each(['auto', 'bossSuv', 'driftCoupe', 'streetfighter'] as const)(
+  it.each(['auto', 'bossSuv', 'driftCoupe', 'streetfighter', 'lorry', 'bicycle'] as const)(
     '%s produces distinct vertex colour data for different body colours',
     (id) => {
       const [c1, c2] = GARAGE_COLOURS[id];

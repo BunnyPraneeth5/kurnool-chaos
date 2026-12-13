@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — Remaining 3 vehicles upgraded (lorry, bicycle, bullockCart) on branch `ag/auto-rickshaw`
+
+- Upgraded `lorry` (`6,530` tris, `7.61 × 2.82 × 3.10 m`), `bicycle` (`3,072` tris, `2.02 × 0.60 × 1.02 m`), and `bullockCart` (`3,184` tris, `4.95 × 2.30 × 1.83 m`) in `src/assets/garageVehicles.ts` using the existing `src/vehicles/models.ts` / `params.ts` layouts, wheel/axle positions, and seat placements.
+- Shared `1024×1024` atlas expanded in unused space to include `AP 21 LOAD` plate and `HORN OK PLEASE / KURNOOL GOODS` tailgate sign (`lorry`).
+- Updated `tests/assets-garage.test.ts` (19 tests) and `src/assets/preview.ts` (Showroom All 10 + Stress 40 across all 10 types).
+- Measured on `390×844 @2x` in Chrome DevTools with 4× CPU throttling (40 mixed vehicles across all 10 types): Garage = 87–88 draw calls, 160,254–163,978 triangles, 31.0–48.3 FPS (capture 39.3 FPS); Current (`src/vehicles/models.ts`) = 79–81 draw calls, 12,846–13,426 triangles, 28.0–59.1 FPS (capture 59.1 FPS).
+
 ## 2026-12-13 — Garage vehicles packaged for the game (branch `ag/auto-rickshaw`)
 
 - Added `src/assets/garageVehicles.ts` (`GarageId`, `garageGeometry`, `garageMaterial`, `garageBeacon`, `setBeacon`, `garageUnderglow`, `GARAGE_SIZE`, `GARAGE_COLOURS`) converting all 7 garage viewer vehicles (`auto`: 3,568 tris, `bossSuv`: 5,152 tris, `driftCoupe`: 3,748 tris, `streetfighter`: 2,732 tris, `police`: 4,160 tris, `ambulance`: 3,292 tris, `expressBus`: 5,434 tris) into one merged `BufferGeometry` per vehicle with vertex colours, one shared `1024×1024` canvas atlas (`MeshLambertMaterial`), one small flashing beacon mesh each for `police` and `ambulance`, and optional flat underglow planes.

@@ -26,13 +26,16 @@ interface ShowroomSpec {
 }
 
 const SHOWROOM_SPECS: readonly ShowroomSpec[] = [
-  { id: 'auto', short: '1 Auto', cam: [3.6, 1.85, 3.8], targetY: 0.92, padR: 2.0, arcPos: [-10.2, 0, 2.2], arcRotY: 0.34 },
-  { id: 'bossSuv', short: '2 Boss SUV', cam: [5.2, 2.35, 5.4], targetY: 1.02, padR: 3.0, arcPos: [-7.0, 0, 0.7], arcRotY: 0.22 },
-  { id: 'driftCoupe', short: '3 Drift', cam: [4.9, 1.85, 5.1], targetY: 0.72, padR: 2.9, arcPos: [-3.6, 0, -0.2], arcRotY: 0.10 },
-  { id: 'streetfighter', short: '4 Bike', cam: [2.6, 1.25, 2.8], targetY: 0.60, padR: 1.6, arcPos: [-0.8, 0, -0.5], arcRotY: 0.0 },
-  { id: 'police', short: '5 Police', cam: [5.3, 2.45, 5.5], targetY: 1.05, padR: 3.1, arcPos: [2.2, 0, -0.2], arcRotY: -0.10 },
-  { id: 'ambulance', short: '6 Ambu', cam: [5.9, 2.75, 6.2], targetY: 1.22, padR: 3.4, arcPos: [5.8, 0, 0.7], arcRotY: -0.22 },
-  { id: 'expressBus', short: '7 Bus', cam: [7.6, 3.7, 8.0], targetY: 1.55, padR: 4.5, arcPos: [10.0, 0, 2.4], arcRotY: -0.34 },
+  { id: 'auto', short: '1 Auto', cam: [3.6, 1.85, 3.8], targetY: 0.92, padR: 2.0, arcPos: [-13.5, 0, 3.4], arcRotY: 0.42 },
+  { id: 'bossSuv', short: '2 Boss SUV', cam: [5.2, 2.35, 5.4], targetY: 1.02, padR: 3.0, arcPos: [-10.2, 0, 1.8], arcRotY: 0.30 },
+  { id: 'driftCoupe', short: '3 Drift', cam: [4.9, 1.85, 5.1], targetY: 0.72, padR: 2.9, arcPos: [-7.0, 0, 0.7], arcRotY: 0.20 },
+  { id: 'streetfighter', short: '4 Bike', cam: [2.6, 1.25, 2.8], targetY: 0.60, padR: 1.6, arcPos: [-4.4, 0, 0.1], arcRotY: 0.10 },
+  { id: 'bicycle', short: '5 Cycle', cam: [2.5, 1.15, 2.7], targetY: 0.56, padR: 1.5, arcPos: [-2.4, 0, -0.2], arcRotY: 0.04 },
+  { id: 'police', short: '6 Police', cam: [5.3, 2.45, 5.5], targetY: 1.05, padR: 3.1, arcPos: [0.0, 0, -0.3], arcRotY: 0.0 },
+  { id: 'ambulance', short: '7 Ambu', cam: [5.9, 2.75, 6.2], targetY: 1.22, padR: 3.4, arcPos: [3.4, 0, 0.2], arcRotY: -0.10 },
+  { id: 'bullockCart', short: '8 Cart', cam: [5.8, 2.4, 6.0], targetY: 0.90, padR: 3.4, arcPos: [6.8, 0, 1.1], arcRotY: -0.20 },
+  { id: 'expressBus', short: '9 Bus', cam: [7.6, 3.7, 8.0], targetY: 1.55, padR: 4.5, arcPos: [10.6, 0, 2.4], arcRotY: -0.30 },
+  { id: 'lorry', short: '10 Lorry', cam: [8.0, 3.8, 8.4], targetY: 1.55, padR: 4.8, arcPos: [14.6, 0, 4.0], arcRotY: -0.40 },
 ];
 
 const STRESS_COUNT = 40;
@@ -44,6 +47,9 @@ const CURRENT_MAP: Record<GarageId, VehicleType> = {
   police: 'suv',
   ambulance: 'suv',
   expressBus: 'bus',
+  lorry: 'lorry',
+  bicycle: 'bicycle',
+  bullockCart: 'bullockCart',
 };
 
 const app = document.getElementById('app')!;
@@ -127,6 +133,9 @@ const selectedColours: Record<GarageId, number> = {
   police: GARAGE_COLOURS.police[0],
   ambulance: GARAGE_COLOURS.ambulance[0],
   expressBus: GARAGE_COLOURS.expressBus[0],
+  lorry: GARAGE_COLOURS.lorry[0],
+  bicycle: GARAGE_COLOURS.bicycle[0],
+  bullockCart: GARAGE_COLOURS.bullockCart[0],
 };
 
 interface MovingUnit {
@@ -200,8 +209,8 @@ function populateShowroom(): void {
       obj.rotation.y = spec.arcRotY;
       activeRoot.add(obj);
     }
-    camera.position.set(0, 7.2, 25.5);
-    controls.target.set(0, 1.2, 0.4);
+    camera.position.set(0, 9.2, 33.0);
+    controls.target.set(0.5, 1.3, 0.6);
   } else {
     const spec = SHOWROOM_SPECS[selectedIndex];
     const { obj } = buildGarageUnit(spec.id, selectedColours[spec.id], useDuskLight);
@@ -303,7 +312,7 @@ function setMode(next: ViewMode): void {
 
   applyLighting();
   if (next === 'showroom') {
-    hudModeEl.textContent = selectedIndex === 'all' ? 'Showroom · All 7' : `Showroom · ${SHOWROOM_SPECS[selectedIndex].short}`;
+    hudModeEl.textContent = selectedIndex === 'all' ? 'Showroom · All 10' : `Showroom · ${SHOWROOM_SPECS[selectedIndex].short}`;
     populateShowroom();
   } else if (next === 'stress-garage') {
     hudModeEl.textContent = 'Stress · Garage (40 vehicles)';
@@ -320,7 +329,7 @@ function setMode(next: ViewMode): void {
   const allBtn = document.createElement('button');
   allBtn.type = 'button';
   allBtn.dataset.pick = 'all';
-  allBtn.textContent = 'All 7';
+  allBtn.textContent = 'All 10';
   allBtn.addEventListener('click', () => {
     selectedIndex = 'all';
     refreshShowroomButtons();

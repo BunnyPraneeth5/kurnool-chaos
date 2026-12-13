@@ -8,7 +8,10 @@ export type GarageId =
   | 'streetfighter'
   | 'police'
   | 'ambulance'
-  | 'expressBus';
+  | 'expressBus'
+  | 'lorry'
+  | 'bicycle'
+  | 'bullockCart';
 
 export const GARAGE_IDS: readonly GarageId[] = [
   'auto',
@@ -18,6 +21,9 @@ export const GARAGE_IDS: readonly GarageId[] = [
   'police',
   'ambulance',
   'expressBus',
+  'lorry',
+  'bicycle',
+  'bullockCart',
 ];
 
 export const GARAGE_COLOURS: Record<GarageId, readonly number[]> = {
@@ -28,6 +34,9 @@ export const GARAGE_COLOURS: Record<GarageId, readonly number[]> = {
   police: [0xf2f4f7],
   ambulance: [0xf5f7fa],
   expressBus: [0xc6352e],
+  lorry: [0xe0762c, 0x2d5fa8, 0xb8452f],
+  bicycle: [0x337986, 0x8a2f2b, 0x232833],
+  bullockCart: [0x9a6139],
 };
 
 /** Real vehicle dimensions (metres) matched to the merged garage geometries. */
@@ -39,6 +48,9 @@ export const GARAGE_SIZE: Record<GarageId, { len: number; w: number; h: number }
   police: { len: 4.66, w: 2.18, h: 2.85 },
   ambulance: { len: 5.15, w: 2.30, h: 2.53 },
   expressBus: { len: 6.99, w: 2.78, h: 3.24 },
+  lorry: { len: 7.61, w: 2.82, h: 3.10 },
+  bicycle: { len: 2.03, w: 0.60, h: 1.03 },
+  bullockCart: { len: 4.95, w: 2.30, h: 1.83 },
 };
 
 // =========================================================================
@@ -54,13 +66,15 @@ type AtlasSlot =
   | 'cross'
   | 'busBanner'
   | 'busDest'
+  | 'lorrySign'
   | 'plateAuto'
   | 'plateBoss'
   | 'plateDrift'
   | 'plateBike'
   | 'platePolice'
   | 'plateAmbu'
-  | 'plateBus';
+  | 'plateBus'
+  | 'plateLorry';
 
 interface SlotRect {
   x: number;
@@ -76,7 +90,8 @@ const SLOTS: Record<AtlasSlot, SlotRect> = {
   busBanner: { x: 0, y: 520, w: 1024, h: 140, pad: 2 },
   busDest: { x: 0, y: 664, w: 512, h: 128, pad: 2 },
   cross: { x: 520, y: 664, w: 128, h: 128, pad: 2 },
-  white: { x: 660, y: 664, w: 360, h: 128, pad: 4 },
+  white: { x: 660, y: 664, w: 64, h: 128, pad: 4 },
+  lorrySign: { x: 732, y: 664, w: 288, h: 128, pad: 2 },
   plateAuto: { x: 4, y: 804, w: 248, h: 84, pad: 1 },
   plateBoss: { x: 260, y: 804, w: 248, h: 84, pad: 1 },
   plateDrift: { x: 516, y: 804, w: 248, h: 84, pad: 1 },
@@ -84,6 +99,7 @@ const SLOTS: Record<AtlasSlot, SlotRect> = {
   platePolice: { x: 4, y: 904, w: 248, h: 84, pad: 1 },
   plateAmbu: { x: 260, y: 904, w: 248, h: 84, pad: 1 },
   plateBus: { x: 516, y: 904, w: 248, h: 84, pad: 1 },
+  plateLorry: { x: 772, y: 904, w: 248, h: 84, pad: 1 },
 };
 
 const WHITE_UV: readonly [number, number] = [
@@ -224,6 +240,29 @@ function drawBusDest(ctx: CanvasRenderingContext2D, slot: SlotRect): void {
   ctx.restore();
 }
 
+function drawLorrySign(ctx: CanvasRenderingContext2D, slot: SlotRect): void {
+  ctx.save();
+  ctx.translate(slot.x, slot.y);
+  ctx.scale(slot.w / 512, slot.h / 224);
+  ctx.fillStyle = '#F2C230';
+  ctx.fillRect(0, 0, 512, 224);
+  ctx.fillStyle = '#C6352E';
+  ctx.fillRect(0, 0, 512, 26);
+  ctx.fillRect(0, 198, 512, 26);
+  ctx.strokeStyle = '#1E2228';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, 496, 208);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#193770';
+  ctx.font = '800 50px Inter, system-ui, sans-serif';
+  ctx.fillText('HORN  OK  PLEASE', 256, 86);
+  ctx.fillStyle = '#C6352E';
+  ctx.font = '800 38px Inter, system-ui, sans-serif';
+  ctx.fillText('KURNOOL GOODS', 256, 152);
+  ctx.restore();
+}
+
 function paintVehicleAtlas(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
@@ -233,6 +272,7 @@ function paintVehicleAtlas(ctx: CanvasRenderingContext2D): void {
   drawBusBanner(ctx, SLOTS.busBanner);
   drawBusDest(ctx, SLOTS.busDest);
   drawCross(ctx, SLOTS.cross);
+  drawLorrySign(ctx, SLOTS.lorrySign);
 
   drawPlate(ctx, SLOTS.plateAuto, 'AP 21 CHAOS');
   drawPlate(ctx, SLOTS.plateBoss, 'AP 21 BOSS');
@@ -241,6 +281,7 @@ function paintVehicleAtlas(ctx: CanvasRenderingContext2D): void {
   drawPlate(ctx, SLOTS.platePolice, 'AP 21 COPS', '#F4F6F8', '#14171A');
   drawPlate(ctx, SLOTS.plateAmbu, 'AP 21 MEDS', '#F4F6F8', '#14171A');
   drawPlate(ctx, SLOTS.plateBus, 'AP 21 RUSH');
+  drawPlate(ctx, SLOTS.plateLorry, 'AP 21 LOAD');
 }
 
 function createVehicleAtlas(): THREE.Texture {
@@ -1347,6 +1388,374 @@ function buildExpressBus(): { geometry: THREE.BufferGeometry; shift: THREE.Vecto
   return b.finish('expressBus');
 }
 
+function buildLorry(bodyColour: number): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
+  const b = new GeometryBuilder();
+  const charcoal = 0x262a30;
+  const wood = 0x8a6a45;
+  const plankDark = 0x6b4f33;
+  const steel = 0x9aa3ae;
+  const glass = 0x243a47;
+  const seat = 0x3d3532;
+  const sackA = 0xdcc8a1;
+  const sackB = 0xc8b288;
+  const wheelR = 0.48;
+
+  // Ladder chassis, bumpers, fuel tanks & side underrun bars
+  b.add(new THREE.BoxGeometry(1.94, 0.28, 7.18), charcoal, [0, 0.78, -0.10]);
+  b.add(new THREE.BoxGeometry(2.48, 0.28, 0.26), charcoal, [0, 0.62, 3.64]);
+  b.add(new THREE.BoxGeometry(2.44, 0.24, 0.22), charcoal, [0, 0.68, -3.70]);
+  for (const s of [-1, 1]) {
+    b.add(new THREE.CylinderGeometry(0.24, 0.24, 1.04, 10), steel, [s * 0.96, 0.66, 0.72], [Math.PI / 2, 0, 0]);
+    b.add(new THREE.BoxGeometry(0.06, 0.14, 2.10), charcoal, [s * 1.16, 0.58, 0.42]);
+    // Wheel mudguard arches over rear dual axles
+    b.add(new THREE.BoxGeometry(0.42, 0.06, 2.38), charcoal, [s * 1.08, 1.06, -2.28]);
+    // Dual chrome vertical exhaust stacks behind cab
+    b.add(new THREE.CylinderGeometry(0.045, 0.045, 1.85, 8), COL_CHROME, [s * 1.08, 2.10, 1.62]);
+    b.add(new THREE.CylinderGeometry(0.068, 0.068, 0.78, 8), charcoal, [s * 1.08, 1.86, 1.62]);
+  }
+
+  // Sculpted beveled forward-control cab
+  b.addExtruded(
+    [
+      [1.76, 0.88],
+      [3.68, 0.88],
+      [3.70, 1.72],
+      [3.42, 2.02],
+      [3.22, 2.86],
+      [2.86, 2.98],
+      [1.78, 2.98],
+    ],
+    2.38,
+    bodyColour,
+    0.05,
+  );
+
+  // Cab roof carrier brow + marker lights
+  b.add(new THREE.BoxGeometry(2.20, 0.14, 1.12), bodyColour, [0, 3.04, 2.40]);
+  b.add(new THREE.BoxGeometry(1.96, 0.08, 0.08), charcoal, [0, 2.96, 3.24], [-0.15, 0, 0]);
+  for (const mx of [-0.72, 0, 0.72]) {
+    b.add(new THREE.BoxGeometry(0.14, 0.06, 0.06), COL_AMBER, [mx, 3.06, 3.00]);
+  }
+
+  // Front grille, quad headlamps, turn signals, split windshield & cab interior
+  b.add(new THREE.BoxGeometry(1.56, 0.56, 0.08), charcoal, [0, 1.38, 3.72]);
+  for (let i = 0; i < 4; i++) {
+    b.add(new THREE.BoxGeometry(1.38, 0.04, 0.04), COL_CHROME, [0, 1.18 + i * 0.13, 3.76]);
+  }
+  for (const hx of [-0.94, -1.12, 0.94, 1.12]) {
+    b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 10), COL_HEAD, [hx, 1.14, 3.73], [Math.PI / 2, 0, 0]);
+  }
+  for (const ax of [-1.14, 1.14]) {
+    b.add(new THREE.BoxGeometry(0.14, 0.16, 0.06), COL_AMBER, [ax, 1.44, 3.72]);
+  }
+
+  // Windshield (clear of cab bevel) + center pillar + wipers + side cab glass + mirrors
+  b.add(new THREE.BoxGeometry(2.14, 0.76, 0.05), glass, [0, 2.40, 3.38], [-0.22, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.10, 0.78, 0.08), bodyColour, [0, 2.40, 3.39], [-0.22, 0, 0]);
+  for (const wx of [-0.52, 0.52]) {
+    b.add(new THREE.BoxGeometry(0.03, 0.38, 0.03), charcoal, [wx, 2.18, 3.44], [-0.22, 0, -0.35]);
+  }
+  for (const s of [-1, 1]) {
+    b.add(new THREE.BoxGeometry(0.05, 0.68, 0.96), glass, [s * 1.23, 2.40, 2.52]);
+    b.add(new THREE.BoxGeometry(0.24, 0.035, 0.035), steel, [s * 1.28, 2.60, 3.24]);
+    b.add(new THREE.BoxGeometry(0.10, 0.42, 0.14), charcoal, [s * 1.36, 2.40, 3.26]);
+  }
+  // Cab dash, steering wheel & bench
+  b.add(new THREE.BoxGeometry(2.04, 0.28, 0.42), charcoal, [0, 1.88, 3.04]);
+  b.add(new THREE.TorusGeometry(0.18, 0.028, 6, 12), charcoal, [-0.62, 2.08, 2.78], [0.65, 0, 0]);
+  b.add(new THREE.BoxGeometry(2.00, 0.44, 0.48), seat, [0, 1.72, 2.24]);
+
+  // Wooden cargo bed + painted corner/side stakes & rails + rear tailgate sign
+  b.add(new THREE.BoxGeometry(2.44, 0.16, 5.12), plankDark, [0, 1.02, -1.20]);
+  for (const sx of [-1.17, 1.17]) {
+    b.add(new THREE.BoxGeometry(0.08, 1.46, 5.06), wood, [sx, 1.82, -1.20]);
+    b.add(new THREE.BoxGeometry(0.13, 0.16, 5.14), bodyColour, [sx + Math.sign(sx) * 0.02, 1.15, -1.20]);
+    b.add(new THREE.BoxGeometry(0.13, 0.16, 5.14), bodyColour, [sx + Math.sign(sx) * 0.02, 2.56, -1.20]);
+  }
+  b.add(new THREE.BoxGeometry(2.46, 1.46, 0.10), wood, [0, 1.82, 1.31]);
+  b.add(new THREE.BoxGeometry(2.46, 1.46, 0.10), wood, [0, 1.82, -3.71]);
+  b.add(new THREE.BoxGeometry(2.48, 0.16, 0.13), bodyColour, [0, 2.56, -3.71]);
+  b.add(new THREE.BoxGeometry(2.48, 0.16, 0.13), bodyColour, [0, 1.15, -3.71]);
+  for (const rz of [-3.71, -2.48, -1.20, 0.08, 1.31]) {
+    b.add(new THREE.BoxGeometry(2.50, 1.54, 0.12), bodyColour, [0, 1.84, rz]);
+  }
+  b.add(new THREE.PlaneGeometry(1.76, 0.78), 0xffffff, [0, 1.86, -3.78], [0, Math.PI, 0], 'lorrySign');
+
+  // Stacked Sona Masuri grain sacks inside open cargo bed
+  for (let row = 0; row < 4; row++) {
+    const sz = -3.0 + row * 1.16;
+    for (const sx of [-0.62, 0.0, 0.62]) {
+      b.add(new THREE.BoxGeometry(0.56, 0.42, 0.98), (row + Math.round(sx)) % 2 === 0 ? sackA : sackB, [sx, 1.32, sz]);
+    }
+    for (const sx of [-0.34, 0.34]) {
+      b.add(new THREE.BoxGeometry(0.58, 0.40, 0.94), row % 2 === 0 ? sackB : sackA, [sx, 1.72, sz + 0.04], [0, 0.08, 0]);
+    }
+  }
+
+  // Rear taillights & AP 21 LOAD plates
+  for (const tx of [-0.96, 0.96]) {
+    b.add(new THREE.BoxGeometry(0.30, 0.18, 0.06), COL_TAIL, [tx, 0.86, -3.78]);
+    b.add(new THREE.BoxGeometry(0.14, 0.18, 0.06), COL_AMBER, [tx + (tx > 0 ? 0.22 : -0.22), 0.86, -3.78]);
+  }
+  b.add(new THREE.BoxGeometry(0.60, 0.20, 0.03), 0xffffff, [0, 0.62, 3.78], [0, 0, 0], 'plateLorry');
+  b.add(new THREE.BoxGeometry(0.60, 0.20, 0.03), 0xffffff, [0, 0.88, -3.79], [0, Math.PI, 0], 'plateLorry');
+
+  // 6 Heavy-duty truck wheels (front + tandem dual rear)
+  for (const [wx, wy, wz] of [
+    [-1.12, wheelR, 2.70],
+    [1.12, wheelR, 2.70],
+    [-1.12, wheelR, -1.70],
+    [1.12, wheelR, -1.70],
+    [-1.12, wheelR, -2.85],
+    [1.12, wheelR, -2.85],
+  ] as const) {
+    b.addWheel({
+      pos: [wx, wy, wz],
+      radius: wheelR,
+      width: 0.34,
+      segments: 14,
+      isBusHub: true,
+      neonColor: COL_AMBER,
+      sideSign: wx > 0 ? 1 : -1,
+    });
+  }
+
+  // Subtle neon chassis & brow strips
+  for (const nx of [-1.18, 1.18]) {
+    b.add(new THREE.BoxGeometry(0.03, 0.03, 2.04), COL_CYAN, [nx, 0.56, 0.42]);
+  }
+
+  return b.finish('lorry');
+}
+
+function buildBicycle(bodyColour: number): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
+  const b = new GeometryBuilder();
+  const dark = 0x22262c;
+  const leather = 0x5c3d2e;
+  const brass = 0xd4a438;
+  const wheelR = 0.34;
+
+  // Open-centered spoked bicycle wheel helper (front & rear at z = +-0.67)
+  const addBicycleWheel = (wz: number): void => {
+    b.push([0, wheelR, wz]);
+    b.add(new THREE.TorusGeometry(wheelR - 0.026, 0.026, 8, 18).rotateY(Math.PI / 2), 0x181a1f);
+    b.add(new THREE.TorusGeometry(wheelR - 0.052, 0.014, 6, 18).rotateY(Math.PI / 2), COL_CHROME);
+    b.add(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 10).rotateZ(Math.PI / 2), COL_CHROME);
+    b.add(new THREE.TorusGeometry(wheelR - 0.068, 0.007, 5, 18).rotateY(Math.PI / 2), COL_CYAN, [0.016, 0, 0]);
+    b.add(new THREE.TorusGeometry(wheelR - 0.068, 0.007, 5, 18).rotateY(Math.PI / 2), COL_CYAN, [-0.016, 0, 0]);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI;
+      b.add(new THREE.CylinderGeometry(0.005, 0.005, (wheelR - 0.05) * 2, 5), 0xaeb6c0, [0, 0, 0], [a, 0, 0]);
+    }
+    b.pop();
+  };
+
+  addBicycleWheel(0.67);
+  addBicycleWheel(-0.67);
+
+  // Sleek display kickstand at rear wheel
+  b.add(new THREE.BoxGeometry(0.28, 0.024, 0.16), dark, [0, 0.012, -0.67]);
+  for (const sx of [-0.09, 0.09]) {
+    b.add(new THREE.CylinderGeometry(0.010, 0.010, 0.34, 6), dark, [sx, 0.18, -0.67]);
+  }
+
+  // Tubular diamond frame (matching models.ts layout)
+  b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.84, 8), bodyColour, [0, 0.72, 0.08], [Math.PI / 2 - 0.06, 0, 0]); // top tube
+  b.add(new THREE.CylinderGeometry(0.019, 0.019, 0.74, 8), bodyColour, [0, 0.52, 0.21], [0.92, 0, 0]); // down tube
+  b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 8), bodyColour, [0, 0.57, -0.22], [-0.30, 0, 0]); // seat tube
+  b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.20, 8), bodyColour, [0, 0.71, 0.52], [-0.26, 0, 0]); // head tube
+  for (const side of [-1, 1]) {
+    // Dual front fork blades
+    b.add(new THREE.CylinderGeometry(0.012, 0.010, 0.44, 6), bodyColour, [side * 0.044, 0.50, 0.61], [-0.26, 0, 0]);
+    // Rear seat stays & chain stays
+    b.add(new THREE.CylinderGeometry(0.010, 0.009, 0.56, 6), bodyColour, [side * 0.042, 0.52, -0.49], [0.76, 0, 0]);
+    b.add(new THREE.CylinderGeometry(0.011, 0.010, 0.58, 6), bodyColour, [side * 0.042, 0.33, -0.39], [Math.PI / 2, 0, 0]);
+  }
+
+  // Front & rear curved mudguards
+  for (const wz of [0.67, -0.67]) {
+    for (const ang of [-0.55, 0, 0.55]) {
+      const r = wheelR + 0.035;
+      b.add(new THREE.BoxGeometry(0.07, 0.018, 0.22), bodyColour, [0, wheelR + Math.cos(ang) * r, wz + Math.sin(ang) * r], [ang, 0, 0]);
+    }
+  }
+
+  // Crankset, chainring, chainguard, crank arms & pedals
+  b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.018, 14).rotateZ(Math.PI / 2), COL_CHROME, [0.03, 0.31, -0.11]);
+  b.add(new THREE.BoxGeometry(0.03, 0.09, 0.56), dark, [0.048, 0.33, -0.38]);
+  b.add(new THREE.CylinderGeometry(0.010, 0.010, 0.24, 6).rotateZ(Math.PI / 2), COL_CHROME, [0, 0.31, -0.11]);
+  for (const [sx, dy, dz] of [
+    [-0.12, 0.09, 0.08],
+    [0.12, -0.09, -0.08],
+  ] as const) {
+    b.add(new THREE.CylinderGeometry(0.009, 0.009, 0.14, 6), COL_CHROME, [sx * 0.72, 0.31 + dy * 0.5, -0.11 + dz * 0.5], [0.75, 0, 0]);
+    b.add(new THREE.BoxGeometry(0.08, 0.025, 0.08), dark, [sx, 0.31 + dy, -0.11 + dz]);
+  }
+
+  // Seatpost + sprung leather saddle
+  b.add(new THREE.CylinderGeometry(0.013, 0.013, 0.14, 8), COL_CHROME, [0, 0.85, -0.31], [-0.25, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.17, 0.055, 0.26), leather, [0, 0.92, -0.33], [0.06, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.11, 0.045, 0.10), leather, [0, 0.92, -0.22], [0.06, 0, 0]);
+
+  // Stem, swept handlebars, grips, bell, front headlamp & front basket
+  b.add(new THREE.CylinderGeometry(0.013, 0.013, 0.20, 8), COL_CHROME, [0, 0.88, 0.48], [-0.26, 0, 0]);
+  b.add(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 8).rotateZ(Math.PI / 2), COL_CHROME, [0, 0.98, 0.46]);
+  for (const sx of [-0.24, 0.24]) {
+    b.add(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8).rotateZ(Math.PI / 2), dark, [sx, 0.98, 0.44], [0, sx > 0 ? -0.25 : 0.25, 0]);
+  }
+  b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.022, 10), brass, [0.11, 1.01, 0.46]);
+  b.add(new THREE.CylinderGeometry(0.042, 0.048, 0.08, 10).rotateX(Math.PI / 2), COL_CHROME, [0, 0.78, 0.62]);
+  b.add(new THREE.CylinderGeometry(0.036, 0.036, 0.02, 10).rotateX(Math.PI / 2), COL_HEAD, [0, 0.78, 0.66]);
+
+  // Rear carrier rack + tail reflector
+  b.add(new THREE.BoxGeometry(0.20, 0.03, 0.40), dark, [0, 0.74, -0.66]);
+  for (const sx of [-0.08, 0.08]) {
+    b.add(new THREE.CylinderGeometry(0.008, 0.008, 0.44, 6), dark, [sx, 0.54, -0.66], [0.04, 0, 0]);
+  }
+  b.add(new THREE.BoxGeometry(0.07, 0.05, 0.03), COL_TAIL, [0, 0.72, -0.87]);
+
+  return b.finish('bicycle');
+}
+
+function buildBullockCart(): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
+  const b = new GeometryBuilder();
+  const wood = 0x9a6139;
+  const woodDark = 0x764828;
+  const plankA = 0xbe8550;
+  const plankB = 0xac7542;
+  const iron = 0x282c33;
+  const rope = 0xd8c398;
+  const brass = 0xd4a438;
+  const sack = 0xcbb48a;
+  const hornCol = 0xf1e7c5;
+  const hornTip = 0xc6352e;
+  const wheelR = 0.60;
+
+  // Multi-plank cart bed + iron under-frame & axle
+  for (let i = 0; i < 5; i++) {
+    const px = -0.72 + i * 0.36;
+    b.add(new THREE.BoxGeometry(0.34, 0.13, 2.24), i % 2 === 0 ? plankA : plankB, [px, 0.86, -1.42]);
+  }
+  for (const cz of [-2.36, -1.45, -0.52]) {
+    b.add(new THREE.BoxGeometry(1.88, 0.11, 0.12), woodDark, [0, 0.74, cz]);
+  }
+  b.add(new THREE.BoxGeometry(2.14, 0.12, 0.14), iron, [0, 0.60, -1.45]);
+
+  // Open slatted wooden side rails & vertical stakes
+  for (const side of [-1, 1]) {
+    const sx = side * 0.91;
+    for (const ry of [1.02, 1.18, 1.34]) {
+      b.add(new THREE.BoxGeometry(0.07, 0.07, 2.24), wood, [sx, ry, -1.42]);
+    }
+    for (const sz of [-2.48, -1.80, -1.10, -0.36]) {
+      b.add(new THREE.BoxGeometry(0.09, 0.56, 0.09), woodDark, [sx, 1.14, sz]);
+    }
+  }
+  // Slatted rear tailgate & raised driver plank seat with cushion
+  for (const ry of [1.02, 1.22]) {
+    b.add(new THREE.BoxGeometry(1.76, 0.08, 0.08), wood, [0, ry, -2.50]);
+  }
+  b.add(new THREE.BoxGeometry(1.78, 0.14, 0.36), plankA, [0, 1.16, -0.54]);
+  b.add(new THREE.BoxGeometry(0.92, 0.06, 0.30), 0x8b3a2b, [0, 1.25, -0.54]);
+
+  // Stacked burlap cargo sacks in the rear bed (behind driver seat)
+  for (const [sx, sy, sz, rotY] of [
+    [-0.42, 1.06, -1.68, 0.08],
+    [0.36, 1.06, -1.72, -0.10],
+    [0.0, 1.34, -1.76, 0.04],
+  ] as const) {
+    b.add(new THREE.BoxGeometry(0.72, 0.30, 0.88), sack, [sx, sy, sz], [0, rotY, 0]);
+  }
+
+  // Hanging lantern & rear red reflector
+  b.add(new THREE.CylinderGeometry(0.045, 0.055, 0.14, 8), brass, [-0.94, 0.96, -2.56]);
+  b.add(new THREE.CylinderGeometry(0.036, 0.036, 0.07, 8), COL_HEAD, [-0.94, 0.96, -2.56]);
+  b.add(new THREE.BoxGeometry(0.10, 0.10, 0.04), COL_TAIL, [0.76, 1.02, -2.54]);
+
+  // Two 12-spoke wooden cart wheels with iron tyres
+  for (const side of [-1, 1]) {
+    const wx = side * 1.04;
+    b.push([wx, wheelR, -1.45]);
+    b.add(new THREE.TorusGeometry(0.54, 0.052, 6, 18).rotateY(Math.PI / 2), woodDark);
+    b.add(new THREE.TorusGeometry(0.588, 0.016, 5, 18).rotateY(Math.PI / 2), iron);
+    b.add(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 12).rotateZ(Math.PI / 2), woodDark);
+    b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10).rotateZ(Math.PI / 2), brass);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      b.add(
+        new THREE.BoxGeometry(0.042, 0.042, 0.48),
+        plankA,
+        [0, Math.sin(a) * 0.28, Math.cos(a) * 0.28],
+        [-a, 0, 0],
+      );
+    }
+    b.pop();
+  }
+
+  // Draw-pole, carved yoke & neck bows
+  b.add(new THREE.BoxGeometry(0.14, 0.13, 2.86), woodDark, [0, 0.94, 0.72], [-0.15, 0, 0]);
+  b.add(new THREE.BoxGeometry(2.04, 0.14, 0.14), wood, [0, 1.34, 1.38]);
+  b.add(new THREE.BoxGeometry(0.26, 0.16, 0.22), rope, [0, 1.34, 1.38]);
+
+  // Two sculpted Ongole bullocks (left cream-ivory, right warm ash-grey)
+  for (const side of [-1, 1]) {
+    const bx = side * 0.57;
+    const hide = side === -1 ? 0xe4d6bb : 0xafa296;
+    const muzzle = 0xab8179;
+
+    // Sculpted body + Ongole hump + neck + head silhouette
+    b.push([bx, 0, 0]);
+    b.addExtruded(
+      [
+        [0.28, 0.66],
+        [1.68, 0.66],
+        [1.76, 1.06],
+        [1.56, 1.46],
+        [1.24, 1.48],
+        [1.04, 1.30],
+        [0.34, 1.28],
+      ],
+      0.52,
+      hide,
+      0.05,
+    );
+    // Neck, head & snout
+    b.add(new THREE.BoxGeometry(0.32, 0.48, 0.44), hide, [0, 1.14, 1.76], [0.22, 0, 0]);
+    b.add(new THREE.BoxGeometry(0.36, 0.38, 0.44), hide, [0, 1.34, 2.02], [0.10, 0, 0]);
+    b.add(new THREE.BoxGeometry(0.28, 0.20, 0.24), muzzle, [0, 1.24, 2.22]);
+    // Dewlap under chest
+    b.add(new THREE.BoxGeometry(0.10, 0.26, 0.42), hide, [0, 0.68, 1.56], [0.35, 0, 0]);
+    // Ears & eyes
+    for (const ear of [-1, 1]) {
+      b.add(new THREE.BoxGeometry(0.16, 0.10, 0.12), hide, [ear * 0.22, 1.42, 1.94], [0, 0, ear * -0.25]);
+      b.add(new THREE.BoxGeometry(0.04, 0.06, 0.06), iron, [ear * 0.18, 1.40, 2.12]);
+    }
+    // Curved horns with painted festive crimson tips
+    for (const horn of [-1, 1]) {
+      b.add(new THREE.CylinderGeometry(0.032, 0.048, 0.26, 7), hornCol, [horn * 0.15, 1.60, 1.94], [-0.30, 0, horn * -0.24]);
+      b.add(new THREE.CylinderGeometry(0.016, 0.030, 0.14, 7), hornTip, [horn * 0.21, 1.76, 1.88], [-0.42, 0, horn * -0.15]);
+    }
+    // Yoke neck bow, rope collar & brass bell
+    b.add(new THREE.TorusGeometry(0.20, 0.028, 6, 12), woodDark, [0, 1.24, 1.38], [0.18, 0, 0]);
+    b.add(new THREE.TorusGeometry(0.22, 0.020, 5, 10), rope, [0, 1.24, 1.50], [0.22, 0, 0]);
+    b.add(new THREE.CylinderGeometry(0.038, 0.048, 0.08, 8), brass, [0, 0.96, 1.62]);
+    // Tail & dark tuft
+    b.add(new THREE.CylinderGeometry(0.024, 0.016, 0.56, 6), hide, [0, 0.88, 0.24], [0.22, 0, 0]);
+    b.add(new THREE.CylinderGeometry(0.030, 0.012, 0.14, 6), iron, [0, 0.58, 0.17], [0.22, 0, 0]);
+    // 4 articulated legs & split hooves grounded at y = 0
+    for (const lz of [0.46, 1.50]) {
+      for (const lx of [-0.18, 0.18]) {
+        b.add(new THREE.BoxGeometry(0.13, 0.34, 0.15), hide, [lx, 0.52, lz]);
+        b.add(new THREE.BoxGeometry(0.10, 0.30, 0.11), hide, [lx, 0.24, lz]);
+        b.add(new THREE.BoxGeometry(0.12, 0.11, 0.15), iron, [lx, 0.055, lz]);
+      }
+    }
+    b.pop();
+  }
+
+  return b.finish('bullockCart');
+}
+
 // =========================================================================
 // 4. GEOMETRY CACHE & PUBLIC API
 // =========================================================================
@@ -1359,9 +1768,12 @@ const DEFAULT_COLOUR: Record<GarageId, number> = {
   police: GARAGE_COLOURS.police[0],
   ambulance: GARAGE_COLOURS.ambulance[0],
   expressBus: GARAGE_COLOURS.expressBus[0],
+  lorry: GARAGE_COLOURS.lorry[0],
+  bicycle: GARAGE_COLOURS.bicycle[0],
+  bullockCart: GARAGE_COLOURS.bullockCart[0],
 };
 
-const FIXED_LIVERY_IDS = new Set<GarageId>(['police', 'ambulance', 'expressBus']);
+const FIXED_LIVERY_IDS = new Set<GarageId>(['police', 'ambulance', 'expressBus', 'bullockCart']);
 
 const geoCache = new Map<string, { geometry: THREE.BufferGeometry; shift: THREE.Vector3 }>();
 
@@ -1393,6 +1805,15 @@ function buildEntry(id: GarageId, colour?: number): { geometry: THREE.BufferGeom
       break;
     case 'expressBus':
       entry = buildExpressBus();
+      break;
+    case 'lorry':
+      entry = buildLorry(resolved);
+      break;
+    case 'bicycle':
+      entry = buildBicycle(resolved);
+      break;
+    case 'bullockCart':
+      entry = buildBullockCart();
       break;
     default: {
       const _exhaustive: never = id;
@@ -1528,6 +1949,9 @@ const UNDERGLOW_SPEC: Record<GarageId, { w: number; len: number; hex: number }> 
   police: { w: 3.2, len: 5.4, hex: 0x2688ff },
   ambulance: { w: 3.3, len: 5.8, hex: 0x00e5d4 },
   expressBus: { w: 3.8, len: 7.8, hex: 0x00f3ff },
+  lorry: { w: 3.6, len: 8.4, hex: 0xf59e0b },
+  bicycle: { w: 1.4, len: 2.4, hex: 0x00f3ff },
+  bullockCart: { w: 3.0, len: 5.6, hex: 0x140f24 },
 };
 
 const underglowGeoCache = new Map<GarageId, THREE.BufferGeometry>();
