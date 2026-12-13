@@ -2,7 +2,11 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-13 — SUVs as ordinary vehicles (branch `bunny/suv-traffic`, not merged)
+## 2026-12-13 — Reverse speed per vehicle (branch `bunny/reverse-ratio`)
+
+- Reverse is 0.3 of each vehicle's top speed (`REVERSE_TOP`), pick-up 0.7 of its forward pick-up (`REVERSE_ACC`), in `params.ts`; braking first from forward is unchanged. Tests in `tests/reverse.test.ts`; in the game: bike 35 km/h, car 37, bus 29.
+
+## 2026-12-13 — SUVs as ordinary vehicles (branch `bunny/suv-traffic`, merged into `main` 2026-12-13)
 
 - SUVs drive in traffic (6%, taken from cars) and come in silver, black, maroon, navy or grey; the shop sells "SUV". The gang convoy keeps its white SUVs (`play.ts` sets white itself).
 - Checked: typecheck, 223 tests, build; in the game solo: SUVs in traffic, convoy still three white SUVs, no console errors.
