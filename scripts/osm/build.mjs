@@ -7,6 +7,7 @@ import { dirname } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { roadOffsets, roadSectionCount } from '../../src/map/roadRibbon.mjs';
+import { developPilotRoads } from './busstand-pilot.mjs';
 import { BBOX, CENTER, project, unproject, loadEarthEngine, DRIVABLE, loadRaw, loadOverture, loadDetails, loadCorrections, MAP_OUT_PATH, TERRAIN_OUT_PATH, MAP_PREVIEW_PATH } from './common.mjs';
 import {
   wayLines, polygons, centerOf, allNames, uid, polyLen, ringArea, ringCentroid, pointInRing,
@@ -2466,6 +2467,8 @@ function validate(m) {
   if (!Number.isFinite(m.spawn.heading)) err('spawn heading not finite');
   if (errs.length) throw new Error(`Map validation failed:\n  ${errs.join('\n  ')}`);
 }
+const pilotSettings = JSON.parse(await readFile(new URL('./busstand-pilot.json', import.meta.url), 'utf8'));
+developPilotRoads(map, pilotSettings);
 validate(map);
 
 // Building outlines go into the file as whole-decimetre deltas (src/map/loadMap.ts unpacks them).

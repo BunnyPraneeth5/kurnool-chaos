@@ -27,6 +27,7 @@ export interface Road {
   traffic?: 'main' | 'none'; // untagged roads use ordinary traffic density
   divider?: true;
   roundabout?: true;
+  pilot?: true; // Bus Stand standard street design
 }
 
 export interface GraphEdge {
@@ -130,6 +131,7 @@ export interface MapData {
   rail: RailRun[];
   waterways: Waterway[];
   landmarks: Landmark[];
+  pilot?: { landmark: string; radius: number };
   props: Props;
   market?: RoadsidePlace & { name: string; nameTe: string };
   cowStretch?: Pt[];

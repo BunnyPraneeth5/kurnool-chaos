@@ -259,15 +259,38 @@ export function buildRoads(map: MapData): THREE.Group {
   };
   const color = new THREE.Color();
   const lanePaint = new THREE.Color(0xc0beb0);
+  const pilotAsphalt = 0x575361;
+  const pilotJunctions = new Map<number, { degree: number; halfWidth: number; pilot: boolean }>();
+  if (map.pilot) for (const edge of map.graph.edges) {
+    const road = map.roads[edge.road];
+    for (const node of [edge.a, edge.b]) {
+      const data = pilotJunctions.get(node) ?? { degree: 0, halfWidth: 0, pilot: false };
+      data.degree++;
+      data.halfWidth = Math.max(data.halfWidth, road.width / 2);
+      data.pilot ||= !!road.pilot;
+      pilotJunctions.set(node, data);
+    }
+  }
+  const paintClearance = [...pilotJunctions].flatMap(([node, info]) =>
+    info.pilot && info.degree >= 3 ? [{ pt: map.graph.nodes[node], radius: info.halfWidth + 7 }] : []);
 
   for (const road of map.roads) {
     if (road.pts.length < 2) continue;
     const st = roadStyle(road.kind);
     const { pts, y } = roadProfile(road);
     const hw = road.width / 2;
-    color.setHex(road.bridge ? BRIDGE_COLOR : st.color);
+    color.setHex(road.pilot ? pilotAsphalt : road.bridge ? BRIDGE_COLOR : st.color);
     const off = roadOffsets(pts);
-    const paintLanes = road.reviewed && road.oneway && (road.lanes ?? 0) > 1 ? road.lanes! : 0;
+    const laneCount = road.lanes ?? 0;
+    const stripes: number[] = [];
+    if ((road.pilot || (road.reviewed && road.oneway)) && laneCount > 1) {
+      if (!road.oneway && road.divider && laneCount === 4) {
+        const stripe = (hw + 0.45) / 2;
+        stripes.push(-stripe, stripe);
+      } else if (!road.pilot || !road.oneway || road.width / laneCount >= 2.7) {
+        for (let lane = 1; lane < laneCount; lane++) stripes.push(-hw + lane * road.width / laneCount);
+      }
+    }
     let along = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
@@ -282,12 +305,17 @@ export function buildRoads(map: MapData): THREE.Group {
       const r1 = mb.vertex(b[0] - off[i + 1][0] * hw, side(b[0] - off[i + 1][0] * hw, b[1] - off[i + 1][1] * hw, yb, b[0], b[1]), b[1] - off[i + 1][1] * hw, color);
       mb.tri(l0, r0, l1);
       mb.tri(r0, r1, l1);
-      if (!paintLanes) continue;
+      if (!stripes.length) continue;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
       if (length < 0.05) continue;
       for (let start = Math.floor(along / 9) * 9; start < along + length; start += 9) {
         const lower = Math.max(along, start, 7), upper = Math.min(along + length, start + 3.2);
         if (upper - lower < 0.15) continue;
+        if (road.pilot && [lower, upper].some(distance => {
+          const t = (distance - along) / length;
+          return paintClearance.some(({ pt: [x, z], radius }) =>
+            Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < radius);
+        })) continue;
         const vertex = (distance: number, cross: number): number => {
           const t = (distance - along) / length;
           const cx = a[0] + t * dx, cz = a[1] + t * dz;
@@ -295,8 +323,7 @@ export function buildRoads(map: MapData): THREE.Group {
           const z = cz + cross * (off[i][1] + (off[i + 1][1] - off[i][1]) * t);
           return mb.vertex(x, side(x, z, ya + (yb - ya) * t, cx, cz) + 0.014, z, lanePaint);
         };
-        for (let lane = 1; lane < paintLanes; lane++) {
-          const stripe = -hw + lane * road.width / paintLanes;
+        for (const stripe of stripes) {
           const p = vertex(lower, stripe - 0.055), q = vertex(lower, stripe + 0.055);
           const r = vertex(upper, stripe - 0.055), s = vertex(upper, stripe + 0.055);
           mb.tri(p, q, r);
@@ -310,7 +337,7 @@ export function buildRoads(map: MapData): THREE.Group {
   // Junction discs: at every node where two or more road pieces meet, a disc the
   // size and colour of the widest one closes the gaps between ribbons. Where a
   // bridge meets a normal road, the normal road wins so no raised cap sticks out.
-  const widest = new Map<number, { hw: number; kind: string; bridge: boolean }>();
+  const widest = new Map<number, Road & { hw: number }>();
   const degree = new Map<number, number>();
   const nodeLift = new Map<number, number>();
   for (const e of map.graph.edges) {
@@ -326,7 +353,7 @@ export function buildRoads(map: MapData): THREE.Group {
         (cur.bridge && !road.bridge) ||
         (cur.bridge === road.bridge &&
           (hw > cur.hw || (hw === cur.hw && roadY(road.kind, road.bridge) > roadY(cur.kind, cur.bridge))));
-      if (better) widest.set(n, { hw, kind: road.kind, bridge: road.bridge });
+      if (better) widest.set(n, { ...road, hw });
     }
   }
   for (const [n, d] of degree) {
@@ -336,7 +363,7 @@ export function buildRoads(map: MapData): THREE.Group {
     const [x, z] = map.graph.nodes[n];
     const mb = chunkFor(x, z);
     const y = roadY(w.kind, w.bridge) + (nodeLift.get(n) ?? 0);
-    color.setHex(w.bridge ? BRIDGE_COLOR : roadStyle(w.kind).color);
+    color.setHex(w.pilot ? pilotAsphalt : w.bridge ? BRIDGE_COLOR : roadStyle(w.kind).color);
     const c = mb.vertex(x, y + groundY(x, z), z, color);
     const ring: number[] = [];
     for (let s = 0; s < DISC_SEGMENTS; s++) {
