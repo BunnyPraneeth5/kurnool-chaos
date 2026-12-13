@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kurnool Chaos — Garage Assets Preview &amp; Stress Check</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e7ecf2;
+      font-family: system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    #app {
+      position: fixed;
+      inset: 0;
+    }
+    .hud-card {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.84);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.4;
+      backdrop-filter: blur(8px);
+      max-width: calc(100vw - 20px);
+    }
+    .hud-title {
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ffd21f;
+      margin-bottom: 4px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      gap: 2px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+    }
+    .stat-label { color: #94a3b8; }
+    .stat-val { color: #ffffff; font-weight: 700; text-align: right; }
+    .controls-dock {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: calc(100vw - 16px);
+      max-width: 780px;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 4px 6px;
+      backdrop-filter: blur(8px);
+      max-width: 100%;
+    }
+    .bar.scroll {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      border-radius: 14px;
+      scrollbar-width: none;
+    }
+    .bar.scroll::-webkit-scrollbar { display: none; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.12); }
+    button.active {
+      background: #ffd21f;
+      color: #101010;
+    }
+    .swatch {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      border-radius: 50%;
+    }
+    .swatch.active {
+      border-color: #ffd21f;
+      transform: scale(1.15);
+      background: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div class="hud-card">
+    <div id="hud-mode" class="hud-title">Showroom · All 7</div>
+    <div class="stats-grid">
+      <span class="stat-label">FPS</span><span id="stat-fps" class="stat-val">--</span>
+      <span class="stat-label">Frame</span><span id="stat-ms" class="stat-val">--</span>
+      <span class="stat-label">Draw calls</span><span id="stat-calls" class="stat-val">--</span>
+      <span class="stat-label">Triangles</span><span id="stat-tris" class="stat-val">--</span>
+      <span class="stat-label">Viewport</span><span id="stat-view" class="stat-val">--</span>
+    </div>
+  </div>
+
+  <div class="controls-dock">
+    <div id="showroom-bar" class="bar scroll"></div>
+    <div id="swatch-bar" class="bar hidden"></div>
+    <div class="bar">
+      <button id="btn-showroom" type="button" class="active">Showroom</button>
+      <button id="btn-stress-garage" type="button">Stress: Garage (40)</button>
+      <button id="btn-stress-current" type="button">Stress: Current (40)</button>
+      <button id="btn-light" type="button">Light: Studio</button>
+      <button id="btn-spin" type="button">Spin: Off</button>
+    </div>
+  </div>
+
+  <script type="module" src="./preview.ts"></script>
+</body>
+</html>

@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — Garage vehicles packaged for the game (branch `ag/auto-rickshaw`)
+
+- Added `src/assets/garageVehicles.ts` (`GarageId`, `garageGeometry`, `garageMaterial`, `garageBeacon`, `setBeacon`, `garageUnderglow`, `GARAGE_SIZE`, `GARAGE_COLOURS`) converting all 7 garage viewer vehicles (`auto`: 3,568 tris, `bossSuv`: 5,152 tris, `driftCoupe`: 3,748 tris, `streetfighter`: 2,732 tris, `police`: 4,160 tris, `ambulance`: 3,292 tris, `expressBus`: 5,434 tris) into one merged `BufferGeometry` per vehicle with vertex colours, one shared `1024×1024` canvas atlas (`MeshLambertMaterial`), one small flashing beacon mesh each for `police` and `ambulance`, and optional flat underglow planes.
+- Added `tests/assets-garage.test.ts` (14 tests) verifying `position`/`normal`/`color`/`uv` attributes, `min.y = 0`, footprint centering, `GARAGE_SIZE` within 5%, caching, colour variants, and beacon toggling.
+- Added `src/assets/preview.html` + `src/assets/preview.ts` (port 5180) with Showroom (All 7 + individual + colour swatches) and 40-vehicle dusk Stress views comparing the 7 garage models against `src/vehicles/models.ts`.
+- Measured on a 390×844 `@2x` phone viewport in Chrome DevTools with 4× CPU throttling: Garage 40 vehicles = 89–92 draw calls, 156,902–160,520 triangles, 57.7–60.9 FPS (16.4–17.3 ms/frame; capture frame 47.3 FPS); Current 40 vehicles = 79–81 draw calls, 10,996–11,286 triangles, 57.6–60.0 FPS (16.7–17.4 ms/frame).
+- Checked: `npm run typecheck`, `npm test`, `npm run build`, visual side-by-side comparison against the garage viewer, and phone 4× CPU stress benchmark. Not checked: physical Android phone GPU frame rate; integration into the game (`src/vehicles/models.ts` left untouched for Claude).
+
 ## 2026-12-12 — Cows on Bellary Road and more autos (branch `bunny/cows-autos`, merged into `main` 2026-12-12)
 
 - New event 'Cows on Bellary Road' (`src/events/cows.ts`, `play.ts`): 8 cows from the FC.6 model wander the cow stretch and across it, the same on every screen. Drive the stretch end to end in a vehicle first: 120 Kasulu. Cows block cars and traffic steers round them (`game.eventSolids`).
