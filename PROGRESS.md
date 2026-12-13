@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-13 — Bus Stand development pilot
+## 2026-12-13 — Bus Stand development pilot (branch `codex/busstand-pilot`, merged into `main` 2026-12-13; Claude's recheck at equal settings: frame time unchanged, about 6 ms in all four views, up to 7 more draw calls)
 
 - Bunny changed the map direction to a developed Kurnool built on the existing street layout, building outlines and heights, and landmarks. Paused imagery tracing for walls and kerbs. There were no pending phone-speed edits in this checkout at the branch switch.
 - The pilot uses the `busstand` landmark and a 600 m radius from `scripts/osm/busstand-pilot.json`. It standardizes 100 road sections and smooths one centreline point. The 9,126 graph nodes and 13,088 connections are the same. Thirteen roadway records were added to carry width and style changes at existing graph nodes, with bus-stop road references reassigned where needed. All dead-end stubs are retained.
