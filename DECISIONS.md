@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Develop a 600 m pilot at the Bus Stand using the real road network, building outlines and heights, and landmarks. Pause imagery tracing for walls and kerbs. | Bunny wants a developed Kurnool in the game's own style. The pilot comes before any citywide rollout. |
+| 2026-12-13 | Keep road topology and turn directions, check new widths against existing obstacles, and put infill on individually reviewed plots. | Protect traffic and keep the terminal forecourt, bus yards, rail, worship sites, open ground and water clear. |
 | 2026-12-12 | Cows event: 8 cows on the FC.4 stretch, placed from the event seed and the time since start (no messages); win = drive one end to the other in a vehicle, 120 Kasulu. Cows are fixed obstacles (bike-sized) for players and traffic. Traffic autos 30% to 36%, cars 28% to 22% | Same herd on every screen for free; simplest goal that makes you weave through them. Autos are the most common vehicle on Kurnool roads |
 | 2026-12-12 | Mark traceable campus wall segments in K.4. Use mapped footpaths as exclusion corridors for both campus traces and generated house walls, and keep residential openings at 4.6 m. | Visible and solid walls share geometry without sealing mapped access |
 | 2026-12-12 | Close mapped exterior edges near named river and canal lines using the existing border meshes and collision. Keep the cow pose API independent of event logic. | The map and model changes can be reviewed before the gameplay handoff |
