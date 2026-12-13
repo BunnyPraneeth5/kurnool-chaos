@@ -4768,3 +4768,53 @@ body.mapview #eventbar {
   font-weight: 500;
   opacity: 0.8;
 }
+
+/* Roadside food stall: what it sells, when you stand at it on foot. */
+#stallcard {
+  position: fixed;
+  bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px));
+  left: 50%;
+  z-index: 13;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 520px);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--glass);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  color: var(--cream);
+  font: 600 12px var(--font-ui);
+  transform: translateX(-50%);
+}
+#stallcard[hidden] {
+  display: none;
+}
+#stallcard .stallname {
+  color: var(--yellow);
+  font: 800 14px var(--font-display);
+  white-space: nowrap;
+}
+#stallcard .stallbuy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 84px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font: 700 12px var(--font-ui);
+  cursor: pointer;
+}
+#stallcard .stallbuy b {
+  font: 800 13px var(--font-display);
+}
+#stallcard .stallbuy:disabled {
+  background: rgb(255 255 255 / 0.12);
+  color: var(--cream);
+  opacity: 0.6;
+  cursor: default;
+}

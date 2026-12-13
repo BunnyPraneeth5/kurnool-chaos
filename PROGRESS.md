@@ -2,6 +2,10 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — Food stalls sell food (branch `bunny/food-stalls`)
+
+- Walk up to one of the 8 stalls on foot: a card shows its menu (`src/ui/stallCard.ts`, rules in `src/economy/stalls.ts`). New foods chai (+25) and idli vada (+50) in `src/combat/food.ts`; meals stalls sell the shop's ragi sangati and natukodi pulusu without a rider. Checked in the game: tea card shows, chai paid 10 and queued 25 health, greyed "You are full" at full health, meals card shows both items, card hides when walking away or in a vehicle. Tests in `tests/stalls.test.ts`. Not checked: on a phone screen.
+
 ## 2026-12-13 — SUVs as ordinary vehicles (branch `bunny/suv-traffic`, not merged)
 
 - SUVs drive in traffic (6%, taken from cars) and come in silver, black, maroon, navy or grey; the shop sells "SUV". The gang convoy keeps its white SUVs (`play.ts` sets white itself).
