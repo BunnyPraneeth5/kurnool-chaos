@@ -99,6 +99,7 @@ function unpackBuilding(b: PackedBuilding): Building {
   if (b.holes) out.holes = b.holes.map(unpackBuildingRing);
   if (b.k) out.kind = b.k;
   if (b.w !== undefined) out.gate = b.w;
+  if (b.hub) out.hub = b.hub;
   return out;
 }
 

@@ -2,7 +2,8 @@ import { TELUGU_FONT } from '../util/fonts';
 import signs from './signNames.json';
 
 export const SAMPLE_ROWS = { wood: 8, worn: 9, porch: 10, shop: 11, terrace: 12, balcony: 13, sign: 14 } as const;
-export const ATLAS_ROWS = SAMPLE_ROWS.sign;
+export const DEVELOPED_ROWS = { walls: 15, shops: 16, glass: 17, parking: 18 } as const;
+export const ATLAS_ROWS = DEVELOPED_ROWS.parking + 1;
 export const SIGN_ROWS = signs.market.length / 2;
 export const SIGN_HEIGHT = SIGN_ROWS * 64;
 export const DISPLAY_TILE_HEIGHT = 96;
@@ -10,6 +11,68 @@ export const DISPLAY_HEIGHT = 2 * DISPLAY_TILE_HEIGHT;
 
 const boards = ['#246d51', '#b73d37', '#285488', '#913864', '#e8ad3d', '#ad452c', '#f1cc58', '#257979',
   '#5a438c', '#e9a452', '#326a40', '#2b5782', '#24526b', '#3d6a5b', '#e9b560', '#a04e31'];
+
+export function paintDevelopedWalls(g: CanvasRenderingContext2D, lit: CanvasRenderingContext2D): void {
+  const shops = ['Malle Mart', 'Chai Adda', 'Dosa Deck', 'Sona Stores', 'Mango Mandi', 'Kaaram Corner', 'Gully Bazaar', 'Mirapa Meals'];
+  const tile = (row: number, bay: number, paint: () => void): void => {
+    g.save();
+    lit.save();
+    const x = bay * 64, y = (ATLAS_ROWS - 1 - row) * 64;
+    g.translate(x, y);
+    lit.translate(x, y);
+    paint();
+    lit.restore();
+    g.restore();
+  };
+  const rect = (colour: string, x: number, y: number, width: number, height: number): void => {
+    g.fillStyle = colour;
+    g.fillRect(x, y, width, height);
+  };
+  for (const [bay, name] of shops.entries()) {
+    tile(DEVELOPED_ROWS.walls, bay, () => {
+      rect('#ebe5de', 0, 0, 64, 4);
+      rect('#e1dbd5', 10, 11, 44, 37);
+      rect('#b5ada5', 14, 14, 36, 31);
+      rect('#4b636d', 17, 17, 30, 25);
+      rect('#879fa2', 19, 18, 26, 5);
+      rect('#cec1ae', 30, 17, 2, 25);
+      if (bay % 2 === 0) {
+        rect('#665d55', 10, 37, 44, 2);
+        for (let x = 12; x < 53; x += 6) rect('#665d55', x, 38, 1, 10);
+        rect('#ddd0ba', 8, 48, 48, 4);
+        rect('#b6a69b', 10, 52, 44, 2);
+      }
+      if (bay % 3 === 1) {
+        lit.fillStyle = '#efc393';
+        lit.fillRect(18, 22, 27, 17);
+      }
+    });
+    tile(DEVELOPED_ROWS.shops, bay, () => {
+      rect('#cfc0aa', 0, 0, 64, 64);
+      rect(boards[bay], 3, 4, 58, 15);
+      g.fillStyle = '#fff1dc';
+      g.textAlign = 'center';
+      g.font = 'bold 8px sans-serif';
+      g.fillText(name, 32, 14, 55);
+      rect('#534c48', 6, 23, 52, 37);
+      rect('#9a9390', 8, 25, 48, 33);
+      for (let y = 28; y < 57; y += 4) rect('#685f5d', 8, y, 48, 1);
+    });
+    tile(DEVELOPED_ROWS.glass, bay, () => {
+      rect('#c4b7a2', 0, 0, 64, 64);
+      rect('#4e6870', 3, 10, 58, 43);
+      rect('#769397', 5, 12, 54, 9);
+      rect('#a4afaa', 31, 11, 2, 41);
+      rect('#a4afaa', 3, 47, 58, 2);
+    });
+    tile(DEVELOPED_ROWS.parking, bay, () => {
+      rect('#ddcdb6', 0, 0, 64, 64);
+      rect('#4c494a', 5, 12, 54, 30);
+      rect('#928a82', 5, 38, 54, 4);
+      rect('#a47a4c', 5, 44, 54, 3);
+    });
+  }
+}
 
 export function paintSampleSigns(g: CanvasRenderingContext2D, telugu: boolean): void {
   g.save();
