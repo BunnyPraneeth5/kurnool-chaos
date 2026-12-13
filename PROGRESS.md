@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-13 — Day and night (branch `bunny/day-night`, not merged)
+## 2026-12-13 — Day and night (branch `bunny/day-night`, merged into `main` 2026-12-13)
 
 - Bunny's plan item 9. `src/world/daytime.ts` (pure, tested in `tests/daytime.test.ts`) gives the look for any moment: sky colours, fog, light colours and strengths, window, lamp and star glow, and where the sun or moon stands. `src/world/sky.ts` applies it every frame. One day = 10 minutes from the phone's clock, so a room sees the same time without messages. Dusk is exactly the old look.
 - Night: stars, lit windows brighter (high quality only, low never had them), street lamp heads glow and a soft pool of light lies on the road under each of the 124 poles. Lamp heads moved out of the border chunks into one instanced mesh.
