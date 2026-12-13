@@ -13,7 +13,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - Accept: tests for the looks and the sun (`tests/daytime.test.ts`); the four times checked in the game on high and low; draw calls reported.
   - **Bunny check:** cycle length and how dark the night is, on the phone.
 
-- [ ] **D.2 Detailed vehicles up close.** Antigravity's 10 garage models (merged 2026-12-14) show within 40 m; light bodies further out and when damaged. Branch `bunny/garage-lod`.
+- [ ] **D.2 Detailed vehicles up close.** Antigravity's 10 garage models (merged 2026-12-14) show within 40 m; light bodies further out and when damaged. Branch `bunny/garage-lod`, merged into `main` 2026-12-14.
   - Accept: tests for the switch, damage, cops and bus (`tests/vehicleDetail.test.ts`); every type checked in the game with riders; triangles reported.
   - **Bunny check:** fps on the phone in busy traffic; whether the drift coupe is right for ordinary cars.
 

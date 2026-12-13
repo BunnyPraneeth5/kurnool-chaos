@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-14 — Detailed vehicles up close (branch `bunny/garage-lod`, not merged)
+## 2026-12-14 — Detailed vehicles up close (branch `bunny/garage-lod`, merged into `main` 2026-12-14)
 
 - Merged Antigravity's `ag/auto-rickshaw` into `main` first (10 garage models in `src/assets/`, only new files; reviewed: typecheck, its 19 tests and build pass on `main`). They are 2.7k to 6.5k triangles each against about 300 for ours, too heavy for every car in traffic.
 - `src/vehicles/models.ts`: a clean vehicle within 40 m of the camera swaps to its garage body (back past 48 m), scaled to the game's length for it so collisions, seats and the camera still fit. Damaged or burnt vehicles use the light body, which carries the damage looks. Same mesh, so riders, passengers, the police bar and the shadow stay; no extra draw calls. Decided in the mesh's draw hook, so vehicles off screen cost nothing.
