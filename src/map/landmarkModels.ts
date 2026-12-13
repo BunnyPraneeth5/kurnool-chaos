@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building, Landmark, MapData, Pt } from './types';
 import { groundY, lowestGround } from './terrain';
-import { BUS_BAYS_PER_WING, BUS_BENCHES, BUS_HALL_PIERS, BUS_PIER_SIZE, BUS_PLAZA_PLANTERS, BUS_WING_DEPTH, bayAcross, busShelter, terminalSpan } from './busShelter';
+import { BUS_BAYS_PER_WING, BUS_BENCHES, BUS_HALL_PIERS, BUS_PIER_SIZE, BUS_PLAZA_PLANTERS, BUS_WING_DEPTH, bayAcross, busShelter, concourse, terminalSpan } from './busShelter';
 import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
 import { STATION_BRIDGE_WIDTH, stationRailRange, stationWalkway } from './stationWalkway';
 import grounds from './transportGrounds.json';
@@ -805,6 +805,44 @@ function stationConnections(map: MapData): THREE.Group {
   return group;
 }
 
+// Overlap the boarding roofs but leave the outer bus bays clear.
+function passengerConcourse(slab: Masonry, base: number) {
+  const roof = base + 5.4;
+  const shape = new THREE.Shape(concourse.roof.map(([x,z]) => new THREE.Vector2(x,-z)));
+  const layer = (y: number, depth: number, colour: number) => {
+    const sheet = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+    slab.add(sheet.rotateX(-Math.PI/2), 0, y, 0, colour);
+  };
+  layer(roof, 0.19, 0xb4693d);
+  layer(roof + 0.19, 0.37, 0xe0cfaf);
+  for (const [x,z] of concourse.posts) {
+    const foot = groundY(x,z) - 0.1;
+    slab.box(x,(foot+roof)/2,z,0.55,roof-foot,0.55,0xdec9a1);
+  }
+  for (const [x,z] of concourse.screens) {
+    const foot = groundY(x,z) - 0.1;
+    slab.box(x,(foot+roof)/2,z,11,roof-foot,0.2,0x467582);
+    slab.box(x,roof-1.15,z,11,0.62,0.22,0x86b2b0);
+    for (const dx of [-5.4,-1.8,1.8,5.4])
+      slab.box(x+dx,(foot+roof)/2,z,0.2,roof-foot,0.36,0xe1d2b8);
+    slab.box(x,roof-0.1,z,11.5,0.2,0.9,0xffdc92);
+  }
+  // Raised blue-glass roof monitors with projecting cream caps.
+  for (const x of [815,835,855]) {
+    slab.box(x,roof+1.17,-1702.5,12,1.24,10,0x467582);
+    slab.box(x,roof+1.89,-1702.5,13,0.24,11,0xf1e1bf);
+    for (const dx of [-3,3]) {
+      slab.box(x+dx,roof+2.05,-1702.5,4.8,0.1,9,0x709caa);
+      slab.box(x+dx,roof-0.06,-1702.5,0.24,0.12,8,0xffdf99);
+    }
+  }
+  for (const [x,z] of concourse.planters) {
+    const y = groundY(x,z);
+    slab.box(x,y+0.35,z,2,0.7,2,0xbc7753);
+    slab.add(new THREE.IcosahedronGeometry(1,0),x,y+1.1,z,0x748847);
+  }
+}
+
 function busTerminalModel(map: MapData): THREE.Group | null {
   const terminal = busShelter(map);
   if (!terminal) return null;
@@ -815,7 +853,9 @@ function busTerminalModel(map: MapData): THREE.Group | null {
   };
   paving(terminal.apron, 0x706b64, 0.045);
   paving(terminal.forecourt, 0xbcb2a0, 0.065);
-  paving(terminal.courtyard, 0x596047, 0.07);
+  const developed = map.pilot?.landmark === 'busstand';
+  if (developed) paving(concourse.roof, 0xc7b799, 0.085);
+  else paving(terminal.courtyard, 0x596047, 0.07);
   const slab = new Masonry();
   const base = lowestGround(terminal.hall);
   const hall = new THREE.Shape(terminal.hall.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -825,10 +865,12 @@ function busTerminalModel(map: MapData): THREE.Group | null {
     const foot = groundY(x, z) - 0.16;
     slab.box(x, (foot + base + 4.18) / 2, z, 0.66, base + 4.18 - foot, 0.66, 0xd6c8ae);
   }
-  for (const [x,z] of BUS_BENCHES) {
+  if (developed) passengerConcourse(slab, base);
+  for (const [x,z] of developed ? [...BUS_BENCHES, ...concourse.seats] : BUS_BENCHES) {
+    const back = developed && z > -1702 ? 0.27 : -0.27;
     const y = groundY(x,z);
     slab.box(x, y + 0.53, z, 2.8, 0.14, 0.6, 0x6b7372);
-    slab.box(x, y + 0.81, z - 0.27, 2.8, 0.48, 0.06, 0x6b7372);
+    slab.box(x, y + 0.81, z + back, 2.8, 0.48, 0.06, 0x6b7372);
     for (const dx of [-1.03, 1.03]) slab.box(x + dx, y + 0.25, z, 0.12, 0.5, 0.48, 0x4a514f);
   }
   const facade = new THREE.Group();
@@ -836,7 +878,6 @@ function busTerminalModel(map: MapData): THREE.Group | null {
   facade.rotation.y = terminal.front.angle;
   const panels = new Masonry();
   const width = terminal.front.width;
-  const developed = map.pilot?.landmark === 'busstand';
   panels.box(0, 5.6, 0.15, width - 0.3, 2.73, 0.32, developed ? 0x477481 : 0x494743);
   if (developed) {
     panels.box(0, 6.19, 0.33, width - 0.38, 0.47, 0.04, 0x83a8aa);
