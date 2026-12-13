@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — SUVs as ordinary vehicles (branch `bunny/suv-traffic`, not merged)
+
+- SUVs drive in traffic (6%, taken from cars) and come in silver, black, maroon, navy or grey; the shop sells "SUV". The gang convoy keeps its white SUVs (`play.ts` sets white itself).
+- Checked: typecheck, 223 tests, build; in the game solo: SUVs in traffic, convoy still three white SUVs, no console errors.
+- Next (Bunny, 2026-12-13): Antigravity joins (rules in `GEMINI.md`, folder `kurnool-chaos-antigravity`) and brings Gemini's 7 garage vehicles into the game format for a speed test; Codex starts the bus stand pilot (upgraded roads, restyled buildings, developed hub). A special gang SUV comes later.
+
 ## 2026-12-12 — Cows on Bellary Road and more autos (branch `bunny/cows-autos`, merged into `main` 2026-12-12)
 
 - New event 'Cows on Bellary Road' (`src/events/cows.ts`, `play.ts`): 8 cows from the FC.6 model wander the cow stretch and across it, the same on every screen. Drive the stretch end to end in a vehicle first: 120 Kasulu. Cows block cars and traffic steers round them (`game.eventSolids`).

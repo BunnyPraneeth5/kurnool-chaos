@@ -53,7 +53,7 @@ export const SHOP: readonly ShopItem[] = [
   { id: 'bike', name: 'Scooter', kind: 'vehicle', price: 80, vehicle: 'bike', about: 'Quick, squeezes through traffic.' },
   { id: 'auto', name: 'Auto-rickshaw', kind: 'vehicle', price: 120, vehicle: 'auto', about: 'Kurnool’s own. Three wheels, all heart.' },
   { id: 'car', name: 'Car', kind: 'vehicle', price: 200, vehicle: 'car', about: 'Fast and tidy.' },
-  { id: 'suv', name: 'White SUV', kind: 'vehicle', price: 300, vehicle: 'suv', about: 'Tough. Pushes cars aside.' },
+  { id: 'suv', name: 'SUV', kind: 'vehicle', price: 300, vehicle: 'suv', about: 'Tough. Pushes cars aside.' },
   { id: 'lorry', name: 'Lorry', kind: 'vehicle', price: 350, vehicle: 'lorry', about: 'The battering ram. Breaks roadblocks.' },
   { id: 'bus', name: 'Bus', kind: 'vehicle', price: 400, vehicle: 'bus', about: 'The biggest thing on the road.' },
 ];
