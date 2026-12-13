@@ -1,0 +1,81 @@
+import type { Game } from '../game';
+import { FOODS } from '../combat/food';
+import { MAX_HP } from '../combat/health';
+import { STALL_MENU, cannotEat, stallAt, type Stall, type StallItem } from '../economy/stalls';
+import { price } from '../economy/wallet';
+import { sound } from '../audio/sound';
+import { h } from './menu';
+
+// The card at a roadside food stall: walk up on foot and it shows what the stall sells.
+// Tap (or click) to buy and eat on the spot. Rules in src/economy/stalls.ts.
+
+export class StallCard {
+  private readonly el = h('div');
+  private stall: Stall | null = null;
+  private readonly buttons: { item: StallItem; b: HTMLButtonElement }[] = [];
+
+  constructor(private readonly game: Game) {
+    this.el.id = 'stallcard';
+    this.el.hidden = true;
+    document.body.append(this.el);
+  }
+
+  /** Per frame. */
+  update(): void {
+    const g = this.game;
+    const onFoot = !g.car && !g.ride;
+    const here = onFoot ? stallAt(g.map.foodStalls ?? [], g.player.x, g.player.z) : null;
+    if (here !== this.stall) {
+      this.stall = here;
+      this.build();
+    }
+    if (here) this.refresh();
+  }
+
+  private build(): void {
+    const s = this.stall;
+    this.el.hidden = !s;
+    this.buttons.length = 0;
+    if (!s) {
+      this.el.replaceChildren();
+      return;
+    }
+    // One money word for the whole card (it is picked at random, like everywhere else).
+    const word = Math.random();
+    const items = STALL_MENU[s.kind].map((item) => {
+      const b = h('button', 'stallbuy');
+      b.type = 'button';
+      b.append(h('b', '', FOODS[item.food].name), h('span', '', price(item.price, () => word)));
+      b.addEventListener('click', () => this.buy(item));
+      this.buttons.push({ item, b });
+      return b;
+    });
+    this.el.replaceChildren(h('div', 'stallname', s.name), ...items);
+  }
+
+  /** Grey out what you cannot have right now, and say why. */
+  private refresh(): void {
+    const c = this.game.combat;
+    const money = this.game.econ.wallet.money;
+    for (const { item, b } of this.buttons) {
+      const why = cannotEat(item, money, c.health.hp, MAX_HP, c.health.isDown);
+      b.disabled = !!why;
+      b.title = why ?? FOODS[item.food].about;
+    }
+  }
+
+  private buy(item: StallItem): void {
+    const g = this.game;
+    const c = g.combat;
+    const why = cannotEat(item, g.econ.wallet.money, c.health.hp, MAX_HP, c.health.isDown);
+    if (why) {
+      g.toast(why, 'bad');
+      return;
+    }
+    if (!g.econ.wallet.spend(item.price)) return;
+    c.eat(item.food);
+    sound.cue('star');
+    g.toast(`${FOODS[item.food].name}: ${item.food === 'pulusu' ? 'spicy! You feel strong' : 'health coming back'}`);
+    this.refresh();
+  }
+}

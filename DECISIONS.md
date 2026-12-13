@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Food stalls sell on the spot: walk up on foot (within 4.5 m) and a card shows the menu. Tea: chai 10 (+25 health). Tiffin: idli vada 20 (+50), chai 10. Meals: ragi sangati 25 (full heal), natukodi pulusu 60 (boost). Healing food is refused at full health; nothing while knocked down. Local only (money is local) | Bunny: make the stalls work; few items, same food system as the shop |
 | 2026-12-13 | Go to a friend is off while you are in a game round (countdown or playing) and while a city event is on, except the festival; the button says why, and the jump itself checks again (`src/modes/goTo.ts`) | Bunny: no jumping to the leader or the target during races, hunts or anything like that; free roam keeps it |
 | 2026-12-13 | Reverse: every vehicle backs up at 0.3 of its top speed, picking up at 0.7 of its forward pick-up; braking from forward stays 34 m/s². Was 11 m/s and 10 m/s² for all | Bunny: reverse as a ratio of each vehicle's speed. Car 37 km/h, bike 35, bus 29, bicycle 10, bullock cart 6 |
 | 2026-12-13 | SUVs are ordinary vehicles: 6% of traffic (cars 22% to 16%), parked and in the shop as "SUV", in silver, black, maroon, navy or grey. White stays the gang convoy's until the gang gets its own SUV design | Bunny: SUVs are normal vehicles too; white keeps the gang easy to spot |

@@ -42,6 +42,7 @@ import { BOOSTS } from './modes/chorPolice';
 import { TouchControls } from './ui/touch';
 import { Hud } from './ui/hud';
 import { Economy } from './economy/economy';
+import { StallCard } from './ui/stallCard';
 import { FreeRoam } from './modes/freeRoam';
 import { EventDirector } from './events/events';
 import { Cheats } from './modes/cheats';
@@ -116,6 +117,8 @@ export class Game {
   readonly life: Life;
   /** Money, the shop, delivery riders, the garage (task F.5). */
   readonly econ: Economy;
+  /** Roadside food stalls: the card when you stand at one. */
+  private readonly stallCard: StallCard;
   /** Free roam rounds, scoreboard and rampage (task F.8). */
   readonly freeRound = new FreeRoam();
   /** Random city events (F.10). */
@@ -230,6 +233,7 @@ export class Game {
     };
     this.chaos.onChange = (d, label, money) => this.hud.chaosPop(d, label, money);
     this.econ = new Economy(this);
+    this.stallCard = new StallCard(this);
     // F.8: chaos points are the round's score. F.3: some things pay money too.
     this.chaos.onPoints = (d, label, money) => {
       if (money) this.econ.wallet.add(money);
@@ -416,6 +420,7 @@ export class Game {
     if (this.car) stats.topSpeed = Math.max(stats.topSpeed, Math.abs(this.car.speed));
     this.combat.update(dt, attack, attackHeld, still);
     this.econ.update(dt);
+    this.stallCard.update();
     const aim = this.combat.aim;
     if (aim && this.throwMode) this.crosshair.show(this.crossX, this.crossY, !!aim.lock, this.combat.throwLabel());
     else this.crosshair.hide();

@@ -1,14 +1,19 @@
-// Food from the SeemaFonu shop (task F.6), brought by the delivery rider. Pure, tested in
-// tests/food.test.ts.
+// Food from the SeemaFonu shop (task F.6), brought by the delivery rider, or eaten at a roadside
+// stall (chai and idli vada only there). Pure, tested in tests/food.test.ts and tests/stalls.test.ts.
 // Ragi sangati: heals fully, slowly. Natukodi pulusu: a short spicy boost: faster on foot,
 // stronger hits, steam from the ears, the player turns red.
 
-export type FoodId = 'ragi' | 'pulusu';
+export type FoodId = 'ragi' | 'pulusu' | 'chai' | 'idli';
 
 export const FOODS: Record<FoodId, { name: string; about: string }> = {
   ragi: { name: 'Ragi sangati', about: 'Heals you fully, slowly (about 8 s).' },
   pulusu: { name: 'Natukodi pulusu', about: '20 s of spice: faster, harder hits, steam from the ears. You turn red.' },
+  chai: { name: 'Chai', about: 'A hot glass at a tea stall: 25 health back, slowly.' },
+  idli: { name: 'Idli vada', about: 'A plate at a tiffin stall: 50 health back, slowly.' },
 };
+
+/** Health a small snack gives back (the rest heal fully or boost). */
+export const SNACK_HP: Partial<Record<FoodId, number>> = { chai: 25, idli: 50 };
 
 export const HEAL_PER_S = 12.5;
 export const BOOST_S = 20;
@@ -22,8 +27,8 @@ export class Food {
   boost = 0;
 
   eat(id: FoodId, maxHp: number): void {
-    if (id === 'ragi') this.heal = maxHp;
-    else this.boost = BOOST_S;
+    if (id === 'pulusu') this.boost = BOOST_S;
+    else this.heal = Math.max(this.heal, id === 'ragi' ? maxHp : SNACK_HP[id] ?? 0);
   }
 
   /** Time passes: how much health to add this frame. */

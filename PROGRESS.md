@@ -2,6 +2,10 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — Food stalls sell food (branch `bunny/food-stalls`)
+
+- Walk up to one of the 8 stalls on foot: a card shows its menu (`src/ui/stallCard.ts`, rules in `src/economy/stalls.ts`). New foods chai (+25) and idli vada (+50) in `src/combat/food.ts`; meals stalls sell the shop's ragi sangati and natukodi pulusu without a rider. Checked in the game: tea card shows, chai paid 10 and queued 25 health, greyed "You are full" at full health, meals card shows both items, card hides when walking away or in a vehicle. Tests in `tests/stalls.test.ts`. Not checked: on a phone screen.
+
 ## 2026-12-13 — No Go to during games (branch `bunny/no-goto-in-games`)
 
 - Go to is off in your own round and during city events (not the festival). The room menu shows "Go to (off now)" with the reason; a menu opened earlier is checked again on click. Checked in a two-player room: works in free roam (moved 407 m), off during the station race and in a round (did not move, notice shown). Tests in `tests/goto.test.ts`.
