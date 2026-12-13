@@ -27,6 +27,7 @@ export interface Road {
   traffic?: 'main' | 'none'; // untagged roads use ordinary traffic density
   divider?: true;
   roundabout?: true;
+  pilot?: true; // Bus Stand standard street design
 }
 
 export interface GraphEdge {
@@ -45,6 +46,7 @@ export interface Building {
   kind?: string;
   style: number; // see STYLE in buildingStyle.ts
   gate?: number; // colony houses: compound wall with the gate on this side of the box (0..3)
+  hub?: string;
 }
 
 /** A building as stored in the file: p = [x0, z0, dx1, dz1, ...] in whole decimetres, k = kind, s = style, w = gate side. */
@@ -55,6 +57,7 @@ export interface PackedBuilding {
   k?: string;
   s?: number;
   w?: number;
+  hub?: string;
 }
 
 export interface Landmark {
@@ -130,6 +133,11 @@ export interface MapData {
   rail: RailRun[];
   waterways: Waterway[];
   landmarks: Landmark[];
+  pilot?: {
+    landmark: string;
+    radius: number;
+    autoTaxi?: { x: number; z: number; name: string; canopy: { pts: Pt[]; posts: Pt[]; clearance: number } };
+  };
   props: Props;
   market?: RoadsidePlace & { name: string; nameTe: string };
   cowStretch?: Pt[];

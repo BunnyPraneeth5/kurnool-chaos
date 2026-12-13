@@ -7,6 +7,7 @@ import { buildingSamples } from './buildingSamples';
 import { busShelterWalls } from './busShelter';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
 import { boxRing, canopyBottom, CANOPY_POST, CANOPY_THICKNESS, propWalls } from './props';
+import { mapCanopies } from './pilotDistrict';
 import { aqueductPiers } from './waterways';
 import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
@@ -204,7 +205,7 @@ export class CollisionWorld {
 
     // Solid street details (task K.3): poles, tree trunks, hoarding posts, temples, mosques, churches, autos, dividers.
     for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...civicFixtureWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
-    for (const { pts, posts, clearance } of map.props.canopies ?? []) {
+    for (const { pts, posts, clearance } of mapCanopies(map)) {
       const bottom = canopyBottom(pts, clearance);
       const roofTop = bottom + CANOPY_THICKNESS;
       for (let i = 0; i < pts.length; i++) addWall(...pts[i], ...pts[(i + 1) % pts.length], bottom, roofTop);

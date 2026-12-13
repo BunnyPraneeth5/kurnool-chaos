@@ -358,7 +358,7 @@ function build(map: MapData): Borders {
         const reviewed = !!(r.reviewed || map.roads[partner]?.reviewed);
         const withRail = BUSY_ROADS.test(r.kind) && curGap / curL.length < TWIN_RAIL_GAP;
         median(curL, curR, roadY(r.kind, false), !reviewed && withRail, curC, reviewed);
-        if (!reviewed && curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
+        if ((!reviewed || r.pilot || map.roads[partner]?.pilot) && curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
         out.dividedRoads.add(i);
         if (partner >= 0) out.dividedRoads.add(partner);
       }

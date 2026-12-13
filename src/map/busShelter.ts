@@ -34,6 +34,7 @@ export const BUS_PIER_SIZE = 0.44;
 export const BUS_BAYS_PER_WING = 6;
 export const BUS_HALL_PIERS = [[786,-1734],[797,-1738],[805,-1735],[818,-1737],[831,-1738],[844,-1740],[856,-1743],[868,-1737],[860,-1725],[843,-1724],[824,-1723],[806,-1720],[791,-1725]] as Pt[];
 export const BUS_BENCHES = [[810,-1730],[820,-1731],[832,-1732],[845,-1734],[833,-1726],[847,-1727]] as Pt[];
+export const BUS_PLAZA_PLANTERS = [[-17.5, 16], [20, 10.5]] as Pt[];
 
 export function busShelter(map: MapData) {
   if (!map.landmarks?.some((l) => l.id === 'busstand') || !map.roads.some((road) => road.id === 481804273)) return null;
@@ -63,6 +64,9 @@ export function busShelterWalls(map: MapData): Pt[][] {
   const identity = (x: number, z: number): Pt => [x, z];
   const out = BUS_HALL_PIERS.map(([x, z]) => outline(identity, x, z, 0.66));
   for (const [x,z] of BUS_BENCHES) out.push(outline(identity, x, z, 2.8, 0.62));
+  if (map.pilot?.landmark === 'busstand') {
+    for (const [x, z] of BUS_PLAZA_PLANTERS) out.push(outline(terminal.front.point, x, z, 2.5));
+  }
   for (const wing of terminal.wings) {
     for (let k = 0; k <= BUS_BAYS_PER_WING; k += 2) {
       for (const z of [-1.3, -6.8]) out.push(outline(wing.point, bayAcross(wing, k), z, BUS_PIER_SIZE));

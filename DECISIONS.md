@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Develop a 600 m pilot at the Bus Stand using the real road network, building outlines and heights, and landmarks. Pause imagery tracing for walls and kerbs. | Bunny wants a developed Kurnool in the game's own style. The pilot comes before any citywide rollout. |
+| 2026-12-13 | Keep road topology and turn directions, check new widths against existing obstacles, and put infill on individually reviewed plots. | Protect traffic and keep the terminal forecourt, bus yards, rail, worship sites, open ground and water clear. |
 | 2026-12-13 | Food stalls sell on the spot: walk up on foot (within 4.5 m) and a card shows the menu. Tea: chai 10 (+25 health). Tiffin: idli vada 20 (+50), chai 10. Meals: ragi sangati 25 (full heal), natukodi pulusu 60 (boost). Healing food is refused at full health; nothing while knocked down. Local only (money is local) | Bunny: make the stalls work; few items, same food system as the shop |
 | 2026-12-13 | Go to a friend is off while you are in a game round (countdown or playing) and while a city event is on, except the festival; the button says why, and the jump itself checks again (`src/modes/goTo.ts`) | Bunny: no jumping to the leader or the target during races, hunts or anything like that; free roam keeps it |
 | 2026-12-13 | Reverse: every vehicle backs up at 0.3 of its top speed, picking up at 0.7 of its forward pick-up; braking from forward stays 34 m/s². Was 11 m/s and 10 m/s² for all | Bunny: reverse as a ratio of each vehicle's speed. Car 37 km/h, bike 35, bus 29, bicycle 10, bullock cart 6 |

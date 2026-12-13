@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building, Landmark, MapData, Pt } from './types';
 import { groundY, lowestGround } from './terrain';
-import { BUS_BAYS_PER_WING, BUS_BENCHES, BUS_HALL_PIERS, BUS_PIER_SIZE, BUS_WING_DEPTH, bayAcross, busShelter, terminalSpan } from './busShelter';
+import { BUS_BAYS_PER_WING, BUS_BENCHES, BUS_HALL_PIERS, BUS_PIER_SIZE, BUS_PLAZA_PLANTERS, BUS_WING_DEPTH, bayAcross, busShelter, terminalSpan } from './busShelter';
 import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
 import { STATION_BRIDGE_WIDTH, stationRailRange, stationWalkway } from './stationWalkway';
 import grounds from './transportGrounds.json';
@@ -836,9 +836,28 @@ function busTerminalModel(map: MapData): THREE.Group | null {
   facade.rotation.y = terminal.front.angle;
   const panels = new Masonry();
   const width = terminal.front.width;
-  panels.box(0, 5.6, 0.15, width - 0.3, 2.73, 0.32, 0x494743);
-  for (let y = 4.45; y < 6.85; y += 0.31) panels.box(0, y, 0.35, width - 0.32, 0.075, 0.16, 0x827d70);
-  for (let k = 0; k <= 10; k++) panels.box(width * (k / 10 - 0.5), 5.61, 0.43, 0.34, 2.85, 0.67, 0xc2b8a4);
+  const developed = map.pilot?.landmark === 'busstand';
+  panels.box(0, 5.6, 0.15, width - 0.3, 2.73, 0.32, developed ? 0x477481 : 0x494743);
+  if (developed) {
+    panels.box(0, 6.19, 0.33, width - 0.38, 0.47, 0.04, 0x83a8aa);
+    panels.box(0, 5.18, 0.33, width - 0.38, 0.08, 0.04, 0xbed1bd);
+    panels.box(0, 4.56, 2.05, width + 0.4, 0.23, 4.18, 0xcfc2a9);
+    panels.box(0, 4.43, 4.01, width + 0.35, 0.17, 0.12, 0xd49856);
+    for (const x of [-15, -7.5, 0, 7.5, 15]) panels.box(x, 4.41, 2.4, 2.7, 0.07, 0.17, 0xffe4ac);
+    const point = terminal.front.point;
+    paving([point(-19.5, 4.6), point(19.5, 4.6), point(19.5, 12), point(-19.5, 12)], 0xd0b69a, 0.079);
+    for (const [x, z] of BUS_PLAZA_PLANTERS) {
+      const y = groundY(...point(x, z)) - base;
+      panels.box(x, y + 0.18, z, 2.5, 0.36, 2.5, 0xb99a80);
+      panels.box(x, y + 1.35, z, 0.19, 2.5, 0.19, 0x745544);
+      panels.add(new THREE.IcosahedronGeometry(1.35, 0), x, y + 2.64, z, 0x6f8045);
+      panels.box(x + 0.75, y + 1.6, z + 0.65, 0.15, 3.2, 0.15, 0x504d53);
+      panels.box(x + 0.75, y + 3.22, z + 0.65, 0.38, 0.14, 0.38, 0xffdf9b);
+    }
+  } else {
+    for (let y = 4.45; y < 6.85; y += 0.31) panels.box(0, y, 0.35, width - 0.32, 0.075, 0.16, 0x827d70);
+  }
+  for (let k = 0; k <= 10; k++) panels.box(width * (k / 10 - 0.5), 5.61, 0.43, developed ? 0.15 : 0.34, 2.85, 0.67, 0xc2b8a4);
   panels.box(0, 7.0, 0.52, width + 0.3, 0.62, 1.3, 0xc7baa1);
   panels.attach(facade);
   const terminalLabel = placeSigns.civic.busstand;

@@ -8,9 +8,10 @@ import { STYLE, WALL_H, compoundWall } from './buildingStyle';
 import { groundY, lowestGround } from './terrain';
 import { buildingSamples, type SamplePanel } from './buildingSamples';
 import {
-  ATLAS_ROWS, DISPLAY_HEIGHT, DISPLAY_TILE_HEIGHT, SAMPLE_ROWS, SIGN_HEIGHT, SIGN_ROWS,
-  paintSampleSigns, paintSampleWalls, paintShopDisplays,
+  ATLAS_ROWS, DEVELOPED_ROWS, DISPLAY_HEIGHT, DISPLAY_TILE_HEIGHT, SAMPLE_ROWS, SIGN_HEIGHT, SIGN_ROWS,
+  hubSignTile, paintDevelopedWalls, paintSampleSigns, paintSampleWalls, paintShopDisplays,
 } from './buildingSampleAtlas';
+import { pilotContains } from './pilotDistrict';
 import { loadTeluguFont } from '../util/fonts';
 
 // Extruded building footprints merged per 250 m chunk (MAP-SPEC: Buildings), one material.
@@ -58,6 +59,9 @@ const PALETTES: Record<number, number[]> = {
 const SHEET_ROOFS = [0x9a9a94, 0x9a9a94, 0xa85a3c, 0x4f6f8f, 0x8a8f86];
 const ROOF_GREY = new THREE.Color(0x8f8a86);
 const TANK = new THREE.Color(0x26252c);
+const DEVELOPED_PALETTE = [0xf0dfc4, 0xe2b88c, 0xf0d2a2, 0xe0a692, 0xdec8ae, 0xf0e5ce, 0xd4ba9d, 0xe0ccb0];
+const DEVELOPED_MARKET = 20;
+const DEVELOPED_MALL = 21;
 
 /** Draws the wall atlas and the matching lit-window (emissive) atlas. */
 function atlasTextures(anisotropy: number): { map: THREE.CanvasTexture; lit: THREE.CanvasTexture } {
@@ -185,6 +189,7 @@ function atlasTextures(anisotropy: number): { map: THREE.CanvasTexture; lit: THR
     return t;
   };
   paintSampleWalls(g);
+  paintDevelopedWalls(g, l);
   paintSampleSigns(g, false);
   paintShopDisplays(g);
   const map = make(wall);
@@ -211,6 +216,8 @@ vec4 atlasSample(sampler2D tex, vec2 uv) {
   else if (s == ${STYLE.outskirts.toFixed(1)}) row = ${ROW.oldWindows.toFixed(1)};
   else if (s == ${STYLE.industrial.toFixed(1)}) row = ${ROW.sheet.toFixed(1)};
   else if (s == ${PLAIN_STYLE.toFixed(1)}) row = ${ROW.plain.toFixed(1)};
+  else if (s == ${DEVELOPED_MARKET.toFixed(1)}) row = ground ? ${DEVELOPED_ROWS.shops.toFixed(1)} : ${DEVELOPED_ROWS.walls.toFixed(1)};
+  else if (s == ${DEVELOPED_MALL.toFixed(1)}) row = ground ? ${DEVELOPED_ROWS.shops.toFixed(1)} : ${DEVELOPED_ROWS.glass.toFixed(1)};
   else if (s >= 8.0 && s < ${ROWS.toFixed(1)}) row = s;
   float y = clamp(fract(vf), 1.5 / 64.0, 1.0 - 1.5 / 64.0);
   if (s == ${SAMPLE_ROWS.sign.toFixed(1)}) {
@@ -231,7 +238,8 @@ vec4 atlasSample(sampler2D tex, vec2 uv) {
       (1.0 - floor(bay / 4.0) + y) * tileHeight);
     return textureGrad(tex, displayUv, dFdx(gradients), dFdy(gradients));
   }
-  atlasUntint = row == ${ROW.shops.toFixed(1)} ? 1.0 : 0.0;
+  atlasUntint = row == ${ROW.shops.toFixed(1)} || row == ${DEVELOPED_ROWS.shops.toFixed(1)} ||
+    row == ${DEVELOPED_ROWS.signs.toFixed(1)} ? 1.0 : 0.0;
   vec2 cont = vec2(uv.x, vf * 64.0 / ${ATLAS_HEIGHT.toFixed(1)});
   vec2 auv = vec2(uv.x, (${(SIGN_HEIGHT + DISPLAY_HEIGHT).toFixed(1)} + (row + y) * 64.0) / ${ATLAS_HEIGHT.toFixed(1)});
   return textureGrad(tex, auv, dFdx(cont), dFdy(cont));
@@ -291,7 +299,7 @@ function walls(mb: SolidMeshBuilder, ring: Pt[], base: number, y0: number, y1: n
     const u1 = uOff + (along + len) / TEX_M;
     let start = y0;
     for (const panel of facades?.get(k) ?? []) {
-      samplePanel(mb, panel, c);
+      samplePanel(mb, panel, c, SAMPLE_ROWS[panel.row]);
       start = Math.max(start, panel.top - base);
     }
     if (start >= y1 - 0.001) {
@@ -409,13 +417,15 @@ function compound(mb: SolidMeshBuilder, lines: Pt[][], c: THREE.Color): void {
   }
 }
 
-function addBuilding(mb: SolidMeshBuilder, b: Building, i: number, landmarkColour?: number, facades?: ReadonlyMap<number, SamplePanel[]>): void {
+function addBuilding(mb: SolidMeshBuilder, b: Building, i: number, landmarkColour: number | undefined,
+  facades: ReadonlyMap<number, SamplePanel[]> | undefined, developed: boolean): void {
   const ring = b.pts;
   const n = ring.length;
   const rng = makeRng((i * 2654435761) >>> 0);
   const style = b.style in PALETTES ? b.style : STYLE.plain;
   const pal = PALETTES[style];
-  const seededColour = pal[Math.floor(rng() * pal.length)];
+  const colour = rng();
+  const seededColour = developed ? DEVELOPED_PALETTE[Math.floor(colour * DEVELOPED_PALETTE.length)] : pal[Math.floor(colour * pal.length)];
   wallC.setHex(landmarkColour ?? seededColour);
   bandC.copy(wallC);
   if (!facades) bandC.lerp(white, 0.25);
@@ -423,7 +433,10 @@ function addBuilding(mb: SolidMeshBuilder, b: Building, i: number, landmarkColou
   // Tiny height offset so neighbouring roofs never share a plane (no z-fighting).
   const h = b.h + (i % 7) * 0.03;
   const base = lowestGround(ring); // the floor sits on the lowest ground; uphill walls go into the slope
-  const styleV = landmarkColour === undefined ? (facades && style === STYLE.market ? STYLE.plain : style) * STYLE_V : null;
+  const developedStyle = b.hub === 'parking' ? DEVELOPED_ROWS.parking : b.hub === 'shopping' ? DEVELOPED_MALL :
+    style === STYLE.market && !facades ? DEVELOPED_MARKET : DEVELOPED_ROWS.walls;
+  const styleV = landmarkColour === undefined ?
+    (developed ? developedStyle : facades && style === STYLE.market ? STYLE.plain : style) * STYLE_V : null;
   const uOff = Math.floor(rng() * BAYS) / BAYS; // start at a random bay, so neighbours differ
 
   let cx = 0;
@@ -452,16 +465,35 @@ function addBuilding(mb: SolidMeshBuilder, b: Building, i: number, landmarkColou
   if (body < h) walls(mb, ring, base, body, h, null, 0, bandC);
   for (const courtyard of b.holes ?? []) walls(mb, courtyard, base, 0, h, styleV, uOff, wallC);
   flatRoof(mb, ring, base + h, roofC, b.holes);
-  if (landmarkColour === undefined && rng() < TANK_CHANCE && Math.abs(ringArea(ring)) > 50 && pointInRing(cx, cz, ring)) waterTank(mb, cx, cz, base + h);
+  if (b.hub) {
+    const tile = hubSignTile(b.hub);
+    const [p, q] = ring;
+    const width = Math.min(9, Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.8);
+    if (tile >= 0 && width > 0) {
+      // The first side of each infill footprint is its signed front face.
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const ux = (q[0] - p[0]) / len, uz = (q[1] - p[1]) / len;
+      const normal: Pt = [uz, -ux];
+      const x = (p[0] + q[0]) / 2 + normal[0] * 0.04;
+      const z = (p[1] + q[1]) / 2 + normal[1] * 0.04;
+      const a: Pt = [x - ux * width / 2, z - uz * width / 2];
+      const b: Pt = [x + ux * width / 2, z + uz * width / 2];
+      samplePanel(mb, { a, b, normal, bottom: base + 2.75, top: base + 4.05, tile }, white, DEVELOPED_ROWS.signs);
+    }
+  }
+  if (landmarkColour === undefined && rng() < (developed ? 0.25 : TANK_CHANCE) &&
+      Math.abs(ringArea(ring)) > 50 && pointInRing(cx, cz, ring) &&
+      !(b.holes ?? []).some(hole => pointInRing(cx, cz, hole))) waterTank(mb, cx, cz, base + h);
 
   const wall = compoundWall(b);
   if (wall) compound(mb, wall, bandC);
 }
 
-function samplePanel(mb: SolidMeshBuilder, p: SamplePanel, color: THREE.Color): void {
+function samplePanel(mb: SolidMeshBuilder, p: Pick<SamplePanel, 'a' | 'b' | 'normal' | 'bottom' | 'top' | 'tile'>,
+  color: THREE.Color, row: number): void {
   const [nx, nz] = p.normal;
   const u0 = (p.tile + 0.023) / BAYS, u1 = (p.tile + 0.977) / BAYS;
-  const v0 = SAMPLE_ROWS[p.row] * STYLE_V + 0.024, v1 = v0 + 0.952;
+  const v0 = row * STYLE_V + 0.024, v1 = v0 + 0.952;
   const a = mb.vertex(p.a[0], p.bottom, p.a[1], nx, 0, nz, u0, v0, color);
   const b = mb.vertex(p.b[0], p.bottom, p.b[1], nx, 0, nz, u1, v0, color);
   const c = mb.vertex(p.b[0], p.top, p.b[1], nx, 0, nz, u1, v1, color);
@@ -542,11 +574,12 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
 
   const fort = fortBuilding(map);
   const landmarkColours = landmarkWallColours(map);
+  const inPilot = pilotContains(map);
   map.buildings.forEach((b, i) => {
     if (b === fort) return;
     if (b.pts.length < 3) return;
     const [x, z] = b.pts[0];
-    addBuilding(chunkFor(x, z), b, i, landmarkColours.get(b), facades.get(b));
+    addBuilding(chunkFor(x, z), b, i, landmarkColours.get(b), facades.get(b), b.pts.every(inPilot));
   });
 
   const tex = atlasTextures(anisotropy);

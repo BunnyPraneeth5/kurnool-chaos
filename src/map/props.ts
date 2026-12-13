@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mapCanopies } from './pilotDistrict';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData, Pt, Worship } from './types';
 import type { QualitySettings } from '../world/quality';
@@ -291,6 +292,18 @@ function propAtlas(anisotropy: number, map: MapData): THREE.CanvasTexture {
     const { name, nameTe } = labels[i];
     const x = (i % AD_COLS) * cw;
     const y = Math.floor(i / AD_COLS) * ch;
+    if (i === AUTO_STAND_AD && map.pilot?.autoTaxi) {
+      g.fillStyle = bg;
+      g.fillRect(x, y, cw, ch);
+      g.fillStyle = fg;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 17px sans-serif';
+      g.fillText(name, x + cw / 2, y + ch / 4, cw - 12);
+      g.font = 'bold 15px sans-serif';
+      g.fillText(map.pilot.autoTaxi.name, x + cw / 2, y + 3 * ch / 4, cw - 12);
+      return;
+    }
     g.fillStyle = bg;
     g.fillRect(x, y, cw, ch);
     g.fillStyle = fg;
@@ -618,7 +631,7 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
   const roofC = new THREE.Color(0x7a3b2e);
   const stationRoof = new THREE.Color(0x34658a);
   const colC = new THREE.Color(0x8a8f93);
-  for (const { pts, posts, clearance } of map.props.canopies ?? []) {
+  for (const { pts, posts, clearance } of mapCanopies(map)) {
     const [cx, cz] = platformCentre(pts);
     const mb = propMb(cx, cz);
     const bottom = canopyBottom(pts, clearance);
@@ -752,9 +765,24 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
     const g0 = mb.count;
     box(mb, x, z, a, 0.15, 0.15, -0.3, 2.6, postC);
     const u0 = (AUTO_STAND_AD % AD_COLS) / AD_COLS, v1 = 1 - Math.floor(AUTO_STAND_AD / AD_COLS) / AD_ROWS;
+    const stand = map.pilot?.autoTaxi;
+    const atHub = stand && Math.hypot(xd / 10 - stand.x, zd / 10 - stand.z) < 5;
+    const bottom = v1 - (stand && !atHub ? 0.5 : 1) / AD_ROWS;
+    const top = v1 - (atHub ? 0.5 : 0) / AD_ROWS;
     // Board 1.6 m along the kerb, facing the road (right of the heading = +n).
-    box(mb, x, z, a, 1.6, 0.08, 2.2, 3.0, backC, [u0, v1 - 1 / AD_ROWS, u0 + 1 / AD_COLS, v1]);
+    box(mb, x, z, a, atHub ? 2.5 : 1.6, 0.08, 2.2, 3.0, backC, [u0, bottom, u0 + 1 / AD_COLS, top]);
     mb.lift(g0, groundY(x, z));
+  }
+
+  if (map.pilot?.autoTaxi) {
+    const { x, z } = map.pilot.autoTaxi;
+    const paint = new THREE.Color(0xe6b967);
+    for (const offset of [-6, -2, 2, 6]) {
+      const px = x + 1.17, pz = z + offset;
+      const mb = propMb(px, pz);
+      const y = groundY(px, pz);
+      box(mb, px, pz, Math.PI / 2, 2.08, 0.11, y + 0.03, y + 0.05, paint);
+    }
   }
 
   /* Mapped bus stops and tagged shelters. */
