@@ -44,6 +44,21 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Checked: typecheck, 223 tests, build; in the game solo: SUVs in traffic, convoy still three white SUVs, no console errors.
 - Next (Bunny, 2026-12-13): Antigravity joins (rules in `GEMINI.md`, folder `kurnool-chaos-antigravity`) and brings Gemini's 7 garage vehicles into the game format for a speed test; Codex starts the bus stand pilot (upgraded roads, restyled buildings, developed hub). A special gang SUV comes later.
 
+## 2026-12-13 — Remaining 3 vehicles upgraded (lorry, bicycle, bullockCart) on branch `ag/auto-rickshaw`
+
+- Upgraded `lorry` (`6,530` tris, `7.61 × 2.82 × 3.10 m`), `bicycle` (`3,072` tris, `2.02 × 0.60 × 1.02 m`), and `bullockCart` (`3,184` tris, `4.95 × 2.30 × 1.83 m`) in `src/assets/garageVehicles.ts` using the existing `src/vehicles/models.ts` / `params.ts` layouts, wheel/axle positions, and seat placements.
+- Shared `1024×1024` atlas expanded in unused space to include `AP 21 LOAD` plate and `HORN OK PLEASE / KURNOOL GOODS` tailgate sign (`lorry`).
+- Updated `tests/assets-garage.test.ts` (19 tests) and `src/assets/preview.ts` (Showroom All 10 + Stress 40 across all 10 types).
+- Measured on `390×844 @2x` in Chrome DevTools with 4× CPU throttling (40 mixed vehicles across all 10 types): Garage = 87–88 draw calls, 160,254–163,978 triangles, 31.0–48.3 FPS (capture 39.3 FPS); Current (`src/vehicles/models.ts`) = 79–81 draw calls, 12,846–13,426 triangles, 28.0–59.1 FPS (capture 59.1 FPS).
+
+## 2026-12-13 — Garage vehicles packaged for the game (branch `ag/auto-rickshaw`)
+
+- Added `src/assets/garageVehicles.ts` (`GarageId`, `garageGeometry`, `garageMaterial`, `garageBeacon`, `setBeacon`, `garageUnderglow`, `GARAGE_SIZE`, `GARAGE_COLOURS`) converting all 7 garage viewer vehicles (`auto`: 3,568 tris, `bossSuv`: 5,152 tris, `driftCoupe`: 3,748 tris, `streetfighter`: 2,732 tris, `police`: 4,160 tris, `ambulance`: 3,292 tris, `expressBus`: 5,434 tris) into one merged `BufferGeometry` per vehicle with vertex colours, one shared `1024×1024` canvas atlas (`MeshLambertMaterial`), one small flashing beacon mesh each for `police` and `ambulance`, and optional flat underglow planes.
+- Added `tests/assets-garage.test.ts` (14 tests) verifying `position`/`normal`/`color`/`uv` attributes, `min.y = 0`, footprint centering, `GARAGE_SIZE` within 5%, caching, colour variants, and beacon toggling.
+- Added `src/assets/preview.html` + `src/assets/preview.ts` (port 5180) with Showroom (All 7 + individual + colour swatches) and 40-vehicle dusk Stress views comparing the 7 garage models against `src/vehicles/models.ts`.
+- Measured on a 390×844 `@2x` phone viewport in Chrome DevTools with 4× CPU throttling: Garage 40 vehicles = 89–92 draw calls, 156,902–160,520 triangles, 57.7–60.9 FPS (16.4–17.3 ms/frame; capture frame 47.3 FPS); Current 40 vehicles = 79–81 draw calls, 10,996–11,286 triangles, 57.6–60.0 FPS (16.7–17.4 ms/frame).
+- Checked: `npm run typecheck`, `npm test`, `npm run build`, visual side-by-side comparison against the garage viewer, and phone 4× CPU stress benchmark. Not checked: physical Android phone GPU frame rate; integration into the game (`src/vehicles/models.ts` left untouched for Claude).
+
 ## 2026-12-12 — Cows on Bellary Road and more autos (branch `bunny/cows-autos`, merged into `main` 2026-12-12)
 
 - New event 'Cows on Bellary Road' (`src/events/cows.ts`, `play.ts`): 8 cows from the FC.6 model wander the cow stretch and across it, the same on every screen. Drive the stretch end to end in a vehicle first: 120 Kasulu. Cows block cars and traffic steers round them (`game.eventSolids`).
