@@ -36,6 +36,15 @@ export const BUS_HALL_PIERS = [[786,-1734],[797,-1738],[805,-1735],[818,-1737],[
 export const BUS_BENCHES = [[810,-1730],[820,-1731],[832,-1732],[845,-1734],[833,-1726],[847,-1727]] as Pt[];
 export const BUS_PLAZA_PLANTERS = [[-17.5, 16], [20, 10.5]] as Pt[];
 
+// Open aisles between the glazed screens lead from the main hall to all three wings.
+export const concourse = {
+  roof: [[784,-1724],[860,-1721],[877,-1714],[848,-1674],[816,-1676],[784,-1710]] as Pt[],
+  screens: [[815,-1709],[835,-1709],[855,-1709],[815,-1696],[835,-1696],[855,-1696]] as Pt[],
+  posts: [[797,-1711],[824,-1682],[844,-1682],[866,-1710]] as Pt[],
+  seats: [815,835,855].flatMap(x => [[x,-1707.7],[x,-1697.3]] as Pt[]),
+  planters: [[805,-1703],[821,-1691],[847,-1691],[861,-1703]] as Pt[],
+};
+
 export function busShelter(map: MapData) {
   if (!map.landmarks?.some((l) => l.id === 'busstand') || !map.roads.some((road) => road.id === 481804273)) return null;
   return { hall: HALL, forecourt: FORECOURT, courtyard: COURTYARD, apron: APRON, wings: WINGS, front: FRONT };
@@ -65,6 +74,10 @@ export function busShelterWalls(map: MapData): Pt[][] {
   const out = BUS_HALL_PIERS.map(([x, z]) => outline(identity, x, z, 0.66));
   for (const [x,z] of BUS_BENCHES) out.push(outline(identity, x, z, 2.8, 0.62));
   if (map.pilot?.landmark === 'busstand') {
+    for (const [x,z] of concourse.screens) out.push(outline(identity,x,z,11,0.36));
+    for (const [x,z] of concourse.posts) out.push(outline(identity,x,z,0.55));
+    for (const [x,z] of concourse.seats) out.push(outline(identity,x,z,2.8,0.62));
+    for (const [x,z] of concourse.planters) out.push(outline(identity,x,z,2));
     for (const [x, z] of BUS_PLAZA_PLANTERS) out.push(outline(terminal.front.point, x, z, 2.5));
   }
   for (const wing of terminal.wings) {
