@@ -2,6 +2,10 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — Bus Stand rooftop and waiting areas (Codex `a739b60`, merged into `main` 2026-12-13)
+
+- Courtyard roof with three raised glass skylights, glass waiting areas with benches and planters, covered walkways with collision; bus bays and roads unchanged. Claude checked: typecheck, 230 tests, build, no console errors, walked under the roof. Adds 1 to 3 draw calls and 1 to 2k triangles; timings were too noisy that day to compare. Not checked: phone.
+
 ## 2026-12-13 — Bus Stand development pilot (branch `codex/busstand-pilot`, merged into `main` 2026-12-13; Claude's recheck at equal settings: frame time unchanged, about 6 ms in all four views, up to 7 more draw calls)
 
 - Bunny changed the map direction to a developed Kurnool built on the existing street layout, building outlines and heights, and landmarks. Paused imagery tracing for walls and kerbs. There were no pending phone-speed edits in this checkout at the branch switch.
