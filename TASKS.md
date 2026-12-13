@@ -8,6 +8,11 @@ Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S,
 
 Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
 
+## Bunny's plan (2026-12-12, `C:\Users\karup\Downloads\Kurnool_Chaos_Design_Discussion.md`)
+- [ ] **D.1 Day and night (item 9).** Dawn, day, dusk and night over 10 minutes, the same in a room; lamps and windows glow at night; night stays easy to see. Branch `bunny/day-night` (built 2026-12-13).
+  - Accept: tests for the looks and the sun (`tests/daytime.test.ts`); the four times checked in the game on high and low; draw calls reported.
+  - **Bunny check:** cycle length and how dark the night is, on the phone.
+
 - [ ] **Bus Stand development pilot (2026-12-13).** Review the 600 m road, façade and terminal upgrade with Bunny after the car, lorry, footpath and phone-size performance checks. Hold the citywide rollout for Bunny's review.
 
 ## Phase 1: Setup

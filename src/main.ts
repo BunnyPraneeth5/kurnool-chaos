@@ -139,7 +139,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildRail(map),
       () => buildRoads(map),
       () => buildParks(map, quality),
-      () => (buildings = buildBuildings(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1)),
+      () => {
+        const b = (buildings = buildBuildings(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1));
+        sky.onLook((l) => b.setWindows(l.windows)); // lit windows follow the time of day
+        return b;
+      },
       () => buildProps(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
@@ -244,6 +248,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // Roads and borders (Phase R): drawn from the same data as the collision world's borders.
   const borderMeshes = new BorderMeshes(map, game.world, quality);
   scene.add(borderMeshes.group);
+  sky.onLook((l) => borderMeshes.setLamps(l.lamps)); // street lamps glow at night
   menu.add(
     settingsPage(quality.level, {
       editControls: () => {
@@ -339,7 +344,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       afterUpdate();
       events.update(dt);
     };
-    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown() });
+    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky });
   }
 
   const fps = createFpsMeter(quality.level);

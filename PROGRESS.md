@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-13 — Day and night (branch `bunny/day-night`, not merged)
+
+- Bunny's plan item 9. `src/world/daytime.ts` (pure, tested in `tests/daytime.test.ts`) gives the look for any moment: sky colours, fog, light colours and strengths, window, lamp and star glow, and where the sun or moon stands. `src/world/sky.ts` applies it every frame. One day = 10 minutes from the phone's clock, so a room sees the same time without messages. Dusk is exactly the old look.
+- Night: stars, lit windows brighter (high quality only, low never had them), street lamp heads glow and a soft pool of light lies on the road under each of the 124 poles. Lamp heads moved out of the border chunks into one instanced mesh.
+- `?time=dawn|day|dusk|night` (or a number 0..1) holds the time for tests and photos; in dev, `__sky.hold(0.75)`.
+- Checked in the game at Raj Vihar (1280x800): day, dusk, night and dawn on high, night on low; a light pool at night and the lamp by day on a lit main road; the clock moves 1/600 of a day per second; no console errors. Draw calls in the same view on high: day 109, dusk 110, night 111 (stars and pools); about 2k more triangles at night. Typecheck, 243 tests and build pass.
+- Not checked: a real phone; a room with two tabs (same time comes from the clock, nothing sent); cars have no headlights yet.
+- Next options: festival night could now come only at night (it is held in `HELD_KINDS`); headlights at night; lit windows on low phones.
+
 ## 2026-12-13 — Bus Stand rooftop and waiting areas (Codex `a739b60`, merged into `main` 2026-12-13)
 
 - Courtyard roof with three raised glass skylights, glass waiting areas with benches and planters, covered walkways with collision; bus bays and roads unchanged. Claude checked: typecheck, 230 tests, build, no console errors, walked under the roof. Adds 1 to 3 draw calls and 1 to 2k triangles; timings were too noisy that day to compare. Not checked: phone.

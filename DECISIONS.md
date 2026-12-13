@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-13 | Day and night: one full day is 10 minutes (dawn blend ~50 s, day ~3.7 min, dusk 1 min, night ~2.7 min). The time comes from each phone's clock, so a room needs no messages. Night stays a readable dark blue; lamps and windows glow (emissive and additive pools, no real lights). Dusk keeps the old look exactly | Bunny's plan item 9: 5 to 10 minutes per day, changing slowly. Phone clocks agree within seconds, invisible in a 10-minute day. Real lights would cost phone fps |
 | 2026-12-13 | Develop a 600 m pilot at the Bus Stand using the real road network, building outlines and heights, and landmarks. Pause imagery tracing for walls and kerbs. | Bunny wants a developed Kurnool in the game's own style. The pilot comes before any citywide rollout. |
 | 2026-12-13 | Keep road topology and turn directions, check new widths against existing obstacles, and put infill on individually reviewed plots. | Protect traffic and keep the terminal forecourt, bus yards, rail, worship sites, open ground and water clear. |
 | 2026-12-13 | Food stalls sell on the spot: walk up on foot (within 4.5 m) and a card shows the menu. Tea: chai 10 (+25 health). Tiffin: idli vada 20 (+50), chai 10. Meals: ragi sangati 25 (full heal), natukodi pulusu 60 (boost). Healing food is refused at full health; nothing while knocked down. Local only (money is local) | Bunny: make the stalls work; few items, same food system as the shop |
