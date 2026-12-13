@@ -52,7 +52,7 @@ export const VEHICLES: Record<VehicleType, VehicleParams> = {
   bus: { seats: 8, about: 'Carries a full room of friends. Near unstoppable once it moves: cars fly out of the way.', name: 'Bus', top: 26.4, acc: 10, grip: 8, turn: 1.5, radius: 1.25, circles: [3.55, 1.2, -1.2, -3.55], len: 9.6, w: 2.6, roll: -0.035, rollRate: 3, mass: 4, camDist: 17, camHeight: 7.2, roof: 3.15 },
   // The battering ram.
   lorry: { seats: 3, about: 'The battering ram: knocks cars and cop cars away and breaks roadblocks.', name: 'Lorry', top: 27.8, acc: 11, grip: 6.5, turn: 1.7, radius: 1.25, circles: [2.6, 0, -2.6], len: 7.6, w: 2.5, roll: -0.045, rollRate: 3, mass: 4.5, camDist: 15, camHeight: 6.6, roof: 3.0 },
-  suv: { seats: 4, about: 'Tough and quick: pushes cars aside and takes a lot of hits.', name: 'White SUV', top: 31, acc: 14, grip: 6.5, turn: 2.1, radius: 1.0, circles: [1.2, -1.2], len: 4.4, w: 1.95, roll: -0.09, rollRate: 6, mass: 2, camDist: 10, camHeight: 4.7, roof: 1.95 },
+  suv: { seats: 4, about: 'Tough and quick: pushes cars aside and takes a lot of hits.', name: 'SUV', top: 31, acc: 14, grip: 6.5, turn: 2.1, radius: 1.0, circles: [1.2, -1.2], len: 4.4, w: 1.95, roll: -0.09, rollRate: 6, mass: 2, camDist: 10, camHeight: 4.7, roof: 1.95 },
   bicycle: { seats: 1, about: 'Slow and silent. The cops do not look at someone on a bicycle unless they are right beside you.', name: 'Bicycle', top: 9.7, acc: 5, grip: 7, turn: 2.6, radius: 0.4, circles: [0.5, -0.5], len: 1.95, w: 0.55, roll: 0.3, rollRate: 7, mass: 0.15, camDist: 6.5, camHeight: 3.1, noEngine: true, roof: 1.75 },
   bullockCart: { seats: 3, about: 'Very slow, but nothing can push it: things bounce off it.', name: 'Bullock cart', top: 5.6, acc: 2.5, grip: 8, turn: 1.1, radius: 1.05, circles: [1.3, 0, -1.45], len: 5, w: 2.2, roll: -0.02, rollRate: 3, mass: 12, camDist: 10.5, camHeight: 4.8, noEngine: true, roof: 1.5 },
 };
@@ -64,7 +64,8 @@ const LIVERY: Record<Exclude<VehicleType, 'car'>, readonly number[]> = {
   bike: [0xd13b32, 0x232833, 0x2c66c4],
   bus: [0xc7392f, 0x2f7d5a, 0xd8d3c4],
   lorry: [0xe0762c, 0x2d5fa8, 0xb8452f],
-  suv: [0xffffff],
+  // Ordinary SUVs in every colour but white: white is the gang convoy's (Bunny, 2026-12-13).
+  suv: [0xb9bec6, 0x24252b, 0x7a2533, 0x2a3a66, 0x6b6f78],
   bicycle: [0x337986, 0x8a2f2b, 0x232833],
   bullockCart: [0xffffff],
 };

@@ -111,7 +111,7 @@ Ammo refills cost about a third of the weapon.
 | Scooter / bike | 80 | yes |
 | Auto-rickshaw | 120 | yes |
 | Car | 200 | yes |
-| White SUV | 300 | new |
+| SUV | 300 | new |
 | Lorry | 350 | yes |
 | Bus | 400 | yes |
 
@@ -133,7 +133,7 @@ Today (`src/vehicles/params.ts`): car 122 km/h, bike 108, lorry 79, bus 72, auto
 |---|---|---|---|
 | Bike | 115 km/h | fastest | slipping through traffic |
 | Car | 122 km/h | quick | all-rounder |
-| White SUV | 112 km/h | quick | tough, pushes cars aside |
+| SUV | 112 km/h | quick | tough, pushes cars aside |
 | Auto | 88 km/h | quick | tight lanes, tiny turns, funny rolls |
 | Lorry | 100 km/h | medium | battering ram, breaks roadblocks |
 | Bus | 95 km/h | medium | carries friends, near unstoppable once moving |
@@ -163,7 +163,7 @@ Driving extras: handbrake drift, nitro, a few ramps and jumps, visible car damag
 - Cows on Bellary Road.
 - Most Wanted: one player becomes the target.
 - Sona Masuri lorry: stop it and drive it to the market for big money.
-- Faction convoy: a made-up rival gang in white SUVs drives through; cartoonish, no real names, families or parties.
+- Faction convoy: a made-up rival gang in white SUVs drives through; cartoonish, no real names, families or parties. Ordinary SUVs are never white; the gang gets its own SUV design later.
 - Race to the railway station.
 
 Events replace forced modes; the old modes stay available from SeemaFonu.
