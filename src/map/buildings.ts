@@ -504,6 +504,13 @@ function samplePanel(mb: SolidMeshBuilder, p: Pick<SamplePanel, 'a' | 'b' | 'nor
 
 export class BuildingMeshes extends THREE.Group {
   private readonly nearSamples: { mesh: THREE.Mesh; x: number; z: number }[] = [];
+  /** The shared material with lit windows (null on low quality, which has none). */
+  windowMat: THREE.MeshLambertMaterial | null = null;
+
+  /** Day and night: how bright the lit windows glow (0 by day). */
+  setWindows(k: number): void {
+    if (this.windowMat) this.windowMat.emissiveIntensity = k;
+  }
 
   addSample(mesh: THREE.Mesh, [x, z]: readonly [number, number], low: boolean): void {
     if (low) {
@@ -595,6 +602,7 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
 
   const group = new BuildingMeshes();
   group.name = 'buildings';
+  if (quality.litWindows) group.windowMat = mat;
   for (const [key, mb] of chunks) {
     if (mb.empty) continue;
     const mesh = new THREE.Mesh(mb.build(), mat);

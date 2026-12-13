@@ -24,6 +24,11 @@ const PAVE_A = C(0xc4b9a2);
 const PAVE_B = C(0xb2a790);
 const POLE = C(0x8d9096);
 const LAMP = C(0xfff1b8);
+// Street lamps (day and night): unlit, so their colour is set by the time of day.
+const LAMP_DAY = 0xd8cfa6;
+const LAMP_NIGHT = new THREE.Color(0xffe6a0);
+const POOL_R = 9; // m: the pool of light on the road round each pole
+const POOL_OPACITY = 0.55;
 const WALL = C(0xd9cfb8);
 const WALL_CAP = C(0x9a5a40);
 const STEEL = C(0xa7adb3);
@@ -45,6 +50,20 @@ export class BorderMeshes {
   private readonly e = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
+  /** Street lamp heads (glow at night) and the light pools under them (day and night). */
+  private readonly lampMat = new THREE.MeshBasicMaterial({ color: LAMP_DAY });
+  private readonly poolMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  private pools: THREE.InstancedMesh | null = null;
+  private glow = -1;
 
   constructor(
     map: MapData,
@@ -92,9 +111,8 @@ export class BorderMeshes {
       const y = groundY(l.x, l.z) + l.y;
       box(mb, l.x, l.z, l.h, 0.2, 0.2, y, y + 9, POLE);
       box(mb, l.x, l.z, l.h + Math.PI / 2, 3.6, 0.12, y + 8.8, y + 9, POLE);
-      const ux = Math.sin(l.h), uz = Math.cos(l.h);
-      for (const s of [-1.75, 1.75]) box(mb, l.x - uz * s, l.z + ux * s, l.h, 0.6, 0.3, y + 8.6, y + 8.85, LAMP);
     }
+    this.buildLamps(b.lights);
     /* Flyover and bridge centre barriers. */
     for (const br of b.barriers) {
       for (let i = 1; i < br.pts.length; i++) {
@@ -352,6 +370,52 @@ export class BorderMeshes {
   }
 
   /** Show pieces that broke or were fixed. */
+  /** Day and night: 0 = lamps off (day) .. 1 = full night glow. */
+  setLamps(k: number): void {
+    const g = Math.round(k * 100) / 100;
+    if (g === this.glow) return;
+    this.glow = g;
+    this.lampMat.color.setHex(LAMP_DAY).lerp(LAMP_NIGHT, g);
+    this.poolMat.opacity = POOL_OPACITY * g;
+    if (this.pools) this.pools.visible = g > 0.02;
+  }
+
+  /** Lamp heads, two per pole, in one instanced mesh; the pools under them in another. */
+  private buildLamps(lights: readonly { x: number; z: number; y: number; h: number }[]): void {
+    if (!lights.length) return;
+    const head = new THREE.BoxGeometry(0.3, 0.25, 0.6);
+    const heads = new THREE.InstancedMesh(head, this.lampMat, lights.length * 2);
+    heads.name = 'street lamps';
+    const pool = new THREE.CircleGeometry(POOL_R, 18).rotateX(-Math.PI / 2);
+    // Bright in the middle, nothing at the rim: a soft pool with no texture.
+    const pos = pool.attributes.position;
+    const cols: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getZ(i)) / POOL_R;
+      const k = Math.max(0, 1 - r) ** 1.5;
+      cols.push(1 * k, 0.86 * k, 0.6 * k);
+    }
+    pool.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    const pools = new THREE.InstancedMesh(pool, this.poolMat, lights.length);
+    pools.name = 'street light pools';
+    pools.renderOrder = 1;
+    pools.visible = false;
+    const m = this.m, q = this.q, v = this.v, one = this.s.set(1, 1, 1);
+    lights.forEach((l, i) => {
+      const y = groundY(l.x, l.z) + l.y;
+      q.setFromEuler(this.e.set(0, l.h, 0));
+      const ux = Math.sin(l.h), uz = Math.cos(l.h);
+      [-1.75, 1.75].forEach((s, k) => {
+        heads.setMatrixAt(i * 2 + k, m.compose(v.set(l.x - uz * s, y + 8.725, l.z + ux * s), q, one));
+      });
+      pools.setMatrixAt(i, m.compose(v.set(l.x, y + 0.08, l.z), q, one));
+    });
+    heads.computeBoundingSphere();
+    pools.computeBoundingSphere();
+    this.group.add(heads, pools);
+    this.pools = pools;
+  }
+
   update(): void {
     const ids = this.world.drainChanges();
     if (!ids.length) return;
