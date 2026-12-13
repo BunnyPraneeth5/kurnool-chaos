@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, type VehicleType } from './params';
 import { seatedAvatar } from '../player/playerModels';
+import { GARAGE_SIZE, garageGeometry, garageMaterial, type GarageId } from '../assets/garageVehicles';
 
 // Original low-poly vehicle silhouettes. Each body is one
 // merged mesh with vertex colours, shared between vehicles of the same type and colour.
@@ -302,11 +303,75 @@ function crumple(geo: THREE.BufferGeometry, by: number): THREE.BufferGeometry {
   return geo;
 }
 
+// Detailed models up close (Antigravity's garage vehicles, Bunny 2026-12-13): a clean vehicle
+// within NEAR m of the camera swaps to its detailed body (2.7k to 6.5k triangles, one draw on a
+// shared atlas); past FAR m, or once damaged, it is back on the light body above. The swap is
+// a geometry and material change on the same mesh, so riders, passengers, the police bar and
+// the shadow stay put. The bus waits for a detailed model of its own length (9.6 m, the
+// garage bus is 7 m); cop cars keep their body under the light bar.
+const DETAIL: Partial<Record<VehicleType, GarageId>> = {
+  car: 'driftCoupe',
+  auto: 'auto',
+  bike: 'streetfighter',
+  suv: 'bossSuv',
+  lorry: 'lorry',
+  bicycle: 'bicycle',
+  bullockCart: 'bullockCart',
+};
+export const DETAIL_NEAR = 40;
+const DETAIL_FAR = 48; // a little further out, so a car at the edge does not flicker
+const detailCache = new Map<string, THREE.BufferGeometry>();
+
+/** The detailed body for a vehicle, scaled to the game's length for it (null: none). */
+export function detailGeometry(type: VehicleType, colour: number): THREE.BufferGeometry | null {
+  const id = DETAIL[type];
+  if (!id) return null;
+  const key = `${type}:${colour}`;
+  let geo = detailCache.get(key);
+  if (!geo) {
+    // Same length as the light body, so collisions, seats and the camera still fit.
+    const k = VEHICLES[type].len / GARAGE_SIZE[id].len;
+    geo = garageGeometry(id, type === 'bullockCart' ? undefined : colour).clone().scale(k, k, k);
+    geo.computeBoundingSphere();
+    detailCache.set(key, geo);
+  }
+  return geo;
+}
+
+/** Light or detailed body, from how near the camera is and the damage stage. */
+function applyBody(mesh: THREE.Mesh): void {
+  const u = mesh.userData;
+  const type = u.vehicle as VehicleType;
+  const stage = (u.stage as number | undefined) ?? 0;
+  const blown = !!u.blown;
+  const detail = u.near && !blown && stage === 0 && !mesh.getObjectByName(BAR) ? detailGeometry(type, u.colour as number) : null;
+  const geo = detail ?? vehicleGeometry(type, u.colour as number, stage);
+  const mat = detail ? garageMaterial : blown ? burntMat : stageMats[stage];
+  if (mesh.geometry !== geo) mesh.geometry = geo;
+  if (mesh.material !== mat) mesh.material = mat;
+}
+
+const BAR = 'policebar'; // the cop light bar (modes/visuals.ts)
+
 function vehicleBody(type: VehicleType, colour: number): THREE.Mesh {
   const mesh = new THREE.Mesh(vehicleGeometry(type, colour), bodyMat);
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
   mesh.userData.colour = colour;
+  if (DETAIL[type]) {
+    // Decided as the mesh is drawn, so off-screen vehicles cost nothing; the new body shows
+    // from the next frame.
+    mesh.onBeforeRender = (_r, _s, camera) => {
+      const e = mesh.matrixWorld.elements;
+      const c = camera.matrixWorld.elements;
+      const d2 = (e[12] - c[12]) ** 2 + (e[13] - c[13]) ** 2 + (e[14] - c[14]) ** 2;
+      const near = d2 < (mesh.userData.near ? DETAIL_FAR : DETAIL_NEAR) ** 2;
+      if (near !== !!mesh.userData.near) {
+        mesh.userData.near = near;
+        applyBody(mesh);
+      }
+    };
+  }
   return mesh;
 }
 
@@ -392,11 +457,9 @@ export function damageStage(hp: number): number {
 /** Show a vehicle's damage, stage by stage; burnt out when wrecked. */
 export function setDamageLook(mesh: THREE.Object3D, hp: number, blown = false): void {
   if (!(mesh instanceof THREE.Mesh)) return;
-  const stage = damageStage(hp);
-  const mat = blown || hp <= 0 ? burntMat : stageMats[stage];
-  if (mesh.material !== mat) mesh.material = mat;
-  const geo = vehicleGeometry(mesh.userData.vehicle as VehicleType, mesh.userData.colour as number, stage);
-  if (mesh.geometry !== geo) mesh.geometry = geo;
+  mesh.userData.stage = damageStage(hp);
+  mesh.userData.blown = blown || hp <= 0;
+  applyBody(mesh);
 }
 
 const RIDER = 'rider';

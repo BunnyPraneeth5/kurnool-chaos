@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-14 | Antigravity's garage vehicles show only up close: a clean vehicle within 40 m of the camera (back at 48 m) swaps geometry and material on the same mesh; damaged vehicles, cop cars and the bus keep the light body. Detailed bodies are scaled to the game's vehicle length | The garage models are 10 to 20 times the triangles of ours; only a few vehicles are ever that close. Same mesh keeps riders, seats, police bar and draw calls unchanged |
 | 2026-12-13 | Day and night: one full day is 10 minutes (dawn blend ~50 s, day ~3.7 min, dusk 1 min, night ~2.7 min). The time comes from each phone's clock, so a room needs no messages. Night stays a readable dark blue; lamps and windows glow (emissive and additive pools, no real lights). Dusk keeps the old look exactly | Bunny's plan item 9: 5 to 10 minutes per day, changing slowly. Phone clocks agree within seconds, invisible in a 10-minute day. Real lights would cost phone fps |
 | 2026-12-13 | Develop a 600 m pilot at the Bus Stand using the real road network, building outlines and heights, and landmarks. Pause imagery tracing for walls and kerbs. | Bunny wants a developed Kurnool in the game's own style. The pilot comes before any citywide rollout. |
 | 2026-12-13 | Keep road topology and turn directions, check new widths against existing obstacles, and put infill on individually reviewed plots. | Protect traffic and keep the terminal forecourt, bus yards, rail, worship sites, open ground and water clear. |

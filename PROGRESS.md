@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-14 — Detailed vehicles up close (branch `bunny/garage-lod`, not merged)
+
+- Merged Antigravity's `ag/auto-rickshaw` into `main` first (10 garage models in `src/assets/`, only new files; reviewed: typecheck, its 19 tests and build pass on `main`). They are 2.7k to 6.5k triangles each against about 300 for ours, too heavy for every car in traffic.
+- `src/vehicles/models.ts`: a clean vehicle within 40 m of the camera swaps to its garage body (back past 48 m), scaled to the game's length for it so collisions, seats and the camera still fit. Damaged or burnt vehicles use the light body, which carries the damage looks. Same mesh, so riders, passengers, the police bar and the shadow stay; no extra draw calls. Decided in the mesh's draw hook, so vehicles off screen cost nothing.
+- Car = drift coupe, auto, bike = streetfighter, SUV = boss SUV, lorry, bicycle, bullock cart. The bus stays light (the garage bus is 7 m, ours 9.6 m). Cop cars stay light under their light bar. The garage police car and ambulance are not used yet.
+- Checked in the game (1280x800, high): at the Raj Vihar start, 7 parked cars up close went detailed: 136k to 162k triangles (+26k), draw calls the same (157). Every type side on, by day and at night: riders and pillions sit right on bike, bicycle and cart; auto passengers inside. No console errors. Tests in `tests/vehicleDetail.test.ts`; typecheck, 269 tests and build pass.
+- Not checked: a real phone; low quality has the same 40 m switch (no separate setting yet).
+- For Bunny: every ordinary car up close is now the sporty drift coupe (spoiler, coloured rims). Antigravity could make a plain family car and a 9.6 m bus.
+
 ## 2026-12-13 — Day and night (branch `bunny/day-night`, merged into `main` 2026-12-13)
 
 - Bunny's plan item 9. `src/world/daytime.ts` (pure, tested in `tests/daytime.test.ts`) gives the look for any moment: sky colours, fog, light colours and strengths, window, lamp and star glow, and where the sun or moon stands. `src/world/sky.ts` applies it every frame. One day = 10 minutes from the phone's clock, so a room sees the same time without messages. Dusk is exactly the old look.
