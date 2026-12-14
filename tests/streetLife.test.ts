@@ -189,7 +189,9 @@ describe('the real city', () => {
   }, 120000);
 
   it('5 minutes in the old city', () => {
-    for (const seed of [4, 5]) streets(drive(at('fort').x, at('fort').z, 300, 12, (i) => map.roads[i].width >= 5 && !map.roads[i].lift && busyOf(map.roads[i]) !== 'none', seed));
+    // Seeds 1, 6, 8 and 9 once showed a walker cutting a corner across a road's edge, and 7 (after 1 to 6) one crossing
+    // far from a junction; all of seeds 1 to 12 are clean (checked by hand, they take 20 s together).
+    for (const seed of [1, 6, 8, 9]) streets(drive(at('fort').x, at('fort').z, 300, 12, (i) => map.roads[i].width >= 5 && !map.roads[i].lift && busyOf(map.roads[i]) !== 'none', seed));
   }, 120000);
 
   it('no traffic on the hill road', () => {
