@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-15 | Only a real hit on a person is a crime; a close pass scores a near miss | Bunny got a star without touching anyone |
+| 2026-12-15 | Stuck traffic honks, goes round or shoves; squeezing through only out of sight (12 s) or for two knotted traffic vehicles (30 s) | Bunny: seeing vehicles pass through each other looks fake |
+| 2026-12-15 | 2-3 real autos per auto stand, appended after the existing parked list | Real, stealable autos; existing vehicle numbers stay the same on every phone |
 | 2026-12-15 | Round results: a short banner, no card over the game; full results in the Scoreboard app | Bunny: the Keep playing pop-up interrupts play |
 | 2026-12-15 | Reuse Raj Vihar footprints and the shared display and sign atlas. Keep the street works separate from the hotel model. | A future custom hotel can replace the facade while retaining the existing lanes and collision boundary. The sample shops share the night lighting mask. |
 | 2026-12-14 | Fit both gardens to the mapped lanes. Keep RS Road independent of the signal list and align overhead heads with existing approach stops and phases at Raj Vihar. | RS Road is unsignalised. The aerial photos guide the shapes while the graph controls vehicle paths. |
