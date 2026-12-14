@@ -2,6 +2,10 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-15 — No pop-up at the end of a round
+
+- Bunny: the "Keep playing" results card was annoying mid-game. A round end now shows a 4 s banner at the top (winner and points) and the game never stops; the full results (awards and table) are under "Last round" in the Scoreboard app. Checked in the game; typecheck, 377 tests and build pass.
+
 ## 2026-12-14 — Vehicles finished: sports car, ambulance, brake lights, beams, side dents (branch `bunny/vehicles-finish`, merged into `main` 2026-12-14)
 
 - Built with subagents (Bunny asked): Opus wrote the design (`docs/design/ambulance-sports-car.md`), Sonnet agents built the code on separate files, Haiku listed every place the new types touch; Claude reviewed, fixed and checked in the game.

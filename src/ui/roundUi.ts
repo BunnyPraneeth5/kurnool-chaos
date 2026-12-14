@@ -10,7 +10,6 @@ import { mmss } from './phoneWidgets';
 import { sound } from '../audio/sound';
 
 const BANNER_MS = 4000;
-const RESULTS_MS = 15_000;
 
 export function wireFreeRoam(game: Game, menu: Menu): void {
   const fr = game.freeRound;
@@ -18,14 +17,10 @@ export function wireFreeRoam(game: Game, menu: Menu): void {
   banner.id = 'rampage';
   banner.hidden = true;
   banner.setAttribute('role', 'status');
-  const card = h('div');
-  card.id = 'roundres';
-  card.hidden = true;
-  card.setAttribute('role', 'dialog');
-  card.setAttribute('aria-label', 'Round results');
-  document.body.append(banner, card);
+  document.body.append(banner);
   let bannerTimer = 0;
-  let cardTimer = 0;
+  /** The last round's results, for the Scoreboard app (no pop-up over the game: Bunny, 2026-12-15). */
+  let last: RoundResults | null = null;
 
   const showBanner = (big: string, small: string): void => {
     banner.replaceChildren(h('b', '', big), h('span', '', small));
@@ -44,52 +39,18 @@ export function wireFreeRoam(game: Game, menu: Menu): void {
     if (id === '') showBanner('🔥 Rechipoyav ra! 🔥', 'Rampage: three in a row. Everyone can see you on the map now');
     else showBanner(`🔥 ${fr.nickOf(id)} rechipothunnaru!`, 'Rampage: red ring on your map. Go and stop them');
   };
-  fr.onResults = (r) => showResults(r);
-
-  const showResults = (r: RoundResults): void => {
-    const box = h('div', 'rr');
-    const head = h('div', 'rrhead');
-    head.append(h('small', '', 'Aata ayipoyindi · Round over'), h('h2', '', `Round ${r.round}`));
-    const top = r.table[0];
-    if (top && top.stats.score > 0) {
-      const win = h('p', 'rrwin');
-      win.append(h('span', '', '👑'), h('b', '', top.id === fr.myId ? 'Nuvve top! You win' : `${top.nick} wins`), h('em', '', `${top.stats.score} points`));
-      head.append(win);
-    }
-    const awards = h('div', 'rraw');
-    const award = (icon: string, title: string, en: string, line: { nick: string; value: number } | null, unit: string): void => {
-      const a = h('div', 'rra');
-      a.append(h('span', 'rri', icon));
-      const t = h('div');
-      t.append(h('small', '', `${title} · ${en}`));
-      t.append(h('b', '', line ? line.nick : 'Nobody yet'));
-      a.append(t, h('em', '', line ? `${Math.round(line.value)}${unit}` : '–'));
-      awards.append(a);
-    };
-    award('🥊', 'Kottudu king', 'Top fighter', r.topFighter, ' KO');
-    award('💥', 'Dhaam!', 'Biggest crash', r.biggestCrash, ' pts');
-    award('🚓', 'Police ki chukkalu', 'Longest chase', r.longestChase, ' s');
-    const list = h('ol', 'rrlist');
-    for (const p of r.table.slice(0, 6)) {
-      const li = h('li', p.id === fr.myId ? 'me' : '');
-      li.append(h('b', '', p.nick), h('span', '', `${p.stats.kos} KO`), h('em', '', String(p.stats.score)));
-      list.append(li);
-    }
-    const foot = h('p', 'rrnote', 'Free roam goes on. Scores start again; your money stays.');
-    const ok = btn('Keep playing', 'primary', () => hide());
-    box.append(head, awards, list, foot, ok);
-    card.replaceChildren(box);
-    card.hidden = false;
+  // Round over: a short banner like the rampage one, never a card that stops play. The full results
+  // (awards and table) wait in the Scoreboard app.
+  fr.onResults = (r) => {
+    last = r;
     sound.cue('star');
-    clearTimeout(cardTimer);
-    cardTimer = window.setTimeout(() => hide(), RESULTS_MS);
-  };
-  const hide = (): void => {
-    card.hidden = true;
-    clearTimeout(cardTimer);
+    const top = r.table[0];
+    const won = top && top.stats.score > 0 ? (top.id === fr.myId ? 'Nuvve top! You win' : `${top.nick} wins`) + ` · ${top.stats.score} points` : 'Nobody scored';
+    showBanner(`👑 Round ${r.round} over`, `${won}. Results in the Scoreboard app`);
+    if (menu.page === 'scores') menu.refresh('scores');
   };
 
-  menu.add(scoresPage(game, () => menu.refresh('scores')), 'room');
+  menu.add(scoresPage(game, () => menu.refresh('scores'), () => last), 'room');
   // Clock and table: the time ticks in place; the table is redrawn when a number changes.
   let lastSig = '';
   window.setInterval(() => {
@@ -105,7 +66,7 @@ export function wireFreeRoam(game: Game, menu: Menu): void {
   }, 1000);
 }
 
-function scoresPage(game: Game, refresh: () => void): MenuPage {
+function scoresPage(game: Game, refresh: () => void, last: () => RoundResults | null): MenuPage {
   const fr = game.freeRound;
   return {
     id: 'scores',
@@ -146,6 +107,8 @@ function scoresPage(game: Game, refresh: () => void): MenuPage {
         list.append(li);
       });
       out.push(list);
+      const prev = last();
+      if (prev) out.push(lastRound(prev, fr.myId));
 
       const me = fr.me;
       const mine = h('div', 'card scmine');
@@ -162,4 +125,38 @@ function scoresPage(game: Game, refresh: () => void): MenuPage {
       return out;
     },
   };
+}
+
+/** The last round's results (awards and table), shown in the Scoreboard app. */
+function lastRound(r: RoundResults, myId: string): HTMLElement {
+  const box = h('div', 'card rrlast');
+  const head = h('div', 'rrhead');
+  head.append(h('small', '', 'Aata ayipoyindi · Last round'), h('h2', '', `Round ${r.round}`));
+  const top = r.table[0];
+  if (top && top.stats.score > 0) {
+    const win = h('p', 'rrwin');
+    win.append(h('span', '', '👑'), h('b', '', top.id === myId ? 'Nuvve top! You won' : `${top.nick} won`), h('em', '', `${top.stats.score} points`));
+    head.append(win);
+  }
+  const awards = h('div', 'rraw');
+  const award = (icon: string, title: string, en: string, line: { nick: string; value: number } | null, unit: string): void => {
+    const a = h('div', 'rra');
+    a.append(h('span', 'rri', icon));
+    const t = h('div');
+    t.append(h('small', '', `${title} · ${en}`));
+    t.append(h('b', '', line ? line.nick : 'Nobody yet'));
+    a.append(t, h('em', '', line ? `${Math.round(line.value)}${unit}` : '–'));
+    awards.append(a);
+  };
+  award('🥊', 'Kottudu king', 'Top fighter', r.topFighter, ' KO');
+  award('💥', 'Dhaam!', 'Biggest crash', r.biggestCrash, ' pts');
+  award('🚓', 'Police ki chukkalu', 'Longest chase', r.longestChase, ' s');
+  const list = h('ol', 'rrlist');
+  for (const p of r.table.slice(0, 6)) {
+    const li = h('li', p.id === myId ? 'me' : '');
+    li.append(h('b', '', p.nick), h('span', '', `${p.stats.kos} KO`), h('em', '', String(p.stats.score)));
+    list.append(li);
+  }
+  box.append(head, awards, list);
+  return box;
 }
