@@ -2,7 +2,8 @@ import { roadOffsets, roadSectionCount } from './roadRibbon.mjs';
 import * as THREE from 'three';
 import { junctionsOf } from '../ai/junctions';
 import type { MapData, Pt } from './types';
-import { FlatMeshBuilder, SolidMeshBuilder } from './meshBuilder';
+import { hasRajStreet, rajPoint } from './rajStreet';
+import { FlatMeshBuilder, SolidMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
 import type { Road } from './types';
 
@@ -346,6 +347,11 @@ export function buildRoads(map: MapData): THREE.Group {
   const color = new THREE.Color();
   const lanePaint = new THREE.Color(0xc0beb0);
   const pilotAsphalt = 0x575361;
+  const flyover = new Set([240045214, 240045227, 240045217, 1427243637, 1427243638, 1427243644]);
+  const surface = (road: Road) => flyover.has(road.id) ? 0x495363 :
+    road.pilot || road.carriageway === 'NH44' ? pilotAsphalt :
+    road.reviewed && (road.kind === 'primary' || road.kind === 'tertiary') ? 0x626373 :
+    road.bridge ? BRIDGE_COLOR : roadStyle(road.kind).color;
   const degree = new Map<number, number>();
   const radii = new Map<number, number>();
   const nodes = new Map<Road, Set<number>>();
@@ -371,13 +377,12 @@ export function buildRoads(map: MapData): THREE.Group {
 
   // Reviewed river spans, immediate approaches and Bus Stand flyover/service roads.
   const corridors = new Set([...riverDecks, ...riverApproaches,
-    240045214, 240045227, 240045217, 1427243637, 1427243638, 1427243644, 220215075, 240045260]);
+    ...flyover, 220215075, 240045260]);
   for (const road of map.roads) {
     if (road.pts.length < 2) continue;
-    const st = roadStyle(road.kind);
     const { pts, y } = roadProfile(road);
     const hw = road.width / 2;
-    color.setHex(road.pilot || road.carriageway === 'NH44' ? pilotAsphalt : road.bridge ? BRIDGE_COLOR : st.color);
+    color.setHex(surface(road));
     const off = roadOffsets(pts);
     const laneCount = road.lanes ?? 0;
     const major = /^(trunk|primary|secondary)$/.test(road.kind);
@@ -391,9 +396,13 @@ export function buildRoads(map: MapData): THREE.Group {
     } else if (marked && major && !road.oneway && !road.divider && !laneCount && hw >= 3.3) {
       stripes.push(0);
     }
+    const circle = road.id === 279947197;
+    if (circle && pts.length > 3) {
+      off[0] = off[pts.length - 1] = roadOffsets([pts[pts.length - 2], pts[0], pts[1]])[1];
+    }
     const edges = marked && (road.kind === 'trunk' || road.bridge) && hw >= 3;
     const gaps = [...(nodes.get(road) ?? [])].filter(n => degree.get(n)! >= 3);
-    const stops = marked ? crossings.get(road) : undefined;
+    const stops = marked || major ? crossings.get(road) : undefined;
     let along = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
@@ -412,7 +421,7 @@ export function buildRoads(map: MapData): THREE.Group {
       const r1 = mb.vertex(b[0] - off[i + 1][0] * hw, yr1, b[1] - off[i + 1][1] * hw, color);
       mb.tri(l0, r0, l1);
       mb.tri(r0, r1, l1);
-      if (!stripes.length && !edges && !stops) continue;
+      if (!circle && !stripes.length && !edges && !stops) continue;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
       if (length < 0.05) continue;
       const blocked = (t: number, pad: number) => gaps.some(n => {
@@ -435,6 +444,14 @@ export function buildRoads(map: MapData): THREE.Group {
         mb.tri(p, q, u);
         mb.tri(q, v, u);
       };
+      if (circle) {
+        // Clockwise travel puts the central garden to the right.
+        strip(0, 1, hw - 0.58, hw - 0.39);
+        for (let start = Math.floor(along / 5) * 5; start < along + length; start += 5) {
+          const lo = Math.max(0, start - along), hi = Math.min(length, start + 2 - along);
+          if (hi > lo) strip(lo / length, hi / length, -0.09, 0.09);
+        }
+      }
       if (edges && !blocked(0.5, length / 2 + 1)) {
         strip(0, 1, -hw + 0.25, -hw + 0.39);
         strip(0, 1, hw - 0.39, hw - 0.25);
@@ -456,11 +473,24 @@ export function buildRoads(map: MapData): THREE.Group {
           const hi = Math.min(length, s + (dir > 0 ? end : -start));
           if (hi > lo) strip(lo / length, hi / length, l, r);
         };
-        band(-0.4, 0, road.oneway || dir > 0 ? -hw + 0.3 : 0, road.oneway || dir < 0 ? hw - 0.3 : 0);
+        // Keep the stop bar on the asphalt across the ribbon's diagonal.
+        const left = road.oneway || dir > 0 ? -hw + 0.3 : 0;
+        const right = road.oneway || dir < 0 ? hw - 0.3 : 0;
+        for (let x = left; x < right; x += 0.6) band(-0.4, 0, x, Math.min(x + 0.6, right));
         for (let x = -hw + 0.45; x < hw - 0.8; x += 0.95) band(0.8, 3.4, x, x + 0.48);
       }
       along += length;
     }
+  }
+
+  // Continuous lower asphalt under the split carriageways and the rounded
+  // kerb returns. Lane paint and driving elevations stay on the road ribbons.
+  if (hasRajStreet(map)) {
+    const apron: Pt[] = [[-54,-10.3], [0,-11.9], [54,-10.3], [54,7], [32,10.4],
+      [14,10.4], [10,12], [8.5,15], [8.5,31], [-11,31], [-11,16], [-13,12],
+      [-16,11], [-29,11], [-54,9]];
+    drapePolygon(chunkFor, apron.map(([u,v]) => rajPoint(u,v)), [],
+      (x,z) => groundY(x,z) + 0.093, new THREE.Color(0x626373), 2, 0.025);
   }
 
   // Junction discs: at every node where two or more road pieces meet, a disc the
@@ -493,7 +523,7 @@ export function buildRoads(map: MapData): THREE.Group {
     const mb = chunkFor(x, z);
     const lift = nodeLift.get(n) ?? 0;
     const y = roadY(w.kind, false) + lift;
-    color.setHex(w.pilot || w.carriageway === 'NH44' ? pilotAsphalt : w.bridge ? BRIDGE_COLOR : roadStyle(w.kind).color);
+    color.setHex(surface(w));
     const c = mb.vertex(x, y + groundY(x, z), z, color);
     const ring: number[] = [];
     for (let s = 0; s < DISC_SEGMENTS; s++) {

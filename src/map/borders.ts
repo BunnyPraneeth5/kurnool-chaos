@@ -1,3 +1,4 @@
+import { hasRajStreet, rajPoint, rajWalks } from './rajStreet';
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
@@ -73,6 +74,7 @@ export interface Median {
   r: Pt[];
   y: number;
   planter: boolean;
+  finish?: 'blocks' | 'triangles' | 'flowers';
 }
 
 export interface Borders {
@@ -86,8 +88,8 @@ export interface Borders {
   lights: { x: number; z: number; y: number; h: number }[];
   /** flyover and bridge centre barriers, with deck heights */
   barriers: { pts: Pt[]; y: number[] }[];
-  footpaths: { l: Pt[]; r: Pt[]; y: number; crossing?: boolean }[];
-  islands: { ring: Pt[]; y: number }[];
+  footpaths: { l: Pt[]; r: Pt[]; y: number; crossing?: boolean; frontage?: boolean }[];
+  islands: { ring: Pt[]; y: number; garden?: boolean; splitter?: boolean }[];
   bumps: { x: number; z: number; a: number; hw: number }[];
   stationWalls: Pt[][];
   compoundWalls: { a: Pt; b: Pt; h: number; fence: boolean }[];
@@ -297,8 +299,8 @@ function build(map: MapData): Borders {
   };
   const ring = (l: Pt[], r: Pt[]): Pt[] => [...l, ...r.slice().reverse(), l[0]];
   /** Divider between two edge lines: kerb-like base with a railing, or a solid planter. */
-  const median = (l: Pt[], r: Pt[], y: number, withRail: boolean, centre: Pt[], concrete = false): void => {
-    out.medians.push({ l, r, y, planter: !withRail && !concrete });
+  const median = (l: Pt[], r: Pt[], y: number, withRail: boolean, centre: Pt[], concrete = false, finish?: Median['finish']): void => {
+    out.medians.push({ l, r, y, planter: !withRail && !concrete, finish });
     if (concrete) {
       out.kerbs.push(ring(l, r));
       return;
@@ -357,8 +359,22 @@ function build(map: MapData): Borders {
       if (curL.length >= 3) {
         const reviewed = !!(r.reviewed || map.roads[partner]?.reviewed);
         const withRail = BUSY_ROADS.test(r.kind) && curGap / curL.length < TWIN_RAIL_GAP;
-        median(curL, curR, roadY(r.kind, false), !reviewed && withRail, curC, reviewed);
-        if ((!reviewed || r.pilot || map.roads[partner]?.pilot) && curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
+        const highway = r.carriageway === 'NH44';
+        const boulevard = reviewed && /^(primary|secondary|trunk)$/.test(r.kind);
+        const finish = highway ? 'blocks' : boulevard ? (r.carriageway === 'SH27' ? 'triangles' : 'flowers') : undefined;
+        // Round the three garden noses at Raj Vihar inside their mapped
+        // envelope. Collision and paint share these same edge points.
+        if (boulevard && Math.hypot(curC[0][0] - 1969.3, curC[0][1] + 2176.8) < 21) {
+          const mix = (a: Pt, b: Pt, t: number): Pt =>
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          for (const edge of [curL, curR]) {
+            const nose = [[0, 0.16], [0.05, 0.58], [0.14, 0.86], [0.28, 1]]
+              .map(([t, w]) => mix(mix(curC[0], curC[1], t), mix(edge[0], edge[1], t), w));
+            edge.splice(0, 1, ...nose);
+          }
+        }
+        median(curL, curR, roadY(r.kind, false), !reviewed && withRail, curC, reviewed, finish);
+        if ((!reviewed || boulevard || r.pilot || map.roads[partner]?.pilot) && curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
         out.dividedRoads.add(i);
         if (partner >= 0) out.dividedRoads.add(partner);
       }
@@ -445,9 +461,83 @@ function build(map: MapData): Borders {
       for (let k = 1; k < c.length; k++) out.raised.push({ ax: c[k - 1][0], az: c[k - 1][1], bx: c[k][0], bz: c[k][1], hw, h: 0.03, bump: false });
     }
   }
+  // Put the paired light arms over the flyover from the inner parapet.
+  // Both the base and the light pool follow deck height, never the road below.
+  for (const road of map.roads) {
+    if (![240045217, 240045214, 1427243637].includes(road.id)) continue;
+    const { pts, y } = roadProfile(road);
+    let distance = 0, next = LIGHT_EVERY / 2;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      while (next <= distance + len && len > 0) {
+        const t = (next - distance) / len;
+        const x = a[0] + dx * t - dz / len * road.width / 2;
+        const z = a[1] + dz * t + dx / len * road.width / 2;
+        const deck = y[i-1] + (y[i] - y[i-1]) * t;
+        if (deck > groundY(x, z) + 0.85) {
+          out.lights.push({ x, z, y: deck - groundY(x, z), h: Math.atan2(dx, dz) });
+        }
+        next += LIGHT_EVERY;
+      }
+      distance += len;
+    }
+  }
+  if (hasRajStreet(map)) {
+    for (const [index, walk] of rajWalks().entries()) {
+      const l = walk.map(pair => pair[1]), r = walk.map(pair => pair[0]);
+      out.footpaths.push({ l, r, y: 0.06, frontage: true });
+      out.kerbs.push(r);
+      const paving = [...l, ...r.slice().reverse()];
+      const [ax, az] = l[0], [bx, bz] = l[l.length - 1];
+      out.raised.push({ ax, az, bx, bz, hw: 0, h: 0.26, bump: false, ring: paving });
+      if (index > 0) {
+        // Low landscaped pockets on the backs of the two curved returns.
+        const pocket = index === 1 ? [...l] : [...l.slice(6, 24), rajPoint(17, 18)];
+        if (pocket.every(([x, z]) => !ctx.nearRoad(x, z, 0.1) && !ctx.inBuilding(x, z))) {
+          out.islands.push({ ring: pocket, y: 0.12, splitter: true });
+          out.raised.push({ ax, az, bx, bz, hw: 0, h: 0.32, bump: false, ring: pocket });
+        }
+      }
+    }
+    for (const u of [-24, 21]) {
+      const [x, z] = rajPoint(u, -11.7);
+      out.lights.push({ x, z, y: 0.26, h: -0.39 });
+    }
+    out.lights.push({ x: 1967.55, z: -2178.38, y: 0.56, h: 0 });
+  }
+  // RS Road is an unsignalised roundabout. Its planted centre must survive
+  // changes to the traffic-light spacing and stay clear of every entry lane.
+  const rs = map.roads.find(r => r.id === 279947197 && r.roundabout);
+  if (rs) {
+    const x = 1760.6, z = -2443.25;
+    let radius = 9.5;
+    for (const road of map.roads) for (let i = 1; i < road.pts.length; i++) {
+      const a = road.pts[i - 1], b = road.pts[i];
+      radius = Math.min(radius, segDist(x, z, ...a, ...b) - road.width / 2 - 0.45);
+    }
+    if (radius > 5) {
+      const ring: Pt[] = Array.from({ length: 32 }, (_, i) =>
+        [x + Math.sin(i * Math.PI / 16) * radius, z + Math.cos(i * Math.PI / 16) * radius]);
+      out.islands.push({ ring, y: 0.12, garden: true });
+      out.kerbs.push([...ring, ring[0]]);
+      out.raised.push({ ax: x, az: z, bx: x, bz: z, hw: 0, h: 0.32, bump: false, ring });
+      // Paved nose between the departing south and incoming south-east arms.
+      const tip: Pt[] = [[1771.6, -2407.3], [1772.4, -2407.3], [1785.5, -2396.3],
+        [1784.8, -2394.8], [1774.1, -2394.8], [1773, -2395.8]];
+      if (tip.every(([a, b]) => !ctx.nearRoad(a, b, 0.3) && !ctx.inBuilding(a, b))) {
+        out.islands.push({ ring: tip, y: 0.12, splitter: true });
+        out.kerbs.push([...tip, tip[0]]);
+        out.raised.push({ ax: 1776, az: -2401, bx: 1776, bz: -2401, hw: 0, h: 0.32, bump: false, ring: tip });
+      }
+      for (const h of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) {
+        out.lights.push({ x: x + Math.sin(h) * (radius - 1), z: z + Math.cos(h) * (radius - 1), h, y: 0.32 });
+      }
+    }
+  }
   // Roundabout centres: lit junctions whose nodes sit round a circle.
   for (const j of junctionsOf(map).list) {
-    if (j.nodes.size < 3) continue;
+    if (j.nodes.size < 3 || out.islands.some(is => is.garden && pointInRing(j.x, j.z, is.ring))) continue;
     let minD = Infinity;
     let widest = 0;
     for (const n of j.nodes) {

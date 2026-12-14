@@ -193,12 +193,29 @@ function atlasTextures(anisotropy: number): { map: THREE.CanvasTexture; lit: THR
   paintSampleSigns(g, false);
   paintShopDisplays(g);
   const map = make(wall);
+  // Reuse the sign and display art in the night atlas. Dim the displays
+  // more than the signs so dark shutters stay dark.
+  const nightAtlas = make(lit);
+  const lightShops = () => {
+    const y = ATLAS_HEIGHT - DISPLAY_HEIGHT - SIGN_HEIGHT;
+    l.save();
+    l.fillStyle = '#000';
+    l.fillRect(0, y, S, SIGN_HEIGHT + DISPLAY_HEIGHT);
+    l.globalAlpha = 0.88;
+    l.drawImage(wall, 0, y, S, SIGN_HEIGHT, 0, y, S, SIGN_HEIGHT);
+    l.globalAlpha = 0.53;
+    l.drawImage(wall, 0, y + SIGN_HEIGHT, S, DISPLAY_HEIGHT, 0, y + SIGN_HEIGHT, S, DISPLAY_HEIGHT);
+    l.restore();
+    nightAtlas.needsUpdate = true;
+  };
+  lightShops();
   void loadTeluguFont().then((ok) => {
     if (!ok) return;
     paintSampleSigns(g, true);
+    lightShops();
     map.needsUpdate = true;
   });
-  return { map, lit: make(lit) };
+  return { map, lit: nightAtlas };
 }
 
 // Style -> atlas row for the ground floor and for upper floors. Shop rows are not tinted by the wall colour.
