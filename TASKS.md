@@ -15,7 +15,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 
 - [ ] **D.2 Only the new vehicle models.** Antigravity's garage models at every distance and when damaged, painted and dented on the graphics chip, built once at loading; cop cars are the garage police car. (First step, detail only within 40 m: `bunny/garage-lod`, merged 2026-12-14.) Branch `bunny/vehicles-new`.
   - Accept: tests for bodies, paint, damage, cop car and warm-up (`tests/vehicleBodies.test.ts`); no model built mid-game; damage and cop car checked in the game; draw calls and triangles reported.
-  - Waiting on Antigravity: family car, 9.6 m city bus, scooter, lamp and paint tags, seat spots.
+  - Antigravity's family car, 9.6 m city bus, scooter, lamp and paint tags and seat spots merged into this branch; vehicle lamps glow at night.
   - **Bunny check:** fps on the phone in busy traffic; the damaged looks.
 
 - [ ] **Bus Stand development pilot (2026-12-13).** Review the 600 m road, façade and terminal upgrade with Bunny after the car, lorry, footpath and phone-size performance checks. Hold the citywide rollout for Bunny's review.
