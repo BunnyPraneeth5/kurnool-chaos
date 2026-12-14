@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-15 — Infrastructure review follow-up
+
+- Rebased on d0b1273. Raj Vihar now has solid signal poles as well as the police stand. The collision test failed before the fix and passed afterwards.
+- Added map rebuild checks for the Raj Vihar pin and loop, RS Road centre and splitter approaches. Road paint and rendering are unchanged.
+- Typecheck, 383 tests and production build passed. Vite reported the existing bundle size warning.
+
 ## 2026-12-15 — No pop-up at the end of a round
 
 - Bunny: the "Keep playing" results card was annoying mid-game. A round end now shows a 4 s banner at the top (winner and points) and the game never stops; the full results (awards and table) are under "Last round" in the Scoreboard app. Checked in the game; typecheck, 377 tests and build pass.

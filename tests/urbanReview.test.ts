@@ -4,9 +4,50 @@ import { loadRealMapWithTerrain } from './realMap';
 import { bordersOf } from '../src/map/borders';
 import { buildingSamples } from '../src/map/buildingSamples';
 import { RoadIndex } from '../src/map/roadIndex';
+import { CollisionWorld } from '../src/map/collision';
+import { rajPoint } from '../src/map/rajStreet';
 import { junctionsOf, lightFor } from '../src/ai/junctions';
 import { inRajViharIsland } from '../src/map/landmarkModels';
 import { JunctionScenery } from '../src/map/signals';
+
+it('makes every signal pole at the Raj Vihar police junction solid', async () => {
+  const map = await loadRealMapWithTerrain();
+  const raj = junctionsOf(map).list.find(j => j.police && inRajViharIsland(map, j.x, j.z))!;
+  expect(raj.approaches.length).toBeGreaterThanOrEqual(3);
+  const world = new CollisionWorld(map);
+  for (const { pole } of raj.approaches) {
+    expect(world.collide(...pole, 0.2).hit).toBe(true);
+  }
+}, 60000);
+
+it('flags map rebuilds that move the reviewed Raj Vihar and RS Road layouts', async () => {
+  const map = await loadRealMapWithTerrain();
+  const road = (id: number) => map.roads.find(r => r.id === id)!;
+  const pin = map.landmarks.find(l => l.id === 'rajvihar')!;
+  expect([pin.x, pin.z]).toEqual([1966.7, -2184.2]);
+  // The landmark pin is on the north edge, not the divider origin.
+  expect(rajPoint(0, 0)).toEqual([1969.3, -2176.8]);
+  expect(road(1436494149).pts).toEqual([
+    [1964.2, -2172.6], [1962.3, -2179.3], [1966.7, -2184.2],
+    [1973.3, -2183.4], [1976, -2179.8], [1974.9, -2173.3],
+    [1970.9, -2170.7], [1966.2, -2171.2], [1964.2, -2172.6],
+  ]);
+  const rs = road(279947197);
+  expect(rs.roundabout).toBe(true);
+  const centre = (axis: 0 | 1) => {
+    const values = rs.pts.map(p => p[axis]);
+    return (Math.min(...values) + Math.max(...values)) / 2;
+  };
+  expect(centre(0)).toBeCloseTo(1760.6, 2);
+  expect(centre(1)).toBeCloseTo(-2443.25, 2);
+  // The paved splitter depends on both exit arms even when the circle stays put.
+  expect(road(377804616).pts).toEqual(expect.arrayContaining([
+    [1804.7, -2390], [1776.5, -2411.4], [1766.7, -2427],
+  ]));
+  expect(road(743376914).pts).toEqual(expect.arrayContaining([
+    [1760, -2398.2], [1751.7, -2428.4],
+  ]));
+}, 60000);
 
 it('keeps the RS Road garden and splitter outside the carriageways', async () => {
   const map = await loadRealMapWithTerrain();
