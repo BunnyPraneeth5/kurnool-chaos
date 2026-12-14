@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-14 — Vehicles round 2: family car, city bus, delivery scooter, part tags & seats (`ag/vehicles-2`)
+
+- Added 3 new merged garage models to `src/assets/garageVehicles.ts` (same single `MeshLambertMaterial` + `1024x1024` canvas atlas + vertex colours + `part` tags):
+  - `familyCar`: 4-door RHD sedan (`4.31 x 1.89 x 1.50 m`, `2,560` tris, `AP 21 CITY` plate, 8 body colours).
+  - `cityBus`: long town bus (`9.68 x 2.62 x 3.20 m`, `4,270` tris, `BUS STAND / KONDAREDDY BURUJU` + `KURNOOL CITY` + `AP 21 TOWN` plate on atlas, red/green/cream).
+  - `scooter`: step-through delivery scooter (`1.85 x 0.69 x 1.18 m`, `1,462` tris, default `0x1e8f4e`, parody `SEEMA ZIP` delivery box).
+- Added `GARAGE_PART` (`{ fixed: 0, paint: 1, headlight: 2, tail: 3 }`), per-vertex `part` attribute (`Float32`, itemSize `1`), `garageBaseGeometry(id)` (white `0xffffff` paint vertices with identical topology for GPU tinting), and `GARAGE_SEATS` (cushion-top hip coordinates across all 13 vehicles, RHD driver on `-x`).
+- Updated `tests/assets-garage.test.ts` (65 tests covering 3% bounds, tri budgets, `part` tags, lamp coverage, `garageBaseGeometry`, `GARAGE_SEATS`, caching and colour diffs) and `src/assets/preview.html` / `src/assets/preview.ts` (`All 13`, `Compare New 3`, and `Tags: On` yellow headlight / red taillight view).
+- Next: await Claude's review & merge on `ag/vehicles-2`.
+
 ## 2026-12-14 — Detailed vehicles up close (branch `bunny/garage-lod`, merged into `main` 2026-12-14)
 
 - Merged Antigravity's `ag/auto-rickshaw` into `main` first (10 garage models in `src/assets/`, only new files; reviewed: typecheck, its 19 tests and build pass on `main`). They are 2.7k to 6.5k triangles each against about 300 for ours, too heavy for every car in traffic.

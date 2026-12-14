@@ -63,7 +63,7 @@
       align-items: center;
       gap: 6px;
       width: calc(100vw - 16px);
-      max-width: 780px;
+      max-width: 1120px;
     }
     .bar {
       display: flex;
@@ -78,12 +78,10 @@
       max-width: 100%;
     }
     .bar.scroll {
-      flex-wrap: nowrap;
-      overflow-x: auto;
+      flex-wrap: wrap;
+      justify-content: center;
       border-radius: 14px;
-      scrollbar-width: none;
     }
-    .bar.scroll::-webkit-scrollbar { display: none; }
     button {
       border: 0;
       border-radius: 999px;
@@ -134,6 +132,8 @@
     <div id="swatch-bar" class="bar hidden"></div>
     <div class="bar">
       <button id="btn-showroom" type="button" class="active">Showroom</button>
+      <button id="btn-compare" type="button">Compare New 3</button>
+      <button id="btn-tags" type="button">Tags: Off</button>
       <button id="btn-stress-garage" type="button">Stress: Garage (40)</button>
       <button id="btn-stress-current" type="button">Stress: Current (40)</button>
       <button id="btn-light" type="button">Light: Studio</button>
