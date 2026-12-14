@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { VEHICLES, type VehicleType } from './params';
+import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
 import { seatedAvatar } from '../player/playerModels';
 import { GARAGE_SIZE, garageGeometry, garageMaterial, type GarageId } from '../assets/garageVehicles';
 
@@ -303,13 +303,13 @@ function crumple(geo: THREE.BufferGeometry, by: number): THREE.BufferGeometry {
   return geo;
 }
 
-// Detailed models up close (Antigravity's garage vehicles, Bunny 2026-12-13): a clean vehicle
-// within NEAR m of the camera swaps to its detailed body (2.7k to 6.5k triangles, one draw on a
-// shared atlas); past FAR m, or once damaged, it is back on the light body above. The swap is
-// a geometry and material change on the same mesh, so riders, passengers, the police bar and
-// the shadow stay put. The bus waits for a detailed model of its own length (9.6 m, the
-// garage bus is 7 m); cop cars keep their body under the light bar.
-const DETAIL: Partial<Record<VehicleType, GarageId>> = {
+// Vehicle bodies (Bunny 2026-12-14): Antigravity's garage models at every distance and in every
+// state, never the light bodies above. Each model is built once, with its paint in white and a
+// 'paint' mark on those vertices; each vehicle's own material paints, dents and darkens it on
+// the graphics chip. So a new colour or a crash never builds a model mid-game (building one took
+// 15 to 40 ms on a laptop, a stutter each time a new colour came near). The bus keeps its light
+// body until a 9.6 m garage bus exists (the garage bus is 7 m).
+const BODY: Partial<Record<VehicleType, GarageId>> = {
   car: 'driftCoupe',
   auto: 'auto',
   bike: 'streetfighter',
@@ -318,68 +318,155 @@ const DETAIL: Partial<Record<VehicleType, GarageId>> = {
   bicycle: 'bicycle',
   bullockCart: 'bullockCart',
 };
-export const DETAIL_NEAR = 40;
-const DETAIL_FAR = 48; // a little further out, so a car at the edge does not flicker
-const detailCache = new Map<string, THREE.BufferGeometry>();
+const bodyCache = new Map<string, THREE.BufferGeometry>();
 
-/** The detailed body for a vehicle, scaled to the game's length for it (null: none). */
-export function detailGeometry(type: VehicleType, colour: number): THREE.BufferGeometry | null {
-  const id = DETAIL[type];
-  if (!id) return null;
-  const key = `${type}:${colour}`;
-  let geo = detailCache.get(key);
-  if (!geo) {
-    // Same length as the light body, so collisions, seats and the camera still fit.
-    const k = VEHICLES[type].len / GARAGE_SIZE[id].len;
-    geo = garageGeometry(id, type === 'bullockCart' ? undefined : colour).clone().scale(k, k, k);
-    geo.computeBoundingSphere();
-    detailCache.set(key, geo);
+/** Which garage model a vehicle wears (null: the light body). Cop cars wear the police car. */
+export function bodyId(type: VehicleType, police = false): GarageId | null {
+  if (police && type === 'car') return 'police';
+  return BODY[type] ?? null;
+}
+
+/** How much a garage model is scaled to fit the game's length for a vehicle type. */
+export function bodyScale(type: VehicleType, id: GarageId): number {
+  return VEHICLES[type].len / GARAGE_SIZE[id].len;
+}
+
+/** A garage model at the game's length for `type`, paint in white, paint vertices marked. Built once. */
+export function bodyGeometry(type: VehicleType, id: GarageId): THREE.BufferGeometry {
+  const key = `${id}:${type}`;
+  let geo = bodyCache.get(key);
+  if (geo) return geo;
+  // Build it twice, painted white and black: the vertices that differ are the paint.
+  const white = garageGeometry(id, 0xffffff).attributes.color;
+  const black = garageGeometry(id, 0x000000).attributes.color;
+  if (white.count !== black.count) throw new Error(`Garage model ${id} is not the same in every colour`);
+  geo = garageGeometry(id, 0xffffff).clone();
+  const paint = new Float32Array(white.count);
+  for (let i = 0; i < white.count; i++) {
+    paint[i] = white.getX(i) !== black.getX(i) || white.getY(i) !== black.getY(i) || white.getZ(i) !== black.getZ(i) ? 1 : 0;
   }
+  geo.setAttribute('paint', new THREE.BufferAttribute(paint, 1));
+  const k = bodyScale(type, id);
+  geo.scale(k, k, k);
+  geo.computeBoundingSphere();
+  bodyCache.set(key, geo);
   return geo;
 }
 
-/** Light or detailed body, from how near the camera is and the damage stage. */
+const atlas = (garageMaterial as THREE.MeshLambertMaterial).map;
+
+// Same bend as crumple() above, worked out per vertex on the chip: corners at the same spot move
+// together, wheels stay on the road.
+const BODY_VERTEX = `
+attribute float paint;
+uniform vec3 uPaint;
+uniform float uDent;
+float dentNoise(vec3 q, float k) {
+  return fract(sin(q.x * 12.99 + q.y * 78.23 + q.z * 37.72 + k * 9.17) * 43758.55) * 2.0 - 1.0;
+}`;
+const DENT = `
+if (uDent > 0.0) {
+  vec3 q = floor(position * 50.0 + 0.5);
+  float k = uDent * clamp((position.y - 0.3) * 2.0, 0.0, 1.0);
+  transformed += vec3(dentNoise(q, 1.0), dentNoise(q, 2.0) - 0.4, dentNoise(q, 3.0)) * k;
+}`;
+
+/** One vehicle's own material: shares the shader with every other vehicle, holds its paint and damage. */
+function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas });
+  const uPaint = { value: new THREE.Color(colour) };
+  const uDent = { value: 0 };
+  mat.userData.uDent = uDent;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uPaint = uPaint;
+    shader.uniforms.uDent = uDent;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${BODY_VERTEX}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${DENT}`)
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), uPaint, paint);');
+  };
+  mat.customProgramCacheKey = () => 'garage body';
+  return mat;
+}
+
+/** Light or garage body, from the damage stage and whether it is a cop car. */
 function applyBody(mesh: THREE.Mesh): void {
   const u = mesh.userData;
   const type = u.vehicle as VehicleType;
   const stage = (u.stage as number | undefined) ?? 0;
   const blown = !!u.blown;
-  const detail = u.near && !blown && stage === 0 && !mesh.getObjectByName(BAR) ? detailGeometry(type, u.colour as number) : null;
-  const geo = detail ?? vehicleGeometry(type, u.colour as number, stage);
-  const mat = detail ? garageMaterial : blown ? burntMat : stageMats[stage];
+  const id = bodyId(type, !!u.police);
+  if (!id) {
+    const geo = vehicleGeometry(type, u.colour as number, stage);
+    const mat = blown ? burntMat : stageMats[stage];
+    if (mesh.geometry !== geo) mesh.geometry = geo;
+    if (mesh.material !== mat) mesh.material = mat;
+    return;
+  }
+  const geo = bodyGeometry(type, id);
+  let mat = u.bodyMat as THREE.MeshLambertMaterial | undefined;
+  if (!mat) mat = u.bodyMat = bodyMaterial(u.colour as number);
+  mat.color.setHex(blown ? BURNT : STAGE_TINT[stage]);
+  (mat.userData.uDent as { value: number }).value = BENT[blown ? 3 : stage];
   if (mesh.geometry !== geo) mesh.geometry = geo;
   if (mesh.material !== mat) mesh.material = mat;
 }
 
-const BAR = 'policebar'; // the cop light bar (modes/visuals.ts)
-
 function vehicleBody(type: VehicleType, colour: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(vehicleGeometry(type, colour), bodyMat);
+  const mesh = new THREE.Mesh();
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
   mesh.userData.colour = colour;
-  if (DETAIL[type]) {
-    // Decided as the mesh is drawn, so off-screen vehicles cost nothing; the new body shows
-    // from the next frame.
-    mesh.onBeforeRender = (_r, _s, camera) => {
-      const e = mesh.matrixWorld.elements;
-      const c = camera.matrixWorld.elements;
-      const d2 = (e[12] - c[12]) ** 2 + (e[13] - c[13]) ** 2 + (e[14] - c[14]) ** 2;
-      const near = d2 < (mesh.userData.near ? DETAIL_FAR : DETAIL_NEAR) ** 2;
-      if (near !== !!mesh.userData.near) {
-        mesh.userData.near = near;
-        applyBody(mesh);
-      }
-    };
-  }
+  applyBody(mesh);
   return mesh;
+}
+
+/** Put a vehicle in or out of its police body (cop cars wear the garage police car). */
+export function setPoliceBody(mesh: THREE.Object3D, on: boolean): void {
+  if (!(mesh instanceof THREE.Mesh) || !!mesh.userData.police === on) return;
+  mesh.userData.police = on;
+  applyBody(mesh);
+}
+
+/**
+ * Every garage body once, for the loading screen: drawn under the ground for a couple of frames,
+ * so the models are built, sent to the graphics chip and the shader is ready before play.
+ */
+export function vehicleWarmup(): THREE.Object3D {
+  const group = new THREE.Group();
+  group.name = 'vehicle warm-up';
+  const bodies: [VehicleType, boolean][] = [...VEHICLE_TYPES.map((t): [VehicleType, boolean] => [t, false]), ['car', true]];
+  let frames = 0;
+  for (const [type, police] of bodies) {
+    const mesh = vehicleBody(type, 0xffffff);
+    if (police) setPoliceBody(mesh, true);
+    mesh.position.y = -200;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  const first = group.children[0];
+  first.onAfterRender = () => {
+    if (++frames >= 2) group.removeFromParent();
+  };
+  return group;
+}
+
+const shadowCache = new Map<VehicleType, THREE.BufferGeometry>();
+
+/** One shadow shape per type, shared, so a new vehicle sends nothing new to the graphics chip. */
+function shadowGeometry(type: VehicleType): THREE.BufferGeometry {
+  let geo = shadowCache.get(type);
+  if (!geo) {
+    const t = VEHICLES[type];
+    shadowCache.set(type, (geo = new THREE.PlaneGeometry(t.w + 0.7, t.len + 0.6).rotateX(-Math.PI / 2)));
+  }
+  return geo;
 }
 
 export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true): THREE.Object3D {
   const mesh = vehicleBody(type, colour);
   if (shadow) {
-    const t = VEHICLES[type];
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(t.w + 0.7, t.len + 0.6).rotateX(-Math.PI / 2), shadowMat);
+    const s = new THREE.Mesh(shadowGeometry(type), shadowMat);
     s.position.y = 0.2;
     mesh.add(s);
   }
@@ -445,9 +532,11 @@ export function buildCowMesh(): { mesh: THREE.SkinnedMesh; walk: (phase: number,
 }
 
 // Damage looks (tasks M.12, F.13): the same vertex colours, duller at each stage, on a more bent
-// body. Materials and bodies are shared, so a dented car costs no extra draw.
-const stageMats = [bodyMat, ...[0xcdc7c0, 0xa29a92, 0x6f6963].map((color) => new THREE.MeshLambertMaterial({ vertexColors: true, color }))];
-const burntMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x2e2a2a });
+// body. Light bodies share these materials; garage bodies take the tint in their own material.
+const STAGE_TINT = [0xffffff, 0xcdc7c0, 0xa29a92, 0x6f6963];
+const BURNT = 0x2e2a2a;
+const stageMats = STAGE_TINT.map((color, i) => (i ? new THREE.MeshLambertMaterial({ vertexColors: true, color }) : bodyMat));
+const burntMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: BURNT });
 
 /** 0 clean, 1 scratched, 2 dented, 3 battered (F.13). */
 export function damageStage(hp: number): number {

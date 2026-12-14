@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { groundY } from '../map/terrain';
+import { garageBeacon } from '../assets/garageVehicles';
+import { bodyScale, setPoliceBody } from '../vehicles/models';
 
 // World pieces for game rounds: a light pillar over the current hunt target
 // (seen over the buildings and through the fog) and a police light bar.
@@ -75,12 +77,35 @@ function makeBar(type: VehicleType): THREE.Group {
   return g;
 }
 
-/** Add or remove the light bar on a car model. */
+// The cop car is the garage police car (Bunny 2026-12-14), its own red and blue roof pods
+// flashing in step with the light bars: two tiny textures, swapped on one shared material.
+function beaconTex(left: number[], right: number[]): THREE.DataTexture {
+  const tex = new THREE.DataTexture(new Uint8Array([...left, 255, ...right, 255]), 2, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+const beaconA = beaconTex([255, 36, 36], [16, 36, 92]);
+const beaconB = beaconTex([100, 16, 16], [40, 130, 255]);
+const beaconMat = new THREE.MeshBasicMaterial({ map: beaconA });
+
+function policeCarBar(): THREE.Object3D {
+  const pods = garageBeacon('police');
+  if (!pods) throw new Error('The police car has no roof lights');
+  pods.material = beaconMat;
+  pods.name = BAR;
+  pods.scale.setScalar(bodyScale('car', 'police'));
+  return pods;
+}
+
+/** Add or remove the light bar on a vehicle; a car becomes the police car. */
 export function setPoliceLook(car: THREE.Object3D | null | undefined, on: boolean): void {
   if (!car) return;
+  const type = (car.userData.vehicle as VehicleType | undefined) ?? 'car';
   const bar = car.getObjectByName(BAR);
-  if (on && !bar) car.add(makeBar((car.userData.vehicle as VehicleType | undefined) ?? 'car'));
+  if (on && !bar) car.add(type === 'car' ? policeCarBar() : makeBar(type));
   else if (!on && bar) car.remove(bar);
+  if (type === 'car') setPoliceBody(car, on);
 }
 
 /** Flash all light bars (call once per frame). */
@@ -88,4 +113,5 @@ export function flashLightBars(timeMs: number): void {
   const phase = Math.floor(timeMs / 220) % 2 === 0;
   red.color.setHex(phase ? 0xff2a2a : 0x4a0d0d);
   blue.color.setHex(phase ? 0x10164a : 0x2a5cff);
+  beaconMat.map = phase ? beaconA : beaconB;
 }

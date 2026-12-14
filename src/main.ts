@@ -12,6 +12,7 @@ import { buildRail } from './map/rail';
 import { buildWaterways } from './map/waterways';
 import { buildPoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
+import { vehicleWarmup } from './vehicles/models';
 import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
@@ -148,6 +149,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
       () => buildHospitals(map),
+      () => vehicleWarmup(), // every vehicle model ready before play, no stutter on the road
     ];
     for (const build of parts) {
       await pause();

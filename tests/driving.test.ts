@@ -106,12 +106,16 @@ describe('Driving (F.7, F.13)', () => {
 
   it('damage shows in stages', () => {
     expect([100, 70, 40, 10].map(damageStage)).toEqual([0, 1, 2, 3]);
+    // Same model at every stage, bent and darker on the chip (garage bodies, 2026-12-14).
     const m = buildVehicleMesh('car', 0xffffff) as THREE.Mesh;
-    const looks = new Set([100, 70, 40, 10].map((hp) => (setDamageLook(m, hp), m.geometry.uuid)));
+    const mat = m.material as THREE.MeshLambertMaterial;
+    const look = (): string => `${(mat.userData.uDent as { value: number }).value}:${mat.color.getHex()}`;
+    const looks = new Set([100, 70, 40, 10].map((hp) => (setDamageLook(m, hp), look())));
     expect(looks.size).toBe(4);
     const clean = buildVehicleMesh('car', 0xffffff) as THREE.Mesh;
     setDamageLook(m, 100);
     expect(m.geometry).toBe(clean.geometry);
+    expect(look()).toBe('0:16777215');
   });
 
   it('a ram on a friend’s traffic goes over the network, nonsense does not', () => {

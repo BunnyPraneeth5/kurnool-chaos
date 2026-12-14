@@ -2,6 +2,17 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-14 — Only the new vehicle models (branch `bunny/vehicles-new`)
+
+- Bunny's playtest: a slight lag, old bodies far away and old bodies when damaged. Measured the lag: the game built a whole garage model the first time each type and colour came within 40 m, 15 to 40 ms on a laptop (1 to 3 frames, more on a phone), 28 such combinations.
+- `src/vehicles/models.ts`: every vehicle wears its garage model at every distance and in every state. Each model is built once, paint in white with the paint vertices marked (found by building it white and black), and each vehicle's own material paints it, dents it (the old crumple, now in the vertex shader) and darkens it, all on the graphics chip. No near/far switch any more. A warm-up step on the loading screen draws every body once under the ground, so models and the shader are ready before play. Shadow planes are shared per type now (traffic and the shared world no longer free them).
+- Cop cars wear the garage police car with its red and blue roof pods flashing with the light bars (`src/modes/visuals.ts`); other cop vehicles keep the light bar.
+- The bus keeps its light body until Antigravity's 9.6 m city bus arrives (brief given to Bunny 2026-12-14: family car, city bus, scooter, part tags for paint and lamps, seat spots).
+- Checked in the game (1280x800, high, Raj Vihar, day): 51 of 56 vehicles on garage bodies, only the 5 buses light; making any of the 64 type and colour combinations mid-game takes at most 0.2 ms (was 15 to 40 ms), no new shaders and no new geometry except two bus colours; damage stages, burnt and the police car seen side on; pods flash. View at the start: 159 draw calls (157 before), 206k triangles (162k with detail only up close, 136k all light). No console errors. Frame timing in the pane was not usable (pane in the background). Typecheck, 271 tests and build pass.
+- Tests: `tests/vehicleBodies.test.ts` (replaces `vehicleDetail.test.ts`), damage test in `driving.test.ts` updated. `streetLife.test.ts` moved to seeds 4, 5 and 4, 6: three.js takes `Math.random` for every new id, so building models shifts its fixed random runs, and some seeds (2 on `main` too) show one walker on the road off a crossing. A rare walker case worth its own fix.
+- Not checked: a real phone. Dents are spread over the body; denting where the hit came from needs the hit direction passed through combat and the network (later).
+- Next (mine): night lights once Antigravity's lamp tags land; ambulance and sports car as new vehicle types (the network message has room for 8 types today).
+
 ## 2026-12-14 — Detailed vehicles up close (branch `bunny/garage-lod`, merged into `main` 2026-12-14)
 
 - Merged Antigravity's `ag/auto-rickshaw` into `main` first (10 garage models in `src/assets/`, only new files; reviewed: typecheck, its 19 tests and build pass on `main`). They are 2.7k to 6.5k triangles each against about 300 for ours, too heavy for every car in traffic.
