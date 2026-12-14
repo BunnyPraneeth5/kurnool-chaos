@@ -12,7 +12,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Checked in the game: night lineup (beams, ambulance lights, sports car), brake and reverse lights by day, the knock-out pick-up arriving next to the body; 135 draw calls at the start with beams; no console errors. Typecheck, build and 374 tests pass.
 - Street-life test: the old-city seeds moved to 4, 5. The walker-off-crossing case now shows on 4 of 12 old-city seeds (1, 6, 8, 9): a real pedestrian bug that needs its own fix.
 - Not checked: a real phone; two players (friend's siren, friend's pick-up, dents and brake lights across the network were tested in code only); an ambulance met in live traffic (1%). The beam shader compiles the first time night falls (a few ms, once).
-- Open for Bunny: shop price 450 for the sports car? Should cop cars also make traffic give way?
+- Bunny: 450 Kasulu for the sports car is fine. Still open: should cop cars also make traffic give way?
 
 ## 2026-12-14 — Bridges and road paint (codex/bridges-roads, based on f06c4ca; reviewed by Claude and merged into `main` 2026-12-14)
 

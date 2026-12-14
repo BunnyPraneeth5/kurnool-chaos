@@ -135,4 +135,4 @@ Edge cases:
 12. `src/ui/stats.ts`: distance entries for the two types (typecheck lists every other `Record<VehicleType, ...>` that needs one).
 13. Docs: vehicle and shop tables in `docs/design/free-roam.md`, a task in `TASKS.md`, the choices in `DECISIONS.md`.
 
-Open questions for Bunny: shop price 450 OK? Should cop cars also make traffic give way (one line once the rule exists; off for now)?
+Bunny confirmed the 450 Kasulu shop price (2026-12-14). Open question for Bunny: Should cop cars also make traffic give way (one line once the rule exists; off for now)?
