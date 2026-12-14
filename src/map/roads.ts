@@ -1,5 +1,6 @@
 import { roadOffsets, roadSectionCount } from './roadRibbon.mjs';
 import * as THREE from 'three';
+import { junctionsOf } from '../ai/junctions';
 import type { MapData, Pt } from './types';
 import { FlatMeshBuilder, SolidMeshBuilder } from './meshBuilder';
 import { groundY } from './terrain';
@@ -45,12 +46,23 @@ export function roadY(kind: string, bridge: boolean): number {
 }
 
 
+// The terrain grid includes the steep drop into the river at the mapped deck
+// ends. Sample stable ground 36 m inland on the NH44 bearing on both banks.
+// Both sides of each join use exactly the same point, even on a slight bend.
+const riverDecks = new Set([240045243, 293501825]);
+export const riverApproaches = new Set([240043687, 375633684, 1427243650, 1427243661]);
+function bankHeight([x, z]: Pt): number {
+  const sign = z < -5800 ? 1 : -1;
+  return Math.max(groundY(x, z), groundY(x + sign * 14.4, z - sign * 33));
+}
+
 /**
- * A road's points (extra ones every 8 m) and its surface height at each. Roads follow the
+ * A road's points and its surface height at each. Roads follow the
  * ground; bridges run straight from the ground at one end to the ground at the other.
  */
 export function roadProfile(road: Road): { pts: Pt[]; y: number[] } {
   const layer = roadY(road.kind, road.bridge);
+  const approach = riverApproaches.has(road.id);
   const pts: Pt[] = [];
   const lift: number[] = [];
   // Extra points along the ribbons, carrying the flyover lift along linearly.
@@ -59,7 +71,7 @@ export function roadProfile(road: Road): { pts: Pt[]; y: number[] } {
     if (i) {
       const a = road.pts[i - 1];
       const la = road.lift?.[i - 1] ?? 0;
-      const n = roadSectionCount(a, b);
+      const n = roadSectionCount(a, b) * (approach || (road.bridge && road.lift) || la !== lb ? 2 : 1);
       for (let k = 1; k < n; k++) {
         pts.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
         lift.push(la + ((lb - la) * k) / n);
@@ -68,20 +80,43 @@ export function roadProfile(road: Road): { pts: Pt[]; y: number[] } {
     pts.push(b);
     lift.push(lb);
   });
-  if (!road.bridge) return { pts, y: pts.map(([x, z], i) => groundY(x, z) + layer + lift[i]) };
+  if (approach) {
+    const bank = road.id === 240043687 || road.id === 1427243650 ? pts[0] : pts[pts.length - 1];
+    const level = bankHeight(bank);
+    const y = pts.map(([x, z]) => {
+      const t = Math.min(1, Math.hypot(x - bank[0], z - bank[1]) / 36);
+      // Ease back into the natural slope over the last third of the approach.
+      const blend = Math.max(0, 3 * t - 2);
+      return layer + level + (groundY(x, z) - level) * blend * blend * (3 - 2 * blend);
+    });
+    return { pts, y };
+  }
+  if (!road.bridge) return { pts, y: pts.map(([x, z], i) => groundY(x, z) + layer + rampLift(lift[i])) };
   const total = pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0) || 1;
-  const y0 = groundY(pts[0][0], pts[0][1]);
-  const y1 = groundY(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+  const anchor = (p: Pt) => riverDecks.has(road.id) ? bankHeight(p) : groundY(...p);
+  const y0 = anchor(pts[0]), y1 = anchor(pts[pts.length - 1]);
   let along = 0;
   return {
     pts,
     y: pts.map((p, i) => {
       if (i) along += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-      // Blend the layer offset into the adjoining roads at the bridge abutments.
-      const bridgeRise = Math.min(1, Math.min(along, total - along) / 10) * BRIDGE_LIFT;
+      // A single smooth crown instead of two sharp 5% kicks at the abutments.
+      // Short spans need little extra rise. Preserve the flyover clearance at midspan.
+      const t = Math.min(1, Math.min(along, total - along) / 40);
+      const bridgeRise = t * t * (3 - 2 * t) * BRIDGE_LIFT;
       return y0 + ((y1 - y0) * along) / total + layer - BRIDGE_LIFT + bridgeRise + lift[i];
     }),
   };
+}
+
+// Ease the toe and crest of a 6.5 m flyover without moving the mapped endpoints.
+// Apply in lift space so a ramp split across several ways stays continuous.
+function rampLift(h: number): number {
+  const end = 6.5;
+  if (h <= 0 || h >= end) return h;
+  const d = Math.min(h, end - h);
+  const eased = d < 1 ? d * d * (2 - d) : d;
+  return h < end / 2 ? eased : end - eased;
 }
 
 const PIER_EVERY = 25; // m along flyovers
@@ -92,13 +127,13 @@ const PARAPET_H = 1.0;
 function ribbonHeight(road: Road, centre: Pt, y: number, x: number, z: number): number {
   if (road.bridge) return y;
   const base = groundY(...centre);
-  const atGrade = road.lift ? 1 - Math.min(1, Math.max(0, (y - base - roadY(road.kind, false)) / 1.2)) : 1;
+  const atGrade = road.lift || riverApproaches.has(road.id) ? 1 - Math.min(1, Math.max(0, (y - base - roadY(road.kind, false)) / 1.2)) : 1;
   return y + (groundY(x, z) - base) * atGrade;
 }
 
 /** How high a road's surface is above the ground under it, at each profile point. */
 function liftAbove(road: Road, p: { pts: Pt[]; y: number[] }): number[] {
-  const layer = roadY(road.kind, road.bridge);
+  const layer = roadY(road.kind, false);
   return p.pts.map(([x, z], i) => p.y[i] - layer - groundY(x, z));
 }
 
@@ -122,7 +157,7 @@ export function pierClearance(map: MapData, padding: number, protectRail: boolea
     }
   };
   for (const road of map.roads) {
-    if (road.bridge || road.lift) {
+    if (road.bridge || road.lift || riverApproaches.has(road.id)) {
       const profile = roadProfile(road);
       index(profile.pts, road.width / 2 + padding, road, profile.y);
     } else index(road.pts, road.width / 2 + padding, road);
@@ -144,7 +179,7 @@ export function flyoverPiers(map: MapData): [number, number, number, number][] {
   const clear = pierClearance(map, 1.5, true);
   const out: [number, number, number, number][] = [];
   for (const road of map.roads) {
-    if (!road.lift && !road.bridge) continue;
+    if (!road.lift && !road.bridge && !riverApproaches.has(road.id)) continue;
     const p = roadProfile(road);
     const up = liftAbove(road, p);
     let along = 0;
@@ -166,6 +201,31 @@ export function flyoverPiers(map: MapData): [number, number, number, number][] {
   return out;
 }
 
+// Four horizontal strips share one texture and draw call per structure chunk.
+// Plain concrete samples the white strip. The other strips repeat along the deck.
+function bridgePaint(): THREE.DataTexture {
+  const mural = [0x168f98, 0xe8a139, 0xcc526c, 0x685796, 0x3280ad, 0x69a858];
+  const size = 128;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = (y % 32) / 32;
+    const zig = Math.abs(v - 0.5);
+    let rgb = 0xffffff;
+    if (y >= 96) rgb = mural[Math.floor((u + zig * 0.14) * mural.length) % mural.length];
+    else if (y >= 64) rgb = (u + zig * 0.48) % 1 < 0.5 ? 0x302f37 : 0xeee9da;
+    else if (y >= 32) rgb = u < 0.5 ? 0x302f37 : 0xe8aa32;
+    pixels.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], (y * size + x) * 4);
+  }
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipMapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** Concrete deck sides, parapets and piers of flyovers and their ramps. */
 function addFlyovers(map: MapData, group: THREE.Group): void {
   const chunks = new Map<string, SolidMeshBuilder>();
@@ -176,22 +236,26 @@ function addFlyovers(map: MapData, group: THREE.Group): void {
     return builder;
   };
   const c = new THREE.Color(0xb7b0a6);
-  const quad = (mb: SolidMeshBuilder, p: Pt, q: Pt, y0a: number, y0b: number, y1a: number, y1b: number, nx: number, nz: number): void => {
-    const a0 = mb.vertex(p[0], y0a, p[1], nx, 0, nz, 0, 0, c);
-    const b0 = mb.vertex(q[0], y0b, q[1], nx, 0, nz, 0, 0, c);
-    const b1 = mb.vertex(q[0], y1b, q[1], nx, 0, nz, 0, 0, c);
-    const a1 = mb.vertex(p[0], y1a, p[1], nx, 0, nz, 0, 0, c);
+  const quad = (mb: SolidMeshBuilder, p: Pt, q: Pt, y0a: number, y0b: number, y1a: number, y1b: number, nx: number, nz: number, strip = 0, u = 0, v = 0): void => {
+    const low = strip / 4 + 0.025, high = strip / 4 + 0.225;
+    const a0 = mb.vertex(p[0], y0a, p[1], nx, 0, nz, u, low, c);
+    const b0 = mb.vertex(q[0], y0b, q[1], nx, 0, nz, v, low, c);
+    const b1 = mb.vertex(q[0], y1b, q[1], nx, 0, nz, v, high, c);
+    const a1 = mb.vertex(p[0], y1a, p[1], nx, 0, nz, u, high, c);
     mb.tri(a0, b0, b1);
     mb.tri(a0, b1, a1);
   };
   for (const road of map.roads) {
-    if (!road.lift && !road.bridge) continue;
+    if (!road.lift && !road.bridge && !riverApproaches.has(road.id)) continue;
     const p = roadProfile(road);
     const up = liftAbove(road, p);
     const hw = road.width / 2;
     const off = roadOffsets(p.pts);
+    const highway = road.carriageway === 'NH44' && road.bridge;
+    const urban = highway && !!road.lift;
+    let distance = 0;
     for (let i = 1; i < p.pts.length; i++) {
-      if (up[i - 1] < 0.6 && up[i] < 0.6) continue;
+      if (!road.bridge && up[i - 1] < 0.6 && up[i] < 0.6) continue;
       const a = p.pts[i - 1], b = p.pts[i];
       const mb = chunk((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       const dx = b[0] - a[0], dz = b[1] - a[1];
@@ -203,9 +267,22 @@ function addFlyovers(map: MapData, group: THREE.Group): void {
         const ya = ribbonHeight(road, a, p.y[i - 1], ...pa), yb = ribbonHeight(road, b, p.y[i], ...pb);
         // Slab side down to the ground on low ramps, else SLAB deep; parapet on top, both faces.
         const lowA = Math.max(groundY(pa[0], pa[1]) - 0.2, ya - SLAB), lowB = Math.max(groundY(pb[0], pb[1]) - 0.2, yb - SLAB);
-        quad(mb, pa, pb, lowA, lowB, ya + PARAPET_H, yb + PARAPET_H, nx, nz);
-        quad(mb, pa, pb, ya, yb, ya + PARAPET_H, yb + PARAPET_H, -nx, -nz);
+        if (!highway) {
+          quad(mb, pa, pb, lowA, lowB, ya + PARAPET_H, yb + PARAPET_H, nx, nz);
+          quad(mb, pa, pb, ya, yb, ya + PARAPET_H, yb + PARAPET_H, -nx, -nz);
+          continue;
+        }
+        const period = urban ? 2.4 : 4;
+        const from = distance / period, to = (distance + L) / period;
+        c.setHex(urban ? 0xffffff : 0xb7b0a6);
+        quad(mb, pa, pb, lowA, lowB, ya, yb, nx, nz, urban ? 3 : 0, distance / 8, (distance + L) / 8);
+        c.setHex(0xffffff);
+        for (const face of [-1, 1]) {
+          quad(mb, pa, pb, ya, yb, ya + PARAPET_H, yb + PARAPET_H, nx * face, nz * face, urban ? 2 : 1, from, to);
+        }
+        c.setHex(0xb7b0a6);
       }
+      distance += L;
       // Underside where the deck is clear of the ground.
       if (up[i - 1] > SLAB + 0.5 && up[i] > SLAB + 0.5) {
         const l0: Pt = [a[0] + off[i - 1][0] * hw, a[1] + off[i - 1][1] * hw], r0: Pt = [a[0] - off[i - 1][0] * hw, a[1] - off[i - 1][1] * hw];
@@ -237,10 +314,19 @@ function addFlyovers(map: MapData, group: THREE.Group): void {
       const p = pts[k], q = pts[(k + 1) % 4];
       const ex = q[0] - p[0], ez = q[1] - p[1];
       const l = Math.hypot(ex, ez) || 1;
-      quad(mb, p, q, g, g, top, top, ez / l, -ex / l);
+      // Painted hazard band and a dark bearing line, within the collision footprint.
+      const band = Math.min(g + 1.15, top - 0.55);
+      const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      c.setHex(0x34323b);
+      quad(mb, p, mid, g, g, band, band, ez / l, -ex / l);
+      quad(mb, p, q, top - 0.35, top - 0.35, top, top, ez / l, -ex / l);
+      c.setHex(0xf2b32d);
+      quad(mb, mid, q, g, g, band, band, ez / l, -ex / l);
+      c.setHex(0xb7b0a6);
+      quad(mb, p, q, band, band, top - 0.35, top - 0.35, ez / l, -ex / l);
     }
   }
-  const material = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+  const material = new THREE.MeshLambertMaterial({ map: bridgePaint(), vertexColors: true });
   for (const [key, mb] of chunks) {
     const mesh = new THREE.Mesh(mb.build(), material);
     mesh.name = `bridge structures ${key}`;
@@ -260,37 +346,54 @@ export function buildRoads(map: MapData): THREE.Group {
   const color = new THREE.Color();
   const lanePaint = new THREE.Color(0xc0beb0);
   const pilotAsphalt = 0x575361;
-  const pilotJunctions = new Map<number, { degree: number; halfWidth: number; pilot: boolean }>();
-  if (map.pilot) for (const edge of map.graph.edges) {
-    const road = map.roads[edge.road];
-    for (const node of [edge.a, edge.b]) {
-      const data = pilotJunctions.get(node) ?? { degree: 0, halfWidth: 0, pilot: false };
-      data.degree++;
-      data.halfWidth = Math.max(data.halfWidth, road.width / 2);
-      data.pilot ||= !!road.pilot;
-      pilotJunctions.set(node, data);
+  const degree = new Map<number, number>();
+  const radii = new Map<number, number>();
+  const nodes = new Map<Road, Set<number>>();
+  for (const e of map.graph.edges) {
+    const road = map.roads[e.road];
+    const local = nodes.get(road) ?? new Set<number>();
+    for (const n of [e.a, e.b]) {
+      degree.set(n, (degree.get(n) ?? 0) + 1);
+      radii.set(n, Math.max(radii.get(n) ?? 0, road.width / 2));
+      local.add(n);
     }
+    nodes.set(road, local);
   }
-  const paintClearance = [...pilotJunctions].flatMap(([node, info]) =>
-    info.pilot && info.degree >= 3 ? [{ pt: map.graph.nodes[node], radius: info.halfWidth + 7 }] : []);
+  // Share the actual grouped signal approaches with the pole, stop and traffic logic.
+  const crossings = new Map<Road, { stop: Pt; heading: number }[]>();
+  for (const j of junctionsOf(map).list) for (const ap of j.approaches) {
+    const road = map.roads[map.graph.edges[ap.edge].road];
+    if (road.roundabout || road.divider || road.width < 5.5) continue;
+    const list = crossings.get(road) ?? [];
+    list.push(ap);
+    crossings.set(road, list);
+  }
 
+  // Reviewed river spans, immediate approaches and Bus Stand flyover/service roads.
+  const corridors = new Set([...riverDecks, ...riverApproaches,
+    240045214, 240045227, 240045217, 1427243637, 1427243638, 1427243644, 220215075, 240045260]);
   for (const road of map.roads) {
     if (road.pts.length < 2) continue;
     const st = roadStyle(road.kind);
     const { pts, y } = roadProfile(road);
     const hw = road.width / 2;
-    color.setHex(road.pilot ? pilotAsphalt : road.bridge ? BRIDGE_COLOR : st.color);
+    color.setHex(road.pilot || road.carriageway === 'NH44' ? pilotAsphalt : road.bridge ? BRIDGE_COLOR : st.color);
     const off = roadOffsets(pts);
     const laneCount = road.lanes ?? 0;
+    const major = /^(trunk|primary|secondary)$/.test(road.kind);
+    const marked = road.id !== -1 && !road.roundabout && (road.pilot || road.reviewed || corridors.has(road.id));
     const stripes: number[] = [];
-    if ((road.pilot || (road.reviewed && road.oneway)) && laneCount > 1) {
-      if (!road.oneway && road.divider && laneCount === 4) {
-        const stripe = (hw + 0.45) / 2;
-        stripes.push(-stripe, stripe);
-      } else if (!road.pilot || !road.oneway || road.width / laneCount >= 2.7) {
-        for (let lane = 1; lane < laneCount; lane++) stripes.push(-hw + lane * road.width / laneCount);
+    if (marked && laneCount > 1 && road.width / laneCount >= 2.7) {
+      for (let lane = 1; lane < laneCount; lane++) {
+        if (!road.oneway && road.divider && lane * 2 === laneCount) continue;
+        stripes.push(-hw + lane * road.width / laneCount);
       }
+    } else if (marked && major && !road.oneway && !road.divider && !laneCount && hw >= 3.3) {
+      stripes.push(0);
     }
+    const edges = marked && (road.kind === 'trunk' || road.bridge) && hw >= 3;
+    const gaps = [...(nodes.get(road) ?? [])].filter(n => degree.get(n)! >= 3);
+    const stops = marked ? crossings.get(road) : undefined;
     let along = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
@@ -299,36 +402,62 @@ export function buildRoads(map: MapData): THREE.Group {
       const ya = y[i], yb = y[i + 1];
       const side = (px: number, pz: number, cy: number, cx: number, cz: number): number =>
         ribbonHeight(road, [cx, cz], cy, px, pz);
-      const l0 = mb.vertex(a[0] + off[i][0] * hw, side(a[0] + off[i][0] * hw, a[1] + off[i][1] * hw, ya, a[0], a[1]), a[1] + off[i][1] * hw, color);
-      const r0 = mb.vertex(a[0] - off[i][0] * hw, side(a[0] - off[i][0] * hw, a[1] - off[i][1] * hw, ya, a[0], a[1]), a[1] - off[i][1] * hw, color);
-      const l1 = mb.vertex(b[0] + off[i + 1][0] * hw, side(b[0] + off[i + 1][0] * hw, b[1] + off[i + 1][1] * hw, yb, b[0], b[1]), b[1] + off[i + 1][1] * hw, color);
-      const r1 = mb.vertex(b[0] - off[i + 1][0] * hw, side(b[0] - off[i + 1][0] * hw, b[1] - off[i + 1][1] * hw, yb, b[0], b[1]), b[1] - off[i + 1][1] * hw, color);
+      const yl0 = side(a[0] + off[i][0] * hw, a[1] + off[i][1] * hw, ya, a[0], a[1]);
+      const l0 = mb.vertex(a[0] + off[i][0] * hw, yl0, a[1] + off[i][1] * hw, color);
+      const yr0 = side(a[0] - off[i][0] * hw, a[1] - off[i][1] * hw, ya, a[0], a[1]);
+      const r0 = mb.vertex(a[0] - off[i][0] * hw, yr0, a[1] - off[i][1] * hw, color);
+      const yl1 = side(b[0] + off[i + 1][0] * hw, b[1] + off[i + 1][1] * hw, yb, b[0], b[1]);
+      const l1 = mb.vertex(b[0] + off[i + 1][0] * hw, yl1, b[1] + off[i + 1][1] * hw, color);
+      const yr1 = side(b[0] - off[i + 1][0] * hw, b[1] - off[i + 1][1] * hw, yb, b[0], b[1]);
+      const r1 = mb.vertex(b[0] - off[i + 1][0] * hw, yr1, b[1] - off[i + 1][1] * hw, color);
       mb.tri(l0, r0, l1);
       mb.tri(r0, r1, l1);
-      if (!stripes.length) continue;
+      if (!stripes.length && !edges && !stops) continue;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
       if (length < 0.05) continue;
+      const blocked = (t: number, pad: number) => gaps.some(n => {
+        const [x, z] = map.graph.nodes[n];
+        return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < radii.get(n)! + pad;
+      });
+      // Interpolate on the same two triangles as the asphalt, including banked curves.
+      const vertex = (t: number, cross: number): number => {
+        const u = (cross + hw) / road.width;
+        const w = Math.max(0, t - u);
+        const weights = [u - t + w, 1 - u - w, t - w, w];
+        const blend = (left0: number, right0: number, left1: number, right1: number) =>
+          weights[0] * left0 + weights[1] * right0 + weights[2] * left1 + weights[3] * right1;
+        const lateral = (k: number) => hw * blend(off[i][k], -off[i][k], off[i+1][k], -off[i+1][k]);
+        return mb.vertex(a[0] + t * dx + lateral(0), blend(yl0, yr0, yl1, yr1) + 0.018,
+          a[1] + t * dz + lateral(1), lanePaint);
+      };
+      const strip = (from: number, to: number, l: number, r: number) => {
+        const p = vertex(from, l), q = vertex(from, r), u = vertex(to, l), v = vertex(to, r);
+        mb.tri(p, q, u);
+        mb.tri(q, v, u);
+      };
+      if (edges && !blocked(0.5, length / 2 + 1)) {
+        strip(0, 1, -hw + 0.25, -hw + 0.39);
+        strip(0, 1, hw - 0.39, hw - 0.25);
+      }
       for (let start = Math.floor(along / 9) * 9; start < along + length; start += 9) {
-        const lower = Math.max(along, start, 7), upper = Math.min(along + length, start + 3.2);
-        if (upper - lower < 0.15) continue;
-        if (road.pilot && [lower, upper].some(distance => {
-          const t = (distance - along) / length;
-          return paintClearance.some(({ pt: [x, z], radius }) =>
-            Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < radius);
-        })) continue;
-        const vertex = (distance: number, cross: number): number => {
-          const t = (distance - along) / length;
-          const cx = a[0] + t * dx, cz = a[1] + t * dz;
-          const x = cx + cross * (off[i][0] + (off[i + 1][0] - off[i][0]) * t);
-          const z = cz + cross * (off[i][1] + (off[i + 1][1] - off[i][1]) * t);
-          return mb.vertex(x, side(x, z, ya + (yb - ya) * t, cx, cz) + 0.014, z, lanePaint);
+        const lower = Math.max(along, start), upper = Math.min(along + length, start + 3.2);
+        const t0 = (lower - along) / length, t1 = (upper - along) / length;
+        if (upper - lower < 0.15 || blocked((t0 + t1) / 2, 7)) continue;
+        for (const s of stripes) strip(t0, t1, s - 0.06, s + 0.06);
+      }
+      if (stops) for (const { stop, heading } of stops) {
+        const dir = (Math.sin(heading) * dx + Math.cos(heading) * dz) / length;
+        if (Math.abs(dir) < 0.92) continue;
+        const s = ((stop[0] - a[0]) * dx + (stop[1] - a[1]) * dz) / length;
+        if (s < -4 || s > length + 4 ||
+          Math.abs((stop[0] - a[0]) * dz - (stop[1] - a[1]) * dx) > length * hw) continue;
+        const band = (start: number, end: number, l: number, r: number) => {
+          const lo = Math.max(0, s + (dir > 0 ? start : -end));
+          const hi = Math.min(length, s + (dir > 0 ? end : -start));
+          if (hi > lo) strip(lo / length, hi / length, l, r);
         };
-        for (const stripe of stripes) {
-          const p = vertex(lower, stripe - 0.055), q = vertex(lower, stripe + 0.055);
-          const r = vertex(upper, stripe - 0.055), s = vertex(upper, stripe + 0.055);
-          mb.tri(p, q, r);
-          mb.tri(q, s, r);
-        }
+        band(-0.4, 0, road.oneway || dir > 0 ? -hw + 0.3 : 0, road.oneway || dir < 0 ? hw - 0.3 : 0);
+        for (let x = -hw + 0.45; x < hw - 0.8; x += 0.95) band(0.8, 3.4, x, x + 0.48);
       }
       along += length;
     }
@@ -338,14 +467,14 @@ export function buildRoads(map: MapData): THREE.Group {
   // size and colour of the widest one closes the gaps between ribbons. Where a
   // bridge meets a normal road, the normal road wins so no raised cap sticks out.
   const widest = new Map<number, Road & { hw: number }>();
-  const degree = new Map<number, number>();
   const nodeLift = new Map<number, number>();
   for (const e of map.graph.edges) {
     const road = map.roads[e.road];
     for (const n of [e.a, e.b]) {
-      degree.set(n, (degree.get(n) ?? 0) + 1);
       const l = road.lift?.[n === e.a ? e.i0 : e.i1] ?? 0;
-      nodeLift.set(n, Math.max(nodeLift.get(n) ?? 0, l));
+      const point = map.graph.nodes[n];
+      const lift = riverDecks.has(road.id) ? bankHeight(point) - groundY(...point) : rampLift(l);
+      nodeLift.set(n, Math.max(nodeLift.get(n) ?? 0, lift));
       const cur = widest.get(n);
       const hw = road.width / 2;
       const better =
@@ -362,14 +491,15 @@ export function buildRoads(map: MapData): THREE.Group {
     if (!w) continue;
     const [x, z] = map.graph.nodes[n];
     const mb = chunkFor(x, z);
-    const y = roadY(w.kind, w.bridge) + (nodeLift.get(n) ?? 0);
-    color.setHex(w.pilot ? pilotAsphalt : w.bridge ? BRIDGE_COLOR : roadStyle(w.kind).color);
+    const lift = nodeLift.get(n) ?? 0;
+    const y = roadY(w.kind, false) + lift;
+    color.setHex(w.pilot || w.carriageway === 'NH44' ? pilotAsphalt : w.bridge ? BRIDGE_COLOR : roadStyle(w.kind).color);
     const c = mb.vertex(x, y + groundY(x, z), z, color);
     const ring: number[] = [];
     for (let s = 0; s < DISC_SEGMENTS; s++) {
       const t = (s / DISC_SEGMENTS) * Math.PI * 2;
       const px = x + Math.cos(t) * w.hw, pz = z + Math.sin(t) * w.hw;
-      ring.push(mb.vertex(px, y + groundY(px, pz), pz, color));
+      ring.push(mb.vertex(px, y + (lift > 1.2 || w.bridge ? groundY(x, z) : groundY(px, pz)), pz, color));
     }
     for (let s = 0; s < DISC_SEGMENTS; s++) mb.tri(c, ring[s], ring[(s + 1) % DISC_SEGMENTS]);
   }

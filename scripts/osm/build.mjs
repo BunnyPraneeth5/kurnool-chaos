@@ -201,6 +201,9 @@ const hillTrafficExclusions = new Set([
   992445082, 992445083, 992445084, 613344114, 1427252124, 1065840787,
 ]);
 
+// Both river decks and their immediate one-way approaches. The north bank
+// lacks lane counts and otherwise inherits the two-way trunk default of 14 m.
+const riverCorridor = new Set([240045243, 293501825, 240043687, 375633684, 1427243650, 1427243661]);
 function roadDetails(t, id) {
   const width = metres(t.width);
   const lanes = /^[1-6]$/.test(t.lanes || '') ? Number(t.lanes) : 0;
@@ -208,7 +211,12 @@ function roadDetails(t, id) {
   const fallback = t.dual_carriageway === 'yes' ? Math.min(7, ROAD_WIDTH[t.highway]) : ROAD_WIDTH[t.highway];
   const estimated = motorway && lanes ? Math.min(24, lanes * 3.3) : fallback;
   const out = { width: r1(width >= 2.5 && width <= 30 ? width : estimated) };
+  // Game design allowance on the two Tungabhadra spans, including the paved margins.
   if (lanes) out.lanes = lanes;
+  if (riverCorridor.has(id)) {
+    out.width = 7.4;
+    out.lanes = 2;
+  }
   const left = t['sidewalk:left'] ?? t['sidewalk:both'];
   const right = t['sidewalk:right'] ?? t['sidewalk:both'];
   const sidewalks = [];

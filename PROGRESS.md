@@ -2,6 +2,25 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-14 — Bridges and road paint (codex/bridges-roads, based on f06c4ca)
+
+- Rebuilt the map with npm run map:build. Only road widths on 240043687, 240045243, 293501825, 375633684, 1427243650 and 1427243661 changed, plus two inferred lane counts on 240043687 and 375633684 and the associated verge props. Graph, terrain, buildings and other props match main.
+- Width-dependent offsets and clearance checks explain the prop changes along the approaches. Packed trees changed from 28,090 to 28,110 values (17 positions removed and 27 added). Hoardings changed from 726 to 732 values (two triples removed and four added). These are expected local placement changes.
+- Smoothed the deck crown, eased ramps and corrected overlapping collision surfaces. The review caught a 26.5 cm single-frame step on NH44 before the collision fix. Added bridge paint, hazard bands and road markings on selected routes. See DECISIONS.md for the scope and junction data source.
+- Typecheck, 324 tests in 44 files (three new checks) and production build passed. Vite warns about the main bundle exceeding 500 kB. Full throttle in Vehicle.drive at 60 Hz from 38 m before to 38 m beyond each deck, starting at 34 m/s for car and 32 m/s for bike. All eight runs passed with no airborne frames or impacts, less than 4 cm surface and vehicle height change per frame and less than 0.01 rad pitch change. A separate TrafficCar followed the incoming lane through each deck onto its legal exit with Traffic.update. No manual mixed-traffic or handset run.
+- WebGL renderer.info.render, main to branch, 960 × 540, pixel ratio 1, 58° vertical FOV, daylight phase 0.25, same static city, signals and borders without moving actors. Coordinates below use x, z and height above terrain. Captures saved separately from Git.
+
+| View and camera to target | Quality | Triangles | Draw calls |
+|---|---|---:|---:|
+| Bus Stand (838, −1690, 12) to (838, −1659, 2) | High | 128576 → 129554 | 116 → 116 |
+| Bus Stand | Low | 87262 → 88128 | 75 → 75 |
+| Tungabhadra (−1251, −5529, 9) to (−1219, −5608, 2) | High | 58004 → 61152 | 43 → 43 |
+| Tungabhadra | Low | 51836 → 53812 | 35 → 35 |
+| Raj Vihar (1987, −2163, 12) to (1966, −2184, 0) | High | 169042 → 168878 | 113 → 113 |
+| Raj Vihar | Low | 123804 → 123640 | 88 → 88 |
+
+- Physical phone performance and manual driving remain unverified. Branch is local for review.
+
 ## 2026-12-14 — Family car, city bus, scooter, seats and night lights (branch `bunny/vehicles-new`, merged into `main` 2026-12-14)
 
 - Merged Antigravity's `ag/vehicles-2` into this branch (only its own files; its 65 tests pass). Car = four-seat family car, bus = 9.6 m city bus, delivery riders on the scooter (`buildVehicleMesh(type, colour, shadow, model)`), parcel stacked on the scooter's box lid. The old light bodies are deleted; the little part builder stays for the cow.
