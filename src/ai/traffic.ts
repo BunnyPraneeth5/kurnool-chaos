@@ -2,7 +2,9 @@ import type * as THREE from 'three';
 import type { CollisionWorld } from '../map/collision';
 import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
 import { overlap, type Bumper } from '../vehicles/hull';
-import { seatedFigure, setDamageLook } from '../vehicles/models';
+import { seatedFigure, setBrakeLight, setDamageLook } from '../vehicles/models';
+import { setAmbulanceLights } from '../modes/visuals';
+import { YIELD_HOLD_S, YIELD_SPEED, shouldYield, type Siren } from '../vehicles/ambulance';
 import { Agent, angDiff } from './agent';
 import { pointAlong, type Arc, type RoadGraph } from './graph';
 import { junctionsOf, lightFor } from './junctions';
@@ -42,10 +44,11 @@ const supportsHeavyTraffic = (road: Road): boolean => road.width >= BIG_ROAD_W |
 const CRUISE: Record<string, number> = { trunk: 13, primary: 12, secondary: 11, tertiary: 9, residential: 7, unclassified: 7, living_street: 5, service: 5 };
 // Autos are everywhere on Kurnool roads: more of them, fewer cars (FC.6, Bunny 2026-12-12).
 // SUVs are ordinary traffic too, never white (Bunny 2026-12-13).
-const MIX: [VehicleType, number][] = [['auto', 0.36], ['bike', 0.32], ['car', 0.16], ['suv', 0.06], ['bus', 0.05], ['lorry', 0.05]];
-const SPEED_FACTOR: Record<VehicleType, number> = { car: 1, auto: 0.8, bike: 1.05, bus: 0.8, lorry: 0.75, suv: 1, bicycle: 0.3, bullockCart: 0.15 };
+// Sports cars and ambulances are rare (about 1 spawn in 65 and 1 in 100).
+export const MIX: [VehicleType, number][] = [['auto', 0.36], ['bike', 0.30], ['car', 0.155], ['suv', 0.06], ['bus', 0.05], ['lorry', 0.05], ['sports', 0.015], ['ambulance', 0.01]];
+const SPEED_FACTOR: Record<VehicleType, number> = { car: 1, auto: 0.8, bike: 1.05, bus: 0.8, lorry: 0.75, suv: 1, bicycle: 0.3, bullockCart: 0.15, sports: 1.1, ambulance: 1.2 };
 // How briskly traffic pulls away (m/s^2). Its own numbers: the players' got quicker in F.7, the street did not.
-const PULL: Record<VehicleType, number> = { car: 8.25, auto: 4.95, bike: 11, bus: 3.3, lorry: 3.85, suv: 7.7, bicycle: 2.75, bullockCart: 1.4 };
+const PULL: Record<VehicleType, number> = { car: 8.25, auto: 4.95, bike: 11, bus: 3.3, lorry: 3.85, suv: 7.7, bicycle: 2.75, bullockCart: 1.4, sports: 10, ambulance: 7 };
 const PASSENGER_SHIRTS = [0xe8e2d2, 0x3d8fd6, 0xd13b32, 0x49b08c, 0xf2b33d, 0xb25fc4];
 const OVERTAKE_ROAD_W = 9; // two-way roads at least this wide
 const OVERTAKE_S = 9; // give up after this long
@@ -103,6 +106,14 @@ export class TrafficCar extends Agent {
   standsDone = new Set<number>();
   blockedT = 0;
   honkCd = 0;
+  /** brake lamps as last shown */
+  braking = false;
+  /** seconds left pulled over to let a siren through (0 = not giving way) */
+  yieldT = 0;
+  /** ambulance roof lights as last shown (on until wrecked) */
+  lit = false;
+  /** the wreck toast for an ambulance was shown */
+  wreckToasted = false;
 }
 
 export class Traffic {
@@ -111,6 +122,14 @@ export class Traffic {
   extraNear = 0;
   /** Friends' positions (Phase S): a vehicle is removed only when it is far from all of us. */
   others: readonly { x: number; z: number }[] = [];
+  /**
+   * Vehicles with their siren on that are not ours to drive (set each frame, like `others`): your own
+   * ambulance and friends'. Traffic ambulances count too, without being listed here.
+   */
+  sirens: readonly Siren[] = [];
+  /** every siren this frame: the list above and the traffic ambulances (objects reused: no allocation) */
+  private readonly live: Siren[] = [];
+  private nLive = 0;
   /** Where the player stands still on foot (null while driving or moving): buses stop for them. */
   flagger: { x: number; z: number } | null = null;
   /** A bus has seen the player and is pulling in for them. */
@@ -187,7 +206,33 @@ export class Traffic {
       this.first = false;
       this.spawnWait = 0.25;
     }
+    this.gatherSirens();
     for (const c of [...this.cars]) this.drive(c, dt, others);
+  }
+
+  /** This frame's sirens: the ones we were given and the ambulances in traffic. */
+  private gatherSirens(): void {
+    let n = 0;
+    const put = (x: number, z: number, a: number, speed: number): void => {
+      const s = this.live[n] ?? (this.live[n] = { x: 0, z: 0, a: 0, speed: 0 });
+      s.x = x;
+      s.z = z;
+      s.a = a;
+      s.speed = speed;
+      n++;
+    };
+    for (const s of this.sirens) put(s.x, s.z, s.a, s.speed);
+    for (const c of this.cars) if (c.type === 'ambulance' && c.wreck <= 0) put(c.x, c.z, c.a, c.speed);
+    this.nLive = n;
+  }
+
+  /** Is a siren coming up behind this vehicle? (Ambulances never ask.) */
+  private sirenBehind(c: TrafficCar): boolean {
+    for (let i = 0; i < this.nLive; i++) {
+      const s = this.live[i];
+      if (shouldYield(c.x, c.z, c.a, s)) return true;
+    }
+    return false;
   }
 
   /** Main-road edges around the player, further out the way they drive. */
@@ -219,6 +264,10 @@ export class Traffic {
     if (c.wreck > 0) {
       // Wrecked (task M.12): rolls to a stop where it is.
       c.wreck += dt;
+      if (c.lit) {
+        c.lit = false;
+        setAmbulanceLights(c.mesh, false); // a wrecked ambulance goes dark
+      }
       c.speed = Math.max(0, c.speed - 12 * dt);
       c.px += Math.sin(c.a) * c.speed * dt;
       c.pz += Math.cos(c.a) * c.speed * dt;
@@ -239,6 +288,14 @@ export class Traffic {
       if (bend > 0.5) target = Math.min(target, 4.5);
     }
     const laneLeft = c.left();
+
+    // A siren behind us (an ambulance in traffic, or a friend's or the player's): pull to the kerb
+    // and slow down, and hold it a moment after it has passed. An ambulance itself never gives way.
+    if (c.type !== 'ambulance' && this.sirenBehind(c)) c.yieldT = YIELD_HOLD_S;
+    else c.yieldT = Math.max(0, c.yieldT - dt);
+    if (c.yieldT > 0) target = Math.min(target, YIELD_SPEED);
+    const amb = c.type === 'ambulance';
+    let passing = false;
 
     // Look ahead.
     const sa = Math.sin(c.a);
@@ -272,14 +329,23 @@ export class Traffic {
           }
         }
       };
-      for (const o of this.cars) if (o !== c && o.ghost <= 0) look(o, false);
+      for (const o of this.cars) {
+        if (o === c || o.ghost > 0) continue;
+        // An ambulance on a call drives past vehicles giving way to it, a little to the right.
+        if (amb && o.yieldT > 0) {
+          const fw = (o.x - c.x) * sa + (o.z - c.z) * ca;
+          if (fw > -4 && fw < 25) passing = true;
+          continue;
+        }
+        look(o, false);
+      }
       for (const o of others) look(o.body, !!o.still, o.person);
     }
 
     // Junction lights and traffic police (H.6): stop at the end of the lane unless green
     // (on amber, carry on if too close to stop).
     let atRed = false;
-    const ctl = this.junctions.approachOf(c.arc);
+    const ctl = amb ? null : this.junctions.approachOf(c.arc); // an ambulance on a call ignores red lights
     if (ctl) {
       const light = lightFor(ctl.j, ctl.a.group, Date.now());
       if (light !== 'green' && (light === 'red' || laneLeft > 9) && laneLeft + 1 < gap) {
@@ -301,6 +367,7 @@ export class Traffic {
       else target = Math.max(target, cruise * 1.15);
     } else if (
       twoWay &&
+      c.yieldT <= 0 &&
       blocker instanceof TrafficCar &&
       gap < 14 &&
       !atRed &&
@@ -373,7 +440,7 @@ export class Traffic {
     c.sinceStop += c.speed * dt;
 
     // Where to sit across the road: overtaking lane, pulled in at the kerb, or round a parked car.
-    const want = c.overtaking ? shift : c.pulledIn > 0 || c.flagged ? -road.width * 0.18 : swerve;
+    const want = c.overtaking ? shift : c.pulledIn > 0 || c.flagged || c.yieldT > 0 ? -road.width * 0.18 : passing ? road.width * 0.12 : swerve;
     const rate = c.overtaking ? 3 : 2.5;
     c.side += Math.max(-rate * dt, Math.min(rate * dt, want - c.side));
 
@@ -401,6 +468,12 @@ export class Traffic {
         c.stuck = 0;
       }
     } else if (c.speed > 1) c.stuck = 0;
+    // Brake lamps: slowing down firmly, or standing still held up (red light, queue, kerb).
+    const brake = c.speed > 0.3 ? target < c.speed - 1 : target < 0.5;
+    if (brake !== c.braking) {
+      c.braking = brake;
+      setBrakeLight(c.mesh, brake);
+    }
     c.speed += Math.max(-18 * dt, Math.min(PULL[c.type] * dt, target - c.speed));
     if (!c.advance(c.speed * dt, () => this.extend(c))) {
       this.remove(c);
@@ -446,6 +519,7 @@ export class Traffic {
     if (w.wreck || w.hp <= 0) car.wreck = 0.001;
     car.blown = w.blown;
     setDamageLook(car.mesh, car.hp, car.blown);
+    lightIfAmbulance(car);
     addPassengers(car, w.people);
     car.settle(this.world);
     this.cars.push(car);
@@ -546,6 +620,7 @@ export class Traffic {
     car.arc = arc;
     car.path = lane.slice(i + 1);
     car.speed = 4;
+    lightIfAmbulance(car);
     // Passengers: a pillion on some bikes, people in the back of some autos.
     const people = type === 'bike' ? (Math.random() < 0.35 ? 1 : 0) : type === 'auto' ? Math.floor(Math.random() * 3) : 0;
     addPassengers(car, people);
@@ -554,6 +629,13 @@ export class Traffic {
     this.cars.push(car);
     this.scene.add(car.mesh);
   }
+}
+
+/** An ambulance in traffic is always on a call: lights flashing until it is wrecked. */
+function lightIfAmbulance(car: TrafficCar): void {
+  if (car.type !== 'ambulance' || car.wreck > 0 || car.blown) return;
+  car.lit = true;
+  setAmbulanceLights(car.mesh, true);
 }
 
 /** Passengers: a pillion on a bike, people in the back of an auto (same shirts on every screen). */

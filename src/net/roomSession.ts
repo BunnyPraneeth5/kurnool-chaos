@@ -61,6 +61,7 @@ export function startRoomSession(
   game.placeAt(sp.x, sp.z, sp.heading);
 
   const remotes = new RemotePlayers(scene, camera, r.myId, game.shared, () => game.car);
+  game.setFriendSirens(remotes.sirens); // the live list: refilled every frame in remotes.update
   // The shared world (Phase S): our phone runs the life around us, friends' phones theirs.
   game.life.setSlot(r.self.slot);
   const members = (): Member[] => {

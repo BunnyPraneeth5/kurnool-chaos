@@ -3,6 +3,7 @@ import { HEARTBEAT_MS, sendHz, type NetState } from './interp';
 import type { Room } from './room';
 import type { SharedWorld } from './sharedWorld';
 import { packWorld } from './worldWire';
+import { dentMask } from '../vehicles/models';
 
 // Sends our state (ARCHITECTURE: Multiplayer): at the adaptive rate while moving,
 // a heartbeat every 2 s while standing still, nothing when alone in the room.
@@ -11,7 +12,7 @@ const MOVE_EPS = 0.05; // m
 const TURN_EPS = 0.01; // rad
 const SPEED_EPS = 0.1; // m/s
 
-type Body = ReturnType<Game['netState']> & { m?: number; fr?: string; ev?: string };
+type Body = ReturnType<Game['netState']> & { m?: number; fr?: string; ev?: string; vm?: number };
 
 function round(n: number, digits: number): number {
   const f = 10 ** digits;
@@ -53,7 +54,9 @@ export class NetSync {
       this.game.combat.pendingThrows.length = 0; // nobody to see them (a later friend must not get old throws)
       return;
     }
-    const s = this.game.netState();
+    const s: Body = this.game.netState();
+    // Our vehicle's dents ride along (0 on foot); game.netState() need not fill them.
+    if (s.vm === undefined) s.vm = s.mode !== 'foot' && s.mode !== 'ride' && this.game.car ? dentMask(this.game.car.mesh) : 0;
     // The shared world (Phase S): only while it has something in it; it moves, so it counts as a change.
     const busy = !!this.world && this.world.busy();
     const l = this.last;
@@ -68,6 +71,8 @@ export class NetSync {
       Math.abs(s.v - l.v) > SPEED_EPS ||
       l.a !== s.a ||
       l.vd !== s.vd ||
+      (l.vm ?? 0) !== (s.vm ?? 0) ||
+      (l.sn ?? 0) !== (s.sn ?? 0) ||
       busy ||
       this.wasBusy ||
       this.game.econ.busy ||
@@ -101,6 +106,8 @@ export class NetSync {
     }
     if (s.a !== undefined && s.a !== 0) msg.a = s.a;
     if (s.vd !== undefined && s.vd !== 100) msg.vd = s.vd;
+    if (s.vm) msg.vm = s.vm;
+    if (s.sn === 1) msg.sn = 1;
     // Hits on friends ride on this message: no extra messages (task M.11).
     const pending = this.game.combat.pendingHits;
     if (pending.length) msg.hits = pending.slice(0, 8).map((h) => [h.to, h.d, h.k]);

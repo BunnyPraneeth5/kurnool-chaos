@@ -12,7 +12,7 @@ import { VEHICLES, vehicleColour, type VehicleType } from './params';
 // The first 8 are cars: game rounds put player slot k in vehicle k, so everyone gets the
 // same kind, and rooms move these 8 to the lobby. The rest stay in the city.
 export const LOBBY_CARS = 8;
-const LIST: VehicleType[] = [...Array<VehicleType>(LOBBY_CARS).fill('car'), 'auto', 'bike', 'auto', 'bike', 'bus', 'lorry'];
+const LIST: VehicleType[] = [...Array<VehicleType>(LOBBY_CARS).fill('car'), 'auto', 'bike', 'auto', 'bike', 'bus', 'lorry', 'sports'];
 const SEARCH_RADIUS = 220;
 const STEP = 7; // m between candidate spots
 const GAP = 2.5; // m of clear road between two parked vehicles

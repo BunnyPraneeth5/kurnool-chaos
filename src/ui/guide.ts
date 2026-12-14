@@ -44,7 +44,7 @@ const SECTIONS: Section[] = [
         'Rooms meet on top of Jagannatha Gattu. The host picks a game mode, everyone taps Ready, and a timed round starts down in the city. After the results you are back on the hill.',
         'Between rounds it is free roam: drive anywhere in the city.',
         'Walk up to a parked vehicle or one in traffic and get in. Taking one from traffic brings the cops.',
-        'A lorry, bus or SUV at speed knocks lighter vehicles away, friends too, and breaks through roadblocks. Parked vehicles do not move.',
+        'A lorry, bus, ambulance or SUV at speed knocks lighter vehicles away, friends too, and breaks through roadblocks. Parked vehicles do not move.',
         'A friend who drives into you on foot hurts you: more with speed and weight.',
         'Drift: hold the handbrake with the gas on and steer. Let go and the tyres grip again.',
         'Stuck? Unstuck puts you back on the nearest road.',
@@ -57,9 +57,9 @@ const SECTIONS: Section[] = [
     title: 'Vehicles',
     build: (d) => [
       h('h2', '', 'Vehicles'),
-      P('Five kinds, each with its own handling. Seats include the driver; in a room, friends can ride in the other seats.'),
+      P('Ten kinds, each with its own handling. Seats include the driver; in a room, friends can ride in the other seats.'),
       ...VEHICLE_TYPES.map((t) => vehicleCard(t, d.renderer)),
-      P('Near the start at Raj Vihar: 8 cars (rooms park them on Jagannatha Gattu), 2 autos, 2 bikes, a bus and a lorry. Traffic has all five.'),
+      P('Near the start at Raj Vihar: 8 cars (rooms park them on Jagannatha Gattu), 2 autos, 2 bikes, a bus, a lorry and a sports car. Traffic has them all; the sports car and the ambulance are rare, and the ambulance is not in the shop, you have to find one and borrow it. In an ambulance the Horn button turns the siren on and off (H on a laptop): with the siren on, traffic gives way and red lights are free. Everyone inside heals.'),
     ],
   },
   {

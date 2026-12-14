@@ -1,12 +1,17 @@
 import * as THREE from 'three';
 import { OnFootPlayer } from '../player/onFoot';
-import { buildVehicleMesh, seatedFigure, setDamageLook, setRider } from '../vehicles/models';
+import { buildVehicleMesh, seatedFigure, dentMask, setDamageLook, setDentMask, setRider } from '../vehicles/models';
 import { decodeActs } from './acts';
 import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import type { Vehicle } from '../vehicles/vehicle';
 import { setPoliceLook } from '../modes/visuals';
 import { SnapshotBuffer, STALE_MS, interpDelayMs, type NetState, type Pose } from './interp';
+import { updateBrakeLights } from './lights';
+import { pickupEdge } from './pickupLink';
+import { setAmbulanceLights } from '../modes/visuals';
+import { setBodyHook, startPickup, stopPickup } from '../combat/pickup';
+import type { Siren } from '../vehicles/ambulance';
 import { cssColour, playerColour, type PlayerInfo } from './roomTypes';
 
 // Friends in the room: interpolated car or on-foot figure plus a name tag.
@@ -46,6 +51,13 @@ interface View {
   seated: { obj: THREE.Object3D; host: THREE.Object3D; type: VehicleType; seat: number } | null;
   /** Their gun was firing in the last pose (draw a tracer when it starts again). */
   firing: boolean;
+  /** Knocked out in the last pose (the pick-up ambulance runs while true). */
+  down: boolean;
+  /** The pick-up ambulance has the body: hide the figure. */
+  bodyHidden: boolean;
+  /** Ambulance lights as last set, and on which mesh. */
+  lampMesh: THREE.Object3D | null;
+  lampOn: boolean;
 }
 
 export class RemotePlayers {
@@ -64,7 +76,19 @@ export class RemotePlayers {
     private readonly myId: string,
     private readonly parked: readonly Vehicle[],
     private readonly myCar: () => Vehicle | null,
-  ) {}
+  ) {
+    // The pick-up ambulance hides and shows a friend's knocked-out body through this.
+    setBodyHook((key, hidden) => {
+      const v = this.views.get(key);
+      if (!v) return;
+      v.bodyHidden = hidden;
+      if (hidden) v.figure.figure.visible = false;
+    });
+  }
+
+  /** Friends driving an ambulance with the siren on, as drawn this frame (Game copies them; objects reused). */
+  readonly sirens: Siren[] = [];
+  private readonly sirenPool: Siren[] = [];
 
   setPlayers(list: PlayerInfo[]): void {
     const ids = new Set<string>();
@@ -168,6 +192,7 @@ export class RemotePlayers {
   update(dt: number, nowMs: number, playerCount: number): void {
     const delay = interpDelayMs(playerCount);
     this.carColliders.length = 0;
+    this.sirens.length = 0;
     const w = window.innerWidth;
     const h = window.innerHeight;
     for (const v of this.views.values()) {
@@ -179,6 +204,7 @@ export class RemotePlayers {
         this.hide(v);
         continue;
       }
+      this.trackDown(v, pose.mode === 'foot' && decodeActs(pose.a ?? 0).down, pose);
       if (pose.mode === 'ride') {
         // Sitting in a friend's vehicle (or ours): drawn in its seat, tag above it.
         this.setCar(v, -1, null);
@@ -203,11 +229,29 @@ export class RemotePlayers {
         // Their vehicle's damage (task M.12).
         const vd = pose.vd ?? 100;
         setDamageLook(v.car, vd, vd < 0);
+        if (dentMask(v.car) !== (pose.vm ?? 0)) setDentMask(v.car, pose.vm ?? 0); // after the look: full health clears dents
+        updateBrakeLights(v.car, pose.v, dt);
+        if (pose.mode === 'ambulance') {
+          const on = pose.sn === 1 && vd > 0;
+          if (v.lampMesh !== v.car || v.lampOn !== on) {
+            v.lampMesh = v.car;
+            v.lampOn = on;
+            setAmbulanceLights(v.car, on);
+          }
+          if (on) {
+            const s = this.sirenPool[this.sirens.length] ?? (this.sirenPool[this.sirens.length] = { x: 0, z: 0, a: 0, speed: 0 });
+            s.x = pose.x;
+            s.z = pose.z;
+            s.a = pose.h;
+            s.speed = pose.v;
+            this.sirens.push(s);
+          }
+        }
         this.carColliders.push({ x: pose.x, z: pose.z, a: pose.h, type: pose.mode, id: v.info.id, speed: pose.v });
       } else {
         if (v.car) v.car.visible = false;
         const f = v.figure;
-        f.figure.visible = true;
+        f.figure.visible = !v.bodyHidden;
         f.x = pose.x;
         f.z = pose.z;
         f.y = pose.y;
@@ -296,7 +340,7 @@ export class RemotePlayers {
     document.body.append(tag);
     const buf = this.early.get(p.id) ?? new SnapshotBuffer();
     this.early.delete(p.id);
-    return { info: p, buf, figure, car: null, carIndex: -1, carType: null, tag, nick, bubble, stars, bubbleUntil: 0, blocked: false, police: false, last: null, seated: null, firing: false };
+    return { info: p, buf, figure, car: null, carIndex: -1, carType: null, tag, nick, bubble, stars, bubbleUntil: 0, blocked: false, police: false, last: null, seated: null, firing: false, down: false, bodyHidden: false, lampMesh: null, lampOn: false };
   }
 
   /** Switch which parked car (if any) this friend is driving. */
@@ -315,6 +359,7 @@ export class RemotePlayers {
         old.blown = vd < 0;
         if (old.hp <= 0 && old.wreck <= 0) old.wreck = 0.001;
         setDamageLook(old.mesh, old.hp, old.blown);
+        setDentMask(old.mesh, v.last.vm ?? 0); // the dents stay on the vehicle they leave
         old.sync();
       }
       old.mesh.visible = true;
@@ -343,7 +388,18 @@ export class RemotePlayers {
     v.tag.hidden = true;
   }
 
+  /** Knock-out start and end of a friend: runs the pick-up ambulance on this phone. */
+  private trackDown(v: View, down: boolean, pose: Pose): void {
+    const edge = pickupEdge(v.down, down);
+    if (!edge) return;
+    v.down = down;
+    if (edge === 'start') startPickup(v.info.id, pose.x, pose.z, this.camera.position);
+    else stopPickup(v.info.id);
+  }
+
   private remove(id: string, v: View): void {
+    if (v.down) stopPickup(id); // their figure must never stay hidden
+    v.bodyHidden = false;
     this.sit(v, null, 0);
     this.setCar(v, -1, null);
     this.scene.remove(v.figure.figure);

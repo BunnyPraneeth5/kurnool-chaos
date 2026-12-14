@@ -3,6 +3,10 @@ import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
 // The shared world on the state message `s` (Phase S, ARCHITECTURE: Shared world). Pure:
 // packs what a phone runs into small number arrays and checks what arrives. Positions in
 // decimetres, angles in hundredths of a radian, speeds in decimetres per second.
+// Layout of a vehicle row: [id, code, x, z, y, h, v, hp, fl]
+//   code: type index bits 0-3 (up to 16 types) | colour ci bits 4-6 | cop 128 | roadblock 256
+//   fl:   wreck 1 | blown 2 | people bits 2-3 | dents bits 4-7 (1 front, 2 back, 4 left, 8 right)
+// An old client cannot read this layout (type was 3 bits). Fine: everyone loads the same deploy.
 
 /** A vehicle someone runs: traffic or a cop (task S.3, S.5). */
 export interface WireCar {
@@ -23,6 +27,8 @@ export interface WireCar {
   blown: boolean;
   /** passengers on a bike or auto (0..2) */
   people: number;
+  /** dents by side, bitmask 0..15: 1 front, 2 back, 4 left, 8 right (missing on the wire = 0) */
+  dents: number;
 }
 
 /** A pedestrian (task S.4). */
@@ -60,7 +66,7 @@ export interface WireOfficer {
  */
 export type Report =
   | { k: 'shove'; id: number; dx: number; dz: number }
-  | { k: 'damage'; id: number; n: number }
+  | { k: 'damage'; id: number; n: number; /** dent side mask 0..15 where the hit landed */ side?: number }
   | { k: 'knock'; id: number; x: number; z: number }
   | { k: 'officer'; id: number; n: number }
   | { k: 'scare'; x: number; z: number; r: number }
@@ -122,10 +128,10 @@ export function packWorld(f: WorldFields): WorldWire {
   if (f.cars?.length) {
     out.wc = f.cars.slice(0, MAX_CARS).map((c) => [
       c.id,
-      VEHICLE_TYPES.indexOf(c.type) | ((c.ci & 7) << 3) | (c.cop ? 64 : 0) | (c.block ? 128 : 0),
+      VEHICLE_TYPES.indexOf(c.type) | ((c.ci & 7) << 4) | (c.cop ? 128 : 0) | (c.block ? 256 : 0),
       dm(c.x), dm(c.z), dm(c.y), cr(c.h), dm(c.v),
       Math.round(Math.max(0, Math.min(100, c.hp))),
-      (c.wreck ? 1 : 0) | (c.blown ? 2 : 0) | ((Math.min(2, c.people) & 3) << 2),
+      (c.wreck ? 1 : 0) | (c.blown ? 2 : 0) | ((Math.min(2, c.people) & 3) << 2) | (((c.dents | 0) & 15) << 4),
     ]);
   }
   if (f.peds?.length) {
@@ -139,7 +145,7 @@ export function packWorld(f: WorldFields): WorldWire {
     out.rep = f.rep.slice(0, MAX_REPORTS).map((r) => {
       switch (r.k) {
         case 'shove': return [0, r.id, dm(r.dx), dm(r.dz)];
-        case 'damage': return [1, r.id, Math.round(r.n * 10)];
+        case 'damage': return r.side === undefined ? [1, r.id, Math.round(r.n * 10)] : [1, r.id, Math.round(r.n * 10), r.side & 15];
         case 'knock': return [2, r.id, dm(r.x), dm(r.z)];
         case 'officer': return [3, r.id, Math.round(r.n * 10)];
         case 'scare': return [4, Math.round(r.r), dm(r.x), dm(r.z)];
@@ -170,9 +176,9 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
   const cars: WireCar[] = [];
   for (const r of rows(o.wc, 9, MAX_CARS)) {
     const [id, code, x, z, y, h, v, hp, fl] = r;
-    const type = VEHICLE_TYPES[code & 7];
+    const type = VEHICLE_TYPES[code & 15];
     if (!okId(id) || !type || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4 || Math.abs(v) > 2000 || hp < 0 || hp > 100) continue;
-    cars.push({ id, type, ci: (code >> 3) & 7, cop: !!(code & 64), block: !!(code & 128), x: x / 10, z: z / 10, y: y / 10, h: h / 100, v: v / 10, hp, wreck: !!(fl & 1), blown: !!(fl & 2), people: (fl >> 2) & 3 });
+    cars.push({ id, type, ci: (code >> 4) & 7, cop: !!(code & 128), block: !!(code & 256), x: x / 10, z: z / 10, y: y / 10, h: h / 100, v: v / 10, hp, wreck: !!(fl & 1), blown: !!(fl & 2), people: (fl >> 2) & 3, dents: (fl >> 4) & 15 });
   }
   if (cars.length) f.cars = cars;
   const peds: WirePed[] = [];
@@ -195,7 +201,7 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
     const [k, id, a, b] = r;
     if (!okId(id)) continue;
     if (k === 0 && isInt(b) && Math.abs(a) <= 50 && Math.abs(b) <= 50) rep.push({ k: 'shove', id, dx: a / 10, dz: b / 10 });
-    else if (k === 1 && a >= 0 && a <= 1000) rep.push({ k: 'damage', id, n: a / 10 });
+    else if (k === 1 && a >= 0 && a <= 1000) rep.push(isInt(b) && b >= 0 && b <= 15 ? { k: 'damage', id, n: a / 10, side: b } : { k: 'damage', id, n: a / 10 });
     else if (k === 2 && isInt(b) && okPos(a) && okPos(b)) rep.push({ k: 'knock', id, x: a / 10, z: b / 10 });
     else if (k === 3 && a >= 0 && a <= 1000) rep.push({ k: 'officer', id, n: a / 10 });
     else if (k === 4 && id >= 1 && id <= 100 && isInt(b) && okPos(a) && okPos(b)) rep.push({ k: 'scare', r: id, x: a / 10, z: b / 10 });

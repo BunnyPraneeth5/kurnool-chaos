@@ -56,6 +56,7 @@ export const SHOP: readonly ShopItem[] = [
   { id: 'suv', name: 'SUV', kind: 'vehicle', price: 300, vehicle: 'suv', about: 'Tough. Pushes cars aside.' },
   { id: 'lorry', name: 'Lorry', kind: 'vehicle', price: 350, vehicle: 'lorry', about: 'The battering ram. Breaks roadblocks.' },
   { id: 'bus', name: 'Bus', kind: 'vehicle', price: 400, vehicle: 'bus', about: 'The biggest thing on the road.' },
+  { id: 'sports', name: 'Sports car', kind: 'vehicle', price: 450, vehicle: 'sports', about: 'Fastest car. Two seats, drifts long.' },
 ];
 
 export function shopItem(id: string): ShopItem | undefined {

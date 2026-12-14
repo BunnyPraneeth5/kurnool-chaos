@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { groundY } from '../map/terrain';
 import { garageBeacon } from '../assets/garageVehicles';
-import { bodyScale, setPoliceBody } from '../vehicles/models';
+import { AMBULANCE_BAR, bodyScale, setPoliceBody } from '../vehicles/models';
 
 // World pieces for game rounds: a light pillar over the current hunt target
 // (seen over the buildings and through the fog) and a police light bar.
@@ -98,6 +98,28 @@ function policeCarBar(): THREE.Object3D {
   return pods;
 }
 
+// The ambulance's roof pods flash red and white (police: red and blue) at 300 ms (police 220 ms),
+// so the two never flash in step. Shared by every ambulance: two flash textures and an off one on
+// one "on" material and one "off" material.
+const ambuA = beaconTex([255, 36, 36], [110, 110, 120]);
+const ambuB = beaconTex([100, 16, 16], [255, 255, 255]);
+const ambuOff = beaconTex([150, 30, 30], [120, 120, 126]);
+const ambuOnMat = new THREE.MeshBasicMaterial({ map: ambuA });
+const ambuOffMat = new THREE.MeshBasicMaterial({ map: ambuOff });
+/** Milliseconds per flash phase of the ambulance lights. */
+export const AMBULANCE_FLASH_MS = 300;
+
+/** Switch an ambulance's roof lights on (flashing) or off. Safe on any vehicle (nothing happens off an ambulance). */
+export function setAmbulanceLights(mesh: THREE.Object3D | null | undefined, on: boolean): void {
+  const bar = mesh?.getObjectByName(AMBULANCE_BAR) as THREE.Mesh | undefined;
+  if (!bar) return;
+  const next = on ? ambuOnMat : ambuOffMat;
+  if (bar.material === next) return;
+  // The first time, drop the pods' own material: every ambulance shares these two.
+  if (bar.material !== ambuOnMat && bar.material !== ambuOffMat) (bar.material as THREE.Material).dispose();
+  bar.material = next;
+}
+
 /** Add or remove the light bar on a vehicle; a car becomes the police car. */
 export function setPoliceLook(car: THREE.Object3D | null | undefined, on: boolean): void {
   if (!car) return;
@@ -114,4 +136,5 @@ export function flashLightBars(timeMs: number): void {
   red.color.setHex(phase ? 0xff2a2a : 0x4a0d0d);
   blue.color.setHex(phase ? 0x10164a : 0x2a5cff);
   beaconMat.map = phase ? beaconA : beaconB;
+  ambuOnMat.map = Math.floor(timeMs / AMBULANCE_FLASH_MS) % 2 === 0 ? ambuA : ambuB;
 }

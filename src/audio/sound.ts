@@ -1,6 +1,7 @@
 import { settings, onSettings } from '../ui/settings';
 import { showNotice } from '../ui/status';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
+import { AMBU_RATES, ambuLevel, ambuNote } from '../vehicles/ambulance';
 import { CLIP_NAMES, CUES, ENGINES, HORNS, clipInfo, fetchClip, type ClipName, type Cue } from './clips';
 
 // Sound (task H.7) with Web Audio, playing the recordings in public/sounds/ (clips.ts): the
@@ -11,6 +12,9 @@ import { CLIP_NAMES, CUES, ENGINES, HORNS, clipInfo, fetchClip, type ClipName, t
 const VOLUME = { low: 0.35, normal: 0.7, high: 1 };
 const HEAR_M = 90;
 const SIREN_M = 220;
+const AMBU_GAIN = 0.14;
+/** Your own ambulance's siren is this share of that, so it does not drown the game. */
+const AMBU_OWN = 0.6;
 /** A quick tap on the horn still sounds this long. */
 const MIN_HORN_S = 0.15;
 
@@ -29,6 +33,8 @@ class Sound {
   private engineVoice: (Voice & { type: VehicleType }) | null = null;
   private hornVoice: (Voice & { type: VehicleType; since: number }) | null = null;
   private sirenVoice: Voice | null = null;
+  private ambuVoice: Voice | null = null;
+  private ambuLast = -1;
   /** Listener: where the camera is and which way it looks. */
   private lx = 0;
   private lz = 0;
@@ -226,6 +232,38 @@ class Sound {
       this.sirenVoice = v;
     }
     this.sirenVoice.gain.gain.setTargetAtTime(level * 0.16, t, 0.1);
+  }
+
+  /**
+   * Ambulance sirens: its own voice, the siren recording switching between two speeds (hi-lo).
+   * `nearestM` is the distance to the nearest ambulance with its siren on (Infinity = none);
+   * `own` is true when it is the one you drive (quieter, and the same wherever you look).
+   */
+  ambulance(nearestM: number, own: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const level = own ? AMBU_OWN : ambuLevel(nearestM);
+    if (level === 0) {
+      if (this.ambuVoice) this.release(this.ambuVoice, t, 0.1);
+      this.ambuVoice = null;
+      this.ambuLast = -1;
+      return;
+    }
+    if (!this.ambuVoice) {
+      const v = this.voice('siren', 0);
+      if (!v) return;
+      v.src.playbackRate.value = AMBU_RATES[ambuNote(t)];
+      v.src.start(t, v.src.loopStart);
+      this.ambuVoice = v;
+      this.ambuLast = ambuNote(t);
+    }
+    const note = ambuNote(t);
+    if (note !== this.ambuLast) {
+      this.ambuLast = note;
+      this.ambuVoice.src.playbackRate.setValueAtTime(AMBU_RATES[note], t);
+    }
+    this.ambuVoice.gain.gain.setTargetAtTime(level * AMBU_GAIN, t, 0.1);
   }
 
   /** A crash, louder the harder the hit. */

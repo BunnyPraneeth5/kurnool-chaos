@@ -1,5 +1,5 @@
 import { EARN, POLICE, StarPay, arrestBill, stuntMoney, toPay, type Bill } from './economy/rules';
-import { SAFE_S } from './combat/health';
+import { MAX_HP, SAFE_S } from './combat/health';
 import { showBill } from './ui/bill';
 import * as THREE from 'three';
 import { setKeyHint } from './ui/keyhint';
@@ -17,7 +17,10 @@ import type { P3 } from './combat/aim';
 import { Crosshair } from './ui/crosshair';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
-import { setDamageLook } from './vehicles/models';
+import { setDamageLook, updateHeadlightBeams } from './vehicles/models';
+import { setAmbulanceLights } from './modes/visuals';
+import { AMBU_SIREN_M, healInAmbulance, sirenActive, type Siren } from './vehicles/ambulance';
+import { pickupSiren } from './combat/pickup';
 import { DEFAULT_PLAYER_SHIRT, OnFootPlayer, PLAYER_RADIUS } from './player/onFoot';
 import { ChaseCamera } from './player/chaseCamera';
 import { FreeCamera } from './player/freeCamera';
@@ -84,6 +87,20 @@ export class Game {
   takeGhost: (g: GhostCar) => void = () => {};
   /** The friend's vehicle we took last: a friend taking it at the same moment may win it. */
   private takenGhost: { v: Vehicle; nid: number } | null = null;
+  /**
+   * Friends' ambulances with their siren on (set by the room code each frame from their `sn` key):
+   * traffic gives way to them and their siren is heard. The list is only read.
+   */
+  private friendSirens: readonly Siren[] = [];
+  /** this frame's sirens for traffic, built from pooled objects (no allocation per frame) */
+  private readonly sirenList: Siren[] = [];
+  private readonly sirenPool: Siren[] = [];
+  /** distance to the nearest ambulance with its siren on, for the sound (Infinity = none) */
+  private ambuNearM = Infinity;
+  /** ambulances (ours) whose wreck toast was shown */
+  private readonly ambuToasted = new WeakSet<object>();
+  /** vehicle types whose first-time toast was shown this session */
+  private readonly toldType = new Set<VehicleType>();
   /** Held still (game-round countdown): no driving, getting in or out, or unstuck. */
   locked = false;
   /** The menu is open: stand still and ignore the controls (rooms keep running). */
@@ -147,6 +164,17 @@ export class Game {
   private throwMode = false;
   private readonly coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
   private readonly v3 = new THREE.Vector3();
+  /** Is the ambulance we drive sounding its siren (the room sends it as the state key `sn`: 1 = on)? */
+  get sirenOn(): boolean {
+    const c = this.car;
+    return !!c && sirenActive(c.type, c.siren, c.wreck, c.blown);
+  }
+
+  /** The room code gives us friends' ambulances with the siren on, each frame (their `sn` key). */
+  setFriendSirens(list: readonly Siren[]): void {
+    this.friendSirens = list;
+  }
+
   /** Weapons, health, cops on foot, vehicle damage (tasks M.7 to M.12). */
   readonly combat: Combat;
   private readonly wheel = new Wheel();
@@ -161,6 +189,8 @@ export class Game {
   private readonly onFootBody: Bumper;
   /** Vehicles cast shadows (quality); the shared world draws friends' traffic the same way. */
   readonly shadows: boolean;
+  /** Low quality (phones): no headlight beams on the road. */
+  private readonly low: boolean;
   /** F.2: slow motion left (real seconds), and the wait before the next one. */
   private slowT = 0;
   /** F.3: seconds until a crash pays again */
@@ -179,6 +209,7 @@ export class Game {
     this.world = new CollisionWorld(map);
     this.roads = new RoadIndex(map);
     this.shadows = opts.shadows;
+    this.low = !!opts.low;
     this.shirt = shirt ?? DEFAULT_PLAYER_SHIRT;
     this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, this.shirt);
     scene.add(this.player.figure);
@@ -313,6 +344,11 @@ export class Game {
       inp.steer *= 0.3;
     }
     const act = this.pressed('act');
+    // In an ambulance the Horn button is the siren (tap: on / off); it never honks.
+    if (this.car?.type === 'ambulance' && !still && this.pressed('horn')) {
+      this.car.siren = !this.car.siren;
+      this.hud.toast(this.car.siren ? 'Siren on' : 'Siren off');
+    }
     const unstuck = this.pressed('unstuck');
     const jump = this.pressed('jump');
     const crouch = this.pressed('crouch');
@@ -362,7 +398,7 @@ export class Game {
       for (const ram of this.car.rammed) {
         const n = ram.v * 2.4;
         const cop = this.life.isCop(ram.what);
-        if (cop || this.life.isTraffic(ram.what)) this.combat.damageAgent(ram.what as TrafficCar, n, cop);
+        if (cop || this.life.isTraffic(ram.what)) this.combat.damageAgent(ram.what as TrafficCar, n, cop, true, this.car);
         else if (typeof (ram.what as { ghost?: unknown }).ghost === 'string') this.combat.damageGhost(ram.what as GhostCar, n);
       }
       this.combat.crash(this.car);
@@ -433,6 +469,7 @@ export class Game {
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);
     this.hud.update(dt);
+    updateHeadlightBeams(this.scene, this.camera, !this.low); // one draw call at night, high quality only
     // Labels that follow the weapon, its ammo and crouching.
     const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}|${this.hasNitro() ? Math.floor(this.nitro * 10) : ''}`;
     if (lk2 !== this.lastLabels) {
@@ -570,13 +607,74 @@ export class Game {
     sound.setListener(cam.position.x, cam.position.z, Math.atan2(fx, fz));
     const c = this.car;
     sound.engine(c ? c.type : null, c ? c.speed : 0, c ? inp.thr : 0);
-    sound.horn(!!c && !still && this.held('horn'), c ? c.type : null);
+    sound.horn(!!c && !still && c.type !== 'ambulance' && this.held('horn'), c ? c.type : null);
+    // The pick-up siren (a knock-out) is as loud as an ambulance that far away: the nearer of the two.
+    const pl = pickupSiren(c ?? this.player);
+    const pickupM = pl > 0 ? AMBU_SIREN_M * (1 - pl ** (2 / 3)) : Infinity;
+    sound.ambulance(Math.min(this.ambuNearM, pickupM), this.sirenOn);
     const me = c ?? this.player;
     let near = Infinity;
     for (const cop of this.life.cops.cops) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     for (const cop of this.extraCops()) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     sound.siren(near);
     document.body.classList.toggle('driving', !!c);
+  }
+
+  private putSiren(x: number, z: number, a: number, speed: number): void {
+    const n = this.sirenList.length;
+    const s = this.sirenPool[n] ?? (this.sirenPool[n] = { x: 0, z: 0, a: 0, speed: 0 });
+    s.x = x;
+    s.z = z;
+    s.a = a;
+    s.speed = speed;
+    this.sirenList.push(s);
+  }
+
+  /**
+   * Ambulances (docs/design/ambulance-sports-car.md): the sirens traffic gives way to and the sound
+   * hears, the roof lights of ours, healing inside one, and the wreck toast.
+   */
+  private updateAmbulances(dt: number, me: { x: number; z: number }): void {
+    const c = this.car;
+    this.sirenList.length = 0;
+    if (c && this.sirenOn) this.putSiren(c.x, c.z, c.a, c.speed);
+    for (const s of this.friendSirens) this.putSiren(s.x, s.z, s.a, s.speed);
+    for (const g of this.ghostTraffic()) if (g.type === 'ambulance' && !g.info.wreck && !g.info.blown) this.putSiren(g.x, g.z, g.a, g.speed);
+    this.life.traffic.sirens = this.sirenList;
+    // Nearest siren for the sound: those above, and the ambulances in our own traffic.
+    let near = Infinity;
+    for (const s of this.sirenList) near = Math.min(near, Math.hypot(s.x - me.x, s.z - me.z));
+    for (const t of this.life.traffic.cars) {
+      if (t.type !== 'ambulance') continue;
+      const d = Math.hypot(t.x - me.x, t.z - me.z);
+      if (t.wreck > 0) {
+        // Wrecked: the lights are out; whoever is close gets the joke, once.
+        if (!t.wreckToasted && d < 60) {
+          t.wreckToasted = true;
+          this.hud.toast('Ambulance ki ambulance kavali ra!');
+        }
+        continue;
+      }
+      near = Math.min(near, d);
+    }
+    this.ambuNearM = near;
+    // Our ambulances: lights follow the siren (off once we leave or it is wrecked).
+    for (const v of this.vehicles) {
+      if (v.type !== 'ambulance') continue;
+      const on = v === c && sirenActive(v.type, v.siren, v.wreck, v.blown);
+      if (v.lit !== on) {
+        v.lit = on;
+        setAmbulanceLights(v.mesh, on);
+      }
+      if (v === c && v.wreck > 0 && !this.ambuToasted.has(v)) {
+        this.ambuToasted.add(v);
+        this.hud.toast('Ambulance ki ambulance kavali ra!');
+      }
+    }
+    // Everyone inside heals, no waiting first: the driver, or a rider in a friend's ambulance.
+    const inside = (!!c && c.type === 'ambulance' && c.wreck <= 0 && !c.blown) || this.ride?.type === 'ambulance';
+    const h = this.combat.health;
+    if (inside && !this.combat.down && h.hp < MAX_HP) h.hp = healInAmbulance(h.hp, dt, MAX_HP);
   }
 
   private updateLife(dt: number): void {
@@ -587,6 +685,7 @@ export class Game {
     // Standing still on foot flags down a bus coming your way.
     const waiting = !this.car && !this.ride && Math.abs(this.player.speed) < 0.6;
     this.life.traffic.flagger = waiting ? { x: this.player.x, z: this.player.z } : null;
+    this.updateAmbulances(dt, me);
     const ev = this.life.update(dt, focus, parked, moving);
     if (ev === 'busted') stats.busted++;
     if (ev === 'lost' || ev === 'cooler') {
@@ -612,7 +711,7 @@ export class Game {
     if (this.life.peds.scared && this.life.crime(1, me)) this.hud.toast('Choosi nadupu ra! Mind the people', 'bad');
     const red = this.life.ranRed;
     if (red) {
-      if (red.seen && this.life.crime(1, me)) this.hud.toast('Red light ra! The police saw you', 'bad');
+      if (red.seen && !this.sirenOn && this.life.crime(1, me)) this.hud.toast('Red light ra! The police saw you', 'bad');
       this.onRanRed?.(red.seen);
     } else if (ev === 'lost') this.hud.toast('Thappinchukunnav! Cops lost');
     else if (ev === 'cooler') this.hud.toast('Heat dropping');
@@ -1000,6 +1099,11 @@ export class Game {
     this.player.figure.visible = false;
     this.nearCar = null;
     setRider(c.mesh, this.shirt);
+    // First time in this session: a hint for the new ones.
+    if ((c.type === 'sports' || c.type === 'ambulance') && !this.toldType.has(c.type)) {
+      this.toldType.add(c.type);
+      this.hud.toast(c.type === 'sports' ? 'Sports car! Hand button tho drift cheyyi' : 'Ambulance! Horn button: siren on / off');
+    }
   }
 
   /** Leave a vehicle parked where it is. */
@@ -1045,7 +1149,7 @@ export class Game {
   }
 
   /** Where this player is, for the network (ARCHITECTURE: broadcast event `s`). */
-  netState(): { x: number; z: number; y: number; h: number; v: number; mode: 'foot' | VehicleType | 'ride'; car: number; ride?: { driver: string; seat: number }; a?: number; vd?: number } {
+  netState(): { x: number; z: number; y: number; h: number; v: number; mode: 'foot' | VehicleType | 'ride'; car: number; ride?: { driver: string; seat: number }; a?: number; vd?: number; sn?: number } {
     const r = this.ride;
     if (r) {
       const q = this.rideLast ?? this.player;
@@ -1055,7 +1159,7 @@ export class Game {
     const c = this.car;
     if (c) {
       const i = this.shared.indexOf(c);
-      return { x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, mode: c.type, car: i >= 0 ? i : -2, vd: Math.round(c.blown ? -1 : c.hp) };
+      return { x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, mode: c.type, car: i >= 0 ? i : -2, vd: Math.round(c.blown ? -1 : c.hp), ...(this.sirenOn ? { sn: 1 } : {}) };
     }
     const p = this.player;
     return { x: p.x, z: p.z, y: p.y, h: p.a, v: p.speed, mode: 'foot', car: -1, a: encodeActs(p.acts()) };

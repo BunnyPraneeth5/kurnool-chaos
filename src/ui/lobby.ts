@@ -42,7 +42,7 @@ function brand(): HTMLElement {
 }
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'car', title: 'Drive anything', text: 'Cars, autos, bikes, buses and lorries, each with its own handling. Borrow one from traffic if you dare.' },
+  { icon: 'car', title: 'Drive anything', text: 'Cars, sports cars, autos, bikes, buses, lorries and even an ambulance, each with its own handling. Borrow one from traffic if you dare.' },
   { icon: 'star', title: 'Run from the cops', text: 'Cause trouble and the heat rises. Shake off chases and road blocks across the real street map.' },
   { icon: 'people', title: 'Up to 6 friends', text: 'Create a room and share the link. No sign-up, no download: it runs in the browser.' },
   { icon: 'flag', title: 'Game modes', text: 'Between rounds it is free roam. When everyone is ready the host starts a round.' },

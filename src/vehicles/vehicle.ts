@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { CollisionWorld } from '../map/collision';
 import type { MoveInput } from '../player/input';
 import { REVERSE_ACC, REVERSE_TOP, VEHICLES, type VehicleParams, type VehicleType } from './params';
-import { buildVehicleMesh } from './models';
+import { addDent, buildVehicleMesh, hitSide, setBrakeLight } from './models';
 import { bump, flingDir } from './ram';
 import { overlap, type Bumper } from './hull';
 
@@ -58,6 +58,10 @@ export class Vehicle implements Bumper {
   /** seconds since it was wrecked (0 = fine) */
   wreck = 0;
   blown = false;
+  /** Ambulance siren and roof lights (it starts on: it was on a call); the Horn button toggles it. */
+  siren = true;
+  /** roof lights as last shown by the game */
+  lit = false;
   /** Biggest speed lost in a crash during the last drive() call (m/s), for damage. */
   impact = 0;
   /** Where a shared parked vehicle lives: wrecks come back here after 2 minutes. */
@@ -79,6 +83,15 @@ export class Vehicle implements Bumper {
   private climb = 0;
   private wasHit = false;
   private acc = 0;
+  /** Brake and reverse lamps as last shown (so the mesh is only touched on a change). */
+  private brakeOn = false;
+  private reverseOn = false;
+  /** Where the last hard crash came from (world), to dent that side once the mesh is in place. */
+  private dentX = NaN;
+  private dentZ = NaN;
+  /** How far the last wall push-out moved us (away from the wall). */
+  private pushX = 0;
+  private pushZ = 0;
 
   constructor(
     readonly type: VehicleType,
@@ -138,7 +151,28 @@ export class Vehicle implements Bumper {
     }
     crash = Math.max(crash, this.fly(dt, world));
     this.sync();
+    if (!Number.isNaN(this.dentX)) {
+      addDent(this.mesh, hitSide(this.mesh, this.dentX, this.dentZ));
+      this.dentX = NaN;
+    }
+    this.lamps(inp);
     return crash;
+  }
+
+  /** Brake lights: footbrake while rolling forwards or the handbrake; reverse lamp backing up. */
+  private lamps(inp: MoveInput): void {
+    const brake = (inp.thr < 0 && this.speed > 0.3) || inp.hand;
+    const reverse = inp.thr < 0 && this.speed < -0.3;
+    if (brake === this.brakeOn && reverse === this.reverseOn) return;
+    this.brakeOn = brake;
+    this.reverseOn = reverse;
+    setBrakeLight(this.mesh, brake, reverse);
+  }
+
+  /** Remember where a crash came from so drive() can dent that side. */
+  private dentFrom(x: number, z: number): void {
+    this.dentX = x;
+    this.dentZ = z;
   }
 
   /** Ground or air for this frame (F.13). Returns a landing shake (0 for none). */
@@ -194,7 +228,7 @@ export class Vehicle implements Bumper {
     const slide = angDiff(this.a, this.va);
     if (hand && this.speed > 7 && slide * turn > 0) turn *= clamp(1.6 - Math.abs(slide) * 1.4, 0.25, 1); // no spinning out
     this.a += turn * h;
-    this.va += angDiff(this.a, this.va) * Math.min(1, (t.grip + (Math.min(t.grip, 1.9) - t.grip) * this.slip) * h);
+    this.va += angDiff(this.a, this.va) * Math.min(1, (t.grip + (Math.min(t.grip, t.slideGrip ?? 1.9) - t.grip) * this.slip) * h);
     this.x += (Math.sin(this.va) * this.speed + this.kvx) * h;
     this.z += (Math.cos(this.va) * this.speed + this.kvz) * h;
     this.kvx -= this.kvx * 2.2 * h;
@@ -207,6 +241,10 @@ export class Vehicle implements Bumper {
         this.impact = Math.max(this.impact, Math.abs(this.speed) * 0.55);
         this.speed *= 0.45;
         crash = 0.5;
+        // The wall is the way opposite to how it pushed us out.
+        const pl = Math.hypot(this.pushX, this.pushZ);
+        if (pl > 1e-6) this.dentFrom(this.x - (this.pushX / pl) * 2.5, this.z - (this.pushZ / pl) * 2.5);
+        else this.dentFrom(this.x + Math.sin(this.va) * Math.sign(this.speed || 1) * 2.5, this.z + Math.cos(this.va) * Math.sign(this.speed || 1) * 2.5);
       } else {
         this.speed -= this.speed * 2.2 * h;
       }
@@ -235,6 +273,7 @@ export class Vehicle implements Bumper {
           this.kvz = dir.z * hit.fling;
           this.impact = Math.max(this.impact, hit.fling * 0.7);
           this.bumped = o;
+          this.dentFrom(o.x, o.z);
           this.rams.push({ o, t: RAM_ONCE_S });
           crash = Math.max(crash, 0.6);
         }
@@ -251,6 +290,7 @@ export class Vehicle implements Bumper {
         this.speed *= b.kept;
         crash = Math.max(crash, 0.4);
         this.bumped = o;
+        this.dentFrom(o.x, o.z);
         this.rammed.push({ what: o, v: b.fling });
         continue;
       }
@@ -261,6 +301,7 @@ export class Vehicle implements Bumper {
         this.speed *= b.kept;
         crash = Math.max(crash, 0.55);
         this.bumped = o;
+        this.dentFrom(o.x, o.z);
       } else {
         this.speed -= this.speed * 3 * h;
       }
@@ -282,6 +323,7 @@ export class Vehicle implements Bumper {
     let hit = false;
     // Kerbs stop slow vehicles; hard hits break railings, fences and barricades (Phase R).
     const veh = { speed: Math.abs(this.speed), heavy: t.mass >= 4 };
+    const x0 = this.x, z0 = this.z;
     for (const off of t.circles) {
       const fx = Math.sin(this.a) * off;
       const fz = Math.cos(this.a) * off;
@@ -295,6 +337,8 @@ export class Vehicle implements Bumper {
       this.x = r.x - fx;
       this.z = r.z - fz;
     }
+    this.pushX = this.x - x0;
+    this.pushZ = this.z - z0;
     return hit;
   }
 
@@ -307,6 +351,10 @@ export class Vehicle implements Bumper {
     this.vy = this.climb = 0;
     this.va = this.a;
     this.sync();
+    if (this.brakeOn || this.reverseOn) {
+      this.brakeOn = this.reverseOn = false;
+      setBrakeLight(this.mesh, false);
+    }
   }
 
   sync(): void {
