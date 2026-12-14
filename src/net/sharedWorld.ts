@@ -2,7 +2,9 @@ import type * as THREE from 'three';
 import type { Game } from '../game';
 import type { Agent } from '../ai/agent';
 import { addPassengers } from '../ai/traffic';
-import { buildVehicleMesh, setDamageLook, setRider } from '../vehicles/models';
+import { addDent, buildVehicleMesh, dentMask, hitSide, setDamageLook, setDentMask, setRider } from '../vehicles/models';
+import { updateBrakeLights } from './lights';
+import { setAmbulanceLights } from '../modes/visuals';
 import { vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import { setPoliceLook } from '../modes/visuals';
@@ -69,6 +71,8 @@ export class GhostCar implements Bumper {
   /** last time (local ms) its owner mentioned it */
   seen = 0;
   mesh: THREE.Object3D | null = null;
+  private lampOn = false;
+  private lampMesh: THREE.Object3D | null = null;
   info!: WireCar;
   private kx = 0;
   private kz = 0;
@@ -152,6 +156,15 @@ export class GhostCar implements Bumper {
     if (this.mesh) {
       this.mesh.position.set(this.x, this.y, this.z);
       this.mesh.rotation.y = this.a;
+      updateBrakeLights(this.mesh, this.speed, dt);
+      if (this.info.type === 'ambulance') {
+        const on = !this.info.wreck && !this.info.blown;
+        if (this.lampOn !== on || this.lampMesh !== this.mesh) {
+          this.lampOn = on;
+          this.lampMesh = this.mesh;
+          setAmbulanceLights(this.mesh, on);
+        }
+      }
     }
   }
 }
@@ -402,6 +415,19 @@ export class SharedWorld {
   onFriendCop: (from: string) => void = () => {};
 
   report(r: Report): void {
+    if (r.k === 'damage' && r.side === undefined) {
+      // Which side of the vehicle was hit: the combat code gives no hit point, so we use where we
+      // are (our body or our vehicle). The copy dents at once; its owner's phone dents the real one.
+      const g = this.cars.get(r.id);
+      if (g?.mesh) {
+        const me = this.game.netState();
+        const side = hitSide(g.mesh, me.x, me.z);
+        if (side) {
+          r = { ...r, side };
+          addDent(g.mesh, side);
+        }
+      }
+    }
     if (this.reports.length < 32) this.reports.push(r);
   }
 
@@ -771,6 +797,7 @@ export class SharedWorld {
       else {
         const cop = life.isCop(a);
         const was = a.wreck;
+        if (r.side) addDent(a.mesh, r.side); // the side the friend hit, before the damage look
         this.game.combat.damageAgent(a, r.n, cop, false);
         // F.9: a friend wrecked a cop that was hunting us.
         if (cop && was <= 0 && a.wreck > 0) this.onFriendCop(from);
@@ -804,9 +831,12 @@ export class SharedWorld {
       }
       g.info = c;
       setDamageLook(mesh, c.hp, c.blown);
+      setDentMask(mesh, c.dents);
       return;
     }
-    if (old.hp !== c.hp || old.blown !== c.blown) setDamageLook(g.mesh, c.hp, c.blown);
+    const looked = old.hp !== c.hp || old.blown !== c.blown;
+    if (looked) setDamageLook(g.mesh, c.hp, c.blown); // (at full health this clears the dents)
+    if (looked || old.dents !== c.dents) setDentMask(g.mesh, c.dents);
     if (old.hp !== c.hp) g.dmgSent = 0; // its phone has counted our hits so far
     // It blew up on its phone: show the blast here too (the damage was done there).
     if (c.blown && !old.blown) this.game.combat.effects.blast(g.x, g.y, g.z, 5);
@@ -834,7 +864,7 @@ function clamp(n: number, m: number): number {
 
 /** One of our vehicles for the wire. */
 export function wireCar(c: Agent, cop: boolean, block: boolean): WireCar {
-  return { id: c.nid, type: c.type, ci: c.ci, cop, block, x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, hp: c.hp, wreck: c.wreck > 0, blown: c.blown, people: c.people };
+  return { id: c.nid, type: c.type, ci: c.ci, cop, block, x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, hp: c.hp, wreck: c.wreck > 0, blown: c.blown, people: c.people, dents: dentMask(c.mesh) };
 }
 
 /** One of our people for the wire. */

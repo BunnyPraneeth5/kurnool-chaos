@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { packWorld, parseWorld, type WireCar, type WirePed, type WorldFields } from '../src/net/worldWire';
 import { parseState, sendHz } from '../src/net/interp';
+import { VEHICLE_TYPES } from '../src/vehicles/params';
 import { Track } from '../src/net/track';
 
 const car = (id: number, over: Partial<WireCar> = {}): WireCar => ({
-  id, type: 'auto', ci: 5, cop: false, block: false, x: 1234.56, z: -987.6, y: 12.3, h: 2.345, v: 11.2, hp: 63, wreck: false, blown: false, people: 2, ...over,
+  id, type: 'auto', ci: 5, dents: 0, cop: false, block: false, x: 1234.56, z: -987.6, y: 12.3, h: 2.345, v: 11.2, hp: 63, wreck: false, blown: false, people: 2, ...over,
 });
 const ped = (id: number): WirePed => ({ id, x: 10.04, z: -20.06, y: 3.3, a: -1.2, shirt: 7, down: true, run: false, road: true });
 
@@ -48,6 +49,47 @@ describe('shared world on the wire (task S.3)', () => {
     expect(f.th).toEqual([{ w: 'cracker', x: 1.5, y: 2.25, z: -3, vx: 4.5, vy: 8, vz: -1 }]);
     expect(f.ho).toEqual([[7, 'player-b']]);
     expect(f.heat).toBe(2);
+  });
+
+  it('every vehicle type, colour, cop, block and dent mask survives', () => {
+    for (let t = 0; t < VEHICLE_TYPES.length; t++) {
+      for (let ci = 0; ci < 8; ci++) {
+        const d = (t * 3 + ci) & 15;
+        const [c] = roundTrip({ cars: [car(t, { type: VEHICLE_TYPES[t], ci, cop: true, block: true, wreck: true, blown: true, people: 2, dents: d })] }).cars!;
+        expect(c).toMatchObject({ type: VEHICLE_TYPES[t], ci, cop: true, block: true, wreck: true, blown: true, people: 2, dents: d });
+      }
+    }
+    for (let d = 0; d < 16; d++) expect(roundTrip({ cars: [car(1, { dents: d })] }).cars![0].dents).toBe(d);
+    const [n] = roundTrip({ cars: [car(1, { ci: 7 })] }).cars!;
+    expect(n).toMatchObject({ ci: 7, cop: false, block: false, dents: 0 });
+  });
+
+  it('type indexes up to 15 fit and unknown ones drop the row; dents clamp to 0..15', () => {
+    expect(VEHICLE_TYPES.length).toBeLessThanOrEqual(16);
+    const unknown = VEHICLE_TYPES.length;
+    const f = parseWorld({ wc: [[1, unknown, 0, 0, 0, 0, 0, 100, 0], [2, 15, 0, 0, 0, 0, 0, 100, 0], [3, 0, 0, 0, 0, 0, 0, 100, 0xff0 + 1]] });
+    expect(f.cars?.map((c) => c.id)).toEqual(VEHICLE_TYPES.length > 15 ? [2, 3] : [3]);
+    expect(f.cars![0].dents).toBe(15);
+    expect(packWorld({ cars: [car(1, { dents: 99 })] }).wc![0][8] >> 4).toBe(99 & 15);
+  });
+
+  it('damage reports carry an optional side', () => {
+    const w = packWorld({ rep: [{ k: 'damage', id: 4, n: 9 }, { k: 'damage', id: 5, n: 2, side: 6 }] });
+    expect(w.rep![0]).toEqual([1, 4, 90]);
+    expect(w.rep![1]).toEqual([1, 5, 20, 6]);
+    const f = parseWorld(JSON.parse(JSON.stringify(w)));
+    expect(f.rep).toEqual([{ k: 'damage', id: 4, n: 9 }, { k: 'damage', id: 5, n: 2, side: 6 }]);
+    expect(parseWorld({ rep: [[1, 4, 90, 16], [1, 4, 90, -1], [1, 4, 90, 1.5], [1, 4, 90, 'x'], [1, 4, 90, 15]] }).rep).toEqual([
+      { k: 'damage', id: 4, n: 9 }, { k: 'damage', id: 4, n: 9 }, { k: 'damage', id: 4, n: 9 }, { k: 'damage', id: 4, n: 9 }, { k: 'damage', id: 4, n: 9, side: 15 },
+    ]);
+  });
+
+  it('a player state carries an optional dent mask vm 0..15', () => {
+    const base = { id: 'p', t: 1, x: 0, z: 0, y: 0, h: 0, v: 0, mode: 'car', car: 0 };
+    expect(parseState({ ...base, vm: 9 })?.vm).toBe(9);
+    expect(parseState({ ...base })?.vm).toBeUndefined();
+    expect(parseState({ ...base, vm: 16 })?.vm).toBeUndefined();
+    expect(parseState({ ...base, vm: 1.5 })?.vm).toBeUndefined();
   });
 
   it('drops junk row by row and keeps the good rows', () => {

@@ -23,7 +23,7 @@ export const CLIPS = {
   'horn-bike': { use: 'Bike horn', loop: [0.52, 1.04], source: { title: 'BEEP BEEP', author: 'Anzbot', id: 563346 } },
   'horn-bus': { use: 'Bus horn', loop: [1.04019, 1.62038], source: { title: 'school bus truck int horn honk', author: 'kyles', id: 451697 } },
   'horn-lorry': { use: 'Lorry horn', loop: [1.31447, 2.01894], source: { title: 'Loud truck horn in front of a tent jail prison', author: 'felix.blume', id: 667749 } },
-  siren: { use: 'Police siren', loop: [0.1, 5.23506], source: { title: 'SS2000_wail_seamless', author: 'ThePeasantJoe', id: 800708 } },
+  siren: { use: 'Police and ambulance sirens', loop: [0.1, 5.23506], source: { title: 'SS2000_wail_seamless', author: 'ThePeasantJoe', id: 800708 } },
   crash: { use: 'Crash', source: { title: 'Car Crash', author: 'squareal', id: 237375 } },
   'beep-get-in': { use: 'Getting in and out', source: { title: 'DSLR Beep', author: 'qubodup', id: 740670 } },
   'beep-star': { use: 'Police star and boost', source: { title: 'Walkie Talkie Beep', author: 'SoundBiterSFX', id: 732209 } },
@@ -52,6 +52,9 @@ export const ENGINES: Record<VehicleType, { clip: ClipName; idle: number; top: n
   suv: { clip: 'engine-car', idle: 0.85, top: 1.95 },
   bicycle: null,
   bullockCart: null,
+  // Revs higher than the car's; the ambulance is a heavy van.
+  sports: { clip: 'engine-car', idle: 1.2, top: 2.8 },
+  ambulance: { clip: 'engine-car', idle: 0.8, top: 1.8 },
 };
 
 /** Horn recording per vehicle, and how long a traffic vehicle's honk lasts (seconds). */
@@ -64,6 +67,9 @@ export const HORNS: Record<VehicleType, { clip: ClipName; honk: number }> = {
   suv: { clip: 'horn-car', honk: 0.5 },
   bicycle: { clip: 'horn-bike', honk: 0.3 },
   bullockCart: { clip: 'horn-bike', honk: 0.3 },
+  // A short chirp. The ambulance's Horn button is its siren: only traffic honks use this.
+  sports: { clip: 'horn-car', honk: 0.3 },
+  ambulance: { clip: 'horn-bus', honk: 0.5 },
 };
 
 export type Cue = 'getIn' | 'getOut' | 'star' | 'boost' | 'busted';

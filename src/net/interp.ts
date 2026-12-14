@@ -60,6 +60,10 @@ export interface NetState {
   a?: number;
   /** driving: vehicle health 0..100, -1 blown up (task M.12) */
   vd?: number;
+  /** driving: dents by side, bitmask 0..15 (1 front, 2 back, 4 left, 8 right); missing = 0 */
+  vm?: number;
+  /** driving an ambulance: siren on (only 1 is accepted; missing = off) */
+  sn?: 1;
   /** hits on friends since the last message: [victim id, damage, weapon] (task M.11) */
   hits?: [string, number, string][];
   /** the shared world this player runs and what they did to friends' things (Phase S) */
@@ -84,6 +88,8 @@ export interface Pose {
   seat?: number;
   a?: number;
   vd?: number;
+  vm?: number;
+  sn?: 1;
 }
 
 function angLerp(a: number, b: number, f: number): number {
@@ -159,6 +165,8 @@ export class SnapshotBuffer {
         seat: last.seat,
         a: last.a,
         vd: last.vd,
+        vm: last.vm,
+        sn: last.sn,
       };
     }
     let i = n - 2;
@@ -182,13 +190,15 @@ export class SnapshotBuffer {
       // Discrete states come from the nearer snapshot.
       a: (f < 0.5 ? a : b).a,
       vd: (f < 0.5 ? a : b).vd,
+      vm: (f < 0.5 ? a : b).vm,
+      sn: (f < 0.5 ? a : b).sn,
     };
   }
 }
 
 /** The optional fighting and shared-world fields of a state message, checked (tasks M.6 to M.12, Phase S). */
-function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> {
-  const out: Pick<NetState, 'a' | 'vd' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> = {};
+function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> {
+  const out: Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> = {};
   const econ = parseEconomy(o);
   if (Object.keys(econ).length) out.econ = econ;
   const fround = parseFreeRoam(o);
@@ -199,6 +209,8 @@ function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'hits' 
   if (Object.keys(world).length) out.world = world;
   if (typeof o.a === 'number' && Number.isInteger(o.a) && o.a >= 0 && o.a <= 0xffff) out.a = o.a;
   if (typeof o.vd === 'number' && Number.isFinite(o.vd) && o.vd >= -1 && o.vd <= 100) out.vd = o.vd;
+  if (typeof o.vm === 'number' && Number.isInteger(o.vm) && o.vm >= 0 && o.vm <= 15) out.vm = o.vm;
+  if (o.sn === 1) out.sn = 1;
   if (Array.isArray(o.hits)) {
     const hits: [string, number, string][] = [];
     for (const h of o.hits.slice(0, 8)) {

@@ -45,10 +45,10 @@ const STRESS_COUNT = 40;
 const CURRENT_MAP: Record<GarageId, VehicleType> = {
   auto: 'auto',
   bossSuv: 'suv',
-  driftCoupe: 'car',
+  driftCoupe: 'sports',
   streetfighter: 'bike',
   police: 'suv',
-  ambulance: 'suv',
+  ambulance: 'ambulance',
   expressBus: 'bus',
   lorry: 'lorry',
   bicycle: 'bicycle',

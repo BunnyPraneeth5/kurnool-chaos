@@ -26,7 +26,7 @@ function run(v: Vehicle, s: number, others: readonly Bumper[] = [], inp = GAS, e
 
 describe('Driving (F.7, F.13)', () => {
   it('at most 8 vehicle types: the network packs the type in 3 bits', () => {
-    expect(VEHICLE_TYPES.length).toBeLessThanOrEqual(8);
+    expect(VEHICLE_TYPES.length).toBeLessThanOrEqual(16);
     expect(Object.keys(VEHICLES).sort()).toEqual([...VEHICLE_TYPES].sort());
   });
 

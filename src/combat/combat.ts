@@ -5,7 +5,7 @@ import { Vehicle } from '../vehicles/vehicle';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { hullDistance, type Bumper } from '../vehicles/hull';
 import { runOverDamage } from '../vehicles/ram';
-import { setDamageLook } from '../vehicles/models';
+import { addDent, hitSide, setDamageLook } from '../vehicles/models';
 import type { TrafficCar } from '../ai/traffic';
 import type { GhostCar, GhostOfficer, GhostPed } from '../net/sharedWorld';
 import { THROWN_IDS, type Report, type ThrownId, type WireThrow } from '../net/worldWire';
@@ -21,6 +21,7 @@ import { Health, MAX_HP, SAFE_S, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
 import { Pickups, PICKUP_COLOUR } from './pickups';
 import { Hazards } from './hazards';
+import { initPickups, startPickup, stopPickup, updatePickups } from './pickup';
 import { Food, type FoodId } from './food';
 import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
 import { knockForce } from './tumble';
@@ -193,6 +194,15 @@ export class Combat {
     this.officers = new Officers(scene, game.world, () => game.life.newId());
     this.pickups = new Pickups(game.map, game.world, scene, low ? 6 : 12);
     this.hazards = new Hazards(scene);
+    // The pick-up ambulance pool is built here, at game build time (loading), never mid-game.
+    initPickups({
+      scene,
+      graph: game.life.graph,
+      heightAt: (x, z, near) => game.world.heightAt(x, z, near),
+      hideMe: (hidden) => {
+        game.player.figure.visible = !hidden;
+      },
+    });
     game.player.setWeapon(this.inv.current);
   }
 
@@ -234,6 +244,7 @@ export class Combat {
     this.cd = Math.max(0, this.cd - dt);
     this.effects.update(dt);
     this.updateHealth(dt);
+    updatePickups(dt, g.car ?? g.player);
     if (this.inv.current !== 'fists' && !usable(this.inv, this.inv.current)) this.select(nextWeapon(this.inv));
 
     const onFoot = !g.car && !g.ride;
@@ -323,7 +334,7 @@ export class Combat {
     if (splash || damage <= 0) return;
     // In a vehicle, the vehicle takes it.
     if (g.car) {
-      this.damageVehicle({ kind: 'parked', x: g.car.x, y: g.car.y, z: g.car.z, r: 1, vehicle: g.car }, damage * 0.6, false);
+      this.damageVehicle({ kind: 'parked', x: g.car.x, y: g.car.y, z: g.car.z, r: 1, vehicle: g.car }, damage * 0.6, false, from);
       return;
     }
     if (g.ride) return; // riders are safe in a friend's vehicle
@@ -353,6 +364,7 @@ export class Combat {
     }
     g.bigHit(0.8);
     g.player.setDown(true);
+    startPickup('me', p.x, p.z, p);
     g.chaos.knockedOut();
     sound.cue('busted');
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
@@ -371,6 +383,7 @@ export class Combat {
 
   private getUp(): void {
     const g = this.game;
+    stopPickup('me'); // shows the figure again; an ambulance still on the road drives off
     g.player.setDown(false);
     this.health.safe = SAFE_S;
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
@@ -917,7 +930,7 @@ export class Combat {
         // Only what we run; the thrower's screen did friends and shared parked vehicles.
         if (t.kind === 'ped') g.life.peds.knock(t.ped!, x, z, knockForce(w.knock, k, 1));
         else if (t.kind === 'officer') this.officers.hit(t.officer!, damage * k, { x, z }, knockForce(w.knock, k, 1));
-        else if (t.kind === 'traffic' || t.kind === 'cop') this.damageAgent(t.agent!, carDamage * k, t.kind === 'cop', false);
+        else if (t.kind === 'traffic' || t.kind === 'cop') this.damageAgent(t.agent!, carDamage * k, t.kind === 'cop', false, { x, z });
         continue;
       }
       const fake: Weapon = { ...w, damage: damage * k, carDamage: carDamage * k };
@@ -982,11 +995,11 @@ export class Combat {
       }
       case 'traffic':
       case 'cop':
-        this.damageAgent(t.agent!, w.carDamage, t.kind === 'cop');
+        this.damageAgent(t.agent!, w.carDamage, t.kind === 'cop', true, from);
         g.life.crime(t.kind === 'cop' ? 2 : 1, from);
         break;
       case 'parked':
-        this.damageVehicle(t, w.carDamage, true);
+        this.damageVehicle(t, w.carDamage, true, from);
         break;
       case 'ghost': {
         // A friend's phone runs it: they apply the damage; the police notice us here.
@@ -1008,9 +1021,10 @@ export class Combat {
 
   /**
    * Damage a traffic vehicle or cop we run. `ours`: our own attack (chaos points, heat);
-   * false for a friend's hit sent to us (Phase S) or a wreck burning out.
+   * false for a friend's hit sent to us (Phase S) or a wreck burning out. `from`: where the hit
+   * came from, to dent that side.
    */
-  damageAgent(a: Agent, n: number, cop: boolean, ours = true): void {
+  damageAgent(a: Agent, n: number, cop: boolean, ours = true, from: { x: number; z: number } | null = null): void {
     if (n <= 0 || a.blown) return;
     if (a.wreck > 0) {
       // Already wrecked: one more hit and it blows up.
@@ -1020,6 +1034,7 @@ export class Combat {
       return;
     }
     a.hp = Math.max(0, a.hp - n);
+    if (from) addDent(a.mesh, hitSide(a.mesh, from.x, from.z));
     setDamageLook(a.mesh, a.hp);
     if (a.hp <= 0) {
       a.wreck = 0.001;
@@ -1041,7 +1056,7 @@ export class Combat {
   }
 
   /** Damage a drivable vehicle (yours, parked, borrowed). `byUs`: our attack (not a crash). */
-  damageVehicle(t: Target, n: number, byUs: boolean): void {
+  damageVehicle(t: Target, n: number, byUs: boolean, from: { x: number; z: number } | null = null): void {
     const g = this.game;
     const v = t.vehicle!;
     if (n <= 0 || v.blown) return;
@@ -1056,6 +1071,7 @@ export class Combat {
       return;
     }
     v.hp = Math.max(0, v.hp - n);
+    if (from) addDent(v.mesh, hitSide(v.mesh, from.x, from.z));
     setDamageLook(v.mesh, v.hp);
     if (v.hp <= 0) {
       v.wreck = 0.001;

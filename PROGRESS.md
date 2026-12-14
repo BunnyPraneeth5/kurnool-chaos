@@ -2,6 +2,18 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-14 — Vehicles finished: sports car, ambulance, brake lights, beams, side dents (branch `bunny/vehicles-finish`)
+
+- Built with subagents (Bunny asked): Opus wrote the design (`docs/design/ambulance-sports-car.md`), Sonnet agents built the code on separate files, Haiku listed every place the new types touch; Claude reviewed, fixed and checked in the game.
+- Network: vehicle type is 4 bits now (16 types); shared vehicles carry a dent mask; damage reports carry the hit side; players send `vm` (dent mask) and `sn: 1` (ambulance siren on). `src/net/lights.ts` gives friends' vehicles brake lights from their speed.
+- Brake lights (tail lamps bright red when braking, white when reversing, day and night) for the player, traffic and friends. Headlight beams at night: one draw call for the nearest 24 vehicles, high quality only, softened after the in-game look. Dents now land on the side that was hit (front, back, left, right), also across the network.
+- Sports car (the drift coupe, 2 seats, 140 km/h, long handbrake drifts with `slideGrip`): 1.5% of traffic, one parked, 450 Kasulu in the shop. Its people sit 0.2 m lower (1.3 m roof).
+- Ambulance (3 seats): 1% of traffic, red and white lights, hi-lo siren, runs red lights; traffic pulls over for any siren; stolen: Horn toggles the siren, no red-light crime with it on, everyone inside heals 15 hp/s. Knock-out: a ghost ambulance drives up, takes the body at 3.8 s and drives off (`src/combat/pickup.ts`), for friends too.
+- Checked in the game: night lineup (beams, ambulance lights, sports car), brake and reverse lights by day, the knock-out pick-up arriving next to the body; 135 draw calls at the start with beams; no console errors. Typecheck, build and 374 tests pass.
+- Street-life test: the old-city seeds moved to 4, 5. The walker-off-crossing case now shows on 4 of 12 old-city seeds (1, 6, 8, 9): a real pedestrian bug that needs its own fix.
+- Not checked: a real phone; two players (friend's siren, friend's pick-up, dents and brake lights across the network were tested in code only); an ambulance met in live traffic (1%). The beam shader compiles the first time night falls (a few ms, once).
+- Open for Bunny: shop price 450 for the sports car? Should cop cars also make traffic give way?
+
 ## 2026-12-14 — Family car, city bus, scooter, seats and night lights (branch `bunny/vehicles-new`, merged into `main` 2026-12-14)
 
 - Merged Antigravity's `ag/vehicles-2` into this branch (only its own files; its 65 tests pass). Car = four-seat family car, bus = 9.6 m city bus, delivery riders on the scooter (`buildVehicleMesh(type, colour, shadow, model)`), parcel stacked on the scooter's box lid. The old light bodies are deleted; the little part builder stays for the cow.

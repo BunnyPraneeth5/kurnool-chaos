@@ -114,6 +114,9 @@ Ammo refills cost about a third of the weapon.
 | SUV | 300 | new |
 | Lorry | 350 | yes |
 | Bus | 400 | yes |
+| Sports car | 450 | new (2026-12-14, 2 seats, drifts long; see `ambulance-sports-car.md`) |
+
+The ambulance is not sold: you find one in traffic and borrow it.
 
 **Cheats** (host turns on; still paid)
 
@@ -139,6 +142,8 @@ Today (`src/vehicles/params.ts`): car 122 km/h, bike 108, lorry 79, bus 72, auto
 | Bus | 95 km/h | medium | carries friends, near unstoppable once moving |
 | Bicycle | 35 km/h | slow | silent, cops ignore you |
 | Bullock cart | 20 km/h | very slow | cannot be pushed, things bounce off it |
+| Sports car | 140 km/h | quickest of the cars | fastest on the road; 2 seats, light, slides in corners, drifts long (grip 5.2, handbrake grip 1.4) |
+| Ambulance | 101 km/h | medium | siren: traffic gives way, red lights are free, everyone inside heals 15 hp/s; slow to turn, tall and wobbly |
 
 Lorry and bus: much quicker pick-up, a bit better turning, barely slowed by hitting cars (cars, autos and cop cars get knocked away), smash police roadblocks, hard for cops to stop.
 

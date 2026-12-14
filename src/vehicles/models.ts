@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
 import { seatedAvatar } from '../player/playerModels';
-import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageMaterial, type GarageId } from '../assets/garageVehicles';
+import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageBeacon, garageMaterial, type GarageId } from '../assets/garageVehicles';
 
 type SeatedPose = Parameters<typeof seatedAvatar>[1];
 
@@ -81,6 +81,8 @@ const BODY: Record<VehicleType, GarageId> = {
   suv: 'bossSuv',
   bicycle: 'bicycle',
   bullockCart: 'bullockCart',
+  sports: 'driftCoupe',
+  ambulance: 'ambulance',
 };
 const bodyCache = new Map<string, THREE.BufferGeometry>();
 
@@ -125,6 +127,9 @@ const BODY_VERTEX = `
 attribute float part;
 uniform vec3 uPaint;
 uniform float uDent;
+uniform vec4 uDentSide;
+uniform vec2 uHalf;
+uniform vec2 uBrake;
 varying float vLamp;
 float dentNoise(vec3 q, float k) {
   return fract(sin(q.x * 12.99 + q.y * 78.23 + q.z * 37.72 + k * 9.17) * 43758.55) * 2.0 - 1.0;
@@ -133,6 +138,12 @@ const DENT = `
 if (uDent > 0.0) {
   vec3 q = floor(position * 50.0 + 0.5);
   float k = uDent * clamp((position.y - 0.3) * 2.0, 0.0, 1.0);
+  if (dot(uDentSide, vec4(1.0)) > 0.5) {
+    // Only the sides that were hit, easing off over the outer half of the body.
+    float fz = position.z / uHalf.x, fx = position.x / uHalf.y;
+    k *= max(max(uDentSide.x * smoothstep(0.5, 1.0, fz), uDentSide.y * smoothstep(0.5, 1.0, -fz)),
+             max(uDentSide.z * smoothstep(0.5, 1.0, fx), uDentSide.w * smoothstep(0.5, 1.0, -fx)));
+  }
   transformed += vec3(dentNoise(q, 1.0), dentNoise(q, 2.0) - 0.4, dentNoise(q, 3.0)) * k;
 }`;
 // part: 0 fixed colour, 1 paint, 2 headlight, 3 tail light (GARAGE_PART).
@@ -141,19 +152,33 @@ vColor.rgb *= mix(vec3(1.0), uPaint, step(0.5, part) * step(part, 1.5));
 vLamp = part > 1.5 ? part - 1.0 : 0.0;`;
 const BODY_FRAGMENT = `
 uniform float uLamps;
+uniform vec2 uBrake;
 varying float vLamp;`;
+// Tail lamps also glow bright red when braking (uBrake.x) and dim white when reversing (uBrake.y), day or night.
 const GLOW = `
-if (vLamp > 0.5) totalEmissiveRadiance += diffuseColor.rgb * uLamps * (vLamp < 1.5 ? 1.6 : 1.2);`;
+if (vLamp > 0.5) {
+  totalEmissiveRadiance += diffuseColor.rgb * uLamps * (vLamp < 1.5 ? 1.6 : 1.2);
+  if (vLamp > 1.5) totalEmissiveRadiance += vec3(2.4, 0.1, 0.07) * uBrake.x + vec3(0.9) * uBrake.y;
+}`;
 
 /** One vehicle's own material: shares the shader with every other vehicle, holds its paint and damage. */
 function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas });
   const uPaint = { value: new THREE.Color(colour) };
   const uDent = { value: 0 };
+  const uDentSide = { value: new THREE.Vector4() };
+  const uHalf = { value: new THREE.Vector2(2, 1) };
+  const uBrake = { value: new THREE.Vector2() };
   mat.userData.uDent = uDent;
+  mat.userData.uDentSide = uDentSide;
+  mat.userData.uHalf = uHalf;
+  mat.userData.uBrake = uBrake;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaint = uPaint;
     shader.uniforms.uDent = uDent;
+    shader.uniforms.uDentSide = uDentSide;
+    shader.uniforms.uHalf = uHalf;
+    shader.uniforms.uBrake = uBrake;
     shader.uniforms.uLamps = lampGlow;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${BODY_VERTEX}`)
@@ -178,6 +203,9 @@ function applyBody(mesh: THREE.Mesh): void {
   if (!mat) mat = u.bodyMat = bodyMaterial(u.colour as number);
   mat.color.setHex(blown ? BURNT : STAGE_TINT[stage]);
   (mat.userData.uDent as { value: number }).value = BENT[blown ? 3 : stage];
+  const half = bodyHalf(geo);
+  (mat.userData.uHalf as { value: THREE.Vector2 }).value.set(half.len, half.wid);
+  writeMask(mat, (u.dentMask as number | undefined) ?? 0);
   if (mesh.geometry !== geo) mesh.geometry = geo;
   if (mesh.material !== mat) mesh.material = mat;
 }
@@ -190,6 +218,7 @@ function vehicleBody(type: VehicleType, colour: number, model?: GarageId): THREE
   mesh.userData.colour = colour;
   if (model) mesh.userData.model = model;
   applyBody(mesh);
+  live.push(new WeakRef(mesh));
   return mesh;
 }
 
@@ -218,6 +247,11 @@ export function vehicleWarmup(): THREE.Object3D {
     if (police) setPoliceBody(mesh, true);
     mesh.position.y = -200;
     mesh.frustumCulled = false;
+    if (type === 'ambulance' && !model) {
+      const pods = ambulanceBar(); // its roof pods: the geometry is built here, not mid-game
+      pods.frustumCulled = false;
+      mesh.add(pods);
+    }
     group.add(mesh);
   }
   const first = group.children[0];
@@ -225,6 +259,241 @@ export function vehicleWarmup(): THREE.Object3D {
     if (++frames >= 2) group.removeFromParent();
   };
   return group;
+}
+
+// ---- Brake lights ----------------------------------------------------------------------------
+
+/** Light a vehicle's tail lamps: bright red while braking, dim white while reversing (day or night). Own uniform, same shader. */
+export function setBrakeLight(mesh: THREE.Object3D, braking: boolean, reversing = false): void {
+  const mat = (mesh as THREE.Mesh).material as THREE.Material | undefined;
+  const u = mat?.userData.uBrake as { value: THREE.Vector2 } | undefined;
+  if (u) u.value.set(braking ? 1 : 0, reversing && !braking ? 1 : 0);
+}
+
+/** Is a vehicle braking, judged from how its speed changed (for vehicles we only see, such as friends'). Forward speed positive, m/s. */
+export function brakingFromSpeed(prevV: number, v: number, dt: number): boolean {
+  if (!(dt > 0)) return false;
+  return prevV > 0.4 && (v - prevV) / dt < -2.5;
+}
+
+/** Is a vehicle backing up (speed below a slow creep backwards)? */
+export function reversingFromSpeed(v: number): boolean {
+  return v < -0.3;
+}
+
+// ---- Dents where the hit came from ------------------------------------------------------------
+
+/** Dent sides (bitmask): front, back, left, right of the vehicle (nose is +z, left is +x). */
+export const DENT_FRONT = 1, DENT_BACK = 2, DENT_LEFT = 4, DENT_RIGHT = 8;
+
+const halfCache = new WeakMap<THREE.BufferGeometry, { len: number; wid: number }>();
+
+/** Half the body's length and width in model space (cached per model). */
+function bodyHalf(geo: THREE.BufferGeometry): { len: number; wid: number } {
+  let h = halfCache.get(geo);
+  if (!h) {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const b = geo.boundingBox!;
+    h = { len: Math.max(0.1, (b.max.z - b.min.z) / 2), wid: Math.max(0.1, (b.max.x - b.min.x) / 2) };
+    halfCache.set(geo, h);
+  }
+  return h;
+}
+
+function writeMask(mat: THREE.Material, mask: number): void {
+  const v = (mat.userData.uDentSide as { value: THREE.Vector4 } | undefined)?.value;
+  if (v) v.set(mask & DENT_FRONT ? 1 : 0, mask & DENT_BACK ? 1 : 0, mask & DENT_LEFT ? 1 : 0, mask & DENT_RIGHT ? 1 : 0);
+}
+
+/** Which side bit of a vehicle is nearest a world point (it uses the mesh's heading). 0 if it is not a body. */
+export function hitSide(mesh: THREE.Object3D, worldX: number, worldZ: number): number {
+  if (!(mesh instanceof THREE.Mesh)) return 0;
+  const dx = worldX - mesh.position.x, dz = worldZ - mesh.position.z;
+  const s = Math.sin(mesh.rotation.y), c = Math.cos(mesh.rotation.y);
+  const half = bodyHalf(mesh.geometry);
+  const lz = (dx * s + dz * c) / half.len; // along the nose
+  const lx = (dx * c - dz * s) / half.wid; // across: +x is the left side
+  if (Math.abs(lz) >= Math.abs(lx)) return lz >= 0 ? DENT_FRONT : DENT_BACK;
+  return lx >= 0 ? DENT_LEFT : DENT_RIGHT;
+}
+
+/** The sides dented so far (0: none known; with damage that dents the whole body evenly). */
+export function dentMask(mesh: THREE.Object3D): number {
+  return (mesh.userData.dentMask as number | undefined) ?? 0;
+}
+
+/** Set the dented sides outright (for a friend's vehicle, from the network). */
+export function setDentMask(mesh: THREE.Object3D, mask: number): void {
+  mesh.userData.dentMask = mask & 15;
+  const mat = (mesh as THREE.Mesh).material as THREE.Material | undefined;
+  if (mat) writeMask(mat, mesh.userData.dentMask as number);
+}
+
+/** Add dented sides (the hit side from hitSide). How deep is still the damage stage. */
+export function addDent(mesh: THREE.Object3D, sideMask: number): void {
+  if (sideMask) setDentMask(mesh, dentMask(mesh) | sideMask);
+}
+
+// ---- Headlight beams at night -----------------------------------------------------------------
+// One InstancedMesh (one draw call) of a soft additive patch on the road in front of the nearest
+// lit vehicles; no real lights, no shadows. Drawn only when the game asks (high quality).
+
+export const BEAM_MAX = 24;
+const BEAM_RANGE = 70; // m from the camera
+const BEAM_MIN_LAMPS = 0.04;
+const live: WeakRef<THREE.Mesh>[] = [];
+const noBeam = new Set<VehicleType>(['bicycle', 'bullockCart']);
+const lampSpot = new WeakMap<THREE.BufferGeometry, { z: number; y: number }>();
+
+/** Where the headlights are on a model: the nose z of the part-2 vertices (else the body's front). */
+function headlightSpot(geo: THREE.BufferGeometry): { z: number; y: number } {
+  let s = lampSpot.get(geo);
+  if (s) return s;
+  const part = geo.attributes.part, pos = geo.attributes.position;
+  let z = -Infinity, y = 0, n = 0;
+  for (let i = 0; i < part.count; i++) {
+    if (Math.round(part.getX(i)) !== 2) continue;
+    if (pos.getZ(i) > z + 0.01) { z = pos.getZ(i); y = pos.getY(i); n = 1; } else if (pos.getZ(i) > z - 0.01) { y += pos.getY(i); n++; }
+  }
+  if (n === 0) { geo.computeBoundingBox(); z = geo.boundingBox!.max.z; y = 0.6; } else y /= n;
+  lampSpot.set(geo, (s = { z, y }));
+  return s;
+}
+
+export interface BeamPool {
+  readonly mesh: THREE.InstancedMesh;
+  /** Place beams for the nearest lit vehicles; returns how many are drawn. */
+  update(camera: THREE.Camera, lamps: number): number;
+}
+
+function beamTexture(): THREE.DataTexture {
+  const W = 32, H = 64;
+  const data = new Uint8Array(W * H * 4);
+  for (let j = 0; j < H; j++) {
+    const v = (j + 0.5) / H; // 0 at the lamps, 1 at the far end
+    const half = 0.28 + 0.72 * v; // the patch opens up as it goes
+    for (let i = 0; i < W; i++) {
+      const u = ((i + 0.5) / W - 0.5) * 2;
+      const edge = 1 - Math.min(1, Math.abs(u) / half);
+      const e = edge * edge * (3 - 2 * edge);
+      const fade = (1 - v) ** 1.6 * Math.min(1, v * 8 + 0.4);
+      const g = Math.round(255 * 0.55 * e * fade); // soft: a dusk-lit game, not floodlights
+      const k = (j * W + i) * 4;
+      data[k] = data[k + 1] = data[k + 2] = g;
+      data[k + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Build the beam pool (once; it is one mesh with a fixed number of instances). */
+export function createBeamPool(): BeamPool {
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); // from the lamps, along +z
+  const mat = new THREE.MeshBasicMaterial({
+    map: beamTexture(),
+    color: 0xffffff,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, BEAM_MAX);
+  mesh.name = 'headlight beams';
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+  mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 2;
+  mesh.count = 0;
+  mesh.visible = false;
+
+  const bestD = new Float32Array(BEAM_MAX);
+  const best: (THREE.Mesh | null)[] = new Array(BEAM_MAX).fill(null);
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const quat = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  const mtx = new THREE.Matrix4();
+  const tint = new THREE.Color();
+  const cam = new THREE.Vector3();
+
+  const update = (camera: THREE.Camera, lamps: number): number => {
+    if (lamps < BEAM_MIN_LAMPS) {
+      mesh.visible = false;
+      mesh.count = 0;
+      return 0;
+    }
+    camera.getWorldPosition(cam);
+    let n = 0;
+    let w = 0; // refs kept (dead ones drop out)
+    for (let i = 0; i < live.length; i++) {
+      const m = live[i].deref();
+      if (!m) continue;
+      live[w++] = live[i];
+      if (!m.parent || !m.visible || m.userData.blown || noBeam.has(m.userData.vehicle as VehicleType)) continue;
+      const dx = m.position.x - cam.x, dz = m.position.z - cam.z;
+      const d = dx * dx + dz * dz;
+      if (d > BEAM_RANGE * BEAM_RANGE) continue;
+      // Keep the nearest BEAM_MAX, sorted by distance, without allocating.
+      let at = n < BEAM_MAX ? n : BEAM_MAX - 1;
+      if (n >= BEAM_MAX && d >= bestD[at]) continue;
+      while (at > 0 && bestD[at - 1] > d) {
+        bestD[at] = bestD[at - 1];
+        best[at] = best[at - 1];
+        at--;
+      }
+      bestD[at] = d;
+      best[at] = m;
+      if (n < BEAM_MAX) n++;
+    }
+    live.length = w;
+    for (let i = 0; i < n; i++) {
+      const m = best[i]!;
+      const type = m.userData.vehicle as VehicleType;
+      const spot = headlightSpot(m.geometry);
+      const half = bodyHalf(m.geometry);
+      euler.set(m.rotation.x, m.rotation.y, 0, 'YXZ');
+      quat.setFromEuler(euler);
+      const nose = spot.z - 0.1;
+      pos.set(0, 0.03, nose).applyQuaternion(quat).add(m.position); // on the road under the nose, tilting with the slope
+      scale.set(half.wid * 2 + 1.6, 1, Math.min(14, 5 + VEHICLES[type].len * 0.7));
+      mtx.compose(pos, quat, scale);
+      mesh.setMatrixAt(i, mtx);
+      const fade = 1 - Math.min(1, Math.max(0, (Math.sqrt(bestD[i]) - 45) / 25));
+      tint.setRGB(1, 0.92, 0.7).multiplyScalar(lamps * fade);
+      mesh.setColorAt(i, tint);
+    }
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+    return n;
+  };
+  return { mesh, update };
+}
+
+let beams: BeamPool | undefined;
+
+/**
+ * Call once per frame. With `enabled` (high quality) the beams of the nearest lit vehicles are drawn
+ * (one draw call in all, none by day); otherwise nothing is built or drawn.
+ */
+export function updateHeadlightBeams(scene: THREE.Scene, camera: THREE.Camera, enabled: boolean): void {
+  if (!enabled) {
+    if (beams) beams.mesh.visible = false;
+    return;
+  }
+  if (!beams) {
+    beams = createBeamPool();
+    scene.add(beams.mesh);
+  }
+  beams.update(camera, lampGlow.value);
 }
 
 const shadowCache = new Map<VehicleType, THREE.BufferGeometry>();
@@ -247,7 +516,20 @@ export function buildVehicleMesh(type: VehicleType, colour: number, shadow = tru
     s.position.y = 0.2;
     mesh.add(s);
   }
+  if (type === 'ambulance' && !model) mesh.add(ambulanceBar());
   return mesh;
+}
+
+/** Name of the ambulance's roof pods (a child of its body); modes/visuals.ts lights them. */
+export const AMBULANCE_BAR = 'ambubar';
+
+/** The garage ambulance's own roof pods, lights off. The geometry is built once and shared. */
+function ambulanceBar(): THREE.Object3D {
+  const pods = garageBeacon('ambulance');
+  if (!pods) throw new Error('The ambulance has no roof lights');
+  pods.name = AMBULANCE_BAR;
+  pods.scale.setScalar(bodyScale('ambulance', 'ambulance'));
+  return pods;
 }
 
 let cowGeometry: THREE.BufferGeometry | undefined;
@@ -322,6 +604,7 @@ export function setDamageLook(mesh: THREE.Object3D, hp: number, blown = false): 
   if (!(mesh instanceof THREE.Mesh)) return;
   mesh.userData.stage = damageStage(hp);
   mesh.userData.blown = blown || hp <= 0;
+  if (hp >= 100 && !blown) mesh.userData.dentMask = 0; // repaired: the dents go with the damage
   applyBody(mesh);
 }
 
@@ -341,7 +624,7 @@ export function setRider(mesh: THREE.Object3D, shirt: number | null): void {
 function poseFor(type: VehicleType, seat: number): SeatedPose {
   if (type === 'bike' || type === 'bicycle') return seat === 0 ? 'driver' : 'pillion';
   // The lower pose fits under the car, auto and SUV roofs, and the lorry's high seats under its cab roof.
-  return type === 'auto' || type === 'car' || type === 'suv' || type === 'lorry' ? 'low cabin' : 'cabin';
+  return type === 'auto' || type === 'car' || type === 'suv' || type === 'lorry' || type === 'sports' || type === 'ambulance' ? 'low cabin' : 'cabin';
 }
 
 // Where a seated figure stands for a hip point on a cushion: lift by the thigh's lower face below
@@ -353,6 +636,9 @@ const HIP_TO_ORIGIN: Record<SeatedPose, readonly [number, number]> = {
   pillion: [-0.795, 0.2],
 };
 
+/** The sports car's roof is only 1.3 m: its people sit lower, reclined in bucket seats (legs stay inside the body). */
+const SINK: Partial<Record<VehicleType, number>> = { sports: 0.2 };
+
 /** Seat points (seat 0 is the driver) in the vehicle's own space, from the garage model's seat spots. */
 export function seatPoint(type: VehicleType, seat: number, model?: GarageId): [number, number, number] {
   const id = bodyId(type, false, model);
@@ -360,7 +646,7 @@ export function seatPoint(type: VehicleType, seat: number, model?: GarageId): [n
   const [x, y, z] = seats[Math.min(seat, seats.length - 1)];
   const k = bodyScale(type, id);
   const [dy, dz] = HIP_TO_ORIGIN[poseFor(type, seat)];
-  return [x * k, y * k + dy, z * k + dz];
+  return [x * k, y * k + dy - (SINK[type] ?? 0), z * k + dz];
 }
 
 /**

@@ -1,9 +1,9 @@
 // Per-type handling (ARCHITECTURE: Vehicles). One physics model, different numbers.
 
-export type VehicleType = 'car' | 'auto' | 'bike' | 'bus' | 'lorry' | 'suv' | 'bicycle' | 'bullockCart';
+export type VehicleType = 'car' | 'auto' | 'bike' | 'bus' | 'lorry' | 'suv' | 'bicycle' | 'bullockCart' | 'sports' | 'ambulance';
 
-// The order goes over the network (worldWire packs the index in 3 bits): add at the end, 8 at most.
-export const VEHICLE_TYPES: readonly VehicleType[] = ['car', 'auto', 'bike', 'bus', 'lorry', 'suv', 'bicycle', 'bullockCart'];
+// The order goes over the network (worldWire packs the index in 4 bits): add at the end, 16 at most.
+export const VEHICLE_TYPES: readonly VehicleType[] = ['car', 'auto', 'bike', 'bus', 'lorry', 'suv', 'bicycle', 'bullockCart', 'sports', 'ambulance'];
 
 export interface VehicleParams {
   name: string;
@@ -38,6 +38,8 @@ export interface VehicleParams {
   noEngine?: boolean;
   /** roof height, for the police light bar and name tags */
   roof: number;
+  /** grip while the handbrake is held (default 1.9): lower swings wider and drifts longer */
+  slideGrip?: number;
 }
 
 /** Reverse (Bunny, 2026-12-13): every vehicle backs up at this share of its own top speed, */
@@ -60,6 +62,10 @@ export const VEHICLES: Record<VehicleType, VehicleParams> = {
   suv: { seats: 4, about: 'Tough and quick: pushes cars aside and takes a lot of hits.', name: 'SUV', top: 31, acc: 14, grip: 6.5, turn: 2.1, radius: 1.0, circles: [1.2, -1.2], len: 4.4, w: 1.95, roll: -0.09, rollRate: 6, mass: 2, camDist: 10, camHeight: 4.7, roof: 1.95 },
   bicycle: { seats: 1, about: 'Slow and silent. The cops do not look at someone on a bicycle unless they are right beside you.', name: 'Bicycle', top: 9.7, acc: 5, grip: 7, turn: 2.6, radius: 0.4, circles: [0.5, -0.5], len: 1.95, w: 0.55, roll: 0.3, rollRate: 7, mass: 0.15, camDist: 6.5, camHeight: 3.1, noEngine: true, roof: 1.75 },
   bullockCart: { seats: 3, about: 'Very slow, but nothing can push it: things bounce off it.', name: 'Bullock cart', top: 5.6, acc: 2.5, grip: 8, turn: 1.1, radius: 1.05, circles: [1.3, 0, -1.45], len: 5, w: 2.2, roll: -0.02, rollRate: 3, mass: 12, camDist: 10.5, camHeight: 4.8, noEngine: true, roof: 1.5 },
+  // Ambulance and sports car (Bunny 2026-12-14, docs/design/ambulance-sports-car.md). Widths are the
+  // garage models' own (len = model length, so bodyScale is 1): the collision box matches the body.
+  sports: { seats: 2, about: 'Fastest on the road, only two seats. Light and wide: slides in corners, drifts long with the handbrake and gets knocked about.', name: 'Sports car', top: 39, acc: 17, grip: 5.2, slideGrip: 1.4, turn: 2.45, radius: 1.0, circles: [1.3, -1.3], len: 4.59, w: 2.15, roll: -0.04, rollRate: 10, mass: 0.9, camDist: 9, camHeight: 3.8, roof: 1.3 },
+  ambulance: { seats: 3, about: 'Slow, tall and heavy. Siren on: traffic gives way and red lights are free. Heals everyone inside.', name: 'Ambulance', top: 28, acc: 12, grip: 6, turn: 1.9, radius: 1.1, circles: [1.5, -1.5], len: 5.15, w: 2.3, roll: -0.12, rollRate: 4, mass: 2.2, camDist: 12, camHeight: 5.6, roof: 2.53 },
 };
 
 export const CAR_COLOURS = [0xe4573d, 0xf2b33d, 0x3d8fd6, 0xeae3d6, 0x34304a, 0x49b08c, 0xb25fc4, 0xf08a5d];
@@ -73,6 +79,9 @@ const LIVERY: Record<Exclude<VehicleType, 'car'>, readonly number[]> = {
   suv: [0xb9bec6, 0x24252b, 0x7a2533, 0x2a3a66, 0x6b6f78],
   bicycle: [0x337986, 0x8a2f2b, 0x232833],
   bullockCart: [0xffffff],
+  // The garage drift coupe's own palette (same order as CAR_COLOURS), and the ambulance's fixed white.
+  sports: [0xe4573d, 0xf2b33d, 0x3d8fd6, 0xeae3d6, 0x34304a, 0x49b08c, 0xb25fc4, 0xf08a5d],
+  ambulance: [0xf5f7fa],
 };
 
 /** Body colour for a vehicle: the same type and number look the same on every screen. */
