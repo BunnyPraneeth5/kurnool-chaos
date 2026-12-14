@@ -1,5 +1,5 @@
 import type { MapData, Pt } from './types';
-import { roadY, roadProfile, flyoverPiers } from './roads';
+import { roadY, roadProfile, flyoverPiers, riverApproaches } from './roads';
 import { groundY } from './terrain';
 import { pointInRing } from '../util/rng';
 import { compoundWall } from './buildingStyle';
@@ -63,6 +63,7 @@ interface Seg {
   y: number; // surface height at a (bridge decks: ya at a, yb at b)
   yb?: number;
   pedestrian?: boolean;
+  roadDeck?: boolean;
 }
 
 const key = (i: number, j: number): number => (i + 2048) * 4096 + (j + 2048);
@@ -278,13 +279,13 @@ export class CollisionWorld {
     // Decks: bridges run straight between their banks and flyovers stand on their ramps (see
     // roadProfile); the ground or deck under a car is the one nearest its height (heightAt).
     for (const road of map.roads) {
-      if (!road.bridge && !road.lift) continue;
+      if (!road.bridge && !road.lift && !riverApproaches.has(road.id)) continue;
       const hw = road.width / 2;
       const p = roadProfile(road);
       for (let i = 1; i < p.pts.length; i++) {
         const [x0, z0] = p.pts[i - 1];
         const [x1, z1] = p.pts[i];
-        const s: Seg = { ax: x0, az: z0, bx: x1, bz: z1, hw, y: p.y[i - 1], yb: p.y[i] };
+        const s: Seg = { ax: x0, az: z0, bx: x1, bz: z1, hw, y: p.y[i - 1], yb: p.y[i], roadDeck: true };
         this.decks.add(s, Math.min(x0, x1) - hw, Math.min(z0, z1) - hw, Math.max(x0, x1) + hw, Math.max(z0, z1) + hw);
       }
     }
@@ -322,7 +323,7 @@ export class CollisionWorld {
     // over water. They only block at deck height, so roads underneath stay open.
     for (const road of map.roads) {
       const hw = road.width / 2 + RAILING;
-      const lifted = !!road.lift;
+      const lifted = !!road.lift || riverApproaches.has(road.id);
       for (let i = 1; i < road.pts.length; i++) {
         const [x0, z0] = road.pts[i - 1];
         const [x1, z1] = road.pts[i];
@@ -563,15 +564,28 @@ export class CollisionWorld {
     if (onFoot) {
       for (const deck of this.walkablePlatforms.at(x, z)) if (deck.y > y && deck.y <= near + 1.5 && pointInRing(x, z, deck.ring)) y = deck.y;
     }
+    let endCap = y, onDeck = false;
     for (const s of this.decks.at(x, z)) {
       if (s.pedestrian && !onFoot) continue;
-      if (segDist(x, z, s) >= s.hw) continue;
+      const distance = segDist(x, z, s);
+      if (distance >= s.hw) continue;
       const dx = s.bx - s.ax, dz = s.bz - s.az;
       const l2 = dx * dx + dz * dz;
       const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
       const d = s.y + ((s.yb ?? s.y) - s.y) * t;
-      if (d > y && d <= near + 1.5) y = d;
+      if (d > near + 1.5) continue;
+      // The rounded ends of adjacent segments overlap by a half-width. Taking
+      // the higher end creates a staircase on slopes. Use caps only to close
+      // outside bends and blend the final few metres into the bank.
+      if (s.roadDeck && (t === 0 || t === 1)) {
+        const overrun = Math.abs((x - s.ax - dx * t) * dx + (z - s.az - dz * t) * dz) / (Math.sqrt(l2) || 1);
+        const fade = d - y > 0.6 ? 1 : Math.max(0, 1 - overrun / s.hw);
+        endCap = Math.max(endCap, y + (d - y) * fade);
+        continue;
+      }
+      if (s.roadDeck) onDeck = true;
+      if (d > y) y = d;
     }
-    return y;
+    return onDeck ? y : Math.max(y, endCap);
   }
 }
