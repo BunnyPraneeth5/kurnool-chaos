@@ -17,7 +17,7 @@ import type { P3 } from './combat/aim';
 import { Crosshair } from './ui/crosshair';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
-import { setDamageLook, updateHeadlightBeams } from './vehicles/models';
+import { addDent, hitSide, setDamageLook, updateHeadlightBeams } from './vehicles/models';
 import { setAmbulanceLights } from './modes/visuals';
 import { AMBU_SIREN_M, healInAmbulance, sirenActive, type Siren } from './vehicles/ambulance';
 import { pickupSiren } from './combat/pickup';
@@ -197,6 +197,10 @@ export class Game {
   private crashPayT = 0;
   /** seconds until brushing past people scores again */
   private scareT = 0;
+  /** What the camera sees, for traffic that may only squeeze through out of sight. */
+  private readonly seen = new THREE.Frustum();
+  private readonly seenM = new THREE.Matrix4();
+  private readonly seenP = new THREE.Vector3();
   private readonly starPay = new StarPay();
   private slowCd = 0;
 
@@ -253,6 +257,26 @@ export class Game {
     this.life = new Life(map, scene, this.world, opts.traffic, opts.shadows, opts.pedestrians);
     this.life.traffic.onFlag = () => this.hud.toast('Bus stopping for you');
     this.life.traffic.onHonk = (c) => sound.honkAt(c.x, c.z, c.type);
+    // Traffic stuck behind your vehicle or a parked one with no way round creeps up and shoves it,
+    // denting the side it pushes (Bunny, 2026-12-15: no more driving through vehicles).
+    this.life.traffic.onNudge = (c, blocker, push) => {
+      const v = blocker === this.car ? this.car : this.vehicles.find((p) => p === blocker);
+      if (!v) return; // cones, barricades and other event solids stay put
+      v.x += push.x;
+      v.z += push.z;
+      v.settle(this.world);
+      v.mesh.position.x = v.x;
+      v.mesh.position.z = v.z;
+      addDent(v.mesh, hitSide(v.mesh, c.x, c.z));
+    };
+    // Seen: close by, or on screen within 150 m.
+    this.life.traffic.visible = (x, z) => {
+      const me = this.car ?? this.player;
+      const d = Math.hypot(x - me.x, z - me.z);
+      if (d < 20) return true;
+      if (d > 150) return false;
+      return this.seen.containsPoint(this.seenP.set(x, this.world.heightAt(x, z) + 1, z));
+    };
     // F.2: running someone over throws them (pedestrians.ts); points, heat and a splash here.
     this.life.peds.onRunOver = (p, speed) => {
       const c = this.car;
@@ -684,6 +708,7 @@ export class Game {
     const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle' };
     const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible), ...this.eventSolids];
     const moving: Bumper[] = [...this.extraCars, this.car ?? this.onFootBody];
+    this.seen.setFromProjectionMatrix(this.seenM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     // Standing still on foot flags down a bus coming your way.
     const waiting = !this.car && !this.ride && Math.abs(this.player.speed) < 0.6;
     this.life.traffic.flagger = waiting ? { x: this.player.x, z: this.player.z } : null;
