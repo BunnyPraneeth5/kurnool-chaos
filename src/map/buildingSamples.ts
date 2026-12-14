@@ -19,7 +19,7 @@ const streets = [
     [2086.1, -2206.2, 0], [2090.9, -2205.7, 0], [2095.5, -2207, 0],
   ] },
   { kind: 'rajvihar', center: [1969, -2177], style: STYLE.market, faces: [
-    [1995.7, -2212.1, 1], [1996.6, -2212.5, 2], [1912.8, -2130.9, 1],
+    [1995.7, -2212.1, 1], [1996.6, -2212.5, 2], [1912.8, -2130.9, 1], [1966.9, -2201.9, 1],
   ] },
 ] as const;
 
@@ -194,16 +194,28 @@ export function buildingSamples(map: MapData): SampleStreet[] {
           if (ring.every(p => pointInRing(...p, b.pts))) solids.push({ ring, bottom: roof, top: roof + 1.12, color: 0x2d3341, tank: t, fixed: true });
         }
       } else if (street.kind === 'rajvihar') {
-        const marketBlock = index < 2;
+        // Reuse the existing hotel footprint. Its upper floors and entry sign
+        // are supplied by the landmark model, so stop below the first sill.
+        const hotel = index === 3;
+        const marketBlock = index < 2 || hotel;
         const bays = marketBlock ? Math.max(2, Math.round(len / 5)) : 1;
         const top = base + Math.min(3.3, (roof - base - roofBand) * (marketBlock ? 0.48 : 1));
-        const signBottom = top - 0.56;
+        const signBottom = top - (hotel ? 0.82 : 0.65);
         for (let bay = 0; bay < bays; bay++) {
           const u = len * bay / bays, v = len * (bay + 1) / bays;
-          const sign = marketBlock ? 13 + (index + bay) % 3 : 12;
-          panel(u, v, base, signBottom, 'shop', marketBlock && bay % 3 === 1 ? 2 : 4);
+          const sign = hotel ? bay % 12 : marketBlock ? 13 + (index + bay) % 3 : 12;
+          panel(u, v, base, signBottom, 'shop', marketBlock ? marketDisplays[bay % marketDisplays.length] : 4);
           panel(u, v, signBottom, top, 'sign', sign);
           if (!marketBlock) continue;
+          const mid = (u + v) / 2;
+          const canvas = [0xa33d32, 0x26756a, 0xd58b33, 0x34537a][bay % 4];
+          const shade = Math.max(signBottom, groundY(...at(mid, 1)) + 2.5);
+          if (shade < top - 0.42) {
+            solid(mid, 0.48, v - u - 0.14, 0.98, shade - 0.12, shade, canvas, false, true);
+            solid(mid, 0.94, v - u - 0.14, 0.08, shade - 0.20, shade, canvas, false, true);
+          }
+          solid(u + 0.09, 0.09, 0.18, 0.2, base, top, 0xe6d6b9, false, true);
+          if (hotel) continue;
           const upper = roof - roofBand;
           const breakY = (upper + top) / 2;
           const tile = bay === 1 ? 4 : 5 + (index + bay) % 3;

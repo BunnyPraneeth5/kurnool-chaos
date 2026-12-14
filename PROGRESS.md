@@ -6,6 +6,12 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 - Bunny: the "Keep playing" results card was annoying mid-game. A round end now shows a 4 s banner at the top (winner and points) and the game never stops; the full results (awards and table) are under "Last round" in the Scoreboard app. Checked in the game; typecheck, 377 tests and build pass.
 
+## 2026-12-15 — Raj Vihar shopfronts and junction edges (codex/main-road-infrastructure)
+
+- Added 11 ground-floor hotel shops, rooftop signage, awnings, lit display panels, lamps, paved approaches, rounded divider ends and landscaped corners. Recorded model handoff dimensions in MAP-SPEC.
+- Typecheck, 381 tests and production build passed. Vite warned about bundle size. Compared day and night with simulated traffic at a preview-only cap of 96. Gameplay density and routes are unchanged. Rendered three divider finishes for review.
+- Still to verify on a phone. The upper hotel floors remain the existing shell for future custom artwork.
+
 ## 2026-12-14 — Main-road infrastructure (codex/main-road-infrastructure)
 
 - Adapted the aerial references to the existing carriageways. Raj Vihar has a tapered garden, tower, officer and working overhead signals. RS Road has a planted central island, paths, pool, lane ring and an entrance splitter.

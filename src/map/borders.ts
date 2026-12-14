@@ -1,3 +1,4 @@
+import { hasRajStreet, rajPoint, rajWalks } from './rajStreet';
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
@@ -87,7 +88,7 @@ export interface Borders {
   lights: { x: number; z: number; y: number; h: number }[];
   /** flyover and bridge centre barriers, with deck heights */
   barriers: { pts: Pt[]; y: number[] }[];
-  footpaths: { l: Pt[]; r: Pt[]; y: number; crossing?: boolean }[];
+  footpaths: { l: Pt[]; r: Pt[]; y: number; crossing?: boolean; frontage?: boolean }[];
   islands: { ring: Pt[]; y: number; garden?: boolean; splitter?: boolean }[];
   bumps: { x: number; z: number; a: number; hw: number }[];
   stationWalls: Pt[][];
@@ -361,6 +362,17 @@ function build(map: MapData): Borders {
         const highway = r.carriageway === 'NH44';
         const boulevard = reviewed && /^(primary|secondary|trunk)$/.test(r.kind);
         const finish = highway ? 'blocks' : boulevard ? (r.carriageway === 'SH27' ? 'triangles' : 'flowers') : undefined;
+        // Round the three garden noses at Raj Vihar inside their mapped
+        // envelope. Collision and paint share these same edge points.
+        if (boulevard && Math.hypot(curC[0][0] - 1969.3, curC[0][1] + 2176.8) < 21) {
+          const mix = (a: Pt, b: Pt, t: number): Pt =>
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          for (const edge of [curL, curR]) {
+            const nose = [[0, 0.16], [0.05, 0.58], [0.14, 0.86], [0.28, 1]]
+              .map(([t, w]) => mix(mix(curC[0], curC[1], t), mix(edge[0], edge[1], t), w));
+            edge.splice(0, 1, ...nose);
+          }
+        }
         median(curL, curR, roadY(r.kind, false), !reviewed && withRail, curC, reviewed, finish);
         if ((!reviewed || boulevard || r.pilot || map.roads[partner]?.pilot) && curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
         out.dividedRoads.add(i);
@@ -471,7 +483,27 @@ function build(map: MapData): Borders {
       distance += len;
     }
   }
-  if (map.roads.some(r => r.id === 1436494149 && r.width <= 6.6)) {
+  if (hasRajStreet(map)) {
+    for (const [index, walk] of rajWalks().entries()) {
+      const l = walk.map(pair => pair[1]), r = walk.map(pair => pair[0]);
+      out.footpaths.push({ l, r, y: 0.06, frontage: true });
+      out.kerbs.push(r);
+      const paving = [...l, ...r.slice().reverse()];
+      const [ax, az] = l[0], [bx, bz] = l[l.length - 1];
+      out.raised.push({ ax, az, bx, bz, hw: 0, h: 0.26, bump: false, ring: paving });
+      if (index > 0) {
+        // Low landscaped pockets on the backs of the two curved returns.
+        const pocket = index === 1 ? [...l] : [...l.slice(6, 24), rajPoint(17, 18)];
+        if (pocket.every(([x, z]) => !ctx.nearRoad(x, z, 0.1) && !ctx.inBuilding(x, z))) {
+          out.islands.push({ ring: pocket, y: 0.12, splitter: true });
+          out.raised.push({ ax, az, bx, bz, hw: 0, h: 0.32, bump: false, ring: pocket });
+        }
+      }
+    }
+    for (const u of [-24, 21]) {
+      const [x, z] = rajPoint(u, -11.7);
+      out.lights.push({ x, z, y: 0.26, h: -0.39 });
+    }
     out.lights.push({ x: 1967.55, z: -2178.38, y: 0.56, h: 0 });
   }
   // RS Road is an unsignalised roundabout. Its planted centre must survive

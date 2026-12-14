@@ -678,13 +678,12 @@ function civicFacadeModel(id: CivicFacade, b: Building): THREE.Group | null {
         m.box(x + stride * 0.29, sill - 0.84, 0.16, 0.60, 0.31, 0.18, 0xa6a69e);
       }
     }
-    for (const u of [-0.34, -0.12, 0.13, 0.36]) {
-      const x = u * width;
-      m.box(x, 1.43, 0.08, stride * 1.31, 2.23, 0.16, glass);
-      m.box(x, 2.77, 0.29, stride * 1.45, 0.14, 0.58, 0x974c3e);
-    }
+    // Shop displays are part of the building atlas. Keep this canopy over the lobby.
+    m.box(0.13 * width, 3.41, 0.69, 8.2, 0.18, 1.4, 0x87483a);
     m.box(0, h - 0.16, 0.06, width, 0.28, 0.17, 0x9ea79e);
-    board(group, label.name, label.nameTe, 7.8, 0.83, 0.13 * width, 3.32, 0.12, '#6a3933', '#fff2d5');
+    for (const u of [-6, 0, 6]) m.box(u, h + 0.8, -0.75, 0.14, 1.85, 0.14, 0x44404a);
+    m.box(0, h + 1.6, -0.6, 14.3, 2.15, 0.18, 0x452e2a);
+    board(group, label.name, label.nameTe, 14, 2, 0, h + 1.6, -0.49, '#862e28', '#fff2d5');
   } else if (id === 'district-court') {
     for (const x of [-width * 0.29, 0, width * 0.29]) {
       arch(m, x, 0.48, width * 0.23, 3.45, 0xb37865, 0x55483f);

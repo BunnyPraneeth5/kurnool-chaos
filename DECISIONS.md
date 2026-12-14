@@ -3,6 +3,7 @@
 | Date | Decision | Why |
 |---|---|---|
 | 2026-12-15 | Round results: a short banner, no card over the game; full results in the Scoreboard app | Bunny: the Keep playing pop-up interrupts play |
+| 2026-12-15 | Reuse Raj Vihar footprints and the shared display and sign atlas. Keep the street works separate from the hotel model. | A future custom hotel can replace the facade while retaining the existing lanes and collision boundary. The sample shops share the night lighting mask. |
 | 2026-12-14 | Fit both gardens to the mapped lanes. Keep RS Road independent of the signal list and align overhead heads with existing approach stops and phases at Raj Vihar. | RS Road is unsignalised. The aerial photos guide the shapes while the graph controls vehicle paths. |
 | 2026-12-14 | Use a shared procedural texture atlas for divider patterns and keep signal lenses instanced by chunk. | Repeated paint motifs need no separate objects or draw calls per block. |
 | 2026-12-14 | Sports car costs 450 Kasulu in the SeemaFonu shop, the dearest vehicle | Bunny confirmed the design note price |

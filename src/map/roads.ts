@@ -2,7 +2,8 @@ import { roadOffsets, roadSectionCount } from './roadRibbon.mjs';
 import * as THREE from 'three';
 import { junctionsOf } from '../ai/junctions';
 import type { MapData, Pt } from './types';
-import { FlatMeshBuilder, SolidMeshBuilder } from './meshBuilder';
+import { hasRajStreet, rajPoint } from './rajStreet';
+import { FlatMeshBuilder, SolidMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
 import type { Road } from './types';
 
@@ -480,6 +481,16 @@ export function buildRoads(map: MapData): THREE.Group {
       }
       along += length;
     }
+  }
+
+  // Continuous lower asphalt under the split carriageways and the rounded
+  // kerb returns. Lane paint and driving elevations stay on the road ribbons.
+  if (hasRajStreet(map)) {
+    const apron: Pt[] = [[-54,-10.3], [0,-11.9], [54,-10.3], [54,7], [32,10.4],
+      [14,10.4], [10,12], [8.5,15], [8.5,31], [-11,31], [-11,16], [-13,12],
+      [-16,11], [-29,11], [-54,9]];
+    drapePolygon(chunkFor, apron.map(([u,v]) => rajPoint(u,v)), [],
+      (x,z) => groundY(x,z) + 0.093, new THREE.Color(0x626373), 2, 0.025);
   }
 
   // Junction discs: at every node where two or more road pieces meet, a disc the
