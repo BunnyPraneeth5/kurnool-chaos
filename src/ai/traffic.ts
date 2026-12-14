@@ -12,17 +12,50 @@ import { bordersOf } from '../map/borders';
 import type { MapData, Road } from '../map/types';
 
 // Local traffic (TASKS 5.2, H.6, H.7): vehicles on the road graph around the player, keeping
-// left, stopping for whatever is ahead and for red lights, squeezing through after 5 s stuck
-// (the demo's rule). They honk when held up, overtake slow vehicles on the right on wide
-// two-way roads, buses pull in at stops and autos at auto stands. Each player has their own.
+// left, stopping for whatever is ahead and for red lights. They overtake slow vehicles on the
+// right on wide two-way roads, buses pull in at stops and autos at auto stands. Each player
+// has their own.
+//
+// Held up like in real Kurnool traffic (Bunny 2026-12-15: never drive through each other):
+// honk after 1.5 s, then every few seconds; after 2.5 s go round (right on wide roads, or edge
+// past on either side where there is a gap, using the other side when nothing comes); facing
+// each other with no room, one reverses a little and gives way; blocked by the player's or a
+// parked vehicle with no way round, creep up and nudge it (`onNudge`). Two tangled where lanes
+// merge: the one in front drives out. At junctions without lights, first come, first through.
+// Only after 12 s, and only where nobody can see it (`visible`), does a vehicle still squeeze through.
 
 const SPAWN_MIN = 120; // m from the player, so vehicles do not pop up in front of them
 const SPAWN_MIN_FIRST = 30; // the first fill may be closer
 const SPAWN_MAX = 300;
 const DESPAWN = 360;
 const SPACE = 16; // m clear around a new vehicle
-const STUCK_S = 5;
+/** Last resort: stuck this long and out of sight, it squeezes through for GHOST_S. */
+const GHOST_AFTER_S = 12;
+/** Two traffic vehicles knotted this long (map lanes that overlap, e.g. at C-Camp) squeeze apart even in
+ *  view: rare, and better than a jam that never clears. The player's and parked vehicles are pushed instead. */
+const KNOT_S = 30;
 const GHOST_S = 2.5;
+/** Stuck this long: look for a way round (again every ROUND_RETRY_S), give up on one after ROUND_MAX_S. */
+const ROUND_S = 2.5;
+const ROUND_RETRY_S = 0.5;
+const ROUND_MAX_S = 10;
+/** m/s while edging past something */
+const ROUND_V = 4;
+/** m of road the other way that must be empty before using the other side */
+const ONCOMING_M = 50;
+/** Stuck this long behind the player's or a parked vehicle with no way round: creep up and push it. */
+const NUDGE_S = 4.5;
+const NUDGE_GAP_S = 1;
+const NUDGE_M = 0.5; // m per push
+const NUDGE_TOUCH = 0.35; // m: close enough to push
+const CREEP_V = 0.7; // m/s
+/** Giving way to a vehicle nose to nose: reverse this long at this speed, then wait. */
+const BACK_S = 2;
+const BACK_V = 1.5;
+const HOLD_S = 3;
+/** Unlit junctions: give way within this many metres of the lane's end to anyone in the junction (this close to its middle). */
+const GIVE_LOOK_M = 10;
+const BOX_M = 9;
 const SWERVE_M = 1.8;
 const BIG_ROAD_W = 9; // buses and lorries keep to roads at least this wide
 const MAIN_ROAD = /^(trunk|primary|secondary)/;
@@ -65,8 +98,8 @@ const AUTO_STAND_S = 8;
 const QUEUE_MAX = 20;
 const PERSON_R = 0.3; // m
 const ONE_SPOT = [0];
-const HONK_AFTER_S = 1.2;
-const HONK_GAP_S = 5;
+const HONK_AFTER_S = 1.5;
+const HONK_GAP_S = 4;
 
 /** Something traffic stops for. `still` = a parked vehicle it can steer around. */
 export interface Obstacle {
@@ -74,6 +107,11 @@ export interface Obstacle {
   still?: boolean;
   /** Someone on foot (F.1): only in the way when really in the vehicle's path. */
   person?: boolean;
+  /**
+   * Stuck traffic may push it (`Traffic.onNudge`): the player's own vehicle. Unset, parked
+   * (`still`) things may be pushed and moving ones not. People are never pushed.
+   */
+  nudge?: boolean;
 }
 
 /** The player: where they are, and which way and how fast they drive. */
@@ -114,6 +152,20 @@ export class TrafficCar extends Agent {
   lit = false;
   /** the wreck toast for an ambulance was shown */
   wreckToasted = false;
+  /** what it stopped for this frame (null: nothing close, or a red light) */
+  blockedBy: Bumper | null = null;
+  /** going round something stuck in its way: metres right of its lane (0 = not) */
+  dodge = 0;
+  /** what it is going round */
+  dodgeOf: Bumper | null = null;
+  dodgeT = 0;
+  /** seconds before it looks for a way round again */
+  dodgeCd = 0;
+  /** seconds before it may push what is in its way again */
+  nudgeCd = 0;
+  /** seconds left reversing to give way, then waiting */
+  backT = 0;
+  holdT = 0;
 }
 
 export class Traffic {
@@ -140,8 +192,17 @@ export class Traffic {
   private readonly divided: Set<number>;
   /** main-road edges and their middles (F.1) */
   private readonly mains: { edge: number; len: number; x: number; z: number }[] = [];
-  /** A vehicle honks (for the sound). */
+  /** A vehicle honks (for the sound): when held up 1.5 s, then every few seconds while it is. */
   onHonk: (c: TrafficCar) => void = () => {};
+  /**
+   * A stuck vehicle pushes what is in its way (the player's or a parked vehicle, never a person
+   * or other traffic), at most once a second each: move `blocker` by `push` (m, world x/z) and
+   * dent it a little. `push` is reused: copy it to keep it. Unset, traffic does not creep up.
+   */
+  onNudge?: (c: TrafficCar, blocker: Bumper, push: { x: number; z: number }) => void;
+  /** Can the player see this spot (camera view and distance)? Unset counts as seen: never squeeze through. */
+  visible?: (x: number, z: number) => boolean;
+  private readonly push = { x: 0, z: 0 };
   private readonly stands: { x: number; z: number }[] = [];
   private readonly busStops: MapData['busStops'];
 
@@ -272,12 +333,15 @@ export class Traffic {
       c.px += Math.sin(c.a) * c.speed * dt;
       c.pz += Math.cos(c.a) * c.speed * dt;
       c.path.length = 0;
+      c.blockedBy = null;
       c.place(dt, this.world);
       return;
     }
     const t = VEHICLES[c.type];
     c.ghost = Math.max(0, c.ghost - dt);
     c.honkCd = Math.max(0, c.honkCd - dt);
+    c.nudgeCd = Math.max(0, c.nudgeCd - dt);
+    c.dodgeCd = Math.max(0, c.dodgeCd - dt);
     const road = this.graph.map.roads[c.arc.road];
     const cruise = (CRUISE[road.kind] ?? CRUISE[road.kind.replace('_link', '')] ?? 8) * SPEED_FACTOR[c.type];
     let target = cruise;
@@ -303,9 +367,11 @@ export class Traffic {
     let gap = Infinity;
     let swerve = 0;
     let blocker = null as Bumper | null;
+    let blockNudge = false as boolean;
+    let blockPerson = false as boolean;
     if (c.ghost <= 0) {
-      const look = (o: Bumper, still: boolean, person = false): void => {
-        if (o === c.overtaking) return;
+      // The vehicle being overtaken counts too: we pull out round it, never through it.
+      const look = (o: Bumper, still: boolean, person = false, nudge = false): void => {
         const dx = o.x - c.x;
         const dz = o.z - c.z;
         if (Math.abs(dx) > 32 || Math.abs(dz) > 32) return;
@@ -326,6 +392,8 @@ export class Traffic {
           if (g < gap) {
             gap = g;
             blocker = o;
+            blockNudge = nudge;
+            blockPerson = person;
           }
         }
       };
@@ -337,9 +405,11 @@ export class Traffic {
           if (fw > -4 && fw < 25) passing = true;
           continue;
         }
+        // Already in a tangle with it (two lanes merged into one spot): the one in front drives out.
+        if (c.stuck > ROUND_S && waitsFor(o, c) && this.leadsTangle(c, o)) continue;
         look(o, false);
       }
-      for (const o of others) look(o.body, !!o.still, o.person);
+      for (const o of others) look(o.body, !!o.still, o.person, !o.person && (o.nudge ?? !!o.still));
     }
 
     // Junction lights and traffic police (H.6): stop at the end of the lane unless green
@@ -351,8 +421,16 @@ export class Traffic {
       if (light !== 'green' && (light === 'red' || laneLeft > 9) && laneLeft + 1 < gap) {
         gap = laneLeft + 1;
         blocker = null;
+        blockNudge = blockPerson = false;
         atRed = laneLeft < 12;
       }
+    } else if (!amb && laneLeft < GIVE_LOOK_M && laneLeft + 1 < gap && this.graph.out[c.arc.to].length > 2 && this.junctionBusy(c, laneLeft)) {
+      // No lights: wait at the edge of the junction while someone from another road is in it or
+      // nearer to it (first come, first through), instead of meeting nose to nose in the middle.
+      gap = laneLeft + 1;
+      blocker = null;
+      blockNudge = blockPerson = false;
+      atRed = true;
     }
 
     // Overtaking (H.7): a slow vehicle ahead on a wide two-way road, nothing coming the other way.
@@ -362,8 +440,11 @@ export class Traffic {
     if (c.overtaking) {
       c.overtakeT += dt;
       const o = c.overtaking;
-      const behind = (o.x - c.x) * sa + (o.z - c.z) * ca < -(t.len + VEHICLES[o.type].len) / 2 - 3;
-      if (behind || c.overtakeT > OVERTAKE_S || !this.cars.includes(o) || !twoWay || this.oncoming(c, shift, 25)) c.overtaking = null;
+      const fw = (o.x - c.x) * sa + (o.z - c.z) * ca;
+      const behind = fw < -(t.len + VEHICLES[o.type].len) / 2 - 3;
+      // Beside it already: pulling back in would hit it, so finish the pass (oncoming traffic waits).
+      const beside = fw - VEHICLES[o.type].len / 2 < t.len / 2 + 0.3;
+      if (behind || !this.cars.includes(o) || (!beside && (c.overtakeT > OVERTAKE_S || !twoWay || this.oncoming(c, shift, 25)))) c.overtaking = null;
       else target = Math.max(target, cruise * 1.15);
     } else if (
       twoWay &&
@@ -439,47 +520,328 @@ export class Traffic {
     }
     c.sinceStop += c.speed * dt;
 
-    // Where to sit across the road: overtaking lane, pulled in at the kerb, or round a parked car.
-    const want = c.overtaking ? shift : c.pulledIn > 0 || c.flagged || c.yieldT > 0 ? -road.width * 0.18 : passing ? road.width * 0.12 : swerve;
-    const rate = c.overtaking ? 3 : 2.5;
-    c.side += Math.max(-rate * dt, Math.min(rate * dt, want - c.side));
+    c.blockedBy = gap < 6 ? blocker : null;
+    if (c.dodge !== 0) this.keepDodge(c, road, dt);
 
-    if (gap < Infinity) target = Math.min(target, Math.max(0, (gap - 1.5) * 1.1));
+    // Where to sit across the road: overtaking lane, round something stuck, pulled in at the kerb,
+    // or round a parked car.
+    const want = c.overtaking ? shift : c.dodge !== 0 ? c.dodge : c.pulledIn > 0 || c.flagged || c.yieldT > 0 ? -road.width * 0.18 : passing ? road.width * 0.12 : swerve;
+    // Edging round from standing: sideways only slowly until it rolls.
+    const rate = c.overtaking ? 3 : c.dodge !== 0 ? Math.min(2.5, 1.2 + c.speed * 0.5) : 2.5;
+    const step = Math.max(-rate * dt, Math.min(rate * dt, want - c.side));
+    // Never sideways into something beside us (back into the lane beside a bike, out beside a car).
+    if (step !== 0 && this.sideClear(c, step, others)) c.side += step;
+    if (c.dodge !== 0) target = Math.min(target, ROUND_V);
+
+    // Stuck behind the player's or a parked vehicle with no way round: creep up to it and push.
+    const nudging = c.stuck > NUDGE_S && blockNudge && !!this.onNudge && blocker !== c.dodgeOf;
+    if (gap < Infinity) target = Math.min(target, Math.max(0, nudging ? Math.min(CREEP_V, (gap - NUDGE_TOUCH / 2) * 1.5) : (gap - 1.5) * 1.1));
+    if (nudging && blocker && gap < NUDGE_TOUCH && c.nudgeCd <= 0) {
+      c.nudgeCd = NUDGE_GAP_S;
+      this.push.x = sa * NUDGE_M;
+      this.push.z = ca * NUDGE_M;
+      this.onNudge!(c, blocker, this.push);
+    }
+    // Giving way nose to nose: back off, then wait a moment.
+    if (c.holdT > 0) {
+      c.holdT -= dt;
+      target = 0;
+    }
     // Vehicles waiting for each other in a circle count up past QUEUE_MAX: then they are stuck (F.1).
-    if (atRed || c.pulledIn > 0) {
+    // Behind a bus at its stop it is not waiting but held up: it honks and goes round.
+    if (atRed || c.pulledIn > 0 || c.holdT > 0) {
       c.waiting = true;
       c.queue = 0;
     } else {
-      c.waiting = blocker instanceof TrafficCar && blocker.waiting && blocker.queue < QUEUE_MAX && gap < 6;
+      c.waiting = blocker instanceof TrafficCar && blocker.waiting && blocker.pulledIn <= 0 && blocker.queue < QUEUE_MAX && gap < 6;
       c.queue = c.waiting ? (blocker as unknown as TrafficCar).queue + 1 : 0;
     }
-    // Honk when held up by something that is not waiting at a light.
+    // Honk when held up by something that is not waiting at a light: after 1.5 s, then every few
+    // seconds. Further back in a jam (what is ahead is held up by something else) only now and then.
     if (target < 1 && gap < 6 && !c.waiting) {
       c.blockedT += dt;
-      if (c.blockedT > HONK_AFTER_S && c.honkCd <= 0 && (!(blocker instanceof TrafficCar) || Math.random() < 0.02)) {
+      const queued = blocker instanceof TrafficCar && blocker.blockedBy !== null && blocker.blockedBy !== c;
+      if (c.blockedT > HONK_AFTER_S && c.honkCd <= 0 && (!queued || Math.random() < 0.02)) {
         c.honkCd = HONK_GAP_S + Math.random() * 3;
         this.onHonk(c);
       }
     } else c.blockedT = 0;
-    if (target < 0.5 && gap < 4 && !c.waiting) {
-      c.stuck += dt;
-      if (c.stuck > STUCK_S) {
-        c.ghost = GHOST_S;
-        c.stuck = 0;
+    const held = target < 0.5 && gap < 4 && !c.waiting;
+    if (held) c.stuck += dt;
+    else if (c.speed > 1) c.stuck = 0;
+    // The vehicle ahead backs off towards us (giving way to someone): back off with it.
+    if (blocker instanceof TrafficCar && blocker.backT > 0 && c.backT <= 0 && gap < 2.5 && Math.cos(blocker.a - c.a) > 0.5) {
+      c.backT = blocker.backT;
+      c.holdT = Math.max(c.holdT, blocker.holdT);
+    }
+    // Stuck: go round it if there is room (again and again; also when still held up by what it
+    // went round), else, nose to nose with another vehicle, one of the two backs off.
+    const settled = c.dodgeT > 2 || Math.abs(c.side - c.dodge) < 0.1;
+    if (held && blocker && c.stuck > ROUND_S && c.dodgeCd <= 0 && c.backT <= 0 && !c.overtaking && (blocker !== c.dodgeOf || settled)) {
+      if (!this.tryDodge(c, blocker, blockPerson, road, others)) {
+        c.dodgeCd = ROUND_RETRY_S;
+        if (blocker instanceof TrafficCar && blocker.blockedBy === c && this.givesWay(c, blocker, others)) {
+          c.backT = BACK_S;
+          c.holdT = HOLD_S;
+        }
       }
-    } else if (c.speed > 1) c.stuck = 0;
+    }
+    // The last resort, so nothing jams for good: squeeze through, but never where the player can see.
+    if ((c.stuck > GHOST_AFTER_S && !(this.visible?.(c.x, c.z) ?? true)) || (c.stuck > KNOT_S && blocker instanceof TrafficCar)) {
+      c.ghost = GHOST_S;
+      c.stuck = 0;
+      c.dodge = 0;
+      c.dodgeOf = null;
+      c.backT = c.holdT = 0;
+    }
     // Brake lamps: slowing down firmly, or standing still held up (red light, queue, kerb).
     const brake = c.speed > 0.3 ? target < c.speed - 1 : target < 0.5;
     if (brake !== c.braking) {
       c.braking = brake;
       setBrakeLight(c.mesh, brake);
     }
-    c.speed += Math.max(-18 * dt, Math.min(PULL[c.type] * dt, target - c.speed));
-    if (!c.advance(c.speed * dt, () => this.extend(c))) {
-      this.remove(c);
-      return;
+    if (c.backT > 0) {
+      // Reversing straight back, while there is room behind.
+      c.backT -= dt;
+      if (this.roomBehind(c, others) > 0.4) {
+        c.speed = -BACK_V;
+        c.px -= sa * BACK_V * dt;
+        c.pz -= ca * BACK_V * dt;
+      } else {
+        c.backT = 0;
+        c.speed = 0;
+      }
+    } else {
+      c.speed += Math.max(-18 * dt, Math.min(PULL[c.type] * dt, target - c.speed));
+      if (!c.advance(c.speed * dt, () => this.extend(c))) {
+        this.remove(c);
+        return;
+      }
     }
     c.place(dt, this.world);
+  }
+
+  /** Lane-sideways span of a body (m right of our lane) and how far ahead its ends are (from our middle). */
+  private span(c: TrafficCar, b: Bumper, person: boolean, out: { lo: number; hi: number; near: number; far: number }): void {
+    const sa = Math.sin(c.a), ca = Math.cos(c.a);
+    const bt = VEHICLES[b.type];
+    const r = person ? PERSON_R : bt.radius;
+    out.lo = out.near = Infinity;
+    out.hi = out.far = -Infinity;
+    for (const off of person ? ONE_SPOT : bt.circles) {
+      const ex = b.x + Math.sin(b.a) * off - c.x, ez = b.z + Math.cos(b.a) * off - c.z;
+      const fw = ex * sa + ez * ca;
+      const lat = c.side - (ex * ca - ez * sa);
+      out.lo = Math.min(out.lo, lat - r);
+      out.hi = Math.max(out.hi, lat + r);
+      out.near = Math.min(out.near, fw - r);
+      out.far = Math.max(out.far, fw + r);
+    }
+  }
+  private readonly sp = { lo: 0, hi: 0, near: 0, far: 0 };
+
+  /** Room on this road for a vehicle, in metres right of its lane: [left limit, right limit, where the other side starts]. */
+  private roadRoom(c: TrafficCar, road: Road): [number, number, number] {
+    const w = road.width;
+    const half = VEHICLES[c.type].w / 2 + 0.1;
+    const leftEdge = w * (road.oneway ? 0.35 : 0.25);
+    const rightEdge = road.oneway ? w * 0.65 : this.divided.has(c.arc.road) ? w * 0.25 : w * 0.75;
+    return [-leftEdge + half, rightEdge - half, road.oneway ? Infinity : w * 0.25];
+  }
+
+  /**
+   * Stuck behind `b`: find a line past it that is on the road and clear, and steer onto it. Away
+   * from the side it sits on; square ahead, round its right (its left when it faces us).
+   */
+  private tryDodge(c: TrafficCar, b: Bumper, person: boolean, road: Road, others: readonly Obstacle[]): boolean {
+    const t = VEHICLES[c.type];
+    const s = this.sp;
+    this.span(c, b, person, s);
+    const [lo, hi, centre] = this.roadRoom(c, road);
+    const room = t.w / 2 + 0.3;
+    const right = Math.max(c.side, s.hi + room), left = Math.min(c.side, s.lo - room);
+    // Away from where it sits (two vehicles meeting at an angle part ways); square in our way:
+    // round its right, or its left when it faces us (both keep left).
+    const off = -((b.x - c.x) * Math.cos(c.a) - (b.z - c.z) * Math.sin(c.a)); // its middle, right of ours
+    const leftFirst = off > 0.4 || (off > -0.4 && Math.cos(b.a - c.a) < -0.5 && !person);
+    const reach = s.far + t.len + 1.5; // our middle this far past it pulls back in
+    for (let k = 0; k < 2; k++) {
+      const line = (k === 0) === leftFirst ? left : right;
+      if (line < lo || line > hi || Math.abs(line - c.side) < 0.05) continue;
+      const other = line + t.w / 2 > centre;
+      if (!this.lineClear(c, line, reach, b, others, other)) continue;
+      c.dodge = line;
+      c.dodgeOf = b;
+      c.dodgeT = 0;
+      return true;
+    }
+    // Face to face with another vehicle and no room to get clear alone: each moves over as far as
+    // it can, away from the other, and between them that may be enough.
+    if (b instanceof TrafficCar && Math.cos(b.a - c.a) < -0.5) {
+      const part = leftFirst ? Math.max(lo, left) : Math.min(hi, right);
+      if (Math.abs(part - c.side) > 0.5 && this.lineClear(c, part, reach, b, others, part + t.w / 2 > centre)) {
+        c.dodge = part;
+        c.dodgeOf = b;
+        c.dodgeT = 0;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Is there room to move sideways onto `line` (m right of our lane) and drive on it for `reach`
+   * metres? On the other side of the road, nothing may be coming either.
+   */
+  private lineClear(c: TrafficCar, line: number, reach: number, skip: Bumper, others: readonly Obstacle[], otherSide: boolean): boolean {
+    const t = VEHICLES[c.type];
+    const s = this.sp;
+    const from = Math.min(c.side, line), to = Math.max(c.side, line);
+    const near = t.len / 2 + 1;
+    const rear = t.len / 2 + 0.1; // behind our back bumper is out of the way
+    const blocks = (b: Bumper, person: boolean, follow: boolean, coming: boolean): boolean => {
+      if (Math.abs(b.x - c.x) > reach + ONCOMING_M + 10 || Math.abs(b.z - c.z) > reach + ONCOMING_M + 10) return false;
+      this.span(c, b, person, s);
+      const pad = t.w / 2 + 0.2;
+      // Beside us: anything between here and the new line is in the way of moving over.
+      if (s.far > -rear && s.near < near && s.hi > from - pad && s.lo < to + pad) return true;
+      // Ahead on the new line (following something that drives on is fine).
+      if (!follow && s.far > -rear && s.near < reach && s.hi > line - pad && s.lo < line + pad) return true;
+      // Coming the other way down the new line.
+      return coming && s.far > -5 && s.near < reach + ONCOMING_M && s.hi > line - pad - 1.5 && s.lo < line + pad + 1.5;
+    };
+    for (const o of this.cars) {
+      if (o === c || o === skip || o.ghost > 0) continue;
+      const dir = Math.cos(o.a - c.a);
+      if (blocks(o, false, dir > 0.5 && o.speed > 2 && o.wreck <= 0, otherSide && dir < -0.3 && o.wreck <= 0)) return false;
+    }
+    for (const o of others) {
+      if (o.body === skip) continue;
+      const coming = otherSide && !o.still && !o.person && Math.cos(o.body.a - c.a) < -0.3;
+      if (blocks(o.body, !!o.person, false, coming)) return false;
+    }
+    return true;
+  }
+
+  /** Going round something: carry on until past it; give up (before drawing level) if it takes too long or traffic comes. */
+  private keepDodge(c: TrafficCar, road: Road, dt: number): void {
+    c.dodgeT += dt;
+    const b = c.dodgeOf;
+    const t = VEHICLES[c.type];
+    let end = !b;
+    if (b) {
+      const s = this.sp;
+      this.span(c, b, false, s);
+      const beside = s.near < t.len / 2 + 0.3;
+      if (s.far < -t.len / 2 - 1 || s.near > 30) end = true; // past it, or it went away
+      else if (!beside && (c.dodgeT > ROUND_MAX_S || c.yieldT > 0 || c.pulledIn > 0 || c.overtaking || (c.dodge + t.w / 2 > this.roadRoom(c, road)[2] && this.oncoming(c, c.dodge, 25)))) {
+        end = true;
+        c.dodgeCd = 1.5;
+      }
+    }
+    if (end) {
+      c.dodge = 0;
+      c.dodgeOf = null;
+    }
+  }
+
+  /**
+   * Two traffic vehicles each waiting for the other (side by side where two lanes merge, or
+   * already touching): is `c` the one to drive on? The one in front (else the older one), when
+   * driving straight on cannot touch the other, or they touch already (only driving out unpicks it).
+   */
+  private leadsTangle(c: TrafficCar, o: TrafficCar): boolean {
+    const dc = (c.x - o.x) * Math.sin(c.a) + (c.z - o.z) * Math.cos(c.a);
+    const dO = (o.x - c.x) * Math.sin(o.a) + (o.z - c.z) * Math.cos(o.a);
+    if (Math.abs(dc - dO) > 0.2 ? dc < dO : c.nid > o.nid) return false;
+    if (overlap(c, o)) return true;
+    const sa = Math.sin(c.a), ca = Math.cos(c.a);
+    const ot = VEHICLES[o.type];
+    const touch = VEHICLES[c.type].radius + ot.radius; // the same test as `overlap`
+    for (const off of ot.circles) {
+      const ex = o.x + Math.sin(o.a) * off - c.x, ez = o.z + Math.cos(o.a) * off - c.z;
+      if (ex * sa + ez * ca > 0 && Math.abs(ex * ca - ez * sa) < touch) return false;
+    }
+    return true;
+  }
+
+  /**
+   * About to enter a junction without lights: is a vehicle from another road driving through it,
+   * or coming up to it and nearer (the older one first when level)?
+   */
+  private junctionBusy(c: TrafficCar, laneLeft: number): boolean {
+    const node = c.arc.to;
+    const [nx, nz] = this.graph.map.graph.nodes[node];
+    for (const o of this.cars) {
+      if (o === c || o.ghost > 0 || o.wreck > 0 || o.arc.edge === c.arc.edge) continue;
+      const dx = o.x - nx, dz = o.z - nz;
+      if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
+      // Only those on the move: one standing (held up, or waiting itself) is in the way or not,
+      // which looking ahead sees; waiting for it could make a ring of waits.
+      if (o.speed < 0.5) continue;
+      if (o.arc.from === node) {
+        if (Math.hypot(dx, dz) < BOX_M) return true;
+      } else if (o.arc.to === node) {
+        const l = o.left();
+        if (l < GIVE_LOOK_M && (l < laneLeft - 0.5 || (l <= laneLeft + 0.5 && o.nid < c.nid))) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Can it move `step` metres sideways (right +) without touching anything beside it? */
+  private sideClear(c: TrafficCar, step: number, others: readonly Obstacle[]): boolean {
+    for (const o of this.cars) if (o !== c && o.ghost <= 0 && this.beside(c, step, o, false)) return false;
+    for (const o of others) if (this.beside(c, step, o.body, !!o.person)) return false;
+    return true;
+  }
+
+  /** Is `b` beside the vehicle, on the side it is moving to, within `step` metres? */
+  private beside(c: TrafficCar, step: number, b: Bumper, person: boolean): boolean {
+    const t = VEHICLES[c.type];
+    const reach = t.len + 4;
+    if (Math.abs(b.x - c.x) > reach || Math.abs(b.z - c.z) > reach) return false;
+    const s = this.sp;
+    this.span(c, b, person, s);
+    if (s.near > t.len / 2 + 0.3 || s.far < -t.len / 2 - 0.1) return false;
+    const to = c.side + step;
+    return step > 0 ? s.lo > c.side && s.lo < to + t.w / 2 + 0.1 : s.hi < c.side && s.hi > to - t.w / 2 - 0.1;
+  }
+
+  /** Free metres straight behind a vehicle (for reversing). */
+  private roomBehind(c: TrafficCar, others: readonly Obstacle[]): number {
+    const t = VEHICLES[c.type];
+    const sa = Math.sin(c.a), ca = Math.cos(c.a);
+    let room = Infinity;
+    const check = (b: Bumper, person: boolean): void => {
+      if (Math.abs(b.x - c.x) > 25 || Math.abs(b.z - c.z) > 25) return;
+      const bt = VEHICLES[b.type];
+      const r = person ? PERSON_R : bt.radius;
+      for (const off of person ? ONE_SPOT : bt.circles) {
+        const ex = b.x + Math.sin(b.a) * off - c.x, ez = b.z + Math.cos(b.a) * off - c.z;
+        const fw = ex * sa + ez * ca;
+        if (fw >= 0) continue;
+        if (Math.abs(ex * ca - ez * sa) >= t.w / 2 + r + 0.15) continue;
+        room = Math.min(room, -fw - t.len / 2 - r);
+      }
+    };
+    for (const o of this.cars) if (o !== c && o.ghost <= 0) check(o, false);
+    for (const o of others) check(o.body, !!o.person);
+    return room;
+  }
+
+  /**
+   * Two vehicles nose to nose and neither can go round: which one backs off? The one that pulled
+   * out to go round something, else the newer one; but only one with room behind it.
+   */
+  private givesWay(c: TrafficCar, o: TrafficCar, others: readonly Obstacle[]): boolean {
+    // A queue stops 1.5 m apart: at least a little room behind the last car in it.
+    if (this.roomBehind(c, others) < 1) return false;
+    if (this.roomBehind(o, others) < 1 || o.backT > 0) return o.backT <= 0;
+    const cd = c.dodge !== 0, od = o.dodge !== 0;
+    if (cd !== od) return cd;
+    if (c.nid !== o.nid) return c.nid > o.nid;
+    return this.cars.indexOf(c) > this.cars.indexOf(o);
   }
 
   /**
@@ -629,6 +991,16 @@ export class Traffic {
     this.cars.push(car);
     this.scene.add(car.mesh);
   }
+}
+
+/** Does `o` wait for `c`, straight or through a short ring of vehicles waiting for each other? */
+function waitsFor(o: TrafficCar, c: TrafficCar): boolean {
+  let x: Bumper | null = o.blockedBy;
+  for (let k = 0; k < 4 && x instanceof TrafficCar; k++) {
+    if (x === c) return true;
+    x = x.blockedBy;
+  }
+  return x === c;
 }
 
 /** An ambulance in traffic is always on a call: lights flashing until it is wrecked. */

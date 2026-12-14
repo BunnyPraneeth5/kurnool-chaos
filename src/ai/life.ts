@@ -87,7 +87,8 @@ export class Life {
     o.length = 0;
     for (const b of parked) o.push({ body: b, still: true });
     // The last one is the player: on foot they are only in the way when really in a vehicle's path.
-    moving.forEach((b, i) => o.push(i === moving.length - 1 && !focus.driving ? { body: b, person: true, still: Math.abs(focus.walk ?? 0) < 0.6 } : { body: b }));
+    // Only the player's own vehicle may be shoved by stuck traffic; friends' vehicles may not.
+    moving.forEach((b, i) => o.push(i === moving.length - 1 && !focus.driving ? { body: b, person: true, still: Math.abs(focus.walk ?? 0) < 0.6 } : { body: b, nudge: i === moving.length - 1 }));
     for (const c of this.cops.cops) o.push({ body: c });
     for (const p of this.peds.inRoad) o.push({ body: p.body, person: true, still: p.down });
     for (const p of this.ghostInRoad) o.push({ body: p.body, person: true, still: p.down });

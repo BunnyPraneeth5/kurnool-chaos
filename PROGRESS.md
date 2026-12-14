@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-15 — Street fixes (bunny/street-fixes)
+
+- Bunny's playtest notes. Four fixes, one commit each:
+  - A star came from only driving fast past a person. Brushing past people now scores a "Close shave" near miss (every 5 s at most); only a real hit is a crime.
+  - People walked on the dividers of divided main roads. Walking strips between the two halves of a divided road are dropped, and walkers step onto the road only at real crossings (old-city seeds 1, 6, 8, 9 now clean).
+  - Stuck traffic drove through things after 5 s. Now: honk at 1.5 s, go round from 2.5 s (the other side only when clear, never over a divider), face-to-face pairs keep left or one reverses, and behind your vehicle or a parked one with no way round it creeps up and shoves it (0.5 m a push, a dent on that side). Squeezing through is left only out of sight after 12 s, or after 30 s for two traffic vehicles knotted together (overlapping map lanes at C-Camp).
+  - The autos at the 6 auto stands were scenery. Now 17 real drivable autos (2-3 per stand) at the kerb; parked list indices 25-41, total 42 (network limit 63).
+- Typecheck, 392 tests and build pass. Checked in the game: autos at the Railway Station stand, 60 fps, no errors, a lorry went round an auto across its lane. Not checked: a phone, and two players (a shove moves a parked vehicle only on the phone that sees it).
+
 ## 2026-12-15 — Infrastructure review follow-up
 
 - Rebased on d0b1273. Raj Vihar now has solid signal poles as well as the police stand. The collision test failed before the fix and passed afterwards.

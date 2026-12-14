@@ -11,6 +11,10 @@ const MIN_RUN = 6; // m, shorter strips are skipped
 const ROAD_MARGIN = 0.3; // m, half a person
 const MAX_CORNER = 14; // m, longest walk round a corner
 const MAX_CROSS = 34; // m, longest walk over a road
+const MAX_KERB = 18; // m, a strip end this far from its junction is not at the junction: no crossing from it
+const DIVIDER_REACH = 18; // m beyond a strip to look for the other carriageway of a divided road
+const WAY_STEP = 0.5; // m between looks along a walk
+const WAY_MARGIN = 0.2; // m, a walk that clips a road's edge counts as over the road
 
 /** A clear strip beside an edge, in the edge's own a -> b direction. */
 export interface Foot {
@@ -128,7 +132,7 @@ export class Footpaths {
         // Left of forward (ux, uz) is (uz, -ux).
         const r = this.push(ax + (dx * i) / n + (dz / l) * off, az + (dz * i) / n - (dx / l) * off);
         const last = run[run.length - 1];
-        if (this.graph.roadAt(r.x, r.z, ROAD_MARGIN)) {
+        if (this.graph.roadAt(r.x, r.z, ROAD_MARGIN) || this.onDivider(r.x, r.z, side, e.road, pts)) {
           close();
           continue;
         }
@@ -144,6 +148,49 @@ export class Footpaths {
     return out;
   }
 
+  /**
+   * Is a strip point on the median of a divided road? Divided main roads are mapped as two
+   * one-way carriageways side by side, so the strip on the inner side of each one lies between
+   * them. If a one-way road runs the other way, close and parallel, on this side of the point,
+   * it is the other carriageway and nobody walks here. `mine` is our edge's shape.
+   */
+  private onDivider(x: number, z: number, side: number, roadIndex: number, mine: Pt[]): boolean {
+    if (!this.graph.map.roads[roadIndex].oneway) return false;
+    // The way our road runs at the point nearest this one (at a bend, not the segment the point came from).
+    let fx = 0, fz = 0, best = Infinity;
+    for (let k = 1; k < mine.length; k++) {
+      const dx = mine[k][0] - mine[k - 1][0], dz = mine[k][1] - mine[k - 1][1];
+      const l2 = dx * dx + dz * dz;
+      if (l2 < 1e-6) continue;
+      const t = Math.max(0, Math.min(1, ((x - mine[k - 1][0]) * dx + (z - mine[k - 1][1]) * dz) / l2));
+      const d = Math.hypot(mine[k - 1][0] + t * dx - x, mine[k - 1][1] + t * dz - z);
+      if (d < best) {
+        best = d;
+        fx = dx / Math.sqrt(l2);
+        fz = dz / Math.sqrt(l2);
+      }
+    }
+    const nx = fz * side, nz = -fx * side; // out, away from our road
+    for (const ei of this.graph.edgesNear(x, z, DIVIDER_REACH)) {
+      const oe = this.graph.map.graph.edges[ei];
+      const other = this.graph.map.roads[oe.road];
+      if (oe.road === roadIndex || !other.oneway || other.lift || other.bridge) continue;
+      const pts = other.pts;
+      for (let k = oe.i0 + 1; k <= oe.i1; k++) {
+        const dx = pts[k][0] - pts[k - 1][0], dz = pts[k][1] - pts[k - 1][1];
+        const l2 = dx * dx + dz * dz;
+        if (l2 < 1e-6) continue;
+        const t = ((x - pts[k - 1][0]) * dx + (z - pts[k - 1][1]) * dz) / l2;
+        if (t <= 0 || t >= 1) continue; // beside its end, a junction, not a median
+        const cx = pts[k - 1][0] + t * dx - x, cz = pts[k - 1][1] + t * dz - z;
+        if (Math.hypot(cx, cz) > DIVIDER_REACH || cx * nx + cz * nz <= 0) continue;
+        const l = Math.sqrt(l2);
+        if ((dx * fx + dz * fz) / l < -0.85) return true;
+      }
+    }
+    return false;
+  }
+
   /** Ways on from the end of a strip: round the corner, straight over the side road, or over this road. */
   links(foot: Foot, dir: 1 | -1): Link[] {
     if (!(dir > 0 ? foot.atB : foot.atA)) return [];
@@ -155,7 +202,9 @@ export class Footpaths {
     // Our side seen from the junction, looking out along this road: +1 left (headings go up that way).
     const q = dir > 0 ? -foot.side : foot.side;
     const from = foot.pts[dir > 0 ? foot.pts.length - 1 : 0];
-    const junction = n >= 3;
+    // A strip cut short by a wall or a divider may end far from the junction: no crossing there.
+    const [jx, jz] = this.graph.map.graph.nodes[node];
+    const junction = n >= 3 && Math.hypot(from[0] - jx, from[1] - jz) <= MAX_KERB;
     const out: Link[] = [];
     const add = (arc: Arc, crossing: boolean): void => {
       if (!this.walkable(arc.edge)) return;
@@ -179,10 +228,11 @@ export class Footpaths {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     let road = false;
     if (len > MAX_CROSS) return { ok: false, road, len };
-    const n = Math.ceil(len);
+    const n = Math.ceil(len / WAY_STEP);
     for (let i = 1; i < n; i++) {
       const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n;
-      const r: Road | null = this.graph.roadAt(x, z);
+      // Fine steps and a small margin: a corner cut that only nicks a road's edge is still on the road.
+      const r: Road | null = this.graph.roadAt(x, z, WAY_MARGIN);
       if (r) {
         if (/^trunk/.test(r.kind) || r.id === -1) return { ok: false, road, len };
         road = true;

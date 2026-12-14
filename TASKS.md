@@ -275,6 +275,7 @@ Claude (mechanics, in this order):
 
 - [ ] **F.14 Ambulance and sports car** (Bunny, 2026-12-14, branch `bunny/vehicles-finish`, merged into `main` 2026-12-14; spec `docs/design/ambulance-sports-car.md`). Two new vehicle types `sports` and `ambulance`. Built: params, models (ambulance roof pods `ambubar`, red and white at 300 ms), traffic (rare spawns, ambulance ignores red lights, traffic gives way to any siren), siren sound (hi-lo), Horn toggles the siren, healing inside, parked and shop sports car, stats, guide and lobby text. Network (`sn` key, friends' sirens, ghost ambulance lights) and the knock-out pick-up (`src/combat/pickup.ts`) are other sessions' steps.
   - Accept: both appear in traffic and can be taken; sports car drifts longer than the car; in an ambulance Horn turns the siren on and off, traffic pulls over, red lights are not a crime, you heal; the sports car is in the shop for 450. Bunny check: the sports car and ambulance feel right (numbers in the design note are starting values).
+- [x] F.15 Street fixes from Bunny's playtest: no star without a hit, no walkers on dividers, stuck traffic goes round or shoves instead of driving through, real autos at auto stands (merged: no, branch bunny/street-fixes)
 
 Codex (world, realism and models; hand over these):
 - [x] **FC.1 Police stations.** All public Kurnool police stations (I, II, III, IV Town, Taluk, Rural, Traffic, Women) in `map.police` with their roadside spot and heading; remove non-public offices (battalion, SC/ST cell) from the respawn list. Needed by F.3.
