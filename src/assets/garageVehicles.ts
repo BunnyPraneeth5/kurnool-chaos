@@ -11,7 +11,10 @@ export type GarageId =
   | 'expressBus'
   | 'lorry'
   | 'bicycle'
-  | 'bullockCart';
+  | 'bullockCart'
+  | 'familyCar'
+  | 'cityBus'
+  | 'scooter';
 
 export const GARAGE_IDS: readonly GarageId[] = [
   'auto',
@@ -24,7 +27,19 @@ export const GARAGE_IDS: readonly GarageId[] = [
   'lorry',
   'bicycle',
   'bullockCart',
+  'familyCar',
+  'cityBus',
+  'scooter',
 ];
+
+export const GARAGE_PART = {
+  fixed: 0,
+  paint: 1,
+  headlight: 2,
+  tail: 3,
+} as const;
+
+export type GaragePart = (typeof GARAGE_PART)[keyof typeof GARAGE_PART];
 
 export const GARAGE_COLOURS: Record<GarageId, readonly number[]> = {
   auto: [0xf2c230, 0x2f9e5b],
@@ -37,6 +52,9 @@ export const GARAGE_COLOURS: Record<GarageId, readonly number[]> = {
   lorry: [0xe0762c, 0x2d5fa8, 0xb8452f],
   bicycle: [0x337986, 0x8a2f2b, 0x232833],
   bullockCart: [0x9a6139],
+  familyCar: [0xe4573d, 0xf2b33d, 0x3d8fd6, 0xeae3d6, 0x34304a, 0x49b08c, 0xb25fc4, 0xf08a5d],
+  cityBus: [0xc7392f, 0x2f7d5a, 0xd8d3c4],
+  scooter: [0x1e8f4e, 0xf2c230, 0xe8452c, 0x2c66c4],
 };
 
 /** Real vehicle dimensions (metres) matched to the merged garage geometries. */
@@ -51,6 +69,84 @@ export const GARAGE_SIZE: Record<GarageId, { len: number; w: number; h: number }
   lorry: { len: 7.61, w: 2.82, h: 3.10 },
   bicycle: { len: 2.03, w: 0.60, h: 1.03 },
   bullockCart: { len: 4.95, w: 2.30, h: 1.83 },
+  familyCar: { len: 4.30, w: 1.89, h: 1.50 },
+  cityBus: { len: 9.68, w: 2.62, h: 3.20 },
+  scooter: { len: 1.85, w: 0.69, h: 1.18 },
+};
+
+/** Seat cushion-top hip spots (seat 0 = driver on -X side for RHD), in each model's own space. */
+export const GARAGE_SEATS: Record<GarageId, readonly (readonly [number, number, number])[]> = {
+  familyCar: [
+    [-0.38, 0.54, 0.08],
+    [0.38, 0.54, 0.08],
+    [-0.38, 0.54, -0.78],
+    [0.38, 0.54, -0.78],
+  ],
+  driftCoupe: [
+    [-0.38, 0.64, -0.09],
+    [0.38, 0.64, -0.09],
+  ],
+  bossSuv: [
+    [-0.44, 1.11, 0.00],
+    [0.44, 1.11, 0.00],
+    [-0.44, 1.11, -0.88],
+    [0.44, 1.11, -0.88],
+  ],
+  police: [
+    [-0.44, 1.11, 0.00],
+    [0.44, 1.11, 0.00],
+    [-0.44, 1.11, -0.88],
+    [0.44, 1.11, -0.88],
+  ],
+  ambulance: [
+    [-0.48, 1.25, 0.96],
+    [0.48, 1.25, 0.96],
+    [0, 1.05, -0.95],
+  ],
+  auto: [
+    [0, 0.74, 0.30],
+    [-0.34, 0.79, -0.72],
+    [0.34, 0.79, -0.72],
+  ],
+  streetfighter: [
+    [0, 0.83, -0.25],
+    [0, 0.94, -0.59],
+  ],
+  scooter: [
+    [0, 0.80, -0.03],
+    [0, 0.80, -0.35],
+  ],
+  bicycle: [[0, 0.95, -0.33]],
+  lorry: [
+    [-0.62, 1.95, 2.24],
+    [0, 1.95, 2.24],
+    [0.62, 1.95, 2.24],
+  ],
+  cityBus: [
+    [-0.68, 1.44, 3.55],
+    [0.66, 1.38, 2.40],
+    [-0.66, 1.38, 1.40],
+    [0.66, 1.38, 1.40],
+    [-0.66, 1.38, 0.40],
+    [0.66, 1.38, 0.40],
+    [-0.66, 1.38, -0.60],
+    [0.66, 1.38, -1.60],
+  ],
+  expressBus: [
+    [-0.60, 1.39, 1.54],
+    [0.60, 1.39, 0.76],
+    [-0.60, 1.39, -0.02],
+    [0.60, 1.39, -0.02],
+    [-0.60, 1.39, -0.80],
+    [0.60, 1.39, -0.80],
+    [-0.60, 1.39, -1.58],
+    [0.60, 1.39, -1.58],
+  ],
+  bullockCart: [
+    [0, 1.28, -0.54],
+    [-0.44, 0.93, -1.15],
+    [0.44, 0.93, -1.15],
+  ],
 };
 
 // =========================================================================
@@ -66,7 +162,10 @@ type AtlasSlot =
   | 'cross'
   | 'busBanner'
   | 'busDest'
+  | 'cityBusDest'
+  | 'cityBusBanner'
   | 'lorrySign'
+  | 'scooterBox'
   | 'plateAuto'
   | 'plateBoss'
   | 'plateDrift'
@@ -74,7 +173,10 @@ type AtlasSlot =
   | 'platePolice'
   | 'plateAmbu'
   | 'plateBus'
-  | 'plateLorry';
+  | 'plateLorry'
+  | 'plateFamily'
+  | 'plateCityBus'
+  | 'plateScooter';
 
 interface SlotRect {
   x: number;
@@ -85,21 +187,27 @@ interface SlotRect {
 }
 
 const SLOTS: Record<AtlasSlot, SlotRect> = {
-  policeLivery: { x: 0, y: 0, w: 1024, h: 256, pad: 2 },
-  ambulanceSide: { x: 0, y: 260, w: 1024, h: 256, pad: 2 },
-  busBanner: { x: 0, y: 520, w: 1024, h: 140, pad: 2 },
-  busDest: { x: 0, y: 664, w: 512, h: 128, pad: 2 },
-  cross: { x: 520, y: 664, w: 128, h: 128, pad: 2 },
-  white: { x: 660, y: 664, w: 64, h: 128, pad: 4 },
-  lorrySign: { x: 732, y: 664, w: 288, h: 128, pad: 2 },
-  plateAuto: { x: 4, y: 804, w: 248, h: 84, pad: 1 },
-  plateBoss: { x: 260, y: 804, w: 248, h: 84, pad: 1 },
-  plateDrift: { x: 516, y: 804, w: 248, h: 84, pad: 1 },
-  plateBike: { x: 772, y: 804, w: 248, h: 84, pad: 1 },
-  platePolice: { x: 4, y: 904, w: 248, h: 84, pad: 1 },
-  plateAmbu: { x: 260, y: 904, w: 248, h: 84, pad: 1 },
-  plateBus: { x: 516, y: 904, w: 248, h: 84, pad: 1 },
-  plateLorry: { x: 772, y: 904, w: 248, h: 84, pad: 1 },
+  policeLivery: { x: 0, y: 0, w: 1024, h: 192, pad: 2 },
+  ambulanceSide: { x: 0, y: 196, w: 1024, h: 192, pad: 2 },
+  busBanner: { x: 0, y: 392, w: 1024, h: 112, pad: 2 },
+  busDest: { x: 0, y: 508, w: 460, h: 128, pad: 2 },
+  cityBusDest: { x: 468, y: 508, w: 492, h: 128, pad: 2 },
+  white: { x: 964, y: 508, w: 56, h: 128, pad: 4 },
+  cross: { x: 0, y: 640, w: 128, h: 128, pad: 2 },
+  lorrySign: { x: 136, y: 640, w: 288, h: 128, pad: 2 },
+  scooterBox: { x: 432, y: 640, w: 288, h: 128, pad: 2 },
+  cityBusBanner: { x: 728, y: 640, w: 292, h: 128, pad: 2 },
+  plateAuto: { x: 4, y: 776, w: 200, h: 72, pad: 1 },
+  plateBoss: { x: 208, y: 776, w: 200, h: 72, pad: 1 },
+  plateDrift: { x: 412, y: 776, w: 200, h: 72, pad: 1 },
+  plateBike: { x: 616, y: 776, w: 200, h: 72, pad: 1 },
+  platePolice: { x: 820, y: 776, w: 200, h: 72, pad: 1 },
+  plateAmbu: { x: 4, y: 856, w: 200, h: 72, pad: 1 },
+  plateBus: { x: 208, y: 856, w: 200, h: 72, pad: 1 },
+  plateLorry: { x: 412, y: 856, w: 200, h: 72, pad: 1 },
+  plateFamily: { x: 616, y: 856, w: 200, h: 72, pad: 1 },
+  plateCityBus: { x: 820, y: 856, w: 200, h: 72, pad: 1 },
+  plateScooter: { x: 4, y: 936, w: 200, h: 72, pad: 1 },
 };
 
 const WHITE_UV: readonly [number, number] = [
@@ -263,6 +371,65 @@ function drawLorrySign(ctx: CanvasRenderingContext2D, slot: SlotRect): void {
   ctx.restore();
 }
 
+function drawCityBusDest(ctx: CanvasRenderingContext2D, slot: SlotRect): void {
+  ctx.save();
+  ctx.translate(slot.x, slot.y);
+  ctx.scale(slot.w / 512, slot.h / 128);
+  ctx.fillStyle = '#181C22';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#8F7444';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 496, 112);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFE082';
+  ctx.font = '800 36px Inter, system-ui, sans-serif';
+  ctx.fillText('BUS STAND', 256, 44);
+  ctx.fillStyle = '#FFD166';
+  ctx.font = '800 34px Inter, system-ui, sans-serif';
+  ctx.fillText('KONDAREDDY BURUJU', 256, 88);
+  ctx.restore();
+}
+
+function drawCityBusBanner(ctx: CanvasRenderingContext2D, slot: SlotRect): void {
+  ctx.save();
+  ctx.translate(slot.x, slot.y);
+  ctx.scale(slot.w / 512, slot.h / 128);
+  ctx.fillStyle = '#F2EAD6';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#C7392F';
+  ctx.fillRect(0, 0, 512, 18);
+  ctx.fillRect(0, 110, 512, 18);
+  ctx.font = '800 42px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#22262C';
+  ctx.fillText('KURNOOL CITY', 256, 65);
+  ctx.restore();
+}
+
+function drawScooterBox(ctx: CanvasRenderingContext2D, slot: SlotRect): void {
+  ctx.save();
+  ctx.translate(slot.x, slot.y);
+  ctx.scale(slot.w / 512, slot.h / 224);
+  ctx.fillStyle = '#176D3B';
+  ctx.fillRect(0, 0, 512, 224);
+  ctx.fillStyle = '#FFD21F';
+  ctx.fillRect(0, 180, 512, 44);
+  ctx.strokeStyle = '#0F3D22';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 496, 208);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '900 72px Inter, system-ui, sans-serif';
+  ctx.fillText('SEEMA ZIP', 256, 92);
+  ctx.fillStyle = '#14171A';
+  ctx.font = '800 28px Inter, system-ui, sans-serif';
+  ctx.fillText('HOT PARCELS · KURNOOL', 256, 202);
+  ctx.restore();
+}
+
 function paintVehicleAtlas(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
@@ -271,8 +438,11 @@ function paintVehicleAtlas(ctx: CanvasRenderingContext2D): void {
   drawAmbulanceSide(ctx, SLOTS.ambulanceSide);
   drawBusBanner(ctx, SLOTS.busBanner);
   drawBusDest(ctx, SLOTS.busDest);
+  drawCityBusDest(ctx, SLOTS.cityBusDest);
+  drawCityBusBanner(ctx, SLOTS.cityBusBanner);
   drawCross(ctx, SLOTS.cross);
   drawLorrySign(ctx, SLOTS.lorrySign);
+  drawScooterBox(ctx, SLOTS.scooterBox);
 
   drawPlate(ctx, SLOTS.plateAuto, 'AP 21 CHAOS');
   drawPlate(ctx, SLOTS.plateBoss, 'AP 21 BOSS');
@@ -282,6 +452,9 @@ function paintVehicleAtlas(ctx: CanvasRenderingContext2D): void {
   drawPlate(ctx, SLOTS.plateAmbu, 'AP 21 MEDS', '#F4F6F8', '#14171A');
   drawPlate(ctx, SLOTS.plateBus, 'AP 21 RUSH');
   drawPlate(ctx, SLOTS.plateLorry, 'AP 21 LOAD');
+  drawPlate(ctx, SLOTS.plateFamily, 'AP 21 CITY', '#F4F6F8', '#14171A');
+  drawPlate(ctx, SLOTS.plateCityBus, 'AP 21 TOWN');
+  drawPlate(ctx, SLOTS.plateScooter, 'AP 21 ZIPS', '#F4F6F8', '#14171A');
 }
 
 function createVehicleAtlas(): THREE.Texture {
@@ -346,6 +519,7 @@ class GeometryBuilder {
     pos: Vec3 = [0, 0, 0],
     rot: Vec3 = [0, 0, 0],
     slot?: AtlasSlot,
+    part: GaragePart = GARAGE_PART.fixed,
   ): void {
     this.tmpPos.set(pos[0], pos[1], pos[2]);
     this.tmpEuler.set(rot[0], rot[1], rot[2], 'XYZ');
@@ -392,16 +566,25 @@ class GeometryBuilder {
     }
 
     const cols = new Float32Array(count * 3);
+    const partIds = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       cols[i * 3] = this.tmpCol.r;
       cols[i * 3 + 1] = this.tmpCol.g;
       cols[i * 3 + 2] = this.tmpCol.b;
+      partIds[i] = part;
     }
     nonIdx.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    nonIdx.setAttribute('part', new THREE.BufferAttribute(partIds, 1));
     this.parts.push(nonIdx);
   }
 
-  addExtruded(points: readonly (readonly [number, number])[], width: number, colorHex: number, bevel = 0.04): void {
+  addExtruded(
+    points: readonly (readonly [number, number])[],
+    width: number,
+    colorHex: number,
+    bevel = 0.04,
+    part: GaragePart = GARAGE_PART.fixed,
+  ): void {
     const shape = new THREE.Shape();
     shape.moveTo(points[0][0], points[0][1]);
     for (let i = 1; i < points.length; i++) {
@@ -417,7 +600,7 @@ class GeometryBuilder {
     });
     geom.translate(0, 0, -width / 2);
     geom.rotateY(-Math.PI / 2);
-    this.add(geom, colorHex);
+    this.add(geom, colorHex, [0, 0, 0], [0, 0, 0], undefined, part);
   }
 
   addWheel(opts: {
@@ -595,15 +778,16 @@ function buildAuto(bodyColour: number): { geometry: THREE.BufferGeometry; shift:
     1.20,
     bodyColour,
     0.04,
+    GARAGE_PART.paint,
   );
 
   // Green kick panels & side stripes
   b.add(new THREE.BoxGeometry(1.28, 0.22, 0.92), green, [0, 0.50, 0.14]);
   b.add(new THREE.BoxGeometry(1.32, 0.12, 0.98), green, [0, 0.88, -0.78]);
-  b.add(new THREE.BoxGeometry(1.33, 0.04, 0.96), bodyColour, [0, 0.88, -0.78]);
+  b.add(new THREE.BoxGeometry(1.33, 0.04, 0.96), bodyColour, [0, 0.88, -0.78], [0, 0, 0], undefined, GARAGE_PART.paint);
 
   // Rear body tub + engine louvers
-  b.add(new THREE.BoxGeometry(1.30, 0.72, 1.06), bodyColour, [0, 0.78, -0.80]);
+  b.add(new THREE.BoxGeometry(1.30, 0.72, 1.06), bodyColour, [0, 0.78, -0.80], [0, 0, 0], undefined, GARAGE_PART.paint);
   for (let i = 0; i < 4; i++) {
     b.add(new THREE.BoxGeometry(0.46, 0.03, 0.03), dark, [0, 0.62 + i * 0.08, -1.34]);
   }
@@ -611,20 +795,27 @@ function buildAuto(bodyColour: number): { geometry: THREE.BufferGeometry; shift:
   // Front grille, headlight, turn signals & taillights
   b.add(new THREE.BoxGeometry(0.28, 0.46, 0.06), dark, [0, 0.78, 1.33], [-0.14, 0, 0]);
   b.add(new THREE.CylinderGeometry(0.11, 0.12, 0.14, 12), COL_CHROME, [0, 0.74, 1.36], [Math.PI / 2, 0, 0]);
-  b.add(new THREE.CylinderGeometry(0.088, 0.088, 0.05, 12), COL_HEAD, [0, 0.74, 1.42], [Math.PI / 2, 0, 0]);
+  b.add(
+    new THREE.CylinderGeometry(0.088, 0.088, 0.05, 12),
+    COL_HEAD,
+    [0, 0.74, 1.42],
+    [Math.PI / 2, 0, 0],
+    undefined,
+    GARAGE_PART.headlight,
+  );
   for (const ax of [-0.44, 0.44]) {
     b.add(new THREE.BoxGeometry(0.18, 0.09, 0.05), COL_AMBER, [ax, 0.92, 1.30]);
-    b.add(new THREE.BoxGeometry(0.14, 0.22, 0.05), COL_TAIL, [ax, 0.78, -1.35]);
+    b.add(new THREE.BoxGeometry(0.14, 0.22, 0.05), COL_TAIL, [ax, 0.78, -1.35], [0, 0, 0], undefined, GARAGE_PART.tail);
   }
 
   // Front mudguard & telescopic forks
-  b.add(new THREE.BoxGeometry(0.26, 0.08, 0.48), bodyColour, [0, 0.59, 1.12], [0.18, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.26, 0.08, 0.48), bodyColour, [0, 0.59, 1.12], [0.18, 0, 0], undefined, GARAGE_PART.paint);
   b.add(new THREE.CylinderGeometry(0.032, 0.028, 0.46, 8), COL_CHROME, [-0.07, 0.46, 1.08], [0.16, 0, 0]);
   b.add(new THREE.CylinderGeometry(0.032, 0.028, 0.46, 8), COL_CHROME, [0.07, 0.46, 1.08], [0.16, 0, 0]);
 
   // Windshield frame, glass, wiper & side mirrors
-  b.add(new THREE.BoxGeometry(0.07, 0.66, 0.07), bodyColour, [-0.58, 1.40, 0.80], [-0.26, 0, 0]);
-  b.add(new THREE.BoxGeometry(0.07, 0.66, 0.07), bodyColour, [0.58, 1.40, 0.80], [-0.26, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.07, 0.66, 0.07), bodyColour, [-0.58, 1.40, 0.80], [-0.26, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(0.07, 0.66, 0.07), bodyColour, [0.58, 1.40, 0.80], [-0.26, 0, 0], undefined, GARAGE_PART.paint);
   b.add(new THREE.BoxGeometry(1.10, 0.60, 0.04), glass, [0, 1.40, 0.81], [-0.26, 0, 0]);
   b.add(new THREE.BoxGeometry(0.025, 0.36, 0.025), dark, [0.10, 1.28, 0.87], [-0.26, 0, -0.45]);
   for (const s of [-1, 1]) {
@@ -729,17 +920,18 @@ function buildBossSuv(bodyColour: number): { geometry: THREE.BufferGeometry; shi
     1.80,
     bodyColour,
     0.04,
+    GARAGE_PART.paint,
   );
-  b.add(new THREE.BoxGeometry(0.58, 0.11, 0.64), bodyColour, [0, 1.30, 1.44]);
+  b.add(new THREE.BoxGeometry(0.58, 0.11, 0.64), bodyColour, [0, 1.30, 1.44], [0, 0, 0], undefined, GARAGE_PART.paint);
   b.add(new THREE.BoxGeometry(0.46, 0.06, 0.06), charcoal, [0, 1.30, 1.75]);
 
   // Roof & A/B/C/D pillars
-  b.add(new THREE.BoxGeometry(1.76, 0.14, 2.86), bodyColour, [0, 1.92, -0.50]);
+  b.add(new THREE.BoxGeometry(1.76, 0.14, 2.86), bodyColour, [0, 1.92, -0.50], [0, 0, 0], undefined, GARAGE_PART.paint);
   for (const px of [-0.84, 0.84]) {
-    b.add(new THREE.BoxGeometry(0.10, 0.74, 0.12), bodyColour, [px, 1.56, 0.88], [-0.24, 0, 0]);
-    b.add(new THREE.BoxGeometry(0.10, 0.68, 0.12), bodyColour, [px, 1.56, 0.12]);
-    b.add(new THREE.BoxGeometry(0.10, 0.68, 0.12), bodyColour, [px, 1.56, -0.82]);
-    b.add(new THREE.BoxGeometry(0.12, 0.68, 0.22), bodyColour, [px, 1.56, -1.84]);
+    b.add(new THREE.BoxGeometry(0.10, 0.74, 0.12), bodyColour, [px, 1.56, 0.88], [-0.24, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.10, 0.68, 0.12), bodyColour, [px, 1.56, 0.12], [0, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.10, 0.68, 0.12), bodyColour, [px, 1.56, -0.82], [0, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.12, 0.68, 0.22), bodyColour, [px, 1.56, -1.84], [0, 0, 0], undefined, GARAGE_PART.paint);
   }
 
   // Glass panes
@@ -786,9 +978,16 @@ function buildBossSuv(bodyColour: number): { geometry: THREE.BufferGeometry; shi
   }
   for (const hx of [-0.70, 0.70]) {
     b.add(new THREE.BoxGeometry(0.32, 0.22, 0.06), charcoal, [hx, 0.96, 2.09]);
-    b.add(new THREE.BoxGeometry(0.24, 0.16, 0.05), COL_HEAD_COOL, [hx - (hx > 0 ? 0.03 : -0.03), 0.96, 2.12]);
+    b.add(
+      new THREE.BoxGeometry(0.24, 0.16, 0.05),
+      COL_HEAD_COOL,
+      [hx - (hx > 0 ? 0.03 : -0.03), 0.96, 2.12],
+      [0, 0, 0],
+      undefined,
+      GARAGE_PART.headlight,
+    );
     b.add(new THREE.BoxGeometry(0.07, 0.16, 0.05), COL_AMBER, [hx + (hx > 0 ? 0.11 : -0.11), 0.96, 2.12]);
-    b.add(new THREE.BoxGeometry(0.16, 0.46, 0.06), COL_TAIL, [hx * 1.16, 1.02, -2.09]);
+    b.add(new THREE.BoxGeometry(0.16, 0.46, 0.06), COL_TAIL, [hx * 1.16, 1.02, -2.09], [0, 0, 0], undefined, GARAGE_PART.tail);
   }
   for (const ex of [-0.64, 0.64]) {
     b.add(new THREE.CylinderGeometry(0.042, 0.042, 0.24, 8), COL_CHROME, [ex, 0.38, -2.14], [Math.PI / 2, 0, 0]);
@@ -858,10 +1057,11 @@ function buildDriftCoupe(bodyColour: number): { geometry: THREE.BufferGeometry; 
     1.82,
     bodyColour,
     0.05,
+    GARAGE_PART.paint,
   );
   for (const wz of [1.30, -1.26]) {
     for (const wx of [-0.95, 0.95]) {
-      b.add(new THREE.BoxGeometry(0.14, 0.34, 1.04), bodyColour, [wx, 0.54, wz]);
+      b.add(new THREE.BoxGeometry(0.14, 0.34, 1.04), bodyColour, [wx, 0.54, wz], [0, 0, 0], undefined, GARAGE_PART.paint);
     }
   }
 
@@ -878,8 +1078,8 @@ function buildDriftCoupe(bodyColour: number): { geometry: THREE.BufferGeometry; 
 
   // Pillars & glass
   for (const px of [-0.68, 0.68]) {
-    b.add(new THREE.BoxGeometry(0.08, 0.54, 0.09), bodyColour, [px, 1.04, 0.48], [-0.88, 0, 0]);
-    b.add(new THREE.BoxGeometry(0.09, 0.56, 0.12), bodyColour, [px, 1.04, -1.16], [0.96, 0, 0]);
+    b.add(new THREE.BoxGeometry(0.08, 0.54, 0.09), bodyColour, [px, 1.04, 0.48], [-0.88, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.09, 0.56, 0.12), bodyColour, [px, 1.04, -1.16], [0.96, 0, 0], undefined, GARAGE_PART.paint);
   }
   b.add(new THREE.BoxGeometry(1.36, 0.04, 0.92), glass, [0, 1.05, 0.48], [0.50, 0, 0]);
   b.add(new THREE.BoxGeometry(1.34, 0.04, 0.94), glass, [0, 1.05, -1.18], [-0.40, 0, 0]);
@@ -893,9 +1093,9 @@ function buildDriftCoupe(bodyColour: number): { geometry: THREE.BufferGeometry; 
     b.add(new THREE.BoxGeometry(0.44, 0.10, 0.44), seat, [sx, 0.58, -0.14]);
     b.add(new THREE.BoxGeometry(0.44, 0.52, 0.10), seat, [sx, 0.86, -0.34], [-0.20, 0, 0]);
   }
-  b.add(new THREE.CylinderGeometry(0.025, 0.025, 1.18, 6), bodyColour, [0, 1.12, -0.74], [0, 0, Math.PI / 2]);
+  b.add(new THREE.CylinderGeometry(0.025, 0.025, 1.18, 6), bodyColour, [0, 1.12, -0.74], [0, 0, Math.PI / 2], undefined, GARAGE_PART.paint);
   for (const rx of [-0.56, 0.56]) {
-    b.add(new THREE.CylinderGeometry(0.025, 0.025, 0.52, 6), bodyColour, [rx, 0.86, -0.74]);
+    b.add(new THREE.CylinderGeometry(0.025, 0.025, 0.52, 6), bodyColour, [rx, 0.86, -0.74], [0, 0, 0], undefined, GARAGE_PART.paint);
   }
 
   // GT wing
@@ -910,15 +1110,15 @@ function buildDriftCoupe(bodyColour: number): { geometry: THREE.BufferGeometry; 
 
   // Mirrors, exhausts, headlights, taillights & plates
   for (const s of [-1, 1]) {
-    b.add(new THREE.BoxGeometry(0.18, 0.08, 0.12), bodyColour, [s * 0.98, 0.90, 0.58]);
+    b.add(new THREE.BoxGeometry(0.18, 0.08, 0.12), bodyColour, [s * 0.98, 0.90, 0.58], [0, 0, 0], undefined, GARAGE_PART.paint);
   }
   for (const ex of [-0.54, 0.54]) {
     b.add(new THREE.CylinderGeometry(0.062, 0.062, 0.26, 10), COL_CHROME, [ex, 0.30, -2.20], [Math.PI / 2, 0, 0]);
   }
   for (const hx of [-0.66, 0.66]) {
-    b.add(new THREE.BoxGeometry(0.44, 0.09, 0.08), COL_CYAN, [hx, 0.64, 2.15]);
+    b.add(new THREE.BoxGeometry(0.44, 0.09, 0.08), COL_CYAN, [hx, 0.64, 2.15], [0, 0, 0], undefined, GARAGE_PART.headlight);
   }
-  b.add(new THREE.BoxGeometry(1.68, 0.10, 0.06), COL_TAIL, [0, 0.72, -2.15]);
+  b.add(new THREE.BoxGeometry(1.68, 0.10, 0.06), COL_TAIL, [0, 0.72, -2.15], [0, 0, 0], undefined, GARAGE_PART.tail);
   b.add(new THREE.BoxGeometry(0.48, 0.15, 0.03), 0xffffff, [0, 0.38, 2.20], [0, 0, 0], 'plateDrift');
   b.add(new THREE.BoxGeometry(0.48, 0.15, 0.03), 0xffffff, [0, 0.52, -2.18], [0, Math.PI, 0], 'plateDrift');
 
@@ -994,7 +1194,7 @@ function buildStreetfighter(bodyColour: number): { geometry: THREE.BufferGeometr
     b.add(new THREE.CylinderGeometry(0.028, 0.024, 0.42, 8), gold, [fx, 0.74, 0.49], [-0.38, 0, 0]);
     b.add(new THREE.CylinderGeometry(0.020, 0.020, 0.36, 8), steel, [fx, 0.46, 0.61], [-0.38, 0, 0]);
   }
-  b.add(new THREE.BoxGeometry(0.16, 0.06, 0.38), bodyColour, [0, 0.64, 0.70], [0.22, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.16, 0.06, 0.38), bodyColour, [0, 0.64, 0.70], [0.22, 0, 0], undefined, GARAGE_PART.paint);
 
   // Engine block, cooling fins, clutch cover & radiator
   b.add(new THREE.BoxGeometry(0.28, 0.32, 0.44), charcoal, [0, 0.48, 0.04]);
@@ -1026,21 +1226,22 @@ function buildStreetfighter(bodyColour: number): { geometry: THREE.BufferGeometr
     0.32,
     bodyColour,
     0.03,
+    GARAGE_PART.paint,
   );
   for (const sx of [-0.19, 0.19]) {
-    b.add(new THREE.BoxGeometry(0.06, 0.24, 0.34), bodyColour, [sx, 0.78, 0.34], [0.36, 0, 0]);
+    b.add(new THREE.BoxGeometry(0.06, 0.24, 0.34), bodyColour, [sx, 0.78, 0.34], [0.36, 0, 0], undefined, GARAGE_PART.paint);
   }
 
   // Split seat, tail cowl, taillight & plate
   b.add(new THREE.BoxGeometry(0.26, 0.09, 0.36), seat, [0, 0.78, -0.24]);
   b.add(new THREE.BoxGeometry(0.22, 0.09, 0.32), seat, [0, 0.89, -0.58], [0.22, 0, 0]);
   b.add(new THREE.BoxGeometry(0.26, 0.12, 0.44), white, [0, 0.84, -0.56], [0.22, 0, 0]);
-  b.add(new THREE.BoxGeometry(0.18, 0.05, 0.05), COL_TAIL, [0, 0.90, -0.78]);
+  b.add(new THREE.BoxGeometry(0.18, 0.05, 0.05), COL_TAIL, [0, 0.90, -0.78], [0, 0, 0], undefined, GARAGE_PART.tail);
   b.add(new THREE.BoxGeometry(0.22, 0.14, 0.03), 0xffffff, [0, 0.66, -0.84], [-0.35, Math.PI, 0], 'plateBike');
 
   // Headlight cowl, LED headlight, dash, handlebars & mirrors
-  b.add(new THREE.BoxGeometry(0.24, 0.26, 0.16), bodyColour, [0, 0.88, 0.62], [-0.22, 0, 0]);
-  b.add(new THREE.BoxGeometry(0.16, 0.19, 0.05), COL_CYAN, [0, 0.88, 0.70], [-0.22, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.24, 0.26, 0.16), bodyColour, [0, 0.88, 0.62], [-0.22, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(0.16, 0.19, 0.05), COL_CYAN, [0, 0.88, 0.70], [-0.22, 0, 0], undefined, GARAGE_PART.headlight);
   b.add(new THREE.BoxGeometry(0.16, 0.09, 0.04), COL_CYAN, [0, 1.02, 0.52], [-0.6, 0, 0]);
   b.add(new THREE.CylinderGeometry(0.016, 0.016, 0.74, 8), charcoal, [0, 1.00, 0.44], [0, 0, Math.PI / 2]);
   for (const mx of [-0.32, 0.32]) {
@@ -1137,8 +1338,8 @@ function buildPolice(): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 }
   // Grille, headlights, taillights, plates & spare
   b.add(new THREE.BoxGeometry(0.98, 0.34, 0.06), charcoal, [0, 0.96, 2.11]);
   for (const hx of [-0.70, 0.70]) {
-    b.add(new THREE.BoxGeometry(0.32, 0.20, 0.06), COL_HEAD_COOL, [hx, 0.96, 2.11]);
-    b.add(new THREE.BoxGeometry(0.16, 0.44, 0.06), COL_TAIL, [hx * 1.16, 1.00, -2.10]);
+    b.add(new THREE.BoxGeometry(0.32, 0.20, 0.06), COL_HEAD_COOL, [hx, 0.96, 2.11], [0, 0, 0], undefined, GARAGE_PART.headlight);
+    b.add(new THREE.BoxGeometry(0.16, 0.44, 0.06), COL_TAIL, [hx * 1.16, 1.00, -2.10], [0, 0, 0], undefined, GARAGE_PART.tail);
   }
   b.add(new THREE.BoxGeometry(0.54, 0.18, 0.03), 0xffffff, [0, 0.54, 2.28], [0, 0, 0], 'platePolice');
   b.add(new THREE.BoxGeometry(0.54, 0.18, 0.03), 0xffffff, [0, 0.54, -2.24], [0, Math.PI, 0], 'platePolice');
@@ -1217,8 +1418,8 @@ function buildAmbulance(): { geometry: THREE.BufferGeometry; shift: THREE.Vector
   b.add(new THREE.PlaneGeometry(0.40, 0.40), 0xffffff, [0, 1.22, 2.22], [-1.05, 0, 0], 'cross');
   b.add(new THREE.BoxGeometry(0.96, 0.28, 0.06), dark, [0, 0.84, 2.39]);
   for (const hx of [-0.72, 0.72]) {
-    b.add(new THREE.BoxGeometry(0.32, 0.20, 0.06), 0xfff9e6, [hx, 0.86, 2.39]);
-    b.add(new THREE.BoxGeometry(0.16, 0.50, 0.06), COL_TAIL, [hx * 1.22, 1.00, -2.38]);
+    b.add(new THREE.BoxGeometry(0.32, 0.20, 0.06), 0xfff9e6, [hx, 0.86, 2.39], [0, 0, 0], undefined, GARAGE_PART.headlight);
+    b.add(new THREE.BoxGeometry(0.16, 0.50, 0.06), COL_TAIL, [hx * 1.22, 1.00, -2.38], [0, 0, 0], undefined, GARAGE_PART.tail);
   }
   b.add(new THREE.BoxGeometry(0.04, 1.62, 0.04), dark, [0, 1.42, -2.37]);
   for (const rx of [-0.44, 0.44]) {
@@ -1303,7 +1504,14 @@ function buildExpressBus(): { geometry: THREE.BufferGeometry; shift: THREE.Vecto
     b.add(new THREE.BoxGeometry(0.98, 0.035, 0.04), steel, [0, 0.93 + i * 0.095, 3.33]);
   }
   for (const hx of [-0.74, -0.94, 0.74, 0.94]) {
-    b.add(new THREE.CylinderGeometry(0.078, 0.078, 0.06, 10), 0xfff5d6, [hx, 1.00, 3.30], [Math.PI / 2, 0, 0]);
+    b.add(
+      new THREE.CylinderGeometry(0.078, 0.078, 0.06, 10),
+      0xfff5d6,
+      [hx, 1.00, 3.30],
+      [Math.PI / 2, 0, 0],
+      undefined,
+      GARAGE_PART.headlight,
+    );
   }
   for (const ax of [-1.06, 1.06]) {
     b.add(new THREE.BoxGeometry(0.10, 0.15, 0.06), COL_AMBER, [ax, 1.20, 3.30]);
@@ -1353,7 +1561,7 @@ function buildExpressBus(): { geometry: THREE.BufferGeometry; shift: THREE.Vecto
   // Rear window, taillights, exhausts & plates
   b.add(new THREE.BoxGeometry(1.66, 0.82, 0.06), glass, [0, 2.02, -3.26]);
   for (const tx of [-0.96, 0.96]) {
-    b.add(new THREE.BoxGeometry(0.18, 0.46, 0.06), COL_TAIL, [tx, 1.08, -3.30]);
+    b.add(new THREE.BoxGeometry(0.18, 0.46, 0.06), COL_TAIL, [tx, 1.08, -3.30], [0, 0, 0], undefined, GARAGE_PART.tail);
   }
   for (const ex of [-0.72, -0.60, 0.60, 0.72]) {
     b.add(new THREE.CylinderGeometry(0.04, 0.04, 0.30, 8), steel, [ex, 0.42, -3.34], [Math.PI / 2, 0, 0]);
@@ -1428,10 +1636,11 @@ function buildLorry(bodyColour: number): { geometry: THREE.BufferGeometry; shift
     2.38,
     bodyColour,
     0.05,
+    GARAGE_PART.paint,
   );
 
   // Cab roof carrier brow + marker lights
-  b.add(new THREE.BoxGeometry(2.20, 0.14, 1.12), bodyColour, [0, 3.04, 2.40]);
+  b.add(new THREE.BoxGeometry(2.20, 0.14, 1.12), bodyColour, [0, 3.04, 2.40], [0, 0, 0], undefined, GARAGE_PART.paint);
   b.add(new THREE.BoxGeometry(1.96, 0.08, 0.08), charcoal, [0, 2.96, 3.24], [-0.15, 0, 0]);
   for (const mx of [-0.72, 0, 0.72]) {
     b.add(new THREE.BoxGeometry(0.14, 0.06, 0.06), COL_AMBER, [mx, 3.06, 3.00]);
@@ -1443,7 +1652,14 @@ function buildLorry(bodyColour: number): { geometry: THREE.BufferGeometry; shift
     b.add(new THREE.BoxGeometry(1.38, 0.04, 0.04), COL_CHROME, [0, 1.18 + i * 0.13, 3.76]);
   }
   for (const hx of [-0.94, -1.12, 0.94, 1.12]) {
-    b.add(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 10), COL_HEAD, [hx, 1.14, 3.73], [Math.PI / 2, 0, 0]);
+    b.add(
+      new THREE.CylinderGeometry(0.085, 0.085, 0.06, 10),
+      COL_HEAD,
+      [hx, 1.14, 3.73],
+      [Math.PI / 2, 0, 0],
+      undefined,
+      GARAGE_PART.headlight,
+    );
   }
   for (const ax of [-1.14, 1.14]) {
     b.add(new THREE.BoxGeometry(0.14, 0.16, 0.06), COL_AMBER, [ax, 1.44, 3.72]);
@@ -1451,7 +1667,7 @@ function buildLorry(bodyColour: number): { geometry: THREE.BufferGeometry; shift
 
   // Windshield (clear of cab bevel) + center pillar + wipers + side cab glass + mirrors
   b.add(new THREE.BoxGeometry(2.14, 0.76, 0.05), glass, [0, 2.40, 3.38], [-0.22, 0, 0]);
-  b.add(new THREE.BoxGeometry(0.10, 0.78, 0.08), bodyColour, [0, 2.40, 3.39], [-0.22, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.10, 0.78, 0.08), bodyColour, [0, 2.40, 3.39], [-0.22, 0, 0], undefined, GARAGE_PART.paint);
   for (const wx of [-0.52, 0.52]) {
     b.add(new THREE.BoxGeometry(0.03, 0.38, 0.03), charcoal, [wx, 2.18, 3.44], [-0.22, 0, -0.35]);
   }
@@ -1469,15 +1685,15 @@ function buildLorry(bodyColour: number): { geometry: THREE.BufferGeometry; shift
   b.add(new THREE.BoxGeometry(2.44, 0.16, 5.12), plankDark, [0, 1.02, -1.20]);
   for (const sx of [-1.17, 1.17]) {
     b.add(new THREE.BoxGeometry(0.08, 1.46, 5.06), wood, [sx, 1.82, -1.20]);
-    b.add(new THREE.BoxGeometry(0.13, 0.16, 5.14), bodyColour, [sx + Math.sign(sx) * 0.02, 1.15, -1.20]);
-    b.add(new THREE.BoxGeometry(0.13, 0.16, 5.14), bodyColour, [sx + Math.sign(sx) * 0.02, 2.56, -1.20]);
+    b.add(new THREE.BoxGeometry(0.13, 0.16, 5.14), bodyColour, [sx + Math.sign(sx) * 0.02, 1.15, -1.20], [0, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.13, 0.16, 5.14), bodyColour, [sx + Math.sign(sx) * 0.02, 2.56, -1.20], [0, 0, 0], undefined, GARAGE_PART.paint);
   }
   b.add(new THREE.BoxGeometry(2.46, 1.46, 0.10), wood, [0, 1.82, 1.31]);
   b.add(new THREE.BoxGeometry(2.46, 1.46, 0.10), wood, [0, 1.82, -3.71]);
-  b.add(new THREE.BoxGeometry(2.48, 0.16, 0.13), bodyColour, [0, 2.56, -3.71]);
-  b.add(new THREE.BoxGeometry(2.48, 0.16, 0.13), bodyColour, [0, 1.15, -3.71]);
+  b.add(new THREE.BoxGeometry(2.48, 0.16, 0.13), bodyColour, [0, 2.56, -3.71], [0, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(2.48, 0.16, 0.13), bodyColour, [0, 1.15, -3.71], [0, 0, 0], undefined, GARAGE_PART.paint);
   for (const rz of [-3.71, -2.48, -1.20, 0.08, 1.31]) {
-    b.add(new THREE.BoxGeometry(2.50, 1.54, 0.12), bodyColour, [0, 1.84, rz]);
+    b.add(new THREE.BoxGeometry(2.50, 1.54, 0.12), bodyColour, [0, 1.84, rz], [0, 0, 0], undefined, GARAGE_PART.paint);
   }
   b.add(new THREE.PlaneGeometry(1.76, 0.78), 0xffffff, [0, 1.86, -3.78], [0, Math.PI, 0], 'lorrySign');
 
@@ -1494,7 +1710,7 @@ function buildLorry(bodyColour: number): { geometry: THREE.BufferGeometry; shift
 
   // Rear taillights & AP 21 LOAD plates
   for (const tx of [-0.96, 0.96]) {
-    b.add(new THREE.BoxGeometry(0.30, 0.18, 0.06), COL_TAIL, [tx, 0.86, -3.78]);
+    b.add(new THREE.BoxGeometry(0.30, 0.18, 0.06), COL_TAIL, [tx, 0.86, -3.78], [0, 0, 0], undefined, GARAGE_PART.tail);
     b.add(new THREE.BoxGeometry(0.14, 0.18, 0.06), COL_AMBER, [tx + (tx > 0 ? 0.22 : -0.22), 0.86, -3.78]);
   }
   b.add(new THREE.BoxGeometry(0.60, 0.20, 0.03), 0xffffff, [0, 0.62, 3.78], [0, 0, 0], 'plateLorry');
@@ -1560,23 +1776,30 @@ function buildBicycle(bodyColour: number): { geometry: THREE.BufferGeometry; shi
   }
 
   // Tubular diamond frame (matching models.ts layout)
-  b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.84, 8), bodyColour, [0, 0.72, 0.08], [Math.PI / 2 - 0.06, 0, 0]); // top tube
-  b.add(new THREE.CylinderGeometry(0.019, 0.019, 0.74, 8), bodyColour, [0, 0.52, 0.21], [0.92, 0, 0]); // down tube
-  b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 8), bodyColour, [0, 0.57, -0.22], [-0.30, 0, 0]); // seat tube
-  b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.20, 8), bodyColour, [0, 0.71, 0.52], [-0.26, 0, 0]); // head tube
+  b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.84, 8), bodyColour, [0, 0.72, 0.08], [Math.PI / 2 - 0.06, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.CylinderGeometry(0.019, 0.019, 0.74, 8), bodyColour, [0, 0.52, 0.21], [0.92, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 8), bodyColour, [0, 0.57, -0.22], [-0.30, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.20, 8), bodyColour, [0, 0.71, 0.52], [-0.26, 0, 0], undefined, GARAGE_PART.paint);
   for (const side of [-1, 1]) {
     // Dual front fork blades
-    b.add(new THREE.CylinderGeometry(0.012, 0.010, 0.44, 6), bodyColour, [side * 0.044, 0.50, 0.61], [-0.26, 0, 0]);
+    b.add(new THREE.CylinderGeometry(0.012, 0.010, 0.44, 6), bodyColour, [side * 0.044, 0.50, 0.61], [-0.26, 0, 0], undefined, GARAGE_PART.paint);
     // Rear seat stays & chain stays
-    b.add(new THREE.CylinderGeometry(0.010, 0.009, 0.56, 6), bodyColour, [side * 0.042, 0.52, -0.49], [0.76, 0, 0]);
-    b.add(new THREE.CylinderGeometry(0.011, 0.010, 0.58, 6), bodyColour, [side * 0.042, 0.33, -0.39], [Math.PI / 2, 0, 0]);
+    b.add(new THREE.CylinderGeometry(0.010, 0.009, 0.56, 6), bodyColour, [side * 0.042, 0.52, -0.49], [0.76, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.CylinderGeometry(0.011, 0.010, 0.58, 6), bodyColour, [side * 0.042, 0.33, -0.39], [Math.PI / 2, 0, 0], undefined, GARAGE_PART.paint);
   }
 
   // Front & rear curved mudguards
   for (const wz of [0.67, -0.67]) {
     for (const ang of [-0.55, 0, 0.55]) {
       const r = wheelR + 0.035;
-      b.add(new THREE.BoxGeometry(0.07, 0.018, 0.22), bodyColour, [0, wheelR + Math.cos(ang) * r, wz + Math.sin(ang) * r], [ang, 0, 0]);
+      b.add(
+        new THREE.BoxGeometry(0.07, 0.018, 0.22),
+        bodyColour,
+        [0, wheelR + Math.cos(ang) * r, wz + Math.sin(ang) * r],
+        [ang, 0, 0],
+        undefined,
+        GARAGE_PART.paint,
+      );
     }
   }
 
@@ -1605,14 +1828,21 @@ function buildBicycle(bodyColour: number): { geometry: THREE.BufferGeometry; shi
   }
   b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.022, 10), brass, [0.11, 1.01, 0.46]);
   b.add(new THREE.CylinderGeometry(0.042, 0.048, 0.08, 10).rotateX(Math.PI / 2), COL_CHROME, [0, 0.78, 0.62]);
-  b.add(new THREE.CylinderGeometry(0.036, 0.036, 0.02, 10).rotateX(Math.PI / 2), COL_HEAD, [0, 0.78, 0.66]);
+  b.add(
+    new THREE.CylinderGeometry(0.036, 0.036, 0.02, 10).rotateX(Math.PI / 2),
+    COL_HEAD,
+    [0, 0.78, 0.66],
+    [0, 0, 0],
+    undefined,
+    GARAGE_PART.headlight,
+  );
 
   // Rear carrier rack + tail reflector
   b.add(new THREE.BoxGeometry(0.20, 0.03, 0.40), dark, [0, 0.74, -0.66]);
   for (const sx of [-0.08, 0.08]) {
     b.add(new THREE.CylinderGeometry(0.008, 0.008, 0.44, 6), dark, [sx, 0.54, -0.66], [0.04, 0, 0]);
   }
-  b.add(new THREE.BoxGeometry(0.07, 0.05, 0.03), COL_TAIL, [0, 0.72, -0.87]);
+  b.add(new THREE.BoxGeometry(0.07, 0.05, 0.03), COL_TAIL, [0, 0.72, -0.87], [0, 0, 0], undefined, GARAGE_PART.tail);
 
   return b.finish('bicycle');
 }
@@ -1756,6 +1986,337 @@ function buildBullockCart(): { geometry: THREE.BufferGeometry; shift: THREE.Vect
   return b.finish('bullockCart');
 }
 
+function buildFamilyCar(bodyColour: number): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
+  const b = new GeometryBuilder();
+  const charcoal = 0x262a30;
+  const seat = 0x353942;
+  const glass = 0x223645;
+  const wheelR = 0.33;
+
+  // Lower rocker chassis & bumpers
+  b.add(new THREE.BoxGeometry(1.74, 0.14, 4.06), charcoal, [0, 0.26, 0]);
+  b.add(new THREE.BoxGeometry(1.80, 0.14, 0.18), charcoal, [0, 0.28, 2.00]);
+  b.add(new THREE.BoxGeometry(1.80, 0.14, 0.18), charcoal, [0, 0.28, -2.00]);
+
+  // Sculpted 4-door city sedan lower body (extruded width 1.74 + bevel -> 1.81 m; len 4.30 m)
+  b.addExtruded(
+    [
+      [-2.04, 0.28],
+      [2.04, 0.28],
+      [2.05, 0.64],
+      [1.86, 0.78],
+      [0.90, 0.86],
+      [-1.66, 0.88],
+      [-2.02, 0.82],
+    ],
+    1.74,
+    bodyColour,
+    0.04,
+    GARAGE_PART.paint,
+  );
+
+  // Roof & 4-door A/B/C pillars
+  b.add(new THREE.BoxGeometry(1.44, 0.08, 1.82), bodyColour, [0, 1.46, -0.22], [0, 0, 0], undefined, GARAGE_PART.paint);
+  for (const px of [-0.70, 0.70]) {
+    b.add(new THREE.BoxGeometry(0.08, 0.68, 0.10), bodyColour, [px, 1.16, 0.74], [-0.42, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.08, 0.60, 0.10), bodyColour, [px, 1.16, -0.14], [0, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.08, 0.68, 0.14), bodyColour, [px, 1.16, -1.16], [0.48, 0, 0], undefined, GARAGE_PART.paint);
+  }
+
+  // Tinted glass (side panes inset behind pillars)
+  b.add(new THREE.BoxGeometry(1.36, 0.62, 0.04), glass, [0, 1.16, 0.75], [-0.42, 0, 0]);
+  b.add(new THREE.BoxGeometry(1.36, 0.62, 0.04), glass, [0, 1.16, -1.17], [0.48, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.04, 0.52, 1.72), glass, [-0.71, 1.16, -0.22]);
+  b.add(new THREE.BoxGeometry(0.04, 0.52, 1.72), glass, [0.71, 1.16, -0.22]);
+
+  // Interior: dash, RHD steering wheel (-X), 4 seats
+  b.add(new THREE.BoxGeometry(1.46, 0.22, 0.36), charcoal, [0, 0.80, 0.64]);
+  b.add(new THREE.TorusGeometry(0.14, 0.022, 6, 12), charcoal, [-0.38, 0.94, 0.48], [0.50, 0, 0]);
+  for (const sz of [0.08, -0.78]) {
+    for (const sx of [-0.38, 0.38]) {
+      b.add(new THREE.BoxGeometry(0.44, 0.10, 0.42), seat, [sx, 0.49, sz]);
+      b.add(new THREE.BoxGeometry(0.44, 0.46, 0.10), seat, [sx, 0.75, sz - 0.18], [-0.14, 0, 0]);
+    }
+  }
+
+  // Wing mirrors (total width 1.89 m), door handles, wipers & wheel arch trims
+  for (const s of [-1, 1]) {
+    b.add(new THREE.BoxGeometry(0.11, 0.09, 0.11), bodyColour, [s * 0.89, 0.94, 0.64], [0, 0, 0], undefined, GARAGE_PART.paint);
+    for (const hz of [0.22, -0.58]) {
+      b.add(new THREE.BoxGeometry(0.04, 0.04, 0.14), charcoal, [s * 0.905, 0.78, hz]);
+    }
+    for (const wz of [1.28, -1.26]) {
+      b.add(new THREE.BoxGeometry(0.05, 0.09, 0.74), charcoal, [s * 0.895, 0.68, wz]);
+    }
+  }
+  for (const wx of [-0.30, 0.30]) {
+    b.add(new THREE.BoxGeometry(0.025, 0.34, 0.025), charcoal, [wx, 0.98, 0.84], [-0.42, 0, -0.40]);
+  }
+
+  // Front grille + chrome bar, headlights, taillights, exhaust & AP 21 CITY plates
+  b.add(new THREE.BoxGeometry(0.92, 0.22, 0.06), charcoal, [0, 0.56, 2.07]);
+  b.add(new THREE.BoxGeometry(0.84, 0.04, 0.04), COL_CHROME, [0, 0.58, 2.10]);
+  for (const hx of [-0.66, 0.66]) {
+    b.add(new THREE.BoxGeometry(0.28, 0.15, 0.06), COL_HEAD, [hx, 0.64, 2.07], [0, 0, 0], undefined, GARAGE_PART.headlight);
+    b.add(new THREE.BoxGeometry(0.08, 0.15, 0.06), COL_AMBER, [hx + (hx > 0 ? 0.15 : -0.15), 0.64, 2.06]);
+    b.add(new THREE.BoxGeometry(0.30, 0.16, 0.06), COL_TAIL, [hx, 0.70, -2.07], [0, 0, 0], undefined, GARAGE_PART.tail);
+  }
+  b.add(new THREE.CylinderGeometry(0.036, 0.036, 0.20, 8), COL_CHROME, [-0.54, 0.24, -2.08], [Math.PI / 2, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.48, 0.15, 0.03), 0xffffff, [0, 0.36, 2.11], [0, 0, 0], 'plateFamily');
+  b.add(new THREE.BoxGeometry(0.48, 0.15, 0.03), 0xffffff, [0, 0.44, -2.11], [0, Math.PI, 0], 'plateFamily');
+
+  // 4 detailed alloy wheels (no neon rings)
+  for (const [wx, wy, wz] of [
+    [-0.82, wheelR, 1.28],
+    [0.82, wheelR, 1.28],
+    [-0.82, wheelR, -1.26],
+    [0.82, wheelR, -1.26],
+  ] as const) {
+    b.addWheel({
+      pos: [wx, wy, wz],
+      radius: wheelR,
+      width: 0.22,
+      segments: 12,
+      spokes: 5,
+      rimColor: 0xb8c0ca,
+      caliperColor: 0x5c6370,
+      neonColor: null,
+      sideSign: wx > 0 ? 1 : -1,
+    });
+  }
+
+  return b.finish('familyCar');
+}
+
+function buildCityBus(bodyColour: number): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
+  const b = new GeometryBuilder();
+  const cream = 0xf2ead6;
+  const gold = 0xd7a247;
+  const charcoal = 0x282c34;
+  const steel = 0x9aa3ae;
+  const seat = 0x50443c;
+  const glass = 0x2e4757;
+  const wheelR = 0.48;
+
+  // Chassis & front/rear steel bumpers (len 9.60 m: z = -4.80..+4.80)
+  b.add(new THREE.BoxGeometry(2.34, 0.24, 9.36), charcoal, [0, 0.64, 0]);
+  b.add(new THREE.BoxGeometry(2.50, 0.24, 0.22), charcoal, [0, 0.64, 4.68]);
+  b.add(new THREE.BoxGeometry(2.50, 0.24, 0.22), charcoal, [0, 0.64, -4.68]);
+
+  // Lower body (painted), gold lower trim & cream waist band + side city banners
+  b.add(new THREE.BoxGeometry(2.46, 0.94, 9.42), bodyColour, [0, 1.16, 0], [0, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(2.48, 0.14, 9.44), gold, [0, 0.78, 0]);
+  b.add(new THREE.BoxGeometry(2.49, 0.24, 9.46), cream, [0, 1.54, 0]);
+  b.add(new THREE.PlaneGeometry(3.20, 0.24), 0xffffff, [1.255, 1.54, -0.20], [0, Math.PI / 2, 0], 'cityBusBanner');
+  b.add(new THREE.PlaneGeometry(3.20, 0.24), 0xffffff, [-1.255, 1.54, -0.20], [0, -Math.PI / 2, 0], 'cityBusBanner');
+
+  // Window pillars (painted), header & cream roof cap + roof vents (h = 3.20 m)
+  b.add(new THREE.BoxGeometry(0.18, 1.00, 0.24), bodyColour, [-1.14, 2.14, -4.58], [0, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(0.18, 1.00, 0.24), bodyColour, [1.14, 2.14, -4.58], [0, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(0.16, 1.02, 0.16), bodyColour, [-1.14, 2.14, 4.58], [-0.12, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(0.16, 1.02, 0.16), bodyColour, [1.14, 2.14, 4.58], [-0.12, 0, 0], undefined, GARAGE_PART.paint);
+  for (const pz of [-3.4, -2.1, -0.8, 0.5, 1.8, 3.1]) {
+    b.add(new THREE.BoxGeometry(0.11, 0.96, 0.12), bodyColour, [-1.17, 2.14, pz], [0, 0, 0], undefined, GARAGE_PART.paint);
+    b.add(new THREE.BoxGeometry(0.11, 0.96, 0.12), bodyColour, [1.17, 2.14, pz], [0, 0, 0], undefined, GARAGE_PART.paint);
+  }
+  b.add(new THREE.BoxGeometry(2.46, 0.18, 9.36), bodyColour, [0, 2.72, -0.02], [0, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(2.44, 0.22, 9.32), cream, [0, 2.92, -0.02]);
+  b.add(new THREE.BoxGeometry(2.22, 0.10, 9.04), cream, [0, 3.07, -0.02]);
+  for (const vz of [1.8, -1.8]) {
+    b.add(new THREE.BoxGeometry(1.10, 0.09, 1.24), cream, [0, 3.16, vz]);
+  }
+
+  // Interior floor, RHD dash (-X), steering wheel, driver seat & 7 passenger rows
+  b.add(new THREE.BoxGeometry(2.22, 0.08, 9.04), charcoal, [0, 1.12, -0.02]);
+  b.add(new THREE.BoxGeometry(2.14, 0.34, 0.46), charcoal, [0, 1.46, 4.24]);
+  b.add(new THREE.TorusGeometry(0.18, 0.028, 6, 12), charcoal, [-0.68, 1.72, 3.92], [0.65, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.56, 0.12, 0.42), seat, [-0.68, 1.38, 3.55]);
+  b.add(new THREE.BoxGeometry(0.56, 0.50, 0.10), seat, [-0.68, 1.66, 3.36], [-0.1, 0, 0]);
+  for (let sz = 2.40; sz >= -3.60; sz -= 1.00) {
+    for (const sx of [-0.66, 0.66]) {
+      b.add(new THREE.BoxGeometry(0.66, 0.12, 0.40), seat, [sx, 1.32, sz]);
+      b.add(new THREE.BoxGeometry(0.66, 0.48, 0.10), seat, [sx, 1.58, sz - 0.17], [-0.1, 0, 0]);
+    }
+  }
+
+  // Front fascia: grille, quad headlights, turn signals, split windshield, wipers, mirrors & destination board
+  b.add(new THREE.BoxGeometry(1.24, 0.48, 0.08), charcoal, [0, 1.12, 4.70]);
+  for (let i = 0; i < 4; i++) {
+    b.add(new THREE.BoxGeometry(1.08, 0.038, 0.04), steel, [0, 0.96 + i * 0.10, 4.74]);
+  }
+  for (const hx of [-0.82, -1.04, 0.82, 1.04]) {
+    b.add(
+      new THREE.CylinderGeometry(0.082, 0.082, 0.06, 10),
+      COL_HEAD,
+      [hx, 1.02, 4.71],
+      [Math.PI / 2, 0, 0],
+      undefined,
+      GARAGE_PART.headlight,
+    );
+  }
+  for (const ax of [-1.14, 1.14]) {
+    b.add(new THREE.BoxGeometry(0.11, 0.16, 0.06), COL_AMBER, [ax, 1.24, 4.71]);
+  }
+  b.add(new THREE.BoxGeometry(2.20, 0.96, 0.05), glass, [0, 2.14, 4.62], [-0.12, 0, 0]);
+  b.add(new THREE.BoxGeometry(0.08, 0.98, 0.09), charcoal, [0, 2.14, 4.63], [-0.12, 0, 0]);
+  for (const wx of [-0.52, 0.52]) {
+    b.add(new THREE.BoxGeometry(0.028, 0.44, 0.028), charcoal, [wx, 1.88, 4.68], [-0.12, 0, -0.35]);
+  }
+  for (const s of [-1, 1]) {
+    b.add(new THREE.BoxGeometry(0.14, 0.035, 0.035), steel, [s * 1.20, 2.40, 4.62]);
+    b.add(new THREE.BoxGeometry(0.09, 0.40, 0.14), charcoal, [s * 1.245, 2.20, 4.64]);
+  }
+  b.add(new THREE.BoxGeometry(1.66, 0.34, 0.10), charcoal, [0, 2.84, 4.63], [-0.08, 0, 0]);
+  b.add(new THREE.PlaneGeometry(1.56, 0.28), 0xffffff, [0, 2.84, 4.685], [-0.08, 0, 0], 'cityBusDest');
+
+  // Side windows (inset behind pillars), protective window bars & +X folding curb doors
+  b.add(new THREE.BoxGeometry(0.05, 0.90, 8.92), glass, [-1.19, 2.14, -0.02]);
+  b.add(new THREE.BoxGeometry(0.05, 0.90, 8.92), glass, [1.19, 2.14, -0.02]);
+  for (const gy of [1.80, 1.94]) {
+    b.add(new THREE.BoxGeometry(0.024, 0.020, 8.30), steel, [-1.24, gy, -0.10]);
+    b.add(new THREE.BoxGeometry(0.024, 0.020, 7.30), steel, [1.24, gy, -0.60]);
+  }
+  for (const dz of [3.72, -1.45]) {
+    b.add(new THREE.BoxGeometry(0.04, 1.48, 0.78), charcoal, [1.24, 1.40, dz]);
+    b.add(new THREE.BoxGeometry(0.05, 0.62, 0.62), glass, [1.245, 1.72, dz]);
+  }
+
+  // Rear window, taillights, ladder, quad exhausts & AP 21 TOWN plates
+  b.add(new THREE.BoxGeometry(1.88, 0.86, 0.06), glass, [0, 2.14, -4.68]);
+  for (const tx of [-1.04, 1.04]) {
+    b.add(new THREE.BoxGeometry(0.18, 0.48, 0.06), COL_TAIL, [tx, 1.10, -4.72], [0, 0, 0], undefined, GARAGE_PART.tail);
+  }
+  for (const ex of [-0.76, -0.64, 0.64, 0.76]) {
+    b.add(new THREE.CylinderGeometry(0.042, 0.042, 0.30, 8), steel, [ex, 0.44, -4.72], [Math.PI / 2, 0, 0]);
+  }
+  b.add(new THREE.CylinderGeometry(0.022, 0.022, 2.38, 6), steel, [0.56, 1.88, -4.73]);
+  b.add(new THREE.CylinderGeometry(0.022, 0.022, 2.38, 6), steel, [0.88, 1.88, -4.73]);
+  for (let i = 0; i < 8; i++) {
+    b.add(new THREE.CylinderGeometry(0.016, 0.016, 0.32, 6), steel, [0.72, 0.84 + i * 0.28, -4.73], [0, 0, Math.PI / 2]);
+  }
+  b.add(new THREE.BoxGeometry(0.62, 0.20, 0.03), 0xffffff, [0, 0.64, 4.80], [0, 0, 0], 'plateCityBus');
+  b.add(new THREE.BoxGeometry(0.58, 0.19, 0.03), 0xffffff, [-0.48, 0.96, -4.72], [0, Math.PI, 0], 'plateCityBus');
+
+  // 4 heavy-duty bus wheels (no neon rings)
+  for (const [wx, wy, wz] of [
+    [-1.12, wheelR, 3.10],
+    [1.12, wheelR, 3.10],
+    [-1.12, wheelR, -2.90],
+    [1.12, wheelR, -2.90],
+  ] as const) {
+    b.addWheel({
+      pos: [wx, wy, wz],
+      radius: wheelR,
+      width: 0.34,
+      segments: 14,
+      isBusHub: true,
+      neonColor: null,
+      sideSign: wx > 0 ? 1 : -1,
+    });
+  }
+
+  return b.finish('cityBus');
+}
+
+function buildScooter(bodyColour: number): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
+  const b = new GeometryBuilder();
+  const dark = 0x22262c;
+  const seat = 0x1c1f24;
+  const boxGreen = 0x176d3b;
+  const boxLid = 0x1e2228;
+  const wheelR = 0.23;
+
+  // Front & rear chunky scooter wheels
+  b.addWheel({
+    pos: [0, wheelR, 0.62],
+    radius: wheelR,
+    width: 0.11,
+    segments: 12,
+    spokes: 5,
+    rimColor: 0x363b44,
+    caliperColor: 0xd93829,
+    neonColor: null,
+    sideSign: 1,
+  });
+  b.addWheel({
+    pos: [0, wheelR, -0.56],
+    radius: wheelR,
+    width: 0.12,
+    segments: 12,
+    spokes: 5,
+    rimColor: 0x363b44,
+    caliperColor: 0xd93829,
+    neonColor: null,
+    sideSign: 1,
+  });
+
+  // Center stand grounded at y = 0 & flat step-through floorboard
+  b.add(new THREE.BoxGeometry(0.28, 0.024, 0.14), dark, [0, 0.012, -0.34]);
+  for (const sx of [-0.10, 0.10]) {
+    b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), dark, [sx, 0.13, -0.34]);
+  }
+  b.add(new THREE.BoxGeometry(0.38, 0.07, 0.56), dark, [0, 0.24, 0.06]);
+
+  // Front telescopic fork & mudguard
+  for (const fx of [-0.07, 0.07]) {
+    b.add(new THREE.CylinderGeometry(0.020, 0.018, 0.42, 8), COL_CHROME, [fx, 0.44, 0.56], [-0.26, 0, 0]);
+  }
+  b.add(new THREE.BoxGeometry(0.15, 0.06, 0.34), bodyColour, [0, 0.49, 0.62], [0.22, 0, 0], undefined, GARAGE_PART.paint);
+
+  // Sculpted front legshield apron
+  b.addExtruded(
+    [
+      [0.30, 0.24],
+      [0.64, 0.40],
+      [0.64, 0.72],
+      [0.48, 0.94],
+      [0.30, 0.92],
+      [0.24, 0.26],
+    ],
+    0.34,
+    bodyColour,
+    0.025,
+    GARAGE_PART.paint,
+  );
+  b.add(new THREE.BoxGeometry(0.32, 0.44, 0.08), dark, [0, 0.66, 0.32], [-0.20, 0, 0]);
+
+  // Rear scooter body panels + rear fender
+  b.add(new THREE.BoxGeometry(0.42, 0.32, 0.68), bodyColour, [0, 0.56, -0.34], [0, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.BoxGeometry(0.30, 0.12, 0.26), dark, [0, 0.46, -0.68], [0.25, 0, 0]);
+
+  // Long stepped seat (space for rider + pillion)
+  b.add(new THREE.BoxGeometry(0.28, 0.10, 0.60), seat, [0, 0.74, -0.19]);
+
+  // Handlebar cowl, swept bars, grips, mirrors & digital dash
+  b.add(new THREE.BoxGeometry(0.24, 0.14, 0.16), bodyColour, [0, 1.00, 0.44], [-0.18, 0, 0], undefined, GARAGE_PART.paint);
+  b.add(new THREE.CylinderGeometry(0.015, 0.015, 0.62, 8), dark, [0, 1.00, 0.40], [0, 0, Math.PI / 2]);
+  for (const s of [-1, 1]) {
+    b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), dark, [s * 0.28, 1.00, 0.40], [0, 0, Math.PI / 2]);
+    b.add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), dark, [s * 0.24, 1.08, 0.40], [0, 0, s * -0.25]);
+    b.add(new THREE.BoxGeometry(0.09, 0.055, 0.035), dark, [s * 0.30, 1.15, 0.40]);
+  }
+  b.add(new THREE.BoxGeometry(0.12, 0.06, 0.03), 0x00e5ff, [0, 1.06, 0.38], [-0.7, 0, 0]);
+
+  // Front apron headlight, indicators, rear taillight, exhaust & AP 21 ZIPS plate
+  b.add(new THREE.BoxGeometry(0.18, 0.13, 0.05), COL_HEAD, [0, 0.72, 0.65], [-0.12, 0, 0], undefined, GARAGE_PART.headlight);
+  for (const sx of [-0.15, 0.15]) {
+    b.add(new THREE.BoxGeometry(0.06, 0.08, 0.04), COL_AMBER, [sx, 0.72, 0.63]);
+  }
+  b.add(new THREE.BoxGeometry(0.18, 0.07, 0.04), COL_TAIL, [0, 0.66, -0.71], [0, 0, 0], undefined, GARAGE_PART.tail);
+  b.add(new THREE.BoxGeometry(0.20, 0.12, 0.03), 0xffffff, [0, 0.46, -0.75], [-0.20, Math.PI, 0], 'plateScooter');
+  b.add(new THREE.CylinderGeometry(0.045, 0.038, 0.46, 8), COL_CHROME, [0.19, 0.30, -0.44], [1.40, 0, 0]);
+
+  // Rear carrier rack & SEEMA ZIP insulated delivery box (rear z = -1.00 -> total len ~1.85 m)
+  b.add(new THREE.BoxGeometry(0.36, 0.04, 0.46), dark, [0, 0.76, -0.74]);
+  b.add(new THREE.BoxGeometry(0.44, 0.36, 0.46), boxGreen, [0, 0.96, -0.76]);
+  b.add(new THREE.BoxGeometry(0.46, 0.05, 0.48), boxLid, [0, 1.155, -0.76]);
+  b.add(new THREE.PlaneGeometry(0.42, 0.28), 0xffffff, [0.222, 0.96, -0.76], [0, Math.PI / 2, 0], 'scooterBox');
+  b.add(new THREE.PlaneGeometry(0.42, 0.28), 0xffffff, [-0.222, 0.96, -0.76], [0, -Math.PI / 2, 0], 'scooterBox');
+  b.add(new THREE.PlaneGeometry(0.40, 0.28), 0xffffff, [0, 0.96, -0.992], [0, Math.PI, 0], 'scooterBox');
+
+  return b.finish('scooter');
+}
+
 // =========================================================================
 // 4. GEOMETRY CACHE & PUBLIC API
 // =========================================================================
@@ -1771,11 +2332,50 @@ const DEFAULT_COLOUR: Record<GarageId, number> = {
   lorry: GARAGE_COLOURS.lorry[0],
   bicycle: GARAGE_COLOURS.bicycle[0],
   bullockCart: GARAGE_COLOURS.bullockCart[0],
+  familyCar: GARAGE_COLOURS.familyCar[0],
+  cityBus: GARAGE_COLOURS.cityBus[0],
+  scooter: GARAGE_COLOURS.scooter[0],
 };
 
 const FIXED_LIVERY_IDS = new Set<GarageId>(['police', 'ambulance', 'expressBus', 'bullockCart']);
 
 const geoCache = new Map<string, { geometry: THREE.BufferGeometry; shift: THREE.Vector3 }>();
+const baseGeoCache = new Map<GarageId, THREE.BufferGeometry>();
+
+function buildModel(id: GarageId, resolved: number): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
+  switch (id) {
+    case 'auto':
+      return buildAuto(resolved);
+    case 'bossSuv':
+      return buildBossSuv(resolved);
+    case 'driftCoupe':
+      return buildDriftCoupe(resolved);
+    case 'streetfighter':
+      return buildStreetfighter(resolved);
+    case 'police':
+      return buildPolice();
+    case 'ambulance':
+      return buildAmbulance();
+    case 'expressBus':
+      return buildExpressBus();
+    case 'lorry':
+      return buildLorry(resolved);
+    case 'bicycle':
+      return buildBicycle(resolved);
+    case 'bullockCart':
+      return buildBullockCart();
+    case 'familyCar':
+      return buildFamilyCar(resolved);
+    case 'cityBus':
+      return buildCityBus(resolved);
+    case 'scooter':
+      return buildScooter(resolved);
+    default: {
+      const _exhaustive: never = id;
+      throw new Error(`Unknown garage vehicle id: ${String(_exhaustive)}`);
+    }
+  }
+}
 
 function buildEntry(id: GarageId, colour?: number): { geometry: THREE.BufferGeometry; shift: THREE.Vector3 } {
   const isFixed = FIXED_LIVERY_IDS.has(id);
@@ -1784,48 +2384,26 @@ function buildEntry(id: GarageId, colour?: number): { geometry: THREE.BufferGeom
   let entry = geoCache.get(key);
   if (entry) return entry;
 
-  switch (id) {
-    case 'auto':
-      entry = buildAuto(resolved);
-      break;
-    case 'bossSuv':
-      entry = buildBossSuv(resolved);
-      break;
-    case 'driftCoupe':
-      entry = buildDriftCoupe(resolved);
-      break;
-    case 'streetfighter':
-      entry = buildStreetfighter(resolved);
-      break;
-    case 'police':
-      entry = buildPolice();
-      break;
-    case 'ambulance':
-      entry = buildAmbulance();
-      break;
-    case 'expressBus':
-      entry = buildExpressBus();
-      break;
-    case 'lorry':
-      entry = buildLorry(resolved);
-      break;
-    case 'bicycle':
-      entry = buildBicycle(resolved);
-      break;
-    case 'bullockCart':
-      entry = buildBullockCart();
-      break;
-    default: {
-      const _exhaustive: never = id;
-      throw new Error(`Unknown garage vehicle id: ${String(_exhaustive)}`);
-    }
-  }
+  entry = buildModel(id, resolved);
   geoCache.set(key, entry);
   return entry;
 }
 
 export function garageGeometry(id: GarageId, colour?: number): THREE.BufferGeometry {
   return buildEntry(id, colour).geometry;
+}
+
+/**
+ * Same geometry as garageGeometry(id) but with body paint vertices (part === 1) in white (0xffffff)
+ * so instanced / shader callers can tint them per vehicle.
+ */
+export function garageBaseGeometry(id: GarageId): THREE.BufferGeometry {
+  let geo = baseGeoCache.get(id);
+  if (geo) return geo;
+
+  geo = FIXED_LIVERY_IDS.has(id) ? garageGeometry(id) : buildModel(id, 0xffffff).geometry;
+  baseGeoCache.set(id, geo);
+  return geo;
 }
 
 // =========================================================================
@@ -1952,6 +2530,9 @@ const UNDERGLOW_SPEC: Record<GarageId, { w: number; len: number; hex: number }> 
   lorry: { w: 3.6, len: 8.4, hex: 0xf59e0b },
   bicycle: { w: 1.4, len: 2.4, hex: 0x00f3ff },
   bullockCart: { w: 3.0, len: 5.6, hex: 0x140f24 },
+  familyCar: { w: 2.6, len: 4.9, hex: 0x140f24 },
+  cityBus: { w: 3.4, len: 10.2, hex: 0x140f24 },
+  scooter: { w: 1.4, len: 2.4, hex: 0x140f24 },
 };
 
 const underglowGeoCache = new Map<GarageId, THREE.BufferGeometry>();
