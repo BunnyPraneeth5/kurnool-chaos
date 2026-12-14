@@ -3,6 +3,7 @@ import { busParking } from '../map/busShelter';
 import type { CollisionWorld } from '../map/collision';
 import type { RoadIndex } from '../map/roadIndex';
 import { Vehicle } from './vehicle';
+import { spawnStandAutos } from './standAutos';
 import { VEHICLES, vehicleColour, type VehicleType } from './params';
 
 // Parked vehicles near the start point (PRD), on the left edge of nearby roads (India
@@ -83,5 +84,7 @@ export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: Colli
     out.push(v);
     counts.set(kind, n + 1);
   }
+  // Real autos at the auto stands (2 or 3 each), last of all so no number above changes.
+  out.push(...spawnStandAutos(map, roads, world, out, counts.get('auto') ?? 0));
   return out;
 }

@@ -29,6 +29,7 @@ const KERB_H = 0.3; // R.3: taller kerbs (they stop slow vehicles, see borders.t
 const POLE_H = 8;
 const WIRE_Y = 7.55;
 const AUTO_GAP = 3.1; // m between parked autos
+const STAND_AUTOS = 3; // real drivable autos at each stand (src/vehicles/standAutos.ts), at most
 
 /* ---------- shared shapes (rendering and collision) ---------- */
 
@@ -213,11 +214,12 @@ export function boxRing(x: number, z: number, a: number, w: number, d: number): 
 }
 const closed = (r: Pt[]): Pt[] => [...r, r[0]];
 
-/** Auto positions: [x, z, heading] for each parked auto. */
-function autoSpots(map: MapData): [number, number, number][] {
+/** Where the real autos park at each stand: [x, z, heading] along the stand heading, 2 or 3 per stand. */
+export function autoSpots(map: MapData): [number, number, number][] {
   const out: [number, number, number][] = [];
-  for (const [x, z, deg, n] of decode(map.props.autoStands, 4)) {
+  for (const [x, z, deg, count] of decode(map.props.autoStands, 4)) {
     const a = rad(deg);
+    const n = Math.min(STAND_AUTOS, count);
     for (let k = 0; k < n; k++) {
       const t = (k - (n - 1) / 2) * AUTO_GAP;
       out.push([x / 10 + Math.sin(a) * t, z / 10 + Math.cos(a) * t, a]);
@@ -240,7 +242,6 @@ export function propWalls(map: MapData): Pt[][] {
   for (const pl of map.props.platforms) {
     if (!pl.roofOnly && (!map.stationFootbridge || !atKurnoolStation(map, ...platformCentre(pl.pts)))) out.push(closed(pl.pts));
   }
-  for (const [x, z, a] of autoSpots(map)) out.push(closed(boxRing(x, z, a, 2.7, 1.4)));
   for (const stop of map.busStops ?? []) {
     const s = stop.sign;
     if (!s) continue;
@@ -489,14 +490,6 @@ function church(mb: SolidMeshBuilder, w: Worship): void {
   pyramid(mb, tx, tz, a, ts, 11, 14, C(0x9b3b2e));
   box(mb, tx, tz, a, 0.15, 0.15, 14, 15.6, C(0xf4f1ea)); // cross post
   box(mb, tx, tz, a + Math.PI / 2, 0.9, 0.15, 15, 15.2, C(0xf4f1ea)); // cross arm
-}
-
-function auto(mb: SolidMeshBuilder, x: number, z: number, a: number, tint: number): void {
-  const ux = Math.sin(a), uz = Math.cos(a);
-  box(mb, x, z, a, 2.6, 1.3, 0.3, 1.0, C(tint)); // body
-  box(mb, x - ux * 0.25, z - uz * 0.25, a, 1.9, 1.32, 1.0, 1.85, C(0x1f1f22)); // canopy
-  box(mb, x + ux * 1.15, z + uz * 1.15, a, 0.2, 1.1, 1.0, 1.55, C(0x9fb6c8)); // windscreen
-  for (const t of [1.0, -0.9]) box(mb, x + ux * t, z + uz * t, a, 0.5, 1.36, 0, 0.42, C(0x151515)); // wheels
 }
 
 function neemGeometry(): THREE.BufferGeometry {
@@ -749,16 +742,10 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
     }
   }
 
-  /* Auto stands: parked autos and a sign. */
-  const AUTO_TINTS = [0x2f8f4a, 0xf2c21b, 0x2f8f4a, 0x2f8f4a];
-  autoSpots(map).forEach(([x, z, a], i) => {
-    const mb = propMb(x, z);
-    const g0 = mb.count;
-    auto(mb, x, z, a, AUTO_TINTS[i % AUTO_TINTS.length]);
-    mb.lift(g0, groundY(x, z) + 0.12);
-  });
-  for (const [xd, zd, deg, n] of decode(map.props.autoStands, 4)) {
+  /* Auto stands: a sign (the autos are real vehicles, see src/vehicles/standAutos.ts). */
+  for (const [xd, zd, deg, count] of decode(map.props.autoStands, 4)) {
     const a = rad(deg);
+    const n = Math.min(STAND_AUTOS, count);
     const x = xd / 10 + Math.sin(a) * ((n / 2) * AUTO_GAP + 1.5);
     const z = zd / 10 + Math.cos(a) * ((n / 2) * AUTO_GAP + 1.5);
     const mb = propMb(x, z);
