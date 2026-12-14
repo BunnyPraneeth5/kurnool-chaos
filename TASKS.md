@@ -13,7 +13,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - Accept: tests for the looks and the sun (`tests/daytime.test.ts`); the four times checked in the game on high and low; draw calls reported.
   - **Bunny check:** cycle length and how dark the night is, on the phone.
 
-- [ ] **D.2 Only the new vehicle models.** Antigravity's garage models at every distance and when damaged, painted and dented on the graphics chip, built once at loading; cop cars are the garage police car. (First step, detail only within 40 m: `bunny/garage-lod`, merged 2026-12-14.) Branch `bunny/vehicles-new`.
+- [ ] **D.2 Only the new vehicle models.** Antigravity's garage models at every distance and when damaged, painted and dented on the graphics chip, built once at loading; cop cars are the garage police car. (First step, detail only within 40 m: `bunny/garage-lod`, merged 2026-12-14.) Branch `bunny/vehicles-new`, merged into `main` 2026-12-14.
   - Accept: tests for bodies, paint, damage, cop car and warm-up (`tests/vehicleBodies.test.ts`); no model built mid-game; damage and cop car checked in the game; draw calls and triangles reported.
   - Antigravity's family car, 9.6 m city bus, scooter, lamp and paint tags and seat spots merged into this branch; vehicle lamps glow at night.
   - **Bunny check:** fps on the phone in busy traffic; the damaged looks.

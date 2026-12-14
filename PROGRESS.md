@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-14 — Family car, city bus, scooter, seats and night lights (branch `bunny/vehicles-new`)
+## 2026-12-14 — Family car, city bus, scooter, seats and night lights (branch `bunny/vehicles-new`, merged into `main` 2026-12-14)
 
 - Merged Antigravity's `ag/vehicles-2` into this branch (only its own files; its 65 tests pass). Car = four-seat family car, bus = 9.6 m city bus, delivery riders on the scooter (`buildVehicleMesh(type, colour, shadow, model)`), parcel stacked on the scooter's box lid. The old light bodies are deleted; the little part builder stays for the cow.
 - Paint and lamps now come from Antigravity's `part` tags and `garageBaseGeometry` (no more building each model white and black). Headlights and tail lights glow at night with the street lamps (`setVehicleLamps`, one shared value).
@@ -11,7 +11,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Street-life test: it now builds every vehicle model before its fixed random runs, so model changes stop shifting them; seeds 3, 4 and 4, 6. Over seeds 1 to 16 the walker-on-the-road case shows on 2 seeds on `main` and 4 here: the same rare walker case either way (walker code never reads vehicle models), worth its own fix.
 - Not checked: a real phone. The drift coupe is unused until the sports car type; the ambulance is not in the game yet; no headlight beams on the road yet (glow only).
 
-## 2026-12-14 — Only the new vehicle models (branch `bunny/vehicles-new`)
+## 2026-12-14 — Only the new vehicle models (branch `bunny/vehicles-new`, merged into `main` 2026-12-14)
 
 - Bunny's playtest: a slight lag, old bodies far away and old bodies when damaged. Measured the lag: the game built a whole garage model the first time each type and colour came within 40 m, 15 to 40 ms on a laptop (1 to 3 frames, more on a phone), 28 such combinations.
 - `src/vehicles/models.ts`: every vehicle wears its garage model at every distance and in every state. Each model is built once, paint in white with the paint vertices marked (found by building it white and black), and each vehicle's own material paints it, dents it (the old crumple, now in the vertex shader) and darkens it, all on the graphics chip. No near/far switch any more. A warm-up step on the loading screen draws every body once under the ground, so models and the shader are ready before play. Shadow planes are shared per type now (traffic and the shared world no longer free them).
