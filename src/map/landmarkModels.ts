@@ -421,12 +421,11 @@ const HOSPITAL_GATE = { x: 2155, z: -1055, angle: Math.PI / 2, halfSpan: 6.1 };
 const RAJ_SHELTER = terminalSpan([2003,-2137], [2014,-2110]);
 const RAJ_BENCHES = [-RAJ_SHELTER.width / 3, RAJ_SHELTER.width / 3];
 const RAJ_ISLAND_CENTRE: Pt = [1969.3, -2176.8];
-const RAJ_ISLAND_RADIUS = 2.1;
-const RAJ_ISLAND_SIDES = 16;
-const RAJ_ISLAND_RING: Pt[] = Array.from({ length: RAJ_ISLAND_SIDES }, (_, i) => {
-  const a = i * 2 * Math.PI / RAJ_ISLAND_SIDES;
-  return [Math.cos(a) * RAJ_ISLAND_RADIUS, Math.sin(a) * RAJ_ISLAND_RADIUS];
-});
+// Rounded triangular traffic island within the narrow mapped one-way loop.
+const RAJ_ISLAND_RING: Pt[] = [
+  [-2.38, -1.65], [-1.95, -2.15], [1.92, -2.15], [2.38, -1.65],
+  [2.2, -0.83], [0.4, 2.17], [0, 2.33], [-0.4, 2.17], [-2.2, -0.83],
+];
 const OUTDOOR_STAND_CENTRE: Pt = [2124, -2928];
 const POLICE_WALL_OUT = 1.6;
 const POLICE_WALL_DEPTH = 0.22;
@@ -461,7 +460,7 @@ function hasRajViharIsland(map: MapData): boolean {
 }
 
 export function inRajViharIsland(map: MapData, x: number, z: number): boolean {
-  return Math.hypot(x - RAJ_ISLAND_CENTRE[0], z - RAJ_ISLAND_CENTRE[1]) < RAJ_ISLAND_RADIUS && hasRajViharIsland(map);
+  return pointInRing(x - RAJ_ISLAND_CENTRE[0], z - RAJ_ISLAND_CENTRE[1], RAJ_ISLAND_RING) && hasRajViharIsland(map);
 }
 
 export function civicFixtureWalls(map: MapData): Pt[][] {
@@ -499,17 +498,27 @@ function rajViharIslandModel(map: MapData): THREE.Group | null {
   group.name = 'raj-vihar-island';
   group.position.set(x, groundY(x, z), z);
   const masonry = new Masonry();
-  const disk = (radius: number, h: number, y: number, tint: number): void => {
-    const geometry = new THREE.CylinderGeometry(radius, radius, h, RAJ_ISLAND_SIDES);
-    masonry.add(geometry, 0, y, 0, tint);
+  const layer = (scale: number, base: number, depth: number, tint: number) => {
+    const path = new THREE.Shape(RAJ_ISLAND_RING.map(([u, v]) => new THREE.Vector2(u * scale, -v * scale)));
+    const geometry = new THREE.ExtrudeGeometry(path, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2);
+    masonry.add(geometry, 0, base, 0, tint);
   };
-  disk(RAJ_ISLAND_RADIUS, 0.65, 0.17, 0xad5d43);
-  disk(RAJ_ISLAND_RADIUS, 0.065, 0.51, 0xc07958);
-  disk(RAJ_ISLAND_RADIUS - 0.16, 0.035, 0.548, 0x6a763f);
+  // Follow the slope under the central gap between the approach ribbons.
+  const apron = new THREE.CylinderGeometry(5.6, 5.6, 0.36, 32);
+  const p = apron.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    p.setY(i, p.getY(i) + groundY(x + p.getX(i), z + p.getZ(i)) - group.position.y);
+  }
+  masonry.add(apron, 0, -0.10, 0, 0x626373);
+  layer(1, -0.32, 0.79, 0xaa553b);
+  layer(1, 0.47, 0.08, 0xffe0a4);
+  layer(0.91, 0.55, 0.04, 0x66904a);
   for (const [i, a] of RAJ_ISLAND_RING.entries()) {
-    const b = RAJ_ISLAND_RING[(i + 1) % RAJ_ISLAND_SIDES];
+    const b = RAJ_ISLAND_RING[(i + 1) % RAJ_ISLAND_RING.length];
     const side = terminalSpan(a, b);
-    for (const across of [-0.2, 0.2]) {
+    const count = Math.max(1, Math.floor(side.width / 0.65));
+    for (let k = 0; k < count; k++) {
+      const across = ((k + 0.5) / count - 0.5) * side.width;
       const [u, v] = side.point(across, -0.005);
       const diamond = new THREE.PlaneGeometry(0.245, 0.245).rotateZ(Math.PI / 4).rotateY(side.angle + Math.PI);
       masonry.add(diamond, u, 0.24, v, 0xe8e1cc);
@@ -517,17 +526,18 @@ function rajViharIslandModel(map: MapData): THREE.Group | null {
     const [u, v] = side.point(0, 0.09);
     const rail = new THREE.BoxGeometry(side.width, 0.036, 0.032).rotateY(side.angle);
     masonry.add(rail, u, 0.94, v, 0x627168);
-    if (i % 2 === 0) masonry.box(a[0] * 0.96, 0.74, a[1] * 0.96, 0.036, 0.41, 0.036, 0x627168);
+    masonry.box(a[0] * 0.96, 0.74, a[1] * 0.96, 0.036, 0.41, 0.036, 0x627168);
   }
-  // The roadside garden includes an animal sculpture, set entirely inside the curb.
-  const stone = 0xb49a75;
-  masonry.box(-0.45, 0.95, 0.23, 0.28, 0.32, 0.64, stone);
-  for (const dx of [-0.1, 0.1]) for (const dz of [-0.21, 0.21]) {
-    masonry.box(-0.45 + dx, 0.72, 0.23 + dz, 0.067, 0.34, 0.068, stone);
+  // A miniature openwork tower behind the traffic officer, clear of the stand.
+  masonry.box(0, 0.78, -1.53, 1.08, 0.38, 0.79, 0x806651);
+  for (const u of [-0.33, 0.33]) for (const v of [-1.77, -1.29]) {
+    masonry.box(u, 2.27, v, 0.075, 2.62, 0.075, 0x394344);
   }
-  masonry.add(new THREE.BoxGeometry(0.16, 0.72, 0.17).rotateX(-0.31), -0.45, 1.3, -0.07, stone);
-  masonry.box(-0.45, 1.64, -0.21, 0.19, 0.14, 0.31, 0xcbb48a);
-  for (const dx of [-0.065, 0.065]) masonry.box(-0.45 + dx, 1.745, -0.13, 0.033, 0.084, 0.034, stone);
+  for (const y of [1.04, 1.81, 2.6, 3.53]) masonry.box(0, y, -1.53, 0.88, 0.105, 0.74, 0xb48043);
+  masonry.add(new THREE.ConeGeometry(0.6, 0.83, 4).rotateY(Math.PI / 4), 0, 3.99, -1.53, 0x475956);
+  for (const u of [-1.57, 1.57]) {
+    masonry.add(new THREE.IcosahedronGeometry(0.38), u, 0.79, -1.25, 0x386341);
+  }
   masonry.attach(group);
   return group;
 }

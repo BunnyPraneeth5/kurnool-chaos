@@ -6,6 +6,12 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 - Bunny: the "Keep playing" results card was annoying mid-game. A round end now shows a 4 s banner at the top (winner and points) and the game never stops; the full results (awards and table) are under "Last round" in the Scoreboard app. Checked in the game; typecheck, 377 tests and build pass.
 
+## 2026-12-14 — Main-road infrastructure (codex/main-road-infrastructure)
+
+- Adapted the aerial references to the existing carriageways. Raj Vihar has a tapered garden, tower, officer and working overhead signals. RS Road has a planted central island, paths, pool, lane ring and an entrance splitter.
+- Added patterned dividers, shrubs and lamps to selected major roads and deck-height lights to the Bus Stand flyover. Kept the existing road graph and traffic cycle.
+- Typecheck, 379 tests and production build passed. Checked static WebGL views at street level and from above, including Raj Vihar at night. Live driving and phone performance still need checking for this pass.
+
 ## 2026-12-14 — Vehicles finished: sports car, ambulance, brake lights, beams, side dents (branch `bunny/vehicles-finish`, merged into `main` 2026-12-14)
 
 - Built with subagents (Bunny asked): Opus wrote the design (`docs/design/ambulance-sports-car.md`), Sonnet agents built the code on separate files, Haiku listed every place the new types touch; Claude reviewed, fixed and checked in the game.

@@ -5,7 +5,7 @@ import type { CollisionWorld } from './collision';
 import type { QualitySettings } from '../world/quality';
 import { SolidMeshBuilder } from './meshBuilder';
 import { groundY } from './terrain';
-import { bordersOf, MEDIAN_H, PLANTER_H, type BreakItem, type BreakKind } from './borders';
+import { bordersOf, MEDIAN_H, PLANTER_H, type BreakItem, type BreakKind, type Median } from './borders';
 
 // Drawing the roads and borders (Phase R): static pieces merged per 500 m chunk (dividers,
 // lights, flyover barriers, footpaths, islands, speed breakers, station walls, bridge
@@ -83,10 +83,13 @@ export class BorderMeshes {
 
     /* Dividers: striped black-and-yellow sides, planted or concrete top. */
     for (const md of b.medians) {
+      const painted = md.finish === 'flowers' || md.finish === 'triangles';
       const h = md.planter ? PLANTER_H : MEDIAN_H;
       const base = (p: Pt): number => groundY(p[0], p[1]) + md.y - 0.05;
-      band(at, md.l, md.r, base, h, md.planter ? SOIL : CONCRETE, !low);
-      if (md.planter) {
+      if (md.finish) {
+        decoratedDivider(at, md, base, h);
+      } else band(at, md.l, md.r, base, h, md.planter ? SOIL : CONCRETE, !low);
+      if (md.planter || painted) {
         // Small plants along the middle.
         const every = low ? 10 : 5;
         let next = every / 2;
@@ -99,7 +102,19 @@ export class BorderMeshes {
             const t = (next - along) / L;
             const x = c0[0] + (c1[0] - c0[0]) * t, z = c0[1] + (c1[1] - c0[1]) * t;
             const y = groundY(x, z) + md.y + h;
-            box(at(x, z), x, z, Math.atan2(c1[0] - c0[0], c1[1] - c0[1]), 0.7, 0.55, y - 0.05, y + 0.45, BUSH);
+            const left = md.l[i], right = md.r[i];
+            if (!painted || Math.hypot(left[0] - right[0], left[1] - right[1]) > 1.25) {
+              const heading = Math.atan2(c1[0] - c0[0], c1[1] - c0[1]);
+              if (painted) {
+                const mb = at(x, z);
+                hedge(mb, x, z, y - 0.06, heading, 1.05, 0.42, 0.62, BUSH);
+                if (!low) {
+                  const side = Math.floor(next / every) % 2 ? 1 : -1;
+                  hedge(mb, x + Math.sin(heading) * 0.32, z + Math.cos(heading) * 0.32,
+                    y + 0.3, heading, 0.39, 0.26, 0.34, side > 0 ? C(0xe98084) : C(0x97ba4c));
+                }
+              } else box(at(x, z), x, z, heading, 0.7, 0.55, y - 0.05, y + 0.45, BUSH);
+            }
             next += every;
           }
           along += L;
@@ -155,6 +170,21 @@ export class BorderMeshes {
         const bb = mb.vertex(q[0], y(q), q[1], 0, 1, 0, 0, 0, SOIL);
         mb.tri(c, a, bb);
         face(mb, p, q, (pp) => groundY(pp[0], pp[1]), y, i % 2 ? YELLOW : BLACK, [cx, cz]);
+      }
+      if (is.splitter) {
+        for (let i = 0; i < r.length; i++) {
+          const p = r[i], q = r[(i+1) % r.length];
+          const edge = (a: Pt, t: number): V => {
+            const x = a[0] + (cx - a[0]) * t, z = a[1] + (cz - a[1]) * t;
+            return [[x,z], groundY(x,z) + 0.37];
+          };
+          quad(mb, edge(p,0), edge(q,0), edge(q,0.17), edge(p,0.17), up(), PAVE_A);
+        }
+        continue;
+      }
+      if (is.garden) {
+        rsGarden(mb, cx, cz, r);
+        continue;
       }
       if (!low) for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2;
@@ -285,7 +315,7 @@ export class BorderMeshes {
       box(mb, bt.x, bt.z, bt.a, 2.4, 2.4, g + 2.3, g + 2.5, BOOTH_ROOF);
     }
 
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: dividerAtlas() });
     for (const mb of chunks.values()) if (!mb.empty) this.group.add(new THREE.Mesh(mb.build(), mat));
     this.buildBreakables(b.breakables);
   }
@@ -453,6 +483,127 @@ function face(mb: SolidMeshBuilder, p: Pt, q: Pt, bottom: (p: Pt) => number, top
     nz = -nz;
   }
   quad(mb, [p, bottom(p)], [q, bottom(q)], [q, top(q)], [p, top(p)], [nx, 0, nz], col);
+}
+
+// Keep an unpainted white row for the rest of the shared border geometry.
+function dividerAtlas(): THREE.DataTexture {
+  const w = 256, h = 256;
+  const data = new Uint8Array(w * h * 4);
+  const palette = [0xd9574b, 0x18889a, 0xe4ac35, 0x374b57, 0x6c9153, 0xbc5878];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = x / w, v = (y % 64) / 64;
+    let rgb = 0xffffff;
+    if (y >= 192) {
+      const a = 4 * u, b = v * 1.5 - 0.25;
+      const dx = Math.abs(a - Math.round(a)), dy = Math.abs(b - Math.round(b));
+      const d = Math.hypot(dx - 0.23, dy - 0.23);
+      rgb = Math.hypot(dx, dy) < 0.09 ? 0x254868 :
+        d < 0.198 ? palette[(Math.round(a) + 2 * Math.round(b)) % 4] : 0xfff1ce;
+    } else if (y >= 128) {
+      const a = 3 * u, line = Math.abs(2 * (a % 1) - 1);
+      rgb = Math.abs(v - line) < 0.046 ? 0xfff4dc : palette[Math.floor(a) * 2 + (v > line ? 1 : 0)];
+    } else if (y >= 64) {
+      rgb = u < 0.5 ? 0x333640 : 0xf6ad3e;
+      if (u % 0.5 < 0.012) rgb = 0x443e38;
+    }
+    if (y >= 128 && (v < 0.15 || v > 0.85)) rgb = v < 0.15 ? 0xffe8ba : 0xfcb940;
+    data.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255], (y * w + x) * 4);
+  }
+  const atlas = new THREE.DataTexture(data, w, h);
+  atlas.wrapS = THREE.RepeatWrapping;
+  atlas.colorSpace = THREE.SRGBColorSpace;
+  atlas.generateMipmaps = true;
+  atlas.minFilter = THREE.LinearMipmapLinearFilter;
+  atlas.magFilter = THREE.LinearFilter;
+  atlas.needsUpdate = true;
+  return atlas;
+}
+
+function decoratedDivider(at: (x: number, z: number) => SolidMeshBuilder, md: Median,
+  base: (p: Pt) => number, h: number): void {
+  const { l, r, finish } = md;
+  const row = finish === 'flowers' ? 3 : finish === 'triangles' ? 2 : 1;
+  const white = C(0xffffff);
+  const crown = (p: Pt, q: Pt): Pt => {
+    const t = Math.min(0.18, 0.1 / (Math.hypot(p[0] - q[0], p[1] - q[1]) || 1));
+    return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  };
+  const top = (p: Pt) => base(p) + h;
+  let u = 0;
+  for (let i = 1; i < l.length; i++) {
+    const mb = at(...l[i]);
+    const len = Math.hypot(l[i][0] - l[i-1][0], l[i][1] - l[i-1][1]);
+    const end = u + len / (row === 1 ? 2.7 : 2);
+    for (const [edge, other] of [[l, r], [r, l]]) {
+      const a = edge[i-1], b = edge[i];
+      const p = crown(a, other[i-1]), q = crown(b, other[i]);
+      const dx = a[0] - p[0], dz = a[1] - p[1], d = Math.hypot(dx, dz) || 1;
+      const vertex = (pt: Pt, y: number, s: number, v: number) =>
+        mb.vertex(pt[0], y, pt[1], dx / d, 0, dz / d, s, (row + v) / 4, white);
+      const a0 = vertex(a, base(a), u, 0.06), a1 = vertex(p, top(p), u, 0.94);
+      const b0 = vertex(b, base(b), end, 0.06), b1 = vertex(q, top(q), end, 0.94);
+      mb.tri(a0, b0, a1);
+      mb.tri(b0, b1, a1);
+    }
+    const a = crown(l[i-1], r[i-1]), b = crown(l[i], r[i]);
+    const p = crown(r[i-1], l[i-1]), q = crown(r[i], l[i]);
+    const cap = (s: Pt, t: Pt, f: number): V => {
+      const w = Math.hypot(s[0] - t[0], s[1] - t[1]);
+      const k = f * Math.min(0.25, 0.13 / (w || 1));
+      return [[s[0] + (t[0] - s[0]) * k, s[1] + (t[1] - s[1]) * k], top(s) * (1 - k) + top(t) * k];
+    };
+    if (row !== 1) {
+      quad(mb, cap(a,p,0), cap(b,q,0), cap(b,q,1), cap(a,p,1), up(), YELLOW);
+      quad(mb, cap(p,a,0), cap(q,b,0), cap(q,b,1), cap(p,a,1), up(), YELLOW);
+      quad(mb, cap(a,p,1), cap(b,q,1), cap(q,b,1), cap(p,a,1), up(), SOIL);
+    } else quad(mb, [a, top(a)], [b, top(b)], [q, top(q)], [p, top(p)], up(), md.planter ? SOIL : CONCRETE);
+    if (i === 1) quad(mb, [l[0], base(l[0])], [a, top(a)], [p, top(p)], [r[0], base(r[0])],
+      [(a[0]-b[0])/(len || 1), 0, (a[1]-b[1])/(len || 1)], YELLOW);
+    if (i === l.length - 1) quad(mb, [l[i], base(l[i])], [b, top(b)], [q, top(q)], [r[i], base(r[i])],
+      [(b[0]-a[0])/(len || 1), 0, (b[1]-a[1])/(len || 1)], YELLOW);
+    u = end;
+  }
+}
+
+// A faceted shrub in the existing border batch.
+function hedge(mb: SolidMeshBuilder, x: number, z: number, y: number, h: number,
+  length: number, radius: number, height: number, colour: THREE.Color): void {
+  const peak = mb.vertex(x, y + height, z, 0, 1, 0, 0, 0, colour);
+  const rim: number[] = [], foot: number[] = [];
+  for (let k = 0; k < 6; k++) {
+    const angle = k * Math.PI / 3, u = Math.cos(angle) * length, v = Math.sin(angle) * radius;
+    const dx = u * Math.sin(h) + v * Math.cos(h), dz = u * Math.cos(h) - v * Math.sin(h);
+    const nx = dx / Math.hypot(dx, dz), nz = dz / Math.hypot(dx, dz);
+    rim.push(mb.vertex(x + dx, y + height * 0.55, z + dz, nx, 0.6, nz, 0, 0, colour));
+    foot.push(mb.vertex(x + dx * 0.8, y, z + dz * 0.8, nx, 0, nz, 0, 0, colour));
+  }
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    mb.tri(peak, rim[i], rim[j]);
+    mb.tri(foot[i], foot[j], rim[i]);
+    mb.tri(foot[j], rim[j], rim[i]);
+  }
+}
+
+// Concentric stone coping, blue centre and four paths aligned to the planted circle.
+function rsGarden(mb: SolidMeshBuilder, x: number, z: number, ring: Pt[]): void {
+  const stone = C(0xe9cd94), water = C(0x3295a8), grass = C(0x6c9743);
+  const at = (i: number, scale: number): V => {
+    const p = ring[i % ring.length];
+    const a = x + (p[0] - x) * scale, b = z + (p[1] - z) * scale;
+    return [[a, b], groundY(a, b) + 0.36];
+  };
+  for (let i = 0; i < ring.length; i++) {
+    for (const [from, to, colour] of [[0, 0.21, water], [0.21, 0.28, stone],
+      [0.28, 0.92, i % 8 === 0 ? stone : grass], [0.92, 1, stone]] as const) {
+      quad(mb, at(i, from), at(i + 1, from), at(i + 1, to), at(i, to), up(), colour);
+    }
+    if (i % 4 === 2) {
+      const [[u, v], y] = at(i, 0.68);
+      hedge(mb, u, v, y, i * Math.PI / 16, 1.05, 0.78, 0.7, BUSH);
+      hedge(mb, u, v, y + 0.42, i * Math.PI / 16, 0.6, 0.46, 0.35, C(0xff9755));
+    }
+  }
 }
 
 /** A raised band between two edge lines: striped sides (black and yellow every metre) and a top. */
