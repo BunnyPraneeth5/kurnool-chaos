@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-14 — Vehicles finished: sports car, ambulance, brake lights, beams, side dents (branch `bunny/vehicles-finish`)
+## 2026-12-14 — Vehicles finished: sports car, ambulance, brake lights, beams, side dents (branch `bunny/vehicles-finish`, merged into `main` 2026-12-14)
 
 - Built with subagents (Bunny asked): Opus wrote the design (`docs/design/ambulance-sports-car.md`), Sonnet agents built the code on separate files, Haiku listed every place the new types touch; Claude reviewed, fixed and checked in the game.
 - Network: vehicle type is 4 bits now (16 types); shared vehicles carry a dent mask; damage reports carry the hit side; players send `vm` (dent mask) and `sn: 1` (ambulance siren on). `src/net/lights.ts` gives friends' vehicles brake lights from their speed.
@@ -14,7 +14,9 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Not checked: a real phone; two players (friend's siren, friend's pick-up, dents and brake lights across the network were tested in code only); an ambulance met in live traffic (1%). The beam shader compiles the first time night falls (a few ms, once).
 - Open for Bunny: shop price 450 for the sports car? Should cop cars also make traffic give way?
 
-## 2026-12-14 — Bridges and road paint (codex/bridges-roads, based on f06c4ca)
+## 2026-12-14 — Bridges and road paint (codex/bridges-roads, based on f06c4ca; reviewed by Claude and merged into `main` 2026-12-14)
+
+- After the merge (Claude): 377 tests pass; the wheel surface along both river decks, the four approaches and both NH44 decks has no step over 1.4 cm per 0.5 m and no grade over 2.8%; the four NH44 deck-to-ramp joins are under 1.1 cm per 0.25 m.
 
 - Rebuilt the map with npm run map:build. Only road widths on 240043687, 240045243, 293501825, 375633684, 1427243650 and 1427243661 changed, plus two inferred lane counts on 240043687 and 375633684 and the associated verge props. Graph, terrain, buildings and other props match main.
 - Width-dependent offsets and clearance checks explain the prop changes along the approaches. Packed trees changed from 28,090 to 28,110 values (17 positions removed and 27 added). Hoardings changed from 726 to 732 values (two triples removed and four added). These are expected local placement changes.
