@@ -159,8 +159,7 @@ export class Traffic {
     const i = this.cars.indexOf(car);
     if (i < 0) return;
     this.cars.splice(i, 1);
-    this.scene.remove(car.mesh);
-    if (car.mesh.children[0]) disposeShadow(car.mesh);
+    this.scene.remove(car.mesh); // bodies and shadows are shared: nothing to free
   }
 
   /** Clear the road around a spot (a game round puts a player there). */
@@ -563,10 +562,3 @@ export function addPassengers(car: { mesh: THREE.Object3D; type: VehicleType; pe
   for (let k = 1; k <= n; k++) car.mesh.add(seatedFigure(car.type, k, PASSENGER_SHIRTS[k % PASSENGER_SHIRTS.length]));
 }
 
-/** The shadow plane is the only geometry a vehicle owns (bodies are shared). */
-function disposeShadow(mesh: THREE.Object3D): void {
-  for (const child of mesh.children) {
-    const m = child as THREE.Mesh;
-    if (child.name === '' && m.geometry) m.geometry.dispose();
-  }
-}

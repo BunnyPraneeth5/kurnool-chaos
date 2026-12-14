@@ -13,7 +13,7 @@ import {
   type GarageId,
 } from './garageVehicles';
 
-type ViewMode = 'showroom' | 'stress-garage' | 'stress-current';
+type ViewMode = 'showroom' | 'compare' | 'tags' | 'stress-garage' | 'stress-current';
 
 interface ShowroomSpec {
   id: GarageId;
@@ -26,16 +26,19 @@ interface ShowroomSpec {
 }
 
 const SHOWROOM_SPECS: readonly ShowroomSpec[] = [
-  { id: 'auto', short: '1 Auto', cam: [3.6, 1.85, 3.8], targetY: 0.92, padR: 2.0, arcPos: [-13.5, 0, 3.4], arcRotY: 0.42 },
-  { id: 'bossSuv', short: '2 Boss SUV', cam: [5.2, 2.35, 5.4], targetY: 1.02, padR: 3.0, arcPos: [-10.2, 0, 1.8], arcRotY: 0.30 },
-  { id: 'driftCoupe', short: '3 Drift', cam: [4.9, 1.85, 5.1], targetY: 0.72, padR: 2.9, arcPos: [-7.0, 0, 0.7], arcRotY: 0.20 },
-  { id: 'streetfighter', short: '4 Bike', cam: [2.6, 1.25, 2.8], targetY: 0.60, padR: 1.6, arcPos: [-4.4, 0, 0.1], arcRotY: 0.10 },
-  { id: 'bicycle', short: '5 Cycle', cam: [2.5, 1.15, 2.7], targetY: 0.56, padR: 1.5, arcPos: [-2.4, 0, -0.2], arcRotY: 0.04 },
-  { id: 'police', short: '6 Police', cam: [5.3, 2.45, 5.5], targetY: 1.05, padR: 3.1, arcPos: [0.0, 0, -0.3], arcRotY: 0.0 },
-  { id: 'ambulance', short: '7 Ambu', cam: [5.9, 2.75, 6.2], targetY: 1.22, padR: 3.4, arcPos: [3.4, 0, 0.2], arcRotY: -0.10 },
-  { id: 'bullockCart', short: '8 Cart', cam: [5.8, 2.4, 6.0], targetY: 0.90, padR: 3.4, arcPos: [6.8, 0, 1.1], arcRotY: -0.20 },
-  { id: 'expressBus', short: '9 Bus', cam: [7.6, 3.7, 8.0], targetY: 1.55, padR: 4.5, arcPos: [10.6, 0, 2.4], arcRotY: -0.30 },
-  { id: 'lorry', short: '10 Lorry', cam: [8.0, 3.8, 8.4], targetY: 1.55, padR: 4.8, arcPos: [14.6, 0, 4.0], arcRotY: -0.40 },
+  { id: 'auto', short: '1 Auto', cam: [3.6, 1.85, 3.8], targetY: 0.92, padR: 2.0, arcPos: [-16.8, 0, 4.2], arcRotY: 0.42 },
+  { id: 'familyCar', short: '2 Family', cam: [4.8, 1.85, 5.0], targetY: 0.78, padR: 2.8, arcPos: [-13.6, 0, 2.7], arcRotY: 0.34 },
+  { id: 'bossSuv', short: '3 Boss SUV', cam: [5.2, 2.35, 5.4], targetY: 1.02, padR: 3.0, arcPos: [-10.4, 0, 1.6], arcRotY: 0.25 },
+  { id: 'driftCoupe', short: '4 Drift', cam: [4.9, 1.85, 5.1], targetY: 0.72, padR: 2.9, arcPos: [-7.2, 0, 0.7], arcRotY: 0.16 },
+  { id: 'streetfighter', short: '5 Bike', cam: [2.6, 1.25, 2.8], targetY: 0.60, padR: 1.6, arcPos: [-4.6, 0, 0.1], arcRotY: 0.10 },
+  { id: 'scooter', short: '6 Scooter', cam: [2.4, 1.15, 2.6], targetY: 0.60, padR: 1.5, arcPos: [-2.8, 0, -0.2], arcRotY: 0.05 },
+  { id: 'bicycle', short: '7 Cycle', cam: [2.5, 1.15, 2.7], targetY: 0.56, padR: 1.5, arcPos: [-1.1, 0, -0.3], arcRotY: 0.0 },
+  { id: 'police', short: '8 Police', cam: [5.3, 2.45, 5.5], targetY: 1.05, padR: 3.1, arcPos: [1.3, 0, -0.2], arcRotY: -0.06 },
+  { id: 'ambulance', short: '9 Ambu', cam: [5.9, 2.75, 6.2], targetY: 1.22, padR: 3.4, arcPos: [4.5, 0, 0.3], arcRotY: -0.14 },
+  { id: 'bullockCart', short: '10 Cart', cam: [5.8, 2.4, 6.0], targetY: 0.90, padR: 3.4, arcPos: [7.8, 0, 1.1], arcRotY: -0.22 },
+  { id: 'expressBus', short: '11 Express', cam: [7.6, 3.7, 8.0], targetY: 1.55, padR: 4.5, arcPos: [11.4, 0, 2.2], arcRotY: -0.30 },
+  { id: 'cityBus', short: '12 CityBus', cam: [9.4, 4.1, 9.8], targetY: 1.60, padR: 5.4, arcPos: [15.4, 0, 3.6], arcRotY: -0.38 },
+  { id: 'lorry', short: '13 Lorry', cam: [8.0, 3.8, 8.4], targetY: 1.55, padR: 4.8, arcPos: [19.4, 0, 5.4], arcRotY: -0.45 },
 ];
 
 const STRESS_COUNT = 40;
@@ -50,6 +53,9 @@ const CURRENT_MAP: Record<GarageId, VehicleType> = {
   lorry: 'lorry',
   bicycle: 'bicycle',
   bullockCart: 'bullockCart',
+  familyCar: 'car',
+  cityBus: 'bus',
+  scooter: 'bike',
 };
 
 const app = document.getElementById('app')!;
@@ -63,6 +69,8 @@ const statViewEl = document.getElementById('stat-view')!;
 const showroomBar = document.getElementById('showroom-bar')!;
 const swatchBar = document.getElementById('swatch-bar')!;
 const btnShowroom = document.getElementById('btn-showroom')!;
+const btnCompare = document.getElementById('btn-compare')!;
+const btnTags = document.getElementById('btn-tags')!;
 const btnStressGarage = document.getElementById('btn-stress-garage')!;
 const btnStressCurrent = document.getElementById('btn-stress-current')!;
 const btnLight = document.getElementById('btn-light')!;
@@ -117,6 +125,37 @@ scene.add(turntable);
 const activeRoot = new THREE.Group();
 scene.add(activeRoot);
 
+// Debug material reading `attribute float part` to highlight headlights bright yellow and tails bright red.
+const tagDebugMaterial = new THREE.MeshLambertMaterial({
+  vertexColors: true,
+  map: (garageMaterial as THREE.MeshLambertMaterial).map,
+});
+tagDebugMaterial.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float part;\nvarying float vGaragePart;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGaragePart = part;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vGaragePart;')
+    .replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      if (vGaragePart > 1.5 && vGaragePart < 2.5) {
+        diffuseColor.rgb = vec3(1.0, 0.95, 0.0);
+      } else if (vGaragePart > 2.5) {
+        diffuseColor.rgb = vec3(1.0, 0.04, 0.04);
+      }`,
+    );
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <emissivemap_fragment>',
+    `#include <emissivemap_fragment>
+    if (vGaragePart > 1.5 && vGaragePart < 2.5) {
+      totalEmissiveRadiance += vec3(0.95, 0.88, 0.0);
+    } else if (vGaragePart > 2.5) {
+      totalEmissiveRadiance += vec3(0.95, 0.04, 0.04);
+    }`,
+  );
+};
+
 // =========================================================================
 // STATE
 // =========================================================================
@@ -125,6 +164,7 @@ let viewMode: ViewMode = 'showroom';
 let selectedIndex: number | 'all' = 'all';
 let useDuskLight = false;
 let spinEnabled = false;
+let showTags = false;
 const selectedColours: Record<GarageId, number> = {
   auto: GARAGE_COLOURS.auto[0],
   bossSuv: 0xffffff,
@@ -136,6 +176,9 @@ const selectedColours: Record<GarageId, number> = {
   lorry: GARAGE_COLOURS.lorry[0],
   bicycle: GARAGE_COLOURS.bicycle[0],
   bullockCart: GARAGE_COLOURS.bullockCart[0],
+  familyCar: GARAGE_COLOURS.familyCar[0],
+  cityBus: GARAGE_COLOURS.cityBus[0],
+  scooter: GARAGE_COLOURS.scooter[0],
 };
 
 interface MovingUnit {
@@ -150,7 +193,7 @@ const activeBeacons: THREE.Mesh[] = [];
 const movingUnits: MovingUnit[] = [];
 
 function applyLighting(): void {
-  const dusk = viewMode !== 'showroom' || useDuskLight;
+  const dusk = viewMode === 'stress-garage' || viewMode === 'stress-current' || useDuskLight;
   if (dusk) {
     scene.background = new THREE.Color(0xf0a584);
     scene.fog = new THREE.Fog(0xf0a584, 75, 190);
@@ -164,7 +207,7 @@ function applyLighting(): void {
     floorMat.color.setHex(0x3a3d46);
   } else {
     scene.background = new THREE.Color(0xe7ecf2);
-    scene.fog = new THREE.Fog(0xe7ecf2, 28, 85);
+    scene.fog = new THREE.Fog(0xe7ecf2, 36, 120);
     hemiLight.color.setHex(0xf5f9ff);
     hemiLight.groundColor.setHex(0xcbd5e1);
     hemiLight.intensity = 1.45;
@@ -184,7 +227,8 @@ function clearStage(): void {
 }
 
 function buildGarageUnit(id: GarageId, colour: number, includeUnderglow: boolean): { obj: THREE.Object3D; beacon: THREE.Mesh | null } {
-  const body = new THREE.Mesh(garageGeometry(id, colour), garageMaterial);
+  const mat = showTags ? tagDebugMaterial : garageMaterial;
+  const body = new THREE.Mesh(garageGeometry(id, colour), mat);
   const beacon = garageBeacon(id);
   if (beacon) {
     body.add(beacon);
@@ -209,8 +253,8 @@ function populateShowroom(): void {
       obj.rotation.y = spec.arcRotY;
       activeRoot.add(obj);
     }
-    camera.position.set(0, 9.2, 33.0);
-    controls.target.set(0.5, 1.3, 0.6);
+    camera.position.set(1.0, 10.8, 41.0);
+    controls.target.set(1.2, 1.3, 1.0);
   } else {
     const spec = SHOWROOM_SPECS[selectedIndex];
     const { obj } = buildGarageUnit(spec.id, selectedColours[spec.id], useDuskLight);
@@ -223,7 +267,65 @@ function populateShowroom(): void {
   controls.update();
 }
 
-const LOOP_SPAN = 84;
+function populateCompare(): void {
+  clearStage();
+  turntable.visible = false;
+  camera.fov = 40;
+  camera.updateProjectionMatrix();
+  controls.autoRotate = spinEnabled;
+
+  // 3 new models next to the old game car, bus, and bike (nose along +Z to match)
+  const pairs: readonly [GarageId, number, VehicleType, number, number][] = [
+    ['familyCar', 0x3d8fd6, 'car', 0x3d8fd6, -9.0],
+    ['cityBus', 0xc7392f, 'bus', 0xc7392f, -0.5],
+    ['scooter', 0x1e8f4e, 'bike', 0x1e8f4e, 8.2],
+  ];
+
+  for (const [newId, newCol, oldType, oldCol, xBase] of pairs) {
+    const { obj: newObj } = buildGarageUnit(newId, newCol, false);
+    newObj.position.set(xBase - 1.6, 0, 1.2);
+    newObj.rotation.y = 0.25;
+    activeRoot.add(newObj);
+
+    const oldObj = buildVehicleMesh(oldType, oldCol, true);
+    oldObj.position.set(xBase + 1.6, 0, -1.2);
+    oldObj.rotation.y = 0.25;
+    activeRoot.add(oldObj);
+  }
+
+  camera.position.set(0, 6.4, 23.0);
+  controls.target.set(0, 1.1, 0);
+  controls.update();
+}
+
+function populateTagsView(): void {
+  clearStage();
+  turntable.visible = false;
+  camera.fov = 40;
+  camera.updateProjectionMatrix();
+  controls.autoRotate = false;
+
+  // Front-facing row (+Z) and rear-facing row (-Z) with cityBus on the right so tails show clearly
+  const ids: readonly GarageId[] = ['familyCar', 'scooter', 'auto', 'police', 'driftCoupe', 'cityBus'];
+  const xs = [-9.4, -6.4, -3.6, -0.4, 3.6, 8.2];
+  ids.forEach((id, i) => {
+    const front = buildGarageUnit(id, selectedColours[id], false).obj;
+    front.position.set(xs[i], 0, 4.6);
+    front.rotation.y = 0.22;
+    activeRoot.add(front);
+
+    const rear = buildGarageUnit(id, selectedColours[id], false).obj;
+    rear.position.set(xs[i] + 0.5, 0, -5.2);
+    rear.rotation.y = Math.PI + 0.22;
+    activeRoot.add(rear);
+  });
+
+  camera.position.set(0, 9.2, 25.5);
+  controls.target.set(0, 1.0, -0.3);
+  controls.update();
+}
+
+const LOOP_SPAN = 96;
 
 function populateStress(kind: 'garage' | 'current'): void {
   clearStage();
@@ -232,7 +334,6 @@ function populateStress(kind: 'garage' | 'current'): void {
   camera.updateProjectionMatrix();
   controls.autoRotate = false;
 
-  // 4 lanes x 10 rows in front of the camera so all 40 vehicles stay separated and in frustum.
   const lanes = [-10.5, -3.5, 3.5, 10.5];
   for (let i = 0; i < STRESS_COUNT; i++) {
     const gid = GARAGE_IDS[i % GARAGE_IDS.length];
@@ -260,7 +361,7 @@ function populateStress(kind: 'garage' | 'current'): void {
     movingUnits.push({ obj, beacon, laneX, zOffset, speed });
   }
 
-  camera.position.set(0, 32, 64);
+  camera.position.set(0, 34, 68);
   controls.target.set(0, 0, -2);
   controls.update();
 }
@@ -304,16 +405,29 @@ function refreshShowroomButtons(): void {
 
 function setMode(next: ViewMode): void {
   viewMode = next;
+  if (next === 'tags') showTags = true;
   btnShowroom.classList.toggle('active', next === 'showroom');
+  btnCompare.classList.toggle('active', next === 'compare');
+  btnTags.classList.toggle('active', showTags);
+  btnTags.textContent = `Tags: ${showTags ? 'On' : 'Off'}`;
   btnStressGarage.classList.toggle('active', next === 'stress-garage');
   btnStressCurrent.classList.toggle('active', next === 'stress-current');
   showroomBar.classList.toggle('hidden', next !== 'showroom');
-  btnLight.classList.toggle('hidden', next !== 'showroom');
+  btnLight.classList.toggle('hidden', next === 'stress-garage' || next === 'stress-current');
 
   applyLighting();
   if (next === 'showroom') {
-    hudModeEl.textContent = selectedIndex === 'all' ? 'Showroom · All 10' : `Showroom · ${SHOWROOM_SPECS[selectedIndex].short}`;
+    hudModeEl.textContent =
+      selectedIndex === 'all'
+        ? `Showroom · All ${SHOWROOM_SPECS.length}${showTags ? ' (Tags)' : ''}`
+        : `Showroom · ${SHOWROOM_SPECS[selectedIndex].short}${showTags ? ' (Tags)' : ''}`;
     populateShowroom();
+  } else if (next === 'compare') {
+    hudModeEl.textContent = `Compare · New 3 vs Old 3${showTags ? ' (Tags)' : ''}`;
+    populateCompare();
+  } else if (next === 'tags') {
+    hudModeEl.textContent = 'Part Tags · Headlights Yellow / Tails Red';
+    populateTagsView();
   } else if (next === 'stress-garage') {
     hudModeEl.textContent = 'Stress · Garage (40 vehicles)';
     populateStress('garage');
@@ -329,7 +443,7 @@ function setMode(next: ViewMode): void {
   const allBtn = document.createElement('button');
   allBtn.type = 'button';
   allBtn.dataset.pick = 'all';
-  allBtn.textContent = 'All 10';
+  allBtn.textContent = `All ${SHOWROOM_SPECS.length}`;
   allBtn.addEventListener('click', () => {
     selectedIndex = 'all';
     refreshShowroomButtons();
@@ -352,16 +466,21 @@ function setMode(next: ViewMode): void {
 }
 
 btnShowroom.addEventListener('click', () => setMode('showroom'));
+btnCompare.addEventListener('click', () => setMode('compare'));
+btnTags.addEventListener('click', () => {
+  showTags = !showTags;
+  setMode(showTags && viewMode === 'showroom' && selectedIndex === 'all' ? 'tags' : viewMode === 'tags' ? 'showroom' : viewMode);
+});
 btnStressGarage.addEventListener('click', () => setMode('stress-garage'));
 btnStressCurrent.addEventListener('click', () => setMode('stress-current'));
 btnLight.addEventListener('click', () => {
   useDuskLight = !useDuskLight;
-  setMode('showroom');
+  setMode(viewMode);
 });
 btnSpin.addEventListener('click', () => {
   spinEnabled = !spinEnabled;
   btnSpin.textContent = `Spin: ${spinEnabled ? 'On' : 'Off'}`;
-  controls.autoRotate = viewMode === 'showroom' && spinEnabled;
+  controls.autoRotate = (viewMode === 'showroom' || viewMode === 'compare') && spinEnabled;
 });
 
 window.addEventListener('resize', () => {
@@ -370,7 +489,6 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// URL query parameters for quick inspection / automated benchmarks
 const params = new URLSearchParams(window.location.search);
 const paramVeh = params.get('veh');
 if (paramVeh !== null) {
@@ -378,9 +496,15 @@ if (paramVeh !== null) {
   if (Number.isInteger(n) && n >= 0 && n < SHOWROOM_SPECS.length) selectedIndex = n;
 }
 if (params.get('dusk') === '1') useDuskLight = true;
+if (params.get('tags') === '1') showTags = true;
 const paramMode = params.get('mode');
 const initialMode: ViewMode =
-  paramMode === 'stress-garage' || paramMode === 'stress-current' ? paramMode : 'showroom';
+  paramMode === 'compare' ||
+  paramMode === 'tags' ||
+  paramMode === 'stress-garage' ||
+  paramMode === 'stress-current'
+    ? paramMode
+    : 'showroom';
 refreshShowroomButtons();
 setMode(initialMode);
 

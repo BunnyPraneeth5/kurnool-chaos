@@ -823,10 +823,7 @@ export class SharedWorld {
   private dropCar(id: number): void {
     const g = this.cars.get(id);
     if (!g) return;
-    if (g.mesh) {
-      this.scene.remove(g.mesh);
-      disposeShadow(g.mesh);
-    }
+    if (g.mesh) this.scene.remove(g.mesh); // bodies and shadows are shared: nothing to free
     this.cars.delete(id);
   }
 }
@@ -845,10 +842,3 @@ export function wirePed(p: Ped, road: boolean): WirePed {
   return { id: p.nid, x: p.x, z: p.z, y: p.y, a: p.a, shirt: p.shirt, down: p.down > 0, run: p.flee > 0, road };
 }
 
-/** The shadow plane is the only geometry a vehicle owns (bodies and figures are cached). */
-function disposeShadow(mesh: THREE.Object3D): void {
-  for (const child of mesh.children) {
-    const m = child as THREE.Mesh;
-    if (m.geometry?.type === 'PlaneGeometry') m.geometry.dispose();
-  }
-}

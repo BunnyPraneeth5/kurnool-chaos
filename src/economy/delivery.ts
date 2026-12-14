@@ -77,11 +77,11 @@ const qa = new THREE.Quaternion();
 const qb = new THREE.Quaternion();
 
 function riderMesh(): { mesh: THREE.Object3D; body: THREE.Group } {
-  const mesh = buildVehicleMesh('bike', SCOOTER);
+  const mesh = buildVehicleMesh('bike', SCOOTER, true, 'scooter');
   setRider(mesh, SHIRT);
   const box = new THREE.Mesh(parcelGeo, parcelMat);
   box.name = 'parcel';
-  box.position.set(0, 1.05, -0.75);
+  box.position.set(0, 1.48, -0.74); // on the lid of the scooter's own delivery box
   mesh.add(box);
   // The rider's body once thrown off: the seated figure, moved so its hip is the pivot.
   const body = new THREE.Group();

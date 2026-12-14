@@ -12,6 +12,7 @@ import { buildRail } from './map/rail';
 import { buildWaterways } from './map/waterways';
 import { buildPoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
+import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
 import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
@@ -148,6 +149,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
       () => buildHospitals(map),
+      () => vehicleWarmup(), // every vehicle model ready before play, no stutter on the road
     ];
     for (const build of parts) {
       await pause();
@@ -249,6 +251,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const borderMeshes = new BorderMeshes(map, game.world, quality);
   scene.add(borderMeshes.group);
   sky.onLook((l) => borderMeshes.setLamps(l.lamps)); // street lamps glow at night
+  sky.onLook((l) => setVehicleLamps(l.lamps)); // and so do vehicle head and tail lights
   menu.add(
     settingsPage(quality.level, {
       editControls: () => {

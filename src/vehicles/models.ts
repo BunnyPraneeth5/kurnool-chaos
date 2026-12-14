@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { VEHICLES, type VehicleType } from './params';
+import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
 import { seatedAvatar } from '../player/playerModels';
-import { GARAGE_SIZE, garageGeometry, garageMaterial, type GarageId } from '../assets/garageVehicles';
+import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageMaterial, type GarageId } from '../assets/garageVehicles';
 
-// Original low-poly vehicle silhouettes. Each body is one
-// merged mesh with vertex colours, shared between vehicles of the same type and colour.
-// The nose points along +z.
+type SeatedPose = Parameters<typeof seatedAvatar>[1];
+
+// Vehicles wear Antigravity's garage models (below). The little box-part builder here is left for
+// the cow. Noses point along +z.
 
 type Shape = 'taper' | 'ring';
 type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number, roll?: number];
@@ -22,221 +23,9 @@ const shadowMat = new THREE.MeshBasicMaterial({
   polygonOffsetUnits: -2,
 });
 
-const GLASS = 0x212943;
 const TYRE = 0x121217;
-const LAMP = 0xfff2b8;
-const TAIL = 0xeb241f;
-const DARK = 0x23232b;
-const TRIM = 0xe8e2d2;
 const TAPER_X = 0.87;
 const TAPER_Z = 0.84;
-
-/** Left and right copies of a part at +x and -x. */
-function pair(w: number, h: number, d: number, x: number, y: number, z: number, color: number): Part[] {
-  return [
-    [w, h, d, x, y, z, color],
-    [w, h, d, -x, y, z, color],
-  ];
-}
-
-/** Recess a narrow pillar into each sloping side of the glass band. */
-function cabinPillars(width: number, height: number, y: number, z: number, color: number): Part[] {
-  const run = width * (1 - TAPER_X) / 2;
-  const x = width / 2 - run / 2;
-  const roll = Math.atan2(run, height);
-  return [-1, 1].map((side) => [
-    0.026, Math.hypot(height, run), 0.12, x * side, y, z, color, undefined, 0, roll * side,
-  ]);
-}
-
-function carParts(c: number): Part[] {
-  const w = 1.9, len = 4.3;
-  const wx = w / 2 - 0.05, wz = len * 0.31;
-  return [
-    [w, 0.65, len, 0, 0.675, 0, c, 'taper'],
-    [0.58, 0.12, 0.05, 0, 0.75, 1.952, DARK, undefined, -0.487],
-    [0.42, 0.1, 0.055, 0, 0.58, -2.04, TRIM, undefined, 0.487],
-    [w * 0.96, 0.6, 2.52, 0, 1.3, -0.24, GLASS, 'taper'],
-    [w * 0.86, 0.08, 1.94, 0, 1.64, -0.23, c],
-    ...cabinPillars(w * 0.96, 0.6, 1.30, -0.44, c),
-    ...pair(0.28, 0.7, 0.7, wx, 0.35, wz, TYRE),
-    ...pair(0.28, 0.7, 0.7, wx, 0.35, -wz, TYRE),
-    ...[-1, 1].map((side): Part => [0.40, 0.16, 0.055, w * 0.3 * side, 0.75, 1.953, LAMP, undefined, -0.487]),
-    ...[-1, 1].map((side): Part => [0.40, 0.16, 0.055, w * 0.3 * side, 0.75, -1.953, TAIL, undefined, 0.487]),
-  ];
-}
-
-/** Three wheels, open sides, a black canvas hood. */
-function autoParts(c: number): Part[] {
-  return [
-    [1.4, 0.55, 1.9, 0, 0.7, -0.4, c], // passenger tub
-    [1.03, 0.7, 0.75, 0, 0.75, 0.98, c, 'taper'], // front cowl
-    [0.8, 0.68, 0.065, 0, 1.425, 1.15, GLASS, undefined, -0.20], // windscreen
-    [1.42, 0.16, 2.35, 0, 1.84, -0.12, DARK, 'taper'],
-    [0.59, 0.18, 0.31, 0, 0.48, 1.14, 0x26704a, 'taper'],
-    [0.42, 0.10, 0.04, 0, 1.24, -1.37, 0xeecc76], // hood
-    [1.4, 0.85, 0.12, 0, 1.36, -1.3, DARK], // back
-    ...pair(0.08, 0.85, 0.08, 0.66, 1.36, 0.32, DARK),
-    ...pair(0.08, 0.75, 0.08, 0.4, 1.42, 1.15, DARK),
-    [1.2, 0.2, 0.4, 0, 1.05, -0.85, 0x6b3a2a], // seat
-    [1.44, 0.1, 1.92, 0, 0.92, -0.4, 0x1d7a46], // green stripe
-    [0.22, 0.55, 0.55, 0, 0.28, 1.05, TYRE],
-    ...pair(0.22, 0.55, 0.55, 0.66, 0.28, -0.85, TYRE),
-    [0.28, 0.18, 0.08, 0, 0.9, 1.33, LAMP, undefined, -0.085],
-    ...pair(0.18, 0.14, 0.06, 0.55, 0.75, -1.36, TAIL),
-  ];
-}
-
-function bikeParts(c: number): Part[] {
-  return [
-    [0.16, 0.62, 0.62, 0, 0.31, 0.68, TYRE],
-    [0.2, 0.62, 0.62, 0, 0.31, -0.68, TYRE],
-    [0.26, 0.28, 1.15, 0, 0.55, 0, DARK], // frame and engine
-    [0.40, 0.29, 0.62, 0, 0.83, 0.18, c, 'taper'],
-    [0.13, 0.12, 0.84, 0.21, 0.43, -0.26, 0xaeb1ad],
-    [0.12, 0.45, 0.10, 0, 0.63, 0.67, 0xaeb1ad, undefined, -0.22], // tank
-    [0.3, 0.12, 0.7, 0, 0.78, -0.38, DARK], // seat
-    [0.28, 0.2, 0.3, 0, 0.72, -0.82, c], // tail
-    [0.3, 0.3, 0.2, 0, 0.92, 0.68, c, 'taper'], // headlamp cowl
-    [0.2, 0.14, 0.04, 0, 0.94, 0.79, LAMP],
-    [0.68, 0.06, 0.06, 0, 1.12, 0.52, DARK], // handlebar
-    [0.14, 0.1, 0.04, 0, 0.72, -0.98, TAIL],
-  ];
-}
-
-function busParts(c: number): Part[] {
-  const w = 2.6, len = 9.6;
-  const parts: Part[] = [
-    [w, 1.15, len, 0, 1.07, 0, c],
-    [w * 0.96, 0.95, len * 0.97, 0, 2.12, 0, GLASS], // window band
-    [w, 0.5, len, 0, 2.84, 0, TRIM, 'taper'],
-    [w, 0.18, len * 0.97, 0, 0.68, 0, 0xd7a247],
-    [w * 0.96, 0.08, 0.045, 0, 1.97, 4.656, 0x374958],
-    [0.03, 1.30, 0.70, 1.30, 1.30, 3.69, DARK], // passenger door
-    [w * 0.98, 0.16, len * 0.99, 0, 1.72, 0, TRIM],
-    ...pair(0.34, 0.95, 0.95, w / 2 - 0.1, 0.48, 3.1, TYRE),
-    ...pair(0.34, 0.95, 0.95, w / 2 - 0.1, 0.48, -2.9, TYRE),
-    ...pair(0.4, 0.2, 0.08, 0.85, 0.95, len / 2, LAMP),
-    ...pair(0.3, 0.3, 0.08, 0.95, 0.95, -len / 2, TAIL),
-    [1.7, 0.22, 0.05, 0, 2.43, 4.667, DARK], // destination board
-  ];
-  // Window pillars.
-  for (let z = -3.6; z <= 3.6; z += 1.2) parts.push([w * 0.99, 0.95, 0.14, 0, 2.12, z, c]);
-  return parts;
-}
-
-function lorryParts(c: number): Part[] {
-  const w = 2.5;
-  return [
-    [w, 1.35, 2.0, 0, 1.45, 2.75, c, 'taper'],
-    [1.36, 0.32, 0.05, 0, 1.60, 3.668, DARK, undefined, -0.118],
-    [1.61, 0.07, 0.05, 0, 1.47, 3.684, 0xaaaaa2, undefined, -0.118],
-    [w * 0.87, 0.75, 1.74, 0, 2.5, 2.74, GLASS],
-    [w, 0.16, 2.0, 0, 2.94, 2.75, c],
-    [2.0, 0.35, 7.2, 0, 0.8, -0.1, DARK], // chassis
-    [w, 1.7, 5.1, 0, 1.85, -1.2, 0x8a6a45], // load body
-    [w * 1.01, 0.18, 5.12, 0, 2.75, -1.2, c],
-    [w * 1.01, 0.18, 5.12, 0, 1.15, -1.2, c],
-    ...[-3.45, -2.1, -0.75, 0.6].map((z): Part => [w * 1.014, 1.42, 0.105, 0, 1.95, z, c]),
-    ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, 2.7, TYRE),
-    ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, -1.7, TYRE),
-    ...pair(0.36, 1.0, 1.0, w / 2 - 0.1, 0.5, -2.85, TYRE),
-    ...[-1, 1].map((side): Part => [0.38, 0.20, 0.06, 0.85 * side, 1.05, 3.732, LAMP, undefined, -0.118]),
-    ...pair(0.3, 0.2, 0.08, 0.95, 0.85, -3.76, TAIL),
-  ];
-}
-
-function bicycleParts(c: number): Part[] {
-  return [
-    [0.075, 0.68, 0.68, 0, 0.34, 0.67, TYRE, 'ring'],
-    [0.075, 0.68, 0.68, 0, 0.34, -0.67, TYRE, 'ring'],
-    [0.034, 0.034, 1.14, 0, 0.65, -0.05, c],
-    [0.036, 0.60, 0.040, 0, 0.59, -0.23, c, undefined, -0.34],
-    [0.036, 0.71, 0.042, 0, 0.63, 0.62, c, undefined, -0.13],
-    [0.042, 0.043, 0.77, 0, 0.40, 0.15, c, undefined, -0.38],
-    [0.04, 0.04, 0.61, 0, 0.34, -0.42, c],
-    [0.19, 0.065, 0.25, 0, 0.90, -0.32, DARK],
-    [0.51, 0.045, 0.055, 0, 1.0, 0.62, TRIM],
-    [0.42, 0.040, 0.085, 0, 0.31, -0.11, DARK],
-    [0.20, 0.065, 0.31, 0, 0.71, -0.69, DARK],
-    ...[-0.67, 0.67].flatMap((z): Part[] => [
-      [0.035, 0.55, 0.018, 0, 0.34, z, 0x9c9c93],
-      [0.035, 0.018, 0.55, 0, 0.34, z, 0x9c9c93],
-    ]),
-  ];
-}
-
-function cartParts(): Part[] {
-  const wood = 0x9a6139;
-  const plank = 0xbe8550;
-  const parts: Part[] = [
-    [1.85, 0.17, 2.22, 0, 0.86, -1.42, plank],
-    [1.99, 0.14, 0.17, 0, 0.58, -1.45, wood],
-    ...pair(0.12, 0.46, 2.20, 0.89, 1.12, -1.42, wood),
-    [1.73, 0.38, 0.12, 0, 1.10, -2.48, wood],
-    [1.61, 0.17, 0.35, 0, 1.18, -0.55, plank],
-    [0.14, 0.13, 2.84, 0, 0.93, 0.71, wood, undefined, -0.15],
-    [2.02, 0.15, 0.15, 0, 1.32, 1.39, wood],
-  ];
-  for (const side of [-1, 1]) {
-    const x = side * 1.02;
-    parts.push(
-      [0.15, 1.2, 1.2, x, 0.60, -1.45, wood, 'ring'],
-      [0.12, 1.03, 0.10, x, 0.60, -1.45, plank],
-      [0.12, 0.10, 1.03, x, 0.60, -1.45, plank],
-      [0.18, 0.18, 0.18, x, 0.60, -1.45, DARK],
-    );
-    const bx = side * 0.57;
-    const hide = side === -1 ? 0xe4d6bb : 0xafa296;
-    parts.push(
-      [0.64, 0.68, 1.42, bx, 0.96, 1.02, hide, 'taper'],
-      [0.45, 0.45, 0.61, bx, 1.26, 1.37, hide, 'taper'],
-      [0.30, 0.51, 0.37, bx, 1.10, 1.76, hide, undefined, 0.23],
-      [0.36, 0.40, 0.42, bx, 1.32, 2.00, hide, 'taper'],
-      [0.30, 0.20, 0.25, bx, 1.21, 2.20, 0xab8179, 'taper'],
-      [0.47, 0.11, 0.14, bx, 1.49, 1.92, hide],
-    );
-    for (const horn of [-1, 1]) {
-      const hx = bx + horn * 0.16;
-      parts.push([0.10, 0.29, 0.10, hx, 1.65, 1.92, 0xf1e7c5, 'taper', -0.33]);
-      for (const z of [0.53, 1.49]) {
-        parts.push([0.115, 0.68, 0.13, bx + horn * 0.20, 0.35, z, hide, 'taper']);
-        parts.push([0.13, 0.13, 0.16, bx + horn * 0.20, 0.065, z, DARK]);
-      }
-    }
-  }
-  return parts;
-}
-
-function suvParts(): Part[] {
-  const white = 0xf8f1df;
-  const gray = 0x484c4d;
-  return [
-    [1.88, 0.76, 4.34, 0, 0.73, 0, white, 'taper'],
-    [1.73, 0.66, 2.65, 0, 1.41, -0.48, GLASS, 'taper'],
-    [1.66, 0.15, 2.52, 0, 1.81, -0.52, white, 'taper'],
-    [1.76, 0.19, 4.34, 0, 0.45, 0, gray],
-    ...cabinPillars(1.73, 0.66, 1.41, -0.57, white),
-    [1.05, 0.22, 0.05, 0, 0.91, 1.931, gray, undefined, -0.429],
-    [0.92, 0.045, 0.04, 0, 0.91, 1.957, TRIM, undefined, -0.429],
-    ...pair(0.28, 0.75, 0.75, 0.84, 0.375, 1.31, TYRE),
-    ...pair(0.28, 0.75, 0.75, 0.84, 0.375, -1.31, TYRE),
-    ...[-1, 1].map((side): Part => [0.34, 0.18, 0.055, 0.72 * side, 0.96, 1.909, LAMP, undefined, -0.429]),
-    ...[-1, 1].map((side): Part => [0.22, 0.18, 0.055, 0.76 * side, 0.90, -1.936, TAIL, undefined, 0.429]),
-    ...pair(0.072, 0.083, 1.92, 0.64, 1.90, -0.49, gray),
-  ];
-}
-
-const PARTS: Record<VehicleType, (colour: number) => Part[]> = {
-  car: carParts,
-  auto: autoParts,
-  bike: bikeParts,
-  bus: busParts,
-  lorry: lorryParts,
-  bicycle: bicycleParts,
-  bullockCart: cartParts,
-  suv: suvParts,
-};
 
 function mergeParts(parts: Part[]): THREE.BufferGeometry {
   const c = new THREE.Color();
@@ -274,112 +63,187 @@ function mergeParts(parts: Part[]): THREE.BufferGeometry {
   return merged;
 }
 
-const cache = new Map<string, THREE.BufferGeometry>();
-
 /** How far the panels are bent at each damage stage (F.13), in m. */
 const BENT = [0, 0.03, 0.08, 0.15];
 
-function vehicleGeometry(type: VehicleType, colour: number, stage = 0): THREE.BufferGeometry {
-  const key = `${type}:${colour}:${stage}`;
-  let geo = cache.get(key);
-  if (!geo) cache.set(key, (geo = crumple(mergeParts(PARTS[type](colour)), BENT[stage])));
-  return geo;
-}
-
-/** Bend the body out of shape. Corners at the same spot move together, so no gaps open; wheels stay on the road. */
-function crumple(geo: THREE.BufferGeometry, by: number): THREE.BufferGeometry {
-  if (!by) return geo;
-  const p = geo.attributes.position;
-  const noise = (x: number, y: number, z: number, k: number): number => {
-    const s = Math.sin(Math.round(x * 50) * 12.99 + Math.round(y * 50) * 78.23 + Math.round(z * 50) * 37.72 + k * 9.17) * 43758.55;
-    return (s - Math.floor(s)) * 2 - 1;
-  };
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const k = by * Math.min(1, Math.max(0, (y - 0.3) * 2));
-    p.setXYZ(i, x + noise(x, y, z, 1) * k, y + (noise(x, y, z, 2) - 0.4) * k, z + noise(x, y, z, 3) * k);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// Detailed models up close (Antigravity's garage vehicles, Bunny 2026-12-13): a clean vehicle
-// within NEAR m of the camera swaps to its detailed body (2.7k to 6.5k triangles, one draw on a
-// shared atlas); past FAR m, or once damaged, it is back on the light body above. The swap is
-// a geometry and material change on the same mesh, so riders, passengers, the police bar and
-// the shadow stay put. The bus waits for a detailed model of its own length (9.6 m, the
-// garage bus is 7 m); cop cars keep their body under the light bar.
-const DETAIL: Partial<Record<VehicleType, GarageId>> = {
-  car: 'driftCoupe',
+// Vehicle bodies (Bunny 2026-12-14): Antigravity's garage models at every distance and in every
+// state; the old light bodies are gone. Each model is built once with its paint in white
+// (garageBaseGeometry) and a per-vertex 'part' tag (paint, headlight, tail light); each vehicle's
+// own material paints, dents and darkens it on the graphics chip, and lights its lamps at night.
+// So a new colour or a crash never builds a model mid-game (building one took 15 to 40 ms on a
+// laptop, a stutter each time a new colour came near).
+const BODY: Record<VehicleType, GarageId> = {
+  car: 'familyCar',
   auto: 'auto',
   bike: 'streetfighter',
-  suv: 'bossSuv',
+  bus: 'cityBus',
   lorry: 'lorry',
+  suv: 'bossSuv',
   bicycle: 'bicycle',
   bullockCart: 'bullockCart',
 };
-export const DETAIL_NEAR = 40;
-const DETAIL_FAR = 48; // a little further out, so a car at the edge does not flicker
-const detailCache = new Map<string, THREE.BufferGeometry>();
+const bodyCache = new Map<string, THREE.BufferGeometry>();
 
-/** The detailed body for a vehicle, scaled to the game's length for it (null: none). */
-export function detailGeometry(type: VehicleType, colour: number): THREE.BufferGeometry | null {
-  const id = DETAIL[type];
-  if (!id) return null;
-  const key = `${type}:${colour}`;
-  let geo = detailCache.get(key);
-  if (!geo) {
-    // Same length as the light body, so collisions, seats and the camera still fit.
-    const k = VEHICLES[type].len / GARAGE_SIZE[id].len;
-    geo = garageGeometry(id, type === 'bullockCart' ? undefined : colour).clone().scale(k, k, k);
-    geo.computeBoundingSphere();
-    detailCache.set(key, geo);
-  }
+/** Which garage model a vehicle wears: its own `model` if given, the police car for a cop car, else its type's. */
+export function bodyId(type: VehicleType, police = false, model?: GarageId): GarageId {
+  if (model) return model;
+  if (police && type === 'car') return 'police';
+  return BODY[type];
+}
+
+/** How much a garage model is scaled to fit the game's length for a vehicle type. */
+export function bodyScale(type: VehicleType, id: GarageId): number {
+  return VEHICLES[type].len / GARAGE_SIZE[id].len;
+}
+
+/** A garage model at the game's length for `type`, paint in white. Built once. */
+export function bodyGeometry(type: VehicleType, id: GarageId): THREE.BufferGeometry {
+  const key = `${id}:${type}`;
+  let geo = bodyCache.get(key);
+  if (geo) return geo;
+  geo = garageBaseGeometry(id).clone();
+  if (!geo.attributes.part) throw new Error(`Garage model ${id} has no part tags`);
+  const k = bodyScale(type, id);
+  geo.scale(k, k, k);
+  geo.computeBoundingSphere();
+  bodyCache.set(key, geo);
   return geo;
 }
 
-/** Light or detailed body, from how near the camera is and the damage stage. */
+const atlas = (garageMaterial as THREE.MeshLambertMaterial).map;
+/** How bright vehicle lamps glow, 0 by day to 1 at night (follows the street lamps). */
+const lampGlow = { value: 0 };
+
+/** Lamps on every vehicle follow the time of day (call from the sky's look). */
+export function setVehicleLamps(k: number): void {
+  lampGlow.value = k;
+}
+
+// Dents: the same bend as the old light bodies had, worked out per vertex on the chip: corners at
+// the same spot move together, wheels stay on the road.
+const BODY_VERTEX = `
+attribute float part;
+uniform vec3 uPaint;
+uniform float uDent;
+varying float vLamp;
+float dentNoise(vec3 q, float k) {
+  return fract(sin(q.x * 12.99 + q.y * 78.23 + q.z * 37.72 + k * 9.17) * 43758.55) * 2.0 - 1.0;
+}`;
+const DENT = `
+if (uDent > 0.0) {
+  vec3 q = floor(position * 50.0 + 0.5);
+  float k = uDent * clamp((position.y - 0.3) * 2.0, 0.0, 1.0);
+  transformed += vec3(dentNoise(q, 1.0), dentNoise(q, 2.0) - 0.4, dentNoise(q, 3.0)) * k;
+}`;
+// part: 0 fixed colour, 1 paint, 2 headlight, 3 tail light (GARAGE_PART).
+const PAINT = `
+vColor.rgb *= mix(vec3(1.0), uPaint, step(0.5, part) * step(part, 1.5));
+vLamp = part > 1.5 ? part - 1.0 : 0.0;`;
+const BODY_FRAGMENT = `
+uniform float uLamps;
+varying float vLamp;`;
+const GLOW = `
+if (vLamp > 0.5) totalEmissiveRadiance += diffuseColor.rgb * uLamps * (vLamp < 1.5 ? 1.6 : 1.2);`;
+
+/** One vehicle's own material: shares the shader with every other vehicle, holds its paint and damage. */
+function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas });
+  const uPaint = { value: new THREE.Color(colour) };
+  const uDent = { value: 0 };
+  mat.userData.uDent = uDent;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uPaint = uPaint;
+    shader.uniforms.uDent = uDent;
+    shader.uniforms.uLamps = lampGlow;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${BODY_VERTEX}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${DENT}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>${PAINT}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${BODY_FRAGMENT}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${GLOW}`);
+  };
+  mat.customProgramCacheKey = () => 'garage body';
+  return mat;
+}
+
+/** The body for a vehicle's model, damage stage and cop look. */
 function applyBody(mesh: THREE.Mesh): void {
   const u = mesh.userData;
   const type = u.vehicle as VehicleType;
   const stage = (u.stage as number | undefined) ?? 0;
   const blown = !!u.blown;
-  const detail = u.near && !blown && stage === 0 && !mesh.getObjectByName(BAR) ? detailGeometry(type, u.colour as number) : null;
-  const geo = detail ?? vehicleGeometry(type, u.colour as number, stage);
-  const mat = detail ? garageMaterial : blown ? burntMat : stageMats[stage];
+  const geo = bodyGeometry(type, bodyId(type, !!u.police, u.model as GarageId | undefined));
+  let mat = u.bodyMat as THREE.MeshLambertMaterial | undefined;
+  if (!mat) mat = u.bodyMat = bodyMaterial(u.colour as number);
+  mat.color.setHex(blown ? BURNT : STAGE_TINT[stage]);
+  (mat.userData.uDent as { value: number }).value = BENT[blown ? 3 : stage];
   if (mesh.geometry !== geo) mesh.geometry = geo;
   if (mesh.material !== mat) mesh.material = mat;
 }
 
-const BAR = 'policebar'; // the cop light bar (modes/visuals.ts)
-
-function vehicleBody(type: VehicleType, colour: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(vehicleGeometry(type, colour), bodyMat);
+function vehicleBody(type: VehicleType, colour: number, model?: GarageId): THREE.Mesh {
+  // Made with its body right away (no throwaway geometry and material); applyBody gives it its own paint.
+  const mesh = new THREE.Mesh(bodyGeometry(type, bodyId(type, false, model)), bodyMat);
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
   mesh.userData.colour = colour;
-  if (DETAIL[type]) {
-    // Decided as the mesh is drawn, so off-screen vehicles cost nothing; the new body shows
-    // from the next frame.
-    mesh.onBeforeRender = (_r, _s, camera) => {
-      const e = mesh.matrixWorld.elements;
-      const c = camera.matrixWorld.elements;
-      const d2 = (e[12] - c[12]) ** 2 + (e[13] - c[13]) ** 2 + (e[14] - c[14]) ** 2;
-      const near = d2 < (mesh.userData.near ? DETAIL_FAR : DETAIL_NEAR) ** 2;
-      if (near !== !!mesh.userData.near) {
-        mesh.userData.near = near;
-        applyBody(mesh);
-      }
-    };
-  }
+  if (model) mesh.userData.model = model;
+  applyBody(mesh);
   return mesh;
 }
 
-export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true): THREE.Object3D {
-  const mesh = vehicleBody(type, colour);
-  if (shadow) {
+/** Put a vehicle in or out of its police body (cop cars wear the garage police car). */
+export function setPoliceBody(mesh: THREE.Object3D, on: boolean): void {
+  if (!(mesh instanceof THREE.Mesh) || !!mesh.userData.police === on) return;
+  mesh.userData.police = on;
+  applyBody(mesh);
+}
+
+/**
+ * Every garage body once, for the loading screen: drawn under the ground for a couple of frames,
+ * so the models are built, sent to the graphics chip and the shader is ready before play.
+ */
+export function vehicleWarmup(): THREE.Object3D {
+  const group = new THREE.Group();
+  group.name = 'vehicle warm-up';
+  const bodies: [VehicleType, boolean, GarageId?][] = [
+    ...VEHICLE_TYPES.map((t): [VehicleType, boolean] => [t, false]),
+    ['car', true],
+    ['bike', false, 'scooter'],
+  ];
+  let frames = 0;
+  for (const [type, police, model] of bodies) {
+    const mesh = vehicleBody(type, 0xffffff, model);
+    if (police) setPoliceBody(mesh, true);
+    mesh.position.y = -200;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  const first = group.children[0];
+  first.onAfterRender = () => {
+    if (++frames >= 2) group.removeFromParent();
+  };
+  return group;
+}
+
+const shadowCache = new Map<VehicleType, THREE.BufferGeometry>();
+
+/** One shadow shape per type, shared, so a new vehicle sends nothing new to the graphics chip. */
+function shadowGeometry(type: VehicleType): THREE.BufferGeometry {
+  let geo = shadowCache.get(type);
+  if (!geo) {
     const t = VEHICLES[type];
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(t.w + 0.7, t.len + 0.6).rotateX(-Math.PI / 2), shadowMat);
+    shadowCache.set(type, (geo = new THREE.PlaneGeometry(t.w + 0.7, t.len + 0.6).rotateX(-Math.PI / 2)));
+  }
+  return geo;
+}
+
+/** A vehicle: its garage body (or `model`, such as the delivery scooter on a bike) and a soft shadow. */
+export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true, model?: GarageId): THREE.Object3D {
+  const mesh = vehicleBody(type, colour, model);
+  if (shadow) {
+    const s = new THREE.Mesh(shadowGeometry(type), shadowMat);
     s.position.y = 0.2;
     mesh.add(s);
   }
@@ -444,10 +308,9 @@ export function buildCowMesh(): { mesh: THREE.SkinnedMesh; walk: (phase: number,
   } };
 }
 
-// Damage looks (tasks M.12, F.13): the same vertex colours, duller at each stage, on a more bent
-// body. Materials and bodies are shared, so a dented car costs no extra draw.
-const stageMats = [bodyMat, ...[0xcdc7c0, 0xa29a92, 0x6f6963].map((color) => new THREE.MeshLambertMaterial({ vertexColors: true, color }))];
-const burntMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x2e2a2a });
+// Damage looks (tasks M.12, F.13): the same model, duller at each stage and more bent (BENT).
+const STAGE_TINT = [0xffffff, 0xcdc7c0, 0xa29a92, 0x6f6963];
+const BURNT = 0x2e2a2a;
 
 /** 0 clean, 1 scratched, 2 dented, 3 battered (F.13). */
 export function damageStage(hp: number): number {
@@ -470,33 +333,43 @@ export function setRider(mesh: THREE.Object3D, shirt: number | null): void {
   if (old) mesh.remove(old);
   const type = mesh.userData.vehicle as VehicleType;
   if (shirt === null || (type !== 'bike' && type !== 'bicycle' && type !== 'bullockCart')) return;
-  const rider = type === 'bullockCart' ? seatedFigure(type, 0, shirt) : seatedAvatar(shirt, 'driver');
+  const rider = seatedFigure(type, 0, shirt, mesh.userData.model as GarageId | undefined);
   rider.name = RIDER;
   mesh.add(rider);
 }
 
-/** Seat points on each model (seat 0 is the driver), in the model's own space. */
-export const SEATS: Record<VehicleType, readonly [number, number, number][]> = {
-  // Right-hand drive: the driver sits on the right (-x).
-  car: [[-0.42, 0.75, 0.2], [0.42, 0.75, 0.2], [-0.42, 0.75, -0.8], [0.42, 0.75, -0.8]],
-  auto: [[0, 0.75, 0.72], [-0.36, 0.95, -0.9], [0.36, 0.95, -0.9]],
-  bike: [[0, 0, 0], [0, 0.04, -0.48]],
-  bus: [[-0.8, 1.1, 3.9], [0.7, 1.1, 2.4], [-0.7, 1.1, 1.0], [0.7, 1.1, 1.0], [-0.7, 1.1, -0.6], [0.7, 1.1, -0.6], [-0.7, 1.1, -2.2], [0.7, 1.1, -2.2]],
-  lorry: [[-0.6, 1.25, 2.9], [0, 1.25, 2.9], [0.6, 1.25, 2.9]],
-  suv: [[-0.42, 0.85, 0.1], [0.42, 0.85, 0.1], [-0.42, 0.85, -0.9], [0.42, 0.85, -0.9]],
-  bicycle: [[0, 0, 0]],
-  bullockCart: [[0, 1.26, -0.55], [-0.45, 0.95, -1.7], [0.45, 0.95, -1.7]],
+function poseFor(type: VehicleType, seat: number): SeatedPose {
+  if (type === 'bike' || type === 'bicycle') return seat === 0 ? 'driver' : 'pillion';
+  // The lower pose fits under the car, auto and SUV roofs, and the lorry's high seats under its cab roof.
+  return type === 'auto' || type === 'car' || type === 'suv' || type === 'lorry' ? 'low cabin' : 'cabin';
+}
+
+// Where a seated figure stands for a hip point on a cushion: lift by the thigh's lower face below
+// the figure's origin, and move forward by the hip's distance behind it (playerModels seatedAvatar).
+const HIP_TO_ORIGIN: Record<SeatedPose, readonly [number, number]> = {
+  cabin: [0.085, 0.03],
+  'low cabin': [0.1, 0.03],
+  driver: [-0.795, 0.2],
+  pillion: [-0.795, 0.2],
 };
 
+/** Seat points (seat 0 is the driver) in the vehicle's own space, from the garage model's seat spots. */
+export function seatPoint(type: VehicleType, seat: number, model?: GarageId): [number, number, number] {
+  const id = bodyId(type, false, model);
+  const seats = GARAGE_SEATS[id];
+  const [x, y, z] = seats[Math.min(seat, seats.length - 1)];
+  const k = bodyScale(type, id);
+  const [dy, dz] = HIP_TO_ORIGIN[poseFor(type, seat)];
+  return [x * k, y * k + dy, z * k + dz];
+}
+
 /**
- * A friend sitting in seat `seat` of a vehicle model (task H.4), to add as a child of the
- * vehicle mesh. On a bike the passenger sits astride behind the rider.
+ * A person sitting in seat `seat` of a vehicle (task H.4; seat 0 is the driver or rider), to add as
+ * a child of the vehicle mesh. On a bike the passenger sits astride behind the rider.
  */
-export function seatedFigure(type: VehicleType, seat: number, shirt: number): THREE.Object3D {
-  const pose = type === 'bike' ? 'pillion' : type === 'auto' || type === 'car' || type === 'suv' ? 'low cabin' : 'cabin';
-  const m = seatedAvatar(shirt, pose);
-  const p = SEATS[type][seat] ?? SEATS[type][SEATS[type].length - 1];
-  m.position.set(p[0], p[1], p[2]);
+export function seatedFigure(type: VehicleType, seat: number, shirt: number, model?: GarageId): THREE.Object3D {
+  const m = seatedAvatar(shirt, poseFor(type, seat));
+  m.position.set(...seatPoint(type, seat, model));
   m.name = 'seated';
   return m;
 }
