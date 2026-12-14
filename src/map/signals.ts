@@ -48,8 +48,9 @@ export class JunctionScenery {
     const one = new THREE.Vector3(1, 1, 1);
     for (const j of all) {
       if (j.police) {
-        this.police.push(this.policeman(j, inRajViharIsland(map, j.x, j.z)));
-        continue;
+        const raj = inRajViharIsland(map, j.x, j.z);
+        this.police.push(this.policeman(j, raj));
+        if (!raj) continue;
       }
       const key = `${Math.floor(j.x / CHUNK)},${Math.floor(j.z / CHUNK)}`;
       let c = chunks.get(key);
@@ -58,15 +59,28 @@ export class JunctionScenery {
         const y = groundY(a.pole[0], a.pole[1]);
         const face = a.heading + Math.PI; // the lamps look back at arriving traffic
         q.setFromAxisAngle(up, face);
-        const pole = new THREE.BoxGeometry(0.16, 3.6, 0.16).translate(0, 1.8, 0);
-        const head = new THREE.BoxGeometry(0.42, 1.15, 0.3).translate(0, 3.9, 0);
-        for (const g of [pole, head]) {
+        const main = /^(primary|secondary|trunk)$/.test(map.roads[map.graph.edges[a.edge].road].kind);
+        // Local +X points from the left verge into the arriving lane.
+        const reach = main ? Math.min(5, Math.hypot(a.stop[0] - a.pole[0], a.stop[1] - a.pole[1])) : 0;
+        const height = main ? 6.15 : 3.9;
+        const parts = [
+          new THREE.BoxGeometry(0.18, height, 0.18).translate(0, height / 2, 0),
+          new THREE.BoxGeometry(0.51, 1.36, 0.32).translate(reach, height, 0),
+        ];
+        if (main) {
+          parts.push(new THREE.BoxGeometry(reach, 0.16, 0.16).translate(reach / 2, height, 0),
+            new THREE.BoxGeometry(0.34, 0.85, 0.34).translate(0, 0.425, 0));
+          for (const dy of [-0.2, 0.2, 0.6]) {
+            parts.push(new THREE.BoxGeometry(0.46, 0.055, 0.24).translate(reach, height + dy, 0.25));
+          }
+        }
+        for (const g of parts) {
           g.applyMatrix4(m.compose(new THREE.Vector3(a.pole[0], y, a.pole[1]), q, one));
           c.poles.push(g);
         }
         const first = c.lamps.length;
         for (let k = 0; k < 3; k++) {
-          const local = new THREE.Vector3(0, 4.25 - k * 0.35, 0.17).applyQuaternion(q);
+          const local = new THREE.Vector3(reach, height + 0.4 - k * 0.4, 0.18).applyQuaternion(q);
           c.lamps.push(new THREE.Matrix4().compose(new THREE.Vector3(a.pole[0], y, a.pole[1]).add(local), q, one));
         }
         c.heads.push({ j, g: a.group, i: first, last: '' });
@@ -74,7 +88,7 @@ export class JunctionScenery {
     }
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x2a2a30 });
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const lampGeo = new THREE.BoxGeometry(0.26, 0.26, 0.08);
+    const lampGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10).rotateX(Math.PI / 2);
     for (const c of chunks.values()) {
       const merged = mergeGeometries(c.poles);
       for (const g of c.poles) g.dispose();

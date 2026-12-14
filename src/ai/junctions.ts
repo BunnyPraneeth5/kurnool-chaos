@@ -1,4 +1,5 @@
 import type { MapData, Pt } from '../map/types';
+import { inRajViharIsland } from '../map/landmarkModels';
 import { RoadGraph, type Arc } from './graph';
 
 // Controlled junctions (task H.6): traffic lights at the busiest junctions (4+ ways, 3+ of
@@ -214,7 +215,9 @@ export function junctionWalls(map: MapData): Pt[][] {
       const ring: Pt[] = [];
       for (let k = 0; k <= 8; k++) ring.push([j.x + Math.sin((k / 8) * Math.PI * 2) * 1.3, j.z + Math.cos((k / 8) * Math.PI * 2) * 1.3]);
       out.push(ring);
-    } else for (const a of j.approaches) out.push(square(a.pole[0], a.pole[1], 0.15));
+      if (!inRajViharIsland(map, j.x, j.z)) continue;
+    }
+    for (const a of j.approaches) out.push(square(a.pole[0], a.pole[1], 0.15));
   }
   return out;
 }
