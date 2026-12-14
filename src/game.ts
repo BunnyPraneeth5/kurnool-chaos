@@ -195,6 +195,8 @@ export class Game {
   private slowT = 0;
   /** F.3: seconds until a crash pays again */
   private crashPayT = 0;
+  /** seconds until brushing past people scores again */
+  private scareT = 0;
   private readonly starPay = new StarPay();
   private slowCd = 0;
 
@@ -697,6 +699,7 @@ export class Game {
     }
     this.chaos.heat(dt, this.life.cops.heat);
     this.crashPayT -= dt;
+    this.scareT -= dt;
     const minute = this.starPay.tick(dt, this.life.cops.heat);
     if (minute) this.pay(minute, 'A minute with stars');
     this.freeRound.update(dt, this.life.cops.heat);
@@ -708,7 +711,12 @@ export class Game {
       this.combat.officers.clear();
       this.busted();
     }
-    if (this.life.peds.scared && this.life.crime(1, me)) this.hud.toast('Choosi nadupu ra! Mind the people', 'bad');
+    // Brushing past people at speed scares them and scores a near miss; only a real hit is a crime
+    // (Bunny, 2026-12-15: a star with no contact felt unfair).
+    if (this.life.peds.scared && this.scareT <= 0) {
+      this.scareT = 5;
+      this.chaos.add(CHAOS.nearMiss, 'Close shave');
+    }
     const red = this.life.ranRed;
     if (red) {
       if (red.seen && !this.sirenOn && this.life.crime(1, me)) this.hud.toast('Red light ra! The police saw you', 'bad');
