@@ -5,7 +5,7 @@ import type { CollisionWorld } from './collision';
 import type { QualitySettings } from '../world/quality';
 import { SolidMeshBuilder } from './meshBuilder';
 import { groundY } from './terrain';
-import { bordersOf, MEDIAN_H, PLANTER_H, type BreakItem, type BreakKind, type Median } from './borders';
+import { bordersOf, BOOTH as BOOTH_SIZE, MEDIAN_H, PLANTER_H, type BreakItem, type BreakKind, type Median } from './borders';
 
 // Drawing the roads and borders (Phase R): static pieces merged per 500 m chunk (dividers,
 // lights, flyover barriers, footpaths, islands, speed breakers, station walls, bridge
@@ -329,7 +329,7 @@ export class BorderMeshes {
     for (const bt of b.booths) {
       const mb = at(bt.x, bt.z);
       const g = groundY(bt.x, bt.z);
-      box(mb, bt.x, bt.z, bt.a, 2, 2, g, g + 2.3, BOOTH);
+      box(mb, bt.x, bt.z, bt.a, BOOTH_SIZE, BOOTH_SIZE, g, g + 2.3, BOOTH);
       box(mb, bt.x, bt.z, bt.a, 2.4, 2.4, g + 2.3, g + 2.5, BOOTH_ROOF);
     }
 

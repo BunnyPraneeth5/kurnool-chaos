@@ -151,7 +151,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildWaterways(map),
       () => buildRail(map),
       () => buildRoads(map),
-      () => buildParks(map, quality),
+      () => buildParks(map),
       () => {
         const b = (buildings = buildBuildings(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1));
         sky.onLook((l) => b.setWindows(l.windows)); // lit windows follow the time of day

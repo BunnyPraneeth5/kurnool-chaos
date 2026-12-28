@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData, Pt } from './types';
-import type { QualitySettings } from '../world/quality';
 import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
 import { makeRng, pointInRing } from '../util/rng';
+import { roadNear } from './waterways';
 
-// Green park patches plus low-poly trees, instanced per 500 m chunk.
+// Green park patches plus low-poly trees, instanced per 500 m chunk. The trees are the same on
+// every quality level: their trunks are solid (task N.4), so everyone must see all of them.
 
 const PARK_Y = 0.02;
 const M2_PER_TREE = 140;
@@ -45,36 +46,63 @@ function treeGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
-export function buildParks(map: MapData, quality: QualitySettings): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'parks';
+export interface ParkTree {
+  x: number;
+  z: number;
+  /** size */
+  s: number;
+  r: number;
+  tint: number;
+}
 
-  const mb = new FlatMeshBuilder();
-  const green = new THREE.Color();
-  const trees: { x: number; z: number; s: number; r: number; tint: number }[] = [];
+const treeCache = new WeakMap<MapData, ParkTree[]>();
 
+/** Every park tree, at random spots inside its park but never on a road. */
+export function parkTrees(map: MapData): readonly ParkTree[] {
+  const known = treeCache.get(map);
+  if (known) return known;
+  const trees: ParkTree[] = [];
+  const onRoad = roadNear(map);
   map.parks.forEach((park, i) => {
     const ring = park.pts;
-    if (ring.length < 3) return;
-    const rng = makeRng((i * 2246822519 + 7) >>> 0);
-    green.setHSL(0.27 + rng() * 0.06, park.field ? 0.19 : 0.32, 0.3 + rng() * 0.06);
-    drapePolygon(() => mb, ring, [], (x, z) => groundY(x, z) + PARK_Y, green, 20);
-    if (park.field) return;
-
-    // Trees at random spots inside the park.
+    if (ring.length < 3 || park.field) return;
+    const rng = parkRng(i);
+    rng(); // the first two colour the grass (buildParks)
+    rng();
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of ring) {
       x0 = Math.min(x0, x); z0 = Math.min(z0, z);
       x1 = Math.max(x1, x); z1 = Math.max(z1, z);
     }
-    const want = Math.floor(Math.min(MAX_TREES_PER_PARK, area(ring) / M2_PER_TREE) * quality.treeDensity);
+    const want = Math.floor(Math.min(MAX_TREES_PER_PARK, area(ring) / M2_PER_TREE));
     for (let t = 0, placed = 0; t < want * 6 && placed < want; t++) {
       const x = x0 + rng() * (x1 - x0);
       const z = z0 + rng() * (z1 - z0);
       if (!pointInRing(x, z, ring)) continue;
-      trees.push({ x, z, s: 0.8 + rng() * 0.6, r: rng() * Math.PI * 2, tint: rng() });
+      const tree = { x, z, s: 0.8 + rng() * 0.6, r: rng() * Math.PI * 2, tint: rng() };
       placed++;
+      if (!onRoad(x, z)) trees.push(tree);
     }
+  });
+  treeCache.set(map, trees);
+  return trees;
+}
+
+const parkRng = (i: number): (() => number) => makeRng((i * 2246822519 + 7) >>> 0);
+
+export function buildParks(map: MapData): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'parks';
+
+  const mb = new FlatMeshBuilder();
+  const green = new THREE.Color();
+
+  map.parks.forEach((park, i) => {
+    const ring = park.pts;
+    if (ring.length < 3) return;
+    const rng = parkRng(i);
+    green.setHSL(0.27 + rng() * 0.06, park.field ? 0.19 : 0.32, 0.3 + rng() * 0.06);
+    drapePolygon(() => mb, ring, [], (x, z) => groundY(x, z) + PARK_Y, green, 20);
   });
 
   if (!mb.empty) {
@@ -88,8 +116,8 @@ export function buildParks(map: MapData, quality: QualitySettings): THREE.Group 
   }
 
   // One instanced mesh per 500 m chunk, so trees out of view are culled.
-  const byChunk = new Map<string, typeof trees>();
-  for (const t of trees) {
+  const byChunk = new Map<string, ParkTree[]>();
+  for (const t of parkTrees(map)) {
     const k = `${Math.floor(t.x / TREE_CHUNK)},${Math.floor(t.z / TREE_CHUNK)}`;
     let list = byChunk.get(k);
     if (!list) byChunk.set(k, (list = []));

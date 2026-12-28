@@ -2,7 +2,7 @@ import { hasRajStreet, rajPoint, rajWalks } from './rajStreet';
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
-import { clipRuns, offsetLine, junctions, PointGrid, kerbLines } from './props';
+import { boxRing, clipRuns, offsetLine, junctions, PointGrid, kerbLines } from './props';
 import { pointInRing, makeRng } from '../util/rng';
 import { junctionsOf } from '../ai/junctions';
 import { STATION_BRIDGE_WIDTH, stationWalkway } from './stationWalkway';
@@ -27,6 +27,7 @@ const LIGHT_EVERY = 35;
 const RAIL_PANEL = 4;
 const FENCE_PANEL = 4;
 const FENCE_OFF = 3.6; // m from the track centre
+export const BOOTH = 2; // m, a checkpost booth's side
 const STATION_R = 700; // walls instead of fences this close to the station
 const FOOTPATH_WIDE = 1.4;
 const KERB_W = 0.25;
@@ -816,7 +817,11 @@ function build(map: MapData): Borders {
     addItem('barrier', e.x + lx * lane, e.z + lz * lane, e.h + Math.PI / 2, 1.4, y);
     addItem('barrier', e.x - lx * lane + ux * 8, e.z - lz * lane + uz * 8, e.h + Math.PI / 2, 1.4, y);
     const bx = e.x + lx * (e.road.width / 2 + 3), bz = e.z + lz * (e.road.width / 2 + 3);
-    if (!ctx.inBuilding(bx, bz)) out.booths.push({ x: bx, z: bz, a: e.h });
+    if (!ctx.inBuilding(bx, bz)) {
+      out.booths.push({ x: bx, z: bz, a: e.h });
+      const ring = boxRing(bx, bz, e.h, BOOTH, BOOTH), g = groundY(bx, bz);
+      out.walls.push({ pts: [...ring, ring[0]], lo: g - 1, hi: g + 2.5 });
+    }
   }
   // Every other U-turn opening on the divided roads is closed with barricades.
   openings.forEach((o, k) => {

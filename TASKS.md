@@ -310,7 +310,8 @@ Codex (world, realism and models; hand over these):
   - Merged into `main` 2026-12-29. House names are Claude's picks; Bunny can change them.
   - **Bunny check:** the looks, and fps on the phone with `?fps` in the villas.
 - [ ] **N.4 Missing collisions in the city** (list from a walk-through check on High, 2026-12-29; Bunny decides which):
-  - Things a vehicle should hit: park trees (about 850, none solid), sides of flyover and bridge ramps (about 1,200 spots), checkpost booths (about 12 spots), sides of the 8 stunt ramps, some canal walls (about 15 spots), stadium stands (partly), some rail embankment and track pieces.
+  - [x] The big ones (Bunny, 2026-12-29): park trees, low sides of flyover ramps, bridges and the aqueduct, checkpost booths, sides and lips of the 8 stunt ramps, canal walls. The stadium stands and the banks behind the canal walls were already solid.
+  - Left of the big ones: some rail embankment and track pieces, and a few ramp sides that stay open because another road runs there.
   - Posts and small things: hospital sign posts (84 hospitals), railway station columns and boards (about 75), 8 food stalls, auto-stand sign posts, street-light poles on dividers (about 180).
   - Best left soft: small bushes on dividers (about 1,800).
   - Moving: friends on foot walk through each other; the camera can end up with a wall between it and you.
