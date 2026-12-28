@@ -1,13 +1,14 @@
 import type { MapData } from '../map/types';
 import type { RoadIndex } from '../map/roadIndex';
 import { spawnPoint } from '../net/spawn';
+import { VILLAS_NAME, villaDoor } from '../map/villas';
 import { makeRng } from '../util/rng';
 
 // Where to start (task P.4). Solo players pick an area or the whole city on the start
 // screen; in a room everyone votes in the lobby and the room starts in the winning area.
 // A few rough areas round the landmarks for now; the real list comes in Phase V.
 
-export const AREA_IDS = ['city', 'rajvihar', 'oldcity', 'station', 'busstand', 'ccamp', 'river'] as const;
+export const AREA_IDS = ['villas', 'city', 'rajvihar', 'oldcity', 'station', 'busstand', 'ccamp', 'river'] as const;
 export type AreaId = (typeof AREA_IDS)[number];
 
 export interface Area {
@@ -19,6 +20,7 @@ export interface Area {
 }
 
 export const AREAS: Record<AreaId, Area> = {
+  villas: { id: 'villas', name: VILLAS_NAME, blurb: 'Your front door by the river, outside the old city' },
   city: { id: 'city', name: 'Whole city', blurb: 'Anywhere on a main road' },
   rajvihar: { id: 'rajvihar', name: 'Raj Vihar', landmark: 'rajvihar', blurb: 'The busy centre circle' },
   oldcity: { id: 'oldcity', name: 'Old city & fort', landmark: 'fort', blurb: 'Konda Reddy Fort and narrow lanes' },
@@ -32,15 +34,16 @@ export function isArea(v: unknown): v is AreaId {
   return typeof v === 'string' && (AREA_IDS as readonly string[]).includes(v);
 }
 
-const STORE = 'kc-area';
+// A new name since the villas (N.2), so everyone starts there once; then the last pick is kept.
+const STORE = 'kc-area2';
 
-/** The solo player's last pick (whole city at first). */
+/** The solo player's last pick (the villas at first). */
 export function savedArea(): AreaId {
   try {
     const v = localStorage.getItem(STORE);
-    return isArea(v) ? v : 'city';
+    return isArea(v) ? v : 'villas';
   } catch {
-    return 'city';
+    return 'villas';
   }
 }
 
@@ -72,6 +75,7 @@ const MAIN = /^(trunk|primary|secondary|tertiary)$/;
 
 /** The middle of an area: its landmark, or for the whole city a main road picked by `seed`. */
 export function areaCentre(map: MapData, id: AreaId, seed: number): { x: number; z: number; heading: number } {
+  if (id === 'villas') return villaDoor(map, 0);
   const a = AREAS[id];
   const l = a.landmark ? map.landmarks.find((m) => m.id === a.landmark) : undefined;
   if (l) return { x: l.x, z: l.z, heading: map.spawn.heading };
@@ -88,5 +92,6 @@ export function areaCentre(map: MapData, id: AreaId, seed: number): { x: number;
 
 /** Where this slot starts in an area: on a road round its middle, spread out by slot. */
 export function areaStart(map: MapData, roads: RoadIndex, id: AreaId, slot: number, seed: number): { x: number; z: number; heading: number } {
+  if (id === 'villas') return villaDoor(map, slot); // a door each: six villas, six players
   return spawnPoint(map, roads, slot, 30, areaCentre(map, id, seed));
 }

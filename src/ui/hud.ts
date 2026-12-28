@@ -113,7 +113,7 @@ export class Hud {
     this.placeT = kind === 'vehicle' ? 2.2 : 3.5;
   }
 
-  /** Your health on foot, or your vehicle's while driving (null hides that one). */
+  /** Your health on foot, or your vehicle's while driving (null hides that one). `safe`: seconds nobody can hurt you (Infinity: at home). */
   health(hp: number | null, vehicle: number | null, safe = 0): void {
     const v = vehicle ?? hp;
     const key = v === null ? '' : `${vehicle !== null ? 'v' : 'p'}${Math.ceil(v)}:${Math.ceil(safe)}`;
@@ -124,7 +124,7 @@ export class Hud {
     const n = Math.max(0, Math.ceil(v));
     this.barFill.style.width = `${n}%`;
     this.bar.className = `${vehicle !== null ? 'veh' : ''} ${safe > 0 ? 'safe' : n < 30 ? 'low' : n < 60 ? 'mid' : ''}`;
-    this.barLabel.textContent = vehicle !== null ? (n <= 0 ? 'Wrecked' : `Vehicle ${n}`) : safe > 0 ? `Safe ${Math.ceil(safe)} s` : `Health ${n}`;
+    this.barLabel.textContent = vehicle !== null ? (n <= 0 ? 'Wrecked' : `Vehicle ${n}`) : safe === Infinity ? 'Safe at home' : safe > 0 ? `Safe ${Math.ceil(safe)} s` : `Health ${n}`;
     this.bar.setAttribute('aria-label', this.barLabel.textContent);
   }
 

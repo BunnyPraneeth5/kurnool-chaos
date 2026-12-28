@@ -313,11 +313,15 @@ export class Combat {
 
   // --- health -----------------------------------------------------------------------------
 
+  /** Safe at the villas now (N.2): no damage, and the police leave us alone. */
+  home = false;
+
   private updateHealth(dt: number): void {
     const g = this.game;
     if (g.player.rolling) this.health.shield = Math.max(this.health.shield, 0.05);
     const wasDown = this.health.isDown;
     const up = this.health.update(dt);
+    this.home = g.inVillas && this.health.atHome();
     if (up && wasDown) this.getUp();
   }
 
@@ -1135,6 +1139,7 @@ export class Combat {
       onFoot: !g.car && !g.ride && !this.down,
       crouched: p.crouched,
       rolling: p.rolling,
+      home: this.home,
     });
     for (const s of res.shots) {
       const tx = p.x + (s.hit ? 0 : (Math.random() - 0.5) * 3), tz = p.z + (s.hit ? 0 : (Math.random() - 0.5) * 3);

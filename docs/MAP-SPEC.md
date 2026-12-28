@@ -258,6 +258,10 @@ Parked by Bunny on 2026-12-28 and taken out of the map, with the empty strip eas
 - II Town Police Station uses the existing footprint at the public map pin within Police Quarters. FC.1 adds public roadside signs for I Town, III Town, IV Town, Taluk, Rural, Traffic and Disha Women. Roadside positions are derived from public location pins, with the mapped Rural Circle site used for Rural. The pins are approximate. [I Town](https://datagemba.com/p/v/in/police/kurnool/NDI3NjI4) · [III Town](https://in.atozbrowse.com/listingspage.php?data=21748) · [IV Town](https://datagemba.com/p/v/in/police/kurnool/NDI3NjMx) · [Taluk](https://in.atozbrowse.com/listingspage.php?data=21870) · [Rural Circle](https://www.openstreetmap.org/way/618736886) · [Traffic](https://datagemba.com/p/v/in/police/kurnool/NDI3NjMw) · [Disha Women](https://datagemba.com/p/v/in/police/kurnool/NDI3NjA3) [District police directory](https://kurnool.ap.gov.in/public-utility-category/police-stations/) · [II Town coordinate reference](https://datagemba.com/p/v/in/police/kurnool/NDI3NjI3)
 - The map snapshots have incomplete sidewalk, divider and bus-stop coverage. A local survey can fill these gaps. Building façades and verge furniture use low-poly approximations.
 
+## Seema Villas (invented, N.2)
+- Six villas in a walled garden on the empty point where the Handri meets the Tungabhadra, just outside the old city. Gate at x 4146, z -1385, off the existing road; 194 m deep to the river railing, 172 m wide.
+- Outsides only. Solo players start here; in a room the area can be voted for, one door per player.
+
 ## Look
 - Dusk lighting, fog and sky from the reference demo.
 - On-screen credit: "© OpenStreetMap contributors, Overture Maps Foundation, Google Open Buildings, Dynamic World, Copernicus DEM" (bottom corner, always visible).

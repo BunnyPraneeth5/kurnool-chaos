@@ -52,6 +52,8 @@ export interface OfficerTarget {
   onFoot: boolean;
   crouched: boolean;
   rolling: boolean;
+  /** safe at the villas: they turn back */
+  home?: boolean;
 }
 
 export interface OfficerShot {
@@ -122,7 +124,7 @@ export class Officers {
         o.sightT = 0.25;
         o.sees = d < SEE_M && this.clearLine(f.x, f.z, t.x, t.z, f.y + 1.2);
       }
-      const seen = !o.back && heat > 0 && t.onFoot && o.sees && d < (t.crouched ? SEE_CROUCHED_M : SEE_M);
+      const seen = !o.back && !t.home && heat > 0 && t.onFoot && o.sees && d < (t.crouched ? SEE_CROUCHED_M : SEE_M);
       if (seen) {
         o.seenT = 0;
         o.lastX = t.x;
@@ -150,7 +152,7 @@ export class Officers {
       f.a = want;
       const close = !o.back && seen && d < BUST_M + 0.3;
       f.update(dt, { thr: dist > 0.6 && !close ? RUN / 9 : 0, steer: 0, hand: true }, this.world);
-      if (!o.back) nearest = Math.min(nearest, d);
+      if (!o.back && !t.home) nearest = Math.min(nearest, d);
       // 3 stars: shoot.
       o.shootCd -= dt;
       if (heat >= 3 && seen && d < SHOOT_M && d > 2.5 && o.shootCd <= 0) {

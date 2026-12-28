@@ -12,6 +12,7 @@ import { buildRail } from './map/rail';
 import { buildWaterways } from './map/waterways';
 import { buildPoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
+import { VillaMeshes } from './map/villasMesh';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
 import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
@@ -160,6 +161,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
       () => buildHospitals(map),
+      () => {
+        const v = new VillaMeshes(map);
+        sky.onLook((l) => v.setGlow(l.windows, l.lamps));
+        return v;
+      },
     ];
     const fixed: THREE.Object3D[] = [];
     for (const build of parts) {

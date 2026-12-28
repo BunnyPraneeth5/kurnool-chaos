@@ -10,6 +10,8 @@ export const DOWN_S = 5;
 
 /** F.3: seconds untouchable after a respawn. */
 export const SAFE_S = 5;
+/** At the villas nobody can hurt you, but attacking from there ends that for this long. */
+export const HOME_OFF_S = 10;
 
 export class Health {
   hp = MAX_HP;
@@ -23,12 +25,23 @@ export class Health {
 
   constructor(private readonly regen = true) {}
 
+  /** Seconds until home protects again after we attacked. */
+  homeOff = 0;
+
+  /** At home (the villas): safe for as long as we are there and leave others alone. */
+  atHome(): boolean {
+    if (this.homeOff > 0 || this.down > 0) return false;
+    this.safe = Math.max(this.safe, 0.5);
+    return true;
+  }
+
   get isDown(): boolean {
     return this.down > 0;
   }
 
-  /** Attacking ends the protection after a respawn. */
+  /** Attacking ends the protection after a respawn, and at home for a while (N.2). */
   endSafe(): void {
+    this.homeOff = HOME_OFF_S;
     if (this.safe <= 0) return;
     this.safe = 0;
     this.shield = 0;
@@ -46,6 +59,7 @@ export class Health {
 
   /** Time passes. Returns true in the frame they get back up. */
   update(dt: number): boolean {
+    this.homeOff = Math.max(0, this.homeOff - dt);
     this.shield = Math.max(0, this.shield - dt);
     this.safe = Math.max(0, this.safe - dt);
     if (this.down > 0) {

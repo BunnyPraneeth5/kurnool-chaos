@@ -1,3 +1,4 @@
+import { VILLAS_NAME, villaAt } from '../map/villas';
 import { EARN, LOSS } from '../economy/rules';
 import { KEYS, keyLabel, type Action } from '../player/actions';
 import { FOODS, type FoodId } from '../combat/food';
@@ -59,7 +60,7 @@ const SECTIONS: Section[] = [
       h('h2', '', 'Vehicles'),
       P('Ten kinds, each with its own handling. Seats include the driver; in a room, friends can ride in the other seats.'),
       ...VEHICLE_TYPES.map((t) => vehicleCard(t, d.renderer)),
-      P('Near the start at Raj Vihar: 8 cars (rooms park them on Jagannatha Gattu), 2 autos, 2 bikes, a bus, a lorry and a sports car. Traffic has them all; the sports car and the ambulance are rare, and the ambulance is not in the shop, you have to find one and borrow it. In an ambulance the Horn button turns the siren on and off (H on a laptop): with the siren on, traffic gives way and red lights are free. Everyone inside heals.'),
+      P('At Seema Villas: a car or an SUV on each drive. Near Raj Vihar: 8 cars (rooms park them on Jagannatha Gattu), 2 autos, 2 bikes, a bus, a lorry and a sports car. Traffic has them all; the sports car and the ambulance are rare, and the ambulance is not in the shop, you have to find one and borrow it. In an ambulance the Horn button turns the siren on and off (H on a laptop): with the siren on, traffic gives way and red lights are free. Everyone inside heals.'),
     ],
   },
   {
@@ -180,6 +181,7 @@ const SECTIONS: Section[] = [
         const gate = l.id === 'kmc' ? collegeApproach(map) : null;
         place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
+      if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
@@ -321,7 +323,7 @@ const PLACE_NOTES: Record<string, string> = {
   ccamp: 'C-Camp Centre, a busy junction.',
   ggh: 'The big government hospital near C-Camp.',
   kmc: 'The medical college next to the hospital.',
-  rajvihar: 'Raj Vihar Centre: the start point when you play alone.',
+  rajvihar: 'Raj Vihar Centre, the middle of the city.',
   akestate: 'Abdullah Khan Estate.',
 };
 

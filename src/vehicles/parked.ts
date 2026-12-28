@@ -3,6 +3,7 @@ import { busParking } from '../map/busShelter';
 import type { CollisionWorld } from '../map/collision';
 import type { RoadIndex } from '../map/roadIndex';
 import { Vehicle } from './vehicle';
+import { villaDrives } from '../map/villas';
 import { spawnStandAutos } from './standAutos';
 import { VEHICLES, vehicleColour, type VehicleType } from './params';
 
@@ -84,7 +85,16 @@ export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: Colli
     out.push(v);
     counts.set(kind, n + 1);
   }
-  // Real autos at the auto stands (2 or 3 each), last of all so no number above changes.
+  // Real autos at the auto stands (2 or 3 each), after the rest so no number above changes.
   out.push(...spawnStandAutos(map, roads, world, out, counts.get('auto') ?? 0));
+  // One at each villa (N.2), last of all for the same reason.
+  villaDrives(map).forEach(({ x, z, a }, i) => {
+    const type: VehicleType = i % 2 ? 'car' : 'suv';
+    const v = new Vehicle(type, vehicleColour(type, i + 1), x, z, a);
+    v.pushOut(world);
+    v.settle(world);
+    v.sync();
+    out.push(v);
+  });
   return out;
 }

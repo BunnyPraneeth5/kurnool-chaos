@@ -25,6 +25,7 @@ import { DEFAULT_PLAYER_SHIRT, OnFootPlayer, PLAYER_RADIUS } from './player/onFo
 import { ChaseCamera } from './player/chaseCamera';
 import { FreeCamera } from './player/freeCamera';
 import { Vehicle } from './vehicles/vehicle';
+import { inVillas } from './map/villas';
 import { spawnParkedVehicles } from './vehicles/parked';
 import { setRider } from './vehicles/models';
 import { hullDistance, type Bumper } from './vehicles/hull';
@@ -491,7 +492,7 @@ export class Game {
     this.updateLife(dt, last);
     this.updateSound(inp, still);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
-    this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.health.safe);
+    this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.home ? Infinity : this.combat.health.safe);
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);
@@ -704,9 +705,15 @@ export class Game {
     if (inside && !this.combat.down && h.hp < MAX_HP) h.hp = healInAmbulance(h.hp, dt, MAX_HP);
   }
 
+  /** Inside the villas' walls, and not in a game round (rounds have no safe place). */
+  get inVillas(): boolean {
+    const me = this.car ?? this.player;
+    return !this.life.calm && inVillas(this.map, me.x, me.z);
+  }
+
   private updateLife(dt: number, last: boolean): void {
     const me = this.car ?? this.player;
-    const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle' };
+    const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle', home: this.combat.home };
     const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible), ...this.eventSolids];
     const moving: Bumper[] = [...this.extraCars, this.car ?? this.onFootBody];
     this.seen.setFromProjectionMatrix(this.seenM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));

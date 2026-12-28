@@ -12,6 +12,7 @@ import { aqueductPiers } from './waterways';
 import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
+import { lowGround, villaWalls } from './villas';
 import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
 
 // Collision world (ARCHITECTURE: Collision): a uniform 32 m hash grid of wall
@@ -216,6 +217,12 @@ export class CollisionWorld {
         const ring = boxRing(x, z, 0, CANOPY_POST, CANOPY_POST);
         for (let i = 0; i < ring.length; i++) addWall(...ring[i], ...ring[(i + 1) % ring.length], groundY(x, z), bottom);
       }
+    }
+
+    // The villas (N.2): walls, houses, hedges and garden things, each only as high as it stands.
+    for (const { pts, top: h } of villaWalls(map)) {
+      const hi = Math.max(...pts.map(([x, z]) => groundY(x, z))) + h;
+      for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lowGround(pts) - 2, hi, 0, h);
     }
 
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.

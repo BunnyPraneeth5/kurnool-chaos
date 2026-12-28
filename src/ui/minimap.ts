@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MapData } from '../map/types';
 import { FullMap, drawPin } from './fullmap';
+import { CIRCLE, DEPTH, HALF, villaAt } from '../map/villas';
 import { buildPlaces, type Place } from './places';
 
 // Minimap (TASKS 5.4), ported from the demo: the real roads, water and landmarks drawn once
@@ -106,6 +107,24 @@ export class Minimap {
       g.lineWidth = Math.max(1, r.width / M_PER_PX + (r.width >= 11 ? 1 : 0));
       g.beginPath();
       r.pts.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
+      g.stroke();
+    }
+    if (this.map.villas) {
+      // The villas: the garden inside its wall, the avenue and the circle.
+      const at = (u: number, v: number): [number, number] => {
+        const [x, z] = villaAt(this.map, u, v);
+        return [px(x), pz(z)];
+      };
+      const [x0, z0] = at(0, -HALF);
+      g.fillStyle = '#22452f';
+      g.fillRect(x0, z0, DEPTH / M_PER_PX, (HALF * 2) / M_PER_PX);
+      g.strokeStyle = '#8a8270';
+      g.lineWidth = 1;
+      g.strokeRect(x0, z0, DEPTH / M_PER_PX, (HALF * 2) / M_PER_PX);
+      g.lineWidth = 8 / M_PER_PX;
+      g.beginPath();
+      g.moveTo(...at(-20, 0));
+      g.lineTo(...at(CIRCLE.u, 0));
       g.stroke();
     }
     return c;

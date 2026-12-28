@@ -2310,6 +2310,10 @@ const foodStalls = [
   return { ...spot, kind, ...stallNames[kind] };
 });
 
+// N.2: the villas, an invented colony on empty land where the Handri meets the Tungabhadra
+// (Bunny, 2026-12-28). Only the middle of the gate; src/map/villas.ts has the plan.
+const villas = { x: 4146, z: -1385 };
+
 const map = {
   version: 2,
   center: { lat: CENTER.lat, lon: CENTER.lon },
@@ -2332,6 +2336,7 @@ const map = {
   cowStretch,
   ramps,
   foodStalls,
+  villas,
   parkedScenery,
   terrain,
   police,
