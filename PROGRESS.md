@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-29 — The big things in the city are solid (branch `bunny/city-collisions`, not live)
+## 2026-12-29 — The big things in the city are solid (merged into `main`)
 
 - Bunny: the phone is smooth; make the big things solid (TASKS.md, N.4). Done: park trees (1,264), low sides of flyover ramps, bridges and the aqueduct, checkpost booths, the 8 stunt ramps from the side and the back, canal walls. The stadium stands were already solid.
 - Ramp and bridge sides reach the ground where the gap below is under 2 m. They stay open where another road passes or joins. In a check of 1,991 low spots, a person could get in at 1,487 before and 16 now, and no road is closed.
