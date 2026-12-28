@@ -1,5 +1,5 @@
-import type { MapData, Pt } from './types';
-import { roadY, roadProfile, flyoverPiers, riverApproaches } from './roads';
+import type { MapData, Pt, Road } from './types';
+import { roadY, roadProfile, flyoverPiers, riverApproaches, SLAB } from './roads';
 import { groundY } from './terrain';
 import { pointInRing } from '../util/rng';
 import { compoundWall } from './buildingStyle';
@@ -8,7 +8,8 @@ import { busShelterWalls } from './busShelter';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
 import { boxRing, canopyBottom, CANOPY_POST, CANOPY_THICKNESS, propWalls } from './props';
 import { mapCanopies } from './pilotDistrict';
-import { aqueductPiers } from './waterways';
+import { aqueductPiers, aqueductSides, canalWalls, CANAL_WALL_H } from './waterways';
+import { parkTrees } from './parks';
 import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
@@ -54,6 +55,12 @@ const BREAK_TOP: Record<BreakItem['kind'], number> = { rail: 1.1, barrier: 1.0, 
 
 /** Half the drawn ramp width (props.ts draws ±1.6 m). */
 const RAMP_HW = 1.6;
+/** Lower than this between the ground and a bridge's underside, nobody gets under it. */
+const HEADROOM = 2;
+/** A road along the foot of a ramp keeps at least this much (m). */
+const FREE_WIDTH = 4;
+/** Special walls (see `kerb` below). */
+const STEP = 2, RAMP_SIDE = 3, PEOPLE_ONLY = 4;
 
 interface Seg {
   ax: number;
@@ -65,6 +72,8 @@ interface Seg {
   yb?: number;
   pedestrian?: boolean;
   roadDeck?: boolean;
+  stunt?: boolean; // a stunt ramp: ends square at the toe and the lip
+  road?: Road;
 }
 
 const key = (i: number, j: number): number => (i + 2048) * 4096 + (j + 2048);
@@ -105,7 +114,7 @@ export class CollisionWorld {
   private readonly bz: Float64Array;
   private readonly ylo: Float64Array; // walls only block between these heights (railings up on decks)
   private readonly yhi: Float64Array;
-  private readonly kerb: Uint8Array; // 1 = kerb, 2 = solid to vehicles with a walkable step
+  private readonly kerb: Uint8Array; // 1 = kerb, 2 = solid to vehicles with a walkable step, 3 = stunt ramp side: stops vehicles only from outside, the +z side of a wall towards +x, 4 = stops people only
   private readonly top: Float32Array; // height above the ground: people jumping higher clear it (task M.6)
   private readonly cells = new Map<number, number[]>();
   private readonly stamp: Uint32Array;
@@ -226,8 +235,23 @@ export class CollisionWorld {
       this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     }
 
+    // Park trees (N.4): the trunk.
+    for (const t of parkTrees(map)) {
+      const g = groundY(t.x, t.z), ring = boxRing(t.x, t.z, t.r, 0.44 * t.s, 0.44 * t.s);
+      for (let i = 0; i < 4; i++) addWall(...ring[i], ...ring[(i + 1) % 4], g - 1, g + 5 * t.s);
+    }
+    // Canal walls and the aqueduct's trough.
+    for (const line of canalWalls(map)) for (let i = 1; i < line.length; i++) {
+      const g = [groundY(...line[i - 1]), groundY(...line[i])];
+      addWall(...line[i - 1], ...line[i], Math.min(...g) - 1, Math.max(...g) + CANAL_WALL_H, 0, CANAL_WALL_H);
+    }
+
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.
     for (const canal of map.waterways.filter(w => w.part === 'aqueduct')) {
+      for (const { a, b, bottom, top: rim } of aqueductSides(map, canal)) {
+        const g = Math.min(groundY(...a), groundY(...b));
+        addWall(...a, ...b, bottom - g < HEADROOM ? g - 1 : bottom - 1, rim);
+      }
       for (const pier of aqueductPiers(map, canal)) {
         const ring = boxRing(pier.x, pier.z, pier.heading, 1, canal.w + 0.6);
         for (let i = 0; i < ring.length; i++) {
@@ -271,7 +295,7 @@ export class CollisionWorld {
       for (let i = 1; i < road.pts.length; i++) {
         const [x0, z0] = road.pts[i - 1];
         const [x1, z1] = road.pts[i];
-        const s: Seg = { ax: x0, az: z0, bx: x1, bz: z1, hw, y };
+        const s: Seg = { ax: x0, az: z0, bx: x1, bz: z1, hw, y, road };
         const m = hw + ROAD_GAP;
         roadSegs.add(s, Math.min(x0, x1) - m, Math.min(z0, z1) - m, Math.max(x0, x1) + m, Math.max(z0, z1) + m);
 
@@ -281,8 +305,22 @@ export class CollisionWorld {
     // ramp (props.ts). Vehicles climb it like a flyover ramp and fly off the lip (vehicle.ts).
     for (const { x, z, heading, length, height } of map.ramps ?? []) {
       const bx = x + Math.sin(heading) * length, bz = z + Math.cos(heading) * length;
-      const s: Seg = { ax: x, az: z, bx, bz, hw: RAMP_HW, y: groundY(x, z) + 0.04, yb: groundY(bx, bz) + height };
+      const s: Seg = { ax: x, az: z, bx, bz, hw: RAMP_HW, y: groundY(x, z) + 0.04, yb: groundY(bx, bz) + height, stunt: true };
       this.decks.add(s, Math.min(x, bx) - RAMP_HW, Math.min(z, bz) - RAMP_HW, Math.max(x, bx) + RAMP_HW, Math.max(z, bz) + RAMP_HW);
+      // Its sides and its lip (N.4). Vehicles on the slope pass: only one at ground level and
+      // outside is stopped. The first metres are low enough to drive or step up on to.
+      const at = (along: number, side: number): Pt => [x + Math.sin(heading) * along + Math.cos(heading) * side, z + Math.cos(heading) * along - Math.sin(heading) * side];
+      const face = (p: Pt, q: Pt, h: number): void => {
+        const g = Math.min(groundY(...p), groundY(...q));
+        addWall(...p, ...q, g - 1, g + 0.2, RAMP_SIDE);
+        addWall(...p, ...q, g - 1, g + h - 0.1, PEOPLE_ONLY, h);
+      };
+      for (let k = Math.ceil((length * 0.4) / height); k < length; k++) {
+        const h = (height * k) / length;
+        face(at(k, -RAMP_HW), at(Math.min(length, k + 1), -RAMP_HW), h);
+        face(at(Math.min(length, k + 1), RAMP_HW), at(k, RAMP_HW), h);
+      }
+      for (let j = -2; j < 2; j++) face(at(length, (RAMP_HW * j) / 2), at(length, (RAMP_HW * (j + 1)) / 2), height);
     }
     // Decks: bridges run straight between their banks and flyovers stand on their ramps (see
     // roadProfile); the ground or deck under a car is the one nearest its height (heightAt).
@@ -327,11 +365,25 @@ export class CollisionWorld {
     const inWater = (x: number, z: number): boolean =>
       waterGrid.at(x, z).some((w) => pointInRing(x, z, w.pts) && !w.holes.some((h) => pointInRing(x, z, h)));
 
+    /**
+     * A wall at (x, z) would stand in the way on a road other than `own`: one passing under a deck
+     * or joining it. A road running along the ramp may lose its edge if FREE_WIDTH is left of it
+     * on the outside, (nx, nz).
+     */
+    const inTheWay = (x: number, z: number, own: Road, nx = 0, nz = 0): boolean => roadSegs.at(x, z).some((s) => {
+      if (s.road === own || segDist(x, z, s) >= s.hw - 0.2) return false;
+      const n = Math.hypot(nx, nz), dx = s.bx - s.ax, dz = s.bz - s.az, l = Math.hypot(dx, dz);
+      if (!n || l < 0.01 || Math.abs(nx * dx + nz * dz) / (n * l) > 0.35) return true;
+      const outside = ((s.ax - x) * dz - (s.az - z) * dx) / l * Math.sign(nx * dz - nz * dx); // to its centre line
+      return s.hw + outside < FREE_WIDTH;
+    });
+
     // Railings: along whole bridges and raised flyover ramps, and along any other road where it is
     // over water. They only block at deck height, so roads underneath stay open.
     for (const road of map.roads) {
       const hw = road.width / 2 + RAILING;
       const lifted = !!road.lift || riverApproaches.has(road.id);
+      let under = false; // people fit under the deck here
       for (let i = 1; i < road.pts.length; i++) {
         const [x0, z0] = road.pts[i - 1];
         const [x1, z1] = road.pts[i];
@@ -345,7 +397,22 @@ export class CollisionWorld {
           const ex = x0 + ((x1 - x0) * (k + 1)) / n, ez = z0 + ((z1 - z0) * (k + 1)) / n;
           const mx = (sx + ex) / 2, mz = (sz + ez) / 2;
           const deck = this.heightAt(mx, mz, 1e9);
-          const raised = lifted && deck - groundY(mx, mz) > 1.0;
+          const up = deck - groundY(mx, mz);
+          const raised = lifted && up > 1.0;
+          // Where the underside comes down to head height, a wall across closes the low end.
+          const fits = up - SLAB > HEADROOM;
+          if ((lifted || road.bridge) && fits !== under && (i > 1 || k > 0) && up > 0.6) for (let m = Math.ceil(hw), j = -m; j < m; j++) {
+            const p: Pt = [sx + (nx * j) / m, sz + (nz * j) / m], q: Pt = [sx + (nx * (j + 1)) / m, sz + (nz * (j + 1)) / m];
+            if (!inTheWay(...p, road) && !inTheWay(...q, road)) addWall(...p, ...q, groundY(...p) - 1, deck - 1);
+          }
+          under = fits;
+          // The sides go down to the ground where nobody fits under (N.4), and start where they
+          // are drawn, but leave roads open that lie beside or under the ramp.
+          if ((road.bridge && up > 0.6) || (lifted && up > 0.6 + roadY(road.kind, false))) for (const side of [-1, 1]) {
+            const px = mx + nx * side, pz = mz + nz * side, g = groundY(px, pz);
+            if (deck - SLAB - g > HEADROOM || [0, 0.5, 1].some((t) => inTheWay(sx + (ex - sx) * t + nx * side, sz + (ez - sz) * t + nz * side, road, nx * side, nz * side))) continue;
+            addWall(sx + nx * side, sz + nz * side, ex + nx * side, ez + nz * side, g - 1, deck + (raised || road.bridge ? 0 : 1));
+          }
           if (!road.bridge && !raised && !inWater(mx + nx, mz + nz) && !inWater(mx - nx, mz - nz)) continue;
           addWall(sx + nx, sz + nz, ex + nx, ez + nz, deck - 0.8, deck + 2.5);
           addWall(sx - nx, sz - nz, ex - nx, ez - nz, deck - 0.8, deck + 2.5);
@@ -422,10 +489,11 @@ export class CollisionWorld {
             this.stamp[e] = q;
             if (y !== undefined && (y < this.ylo[e] || y > this.yhi[e])) continue;
             const edge = this.kerb[e];
-            if ((edge === 1 && !kerbs) || (edge === 2 && !veh)) continue;
+            if ((edge === 1 && !kerbs) || (edge === STEP && !veh) || (edge === RAMP_SIDE && !veh) || (edge === PEOPLE_ONLY && veh)) continue;
             if (clear > 0 && clear >= this.top[e]) continue; // jumped over it
             const ax = this.ax[e], az = this.az[e];
             const dx = this.bx[e] - ax, dz = this.bz[e] - az;
+            if (edge === RAMP_SIDE && (z - az) * dx - (x - ax) * dz < 0) continue; // on the ramp
             const l2 = dx * dx + dz * dz;
             let t = l2 > 0 ? ((x - ax) * dx + (z - az) * dz) / l2 : 0;
             t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -580,6 +648,7 @@ export class CollisionWorld {
       const dx = s.bx - s.ax, dz = s.bz - s.az;
       const l2 = dx * dx + dz * dz;
       const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
+      if (s.stunt && (t === 0 || t === 1)) continue;
       const d = s.y + ((s.yb ?? s.y) - s.y) * t;
       if (d > near + 1.5) continue;
       // The rounded ends of adjacent segments overlap by a half-width. Taking

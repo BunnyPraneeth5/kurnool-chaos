@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — The big things in the city are solid (merged into `main`)
+
+- Bunny: the phone is smooth; make the big things solid (TASKS.md, N.4). Done: park trees (1,264), low sides of flyover ramps, bridges and the aqueduct, checkpost booths, the 8 stunt ramps from the side and the back, canal walls. The stadium stands were already solid.
+- Ramp and bridge sides reach the ground where the gap below is under 2 m. They stay open where another road passes or joins. In a check of 1,991 low spots, a person could get in at 1,487 before and 16 now, and no road is closed.
+- Phones on Low now draw every park tree, as on High, so nobody hits a tree they cannot see. The fullest park takes about 6 ms a picture on Low (laptop). Trees that stood on a road are gone.
+- Stunt ramps end at the drawn lip now; the floor used to go on invisibly for 1.6 m. Slow vehicles take off instead of sliding off it.
+- Checked: build, typecheck, all 411 tests; in the game a person and a car went into each kind of thing. Not checked: a real phone, and two players.
+
 ## 2026-12-29 — Bigger, crazier villas, everything there solid (merged into `main`)
 
 - Bunny: crazier, better-looking houses with proper infrastructure and decorations, and collisions. Six different houses now: Raja Bhavanam (palace, gold domes), Addala Meda (glass and neon, roof pool), Penkutillu (tiled mansion), Kota Illu (fort, cannons), Gaganam (round, helicopter on the roof), Thota Meda (hanging gardens, elephants). Names are my picks.

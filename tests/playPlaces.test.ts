@@ -37,7 +37,8 @@ it('places delivery, cow crossing and jumps beside mapped roads with clear landi
   expect(ramps!.length).toBeLessThanOrEqual(10);
   for (const { x, z, heading, length } of ramps!) {
     expect(nearest(x, z)).toBeLessThan(10);
-    for (let s = length; s <= length + 8; s += 1) {
+    // From just past the lip, which is solid from behind (N.4).
+    for (let s = length + 1.5; s <= length + 8.5; s += 1) {
       const px = x + Math.sin(heading) * s, pz = z + Math.cos(heading) * s;
       expect(world.collide(px, pz, 1.3, groundY(px, pz) + 0.4).hit, `landing at ${x}, ${z}, +${s}`).toBe(false);
       expect(map.water.some(w => pointInRing(px, pz, w.pts) && !w.holes?.some(h => pointInRing(px, pz, h)))).toBe(false);

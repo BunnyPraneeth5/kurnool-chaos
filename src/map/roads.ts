@@ -121,7 +121,7 @@ function rampLift(h: number): number {
 }
 
 const PIER_EVERY = 25; // m along flyovers
-const SLAB = 1.2; // deck thickness under the road surface
+export const SLAB = 1.2; // deck thickness under the road surface
 const PARAPET_H = 1.0;
 
 /** Banked at grade, flat across the deck once an elevated ramp clears the ground. */

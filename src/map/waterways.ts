@@ -21,8 +21,8 @@ const AQUEDUCT_RAMP = 25;
 const PIER_EVERY = 12;
 const ROAD_GAP = 2; // m beyond a road's edge kept free of canal walls
 
-/** True near any road surface (for gaps in canal walls). */
-function roadNear(map: MapData): (x: number, z: number) => boolean {
+/** True near any road surface (for gaps in canal walls, and park trees). */
+export function roadNear(map: MapData): (x: number, z: number) => boolean {
   const cell = 32;
   const grid = new Map<string, { a: Pt; b: Pt; r: number }[]>();
   for (const road of map.roads) {
@@ -50,6 +50,32 @@ function roadNear(map: MapData): (x: number, z: number) => boolean {
     }
     return false;
   };
+}
+
+/** The low concrete walls along both banks of the canals, open where roads cross. */
+export function canalWalls(map: MapData): Pt[][] {
+  const near = roadNear(map), out: Pt[][] = [];
+  for (const ww of map.waterways) {
+    if (ww.kind !== 'canal' || ww.part) continue;
+    for (const side of [1, -1]) {
+      const edge = offsetLine(densify(ww.pts, 8), side * (ww.w / 2 + WALL_T / 2));
+      out.push(...clipRuns(edge, (x, z) => !near(x, z)));
+    }
+  }
+  return out;
+}
+export const CANAL_WALL_H = WALL_H;
+
+/** The aqueduct's trough walls: a piece per 5 m with the heights of its underside and rim. */
+export function aqueductSides(map: MapData, ww: Waterway): { a: Pt; b: Pt; bottom: number; top: number }[] {
+  const { pts, hs } = aqueductProfile(ww, roadNear(map));
+  return [1, -1].flatMap((side) => {
+    const line = offsetLine(pts, side * (ww.w / 2 + 0.5));
+    return line.slice(1).map((b, i) => {
+      const y = [hs[i] + LAYER_Y.water, hs[i + 1] + LAYER_Y.water];
+      return { a: line[i], b, bottom: Math.min(...y) - 1, top: Math.max(...y) + 0.6 };
+    });
+  });
 }
 
 /** A thin wall along a polyline: both faces and a top. */
@@ -201,23 +227,18 @@ export function buildWaterways(map: MapData): THREE.Group {
   const concrete = new THREE.Color(0xb3ada3);
   const sandC = new THREE.Color(0xb59a74);
   const blue = new THREE.Color(0x3f5f9e);
-  const near = roadNear(map);
 
+  // Pieces of at most ~200 m, each in the chunk of its start.
+  for (const run of canalWalls(map)) {
+    for (let i = 0; i < run.length - 1; i += 25) wall(solidAt(run[i][0], run[i][1]), run.slice(i, Math.min(run.length, i + 26)), WALL_H, concrete);
+  }
   for (const ww of map.waterways) {
     if (ww.part === 'culvert') continue;
     if (ww.part === 'aqueduct') {
       aqueduct(map, solidAt(ww.pts[0][0], ww.pts[0][1]), trough, ww, concrete, blue);
       continue;
     }
-    if (ww.kind === 'canal') {
-      for (const side of [1, -1]) {
-        const edge = offsetLine(densify(ww.pts, 8), side * (ww.w / 2 + WALL_T / 2));
-        for (const run of clipRuns(edge, (x, z) => !near(x, z))) {
-          // Pieces of at most ~200 m, each in the chunk of its start.
-          for (let i = 0; i < run.length - 1; i += 25) wall(solidAt(run[i][0], run[i][1]), run.slice(i, Math.min(run.length, i + 26)), WALL_H, concrete);
-        }
-      }
-    } else {
+    if (ww.kind !== 'canal') {
       // Sandy river bed and banks across the whole width; the satellite water outlines
       // (in water.ts) lie on top where the river actually has water.
       // Points every 10 m along and across, so the bed follows the ground into the channel.
