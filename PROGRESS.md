@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — Bigger, crazier villas, everything there solid (bunny/villas, not merged)
+
+- Bunny: crazier, better-looking houses with proper infrastructure and decorations, and collisions. Six different houses now: Raja Bhavanam (palace, gold domes), Addala Meda (glass and neon, roof pool), Penkutillu (tiled mansion), Kota Illu (fort, cannons), Gaganam (round, helicopter on the roof), Thota Meda (hanging gardens, elephants). Names are my picks.
+- Around them: gate towers with domes, water walls, flags and a barrier; lot walls with name boards and open gates; pools with sunbeds and a bar; kerbs, lamps, hydrants, bins; a badminton court, club and play area in the north; a lotus pond, water tower and power yard in the south; benches, planters and shelters on the river walk.
+- One list of parts makes both the picture and the walls, so what you see is what you bump into. People can walk up the steps on to the porches. New tests walk a person into every visible part from 8 sides.
+- Checked: build, typecheck, all 406 tests; day and night, Low and High; all six vehicles leave by the gate undamaged, and one was driven into steps, wall, fountain, pool, hedge, pond, railing and stopped at each. On Low a picture takes about 7 to 8 ms in the villas, 6 to 7 ms at Raj Vihar (laptop). Not checked: a real phone, and two players.
+- Missing collisions in the rest of the city are listed in TASKS.md, N.4, for Bunny to decide. Nothing outside the villas was changed.
+
 ## 2026-12-28 — Seema Villas (bunny/villas, on top of bunny/phone-smooth, not merged)
 
 - The riverbank plot Bunny agreed to: outer wall, gate with the name, guard and cabin, avenue with palms and lamps, a fountain circle, a river walk with benches, six villas in three looks with a car porch and a pool. Windows and lamps glow at night. Outsides only.

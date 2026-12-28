@@ -306,6 +306,15 @@ Codex (world, realism and models; hand over these):
 - [ ] **N.2 Villas.** On the empty point where the Handri meets the Tungabhadra (about 240 x 180 m, centre x 4250, z -1360), outside the old city gang circle: gate and guard, wall, inner road, lamps, trees, 6 villas, start at your door, safe zone. Outsides only at first.
   - Built on `bunny/villas`, not merged. Name: Seema Villas (Bunny can change it).
   - **Bunny check:** does it look right as the place the game starts, on the phone too?
+- [ ] **N.3 Crazier villas.** Six different houses, decorations and infrastructure, everything in the villas solid.
+  - Built on `bunny/villas`, not merged. House names are Claude's picks; Bunny can change them.
+  - **Bunny check:** the looks, and fps on the phone with `?fps` in the villas.
+- [ ] **N.4 Missing collisions in the city** (list from a walk-through check on High, 2026-12-29; Bunny decides which):
+  - Things a vehicle should hit: park trees (about 850, none solid), sides of flyover and bridge ramps (about 1,200 spots), checkpost booths (about 12 spots), sides of the 8 stunt ramps, some canal walls (about 15 spots), stadium stands (partly), some rail embankment and track pieces.
+  - Posts and small things: hospital sign posts (84 hospitals), railway station columns and boards (about 75), 8 food stalls, auto-stand sign posts, street-light poles on dividers (about 180).
+  - Best left soft: small bushes on dividers (about 1,800).
+  - Moving: friends on foot walk through each other; the camera can end up with a wall between it and you.
+  - Already solid: buildings, temples, mosques, street trees, electric poles, hoardings, vehicles, cows.
 - Proposed after that, not agreed yet: gang areas in the open map (Old City first), then the rest.
 
 ## Phase B: Bank heist (later; details decided when it is built)

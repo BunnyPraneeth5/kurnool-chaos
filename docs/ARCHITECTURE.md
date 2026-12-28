@@ -89,7 +89,7 @@ type MapData = {
 ```
 Road `traffic` records the intended ambient traffic class for F.1. `main` marks the main corridors and `none` marks hill approaches or restricted access. Roads without the field have ordinary traffic. Both tags preserve the driving surface and the road graph.
 
-`villas` is only the gate point of Seema Villas (N.2). `src/map/villas.ts` holds the whole plan (walls, six lots, doors, drives, safe area) as plain numbers used by the collision world, the start spots and the parked list; `src/map/villasMesh.ts` draws it in 6 to 7 draw calls (about 17,700 triangles). A map without `villas` has none of it. Inside the walls and outside a game round, `Health.atHome()` keeps you safe and cops and officers lose you; an attack switches that off for 10 s.
+`villas` is only the gate point of Seema Villas (N.2). `src/map/villas.ts` holds the whole plan (six lots, doors, drives, safe area, and `villaPlan()`: every standing thing as one list of simple parts, built with `villaKit.ts`; the houses are in `villaHouses.ts`). The collision world makes its walls and floors from that list (`villaWalls`, `villaFloors`) and `src/map/villasMesh.ts` draws it in at most 12 draw calls (about 50,700 triangles on Low, more on High). Parts marked `fine` are left out on Low and never solid, so both levels have the same walls. A map without `villas` has none of it. Inside the walls and outside a game round, `Health.atHome()` keeps you safe and cops and officers lose you; an attack switches that off for 10 s.
 
 Fixed map meshes go through `FogCull` (`src/world/fogCull.ts`): they must not move after loading, and the scene and these meshes have `matrixAutoUpdate` off. `frameSteps` (`src/world/frameSteps.ts`) splits a slow frame into up to 3 game steps.
 

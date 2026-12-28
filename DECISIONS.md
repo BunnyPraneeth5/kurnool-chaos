@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-29 | Everything standing in the villas comes from one list of parts (`villaPlan`): the mesh draws it and the collision world makes its walls from it | Two separate lists drift apart, which is how the rest of the city got things you can walk through |
 | 2026-12-28 | Hide far map pieces with Three.js layers, not `visible`, and test the distance along the camera's view, not straight-line distance | `visible` is already used by street samples and lamp pools. The fog also works along the view, so the test never hides a piece that would show at the screen's corners |
 | 2026-12-28 | A slow frame runs up to 3 game steps of at most 0.036 s, so the game slows down only below about 10 fps | One 1/30 s step per frame meant slow motion on slow phones. 0.036 and not 1/30, so a phone locked at 30 fps does not flip between one and two steps |
 | 2026-12-28 | The villas are drawn from a plan in code; the map file holds only the gate point. Safe at home ends for 10 s when you attack | Easy to change without a map rebuild, and nobody can shoot from safety |
