@@ -181,8 +181,6 @@ const SECTIONS: Section[] = [
         place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
-      const rw = map.airport.runway;
-      place('Kurnool Airport', 'Pulled in close to the city and linked by a highway from NH40 in the south-east. Drive down the runway; planes are coming later.', rw.x, rw.z);
       for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
       for (const p of map.cityPlaces ?? []) place(p.name, placeNotes[p.kind], p.x, p.z);

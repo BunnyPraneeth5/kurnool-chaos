@@ -3,9 +3,9 @@ import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 
 // Named places for the full map's labels and the "you are entering" popup (Bunny 2026-12-05).
 // Everything comes from the map file (landmarks, rivers and canals, police stations,
-// hospitals, the airport) or the room lobby on Jagannatha Gattu. Nothing is made up.
+// hospitals) or the room lobby on Jagannatha Gattu. Nothing is made up.
 
-export type PlaceKind = 'landmark' | 'hill' | 'airport' | 'water' | 'police' | 'hospital';
+export type PlaceKind = 'landmark' | 'hill' | 'water' | 'police' | 'hospital';
 
 export interface Place {
   id: string;
@@ -51,8 +51,6 @@ export function buildPlaces(map: MapData): Place[] {
   }
   const [hx, hz] = lobbyPin(map);
   out.push({ id: 'gattu', en: LOBBY_NAME_EN, te: LOBBY_NAME_TE, kind: 'hill', x: hx, z: hz, prio: 1, r: 350 });
-  const rw = map.airport.runway;
-  out.push({ id: 'airport', en: 'Airport', kind: 'airport', x: rw.x, z: rw.z, prio: 2, r: Math.max(500, rw.len * 0.7) });
 
   // Rivers and canals: one label per name, on the longest stretch (spellings of the canal merged).
   const longest = new Map<string, { pts: [number, number][]; len: number }>();

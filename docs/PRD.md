@@ -13,7 +13,7 @@ Since 2026-12-06 (friends playtest): free roam is the game. Friends fight each o
 ## v1 features
 1. **Real Kurnool map.** OpenStreetMap streets and public spaces, low-poly buildings on mapped footprints, and dusk lighting. Sidewalks, bus stops and divided corridors follow the available map evidence.
 2. **Landmarks.** Konda Reddy Fort, Tungabhadra river and bridge, railway station, bus stand, C-Camp Centre, Govt. General Hospital and Kurnool Medical College, Rajvihar Centre, Abdullah Khan Estate streets.
-3. **Airport.** Shrunk and moved close to the city, linked by a highway. Drivable runway, terminal, a few parked planes and a "Planes coming soon" sign. No flying in v1.
+3. **Airport.** Parked (Bunny, 2026-12-28): not in the game or on the map.
 4. **Vehicles.** Cars, auto rickshaws, bikes and scooters with their own models. Buses and lorries as simple box shapes. All drivable, each with different handling. Parked vehicles near the start point.
 5. **On foot.** Walk, run, jump, crouch, roll, emotes, get in and out of vehicles.
 6. **Traffic.** Local AI traffic driving on the left, mixed vehicle types.
@@ -28,7 +28,7 @@ Since 2026-12-06 (friends playtest): free roam is the game. Friends fight each o
 
 ## Out of scope for v1
 - Flying planes
-- Airport taxiway, apron and hangars
+- The airport (parked, 2026-12-28)
 - Detailed bus and lorry models
 - Pushing other players' vehicles (needs synced physics)
 - Drawing custom race routes on the minimap

@@ -108,13 +108,6 @@ export class Minimap {
       r.pts.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
       g.stroke();
     }
-    const rw = this.map.airport.runway;
-    g.save();
-    g.translate(px(rw.x), pz(rw.z));
-    g.rotate(-rw.heading);
-    g.fillStyle = '#6a6a6a';
-    g.fillRect(-rw.w / M_PER_PX / 2, -rw.len / M_PER_PX / 2, rw.w / M_PER_PX, rw.len / M_PER_PX);
-    g.restore();
     return c;
   }
 

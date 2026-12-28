@@ -20,6 +20,10 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 
 - [ ] **Bus Stand development pilot (2026-12-13).** Review the 600 m road, façade and terminal upgrade with Bunny after the car, lorry, footpath and phone-size performance checks. Hold the citywide rollout for Bunny's review.
 
+- [ ] **D.3 Cut the empty east strip** (Bunny, 2026-12-28, branch `bunny/cut-east-strip`). The map ends at the city's own edge; the airport and its road are gone from the map, the city map, the minimap and the guide.
+  - Accept: every other road, junction, building, tree and ground height identical to before; no airport anywhere in the game; the edge stops you with ground still in view.
+  - **Bunny check:** the city map and the new east edge.
+
 ## Phase 1: Setup
 - [x] **1.1 Scaffold.** Vite + TypeScript + Three.js, `npm run dev`, `build`, `typecheck` scripts, `.gitignore`, `.env.example`. git init, first commit.
   - Accept: `npm run dev -- --host` shows a spinning cube on laptop and phone. Build and typecheck pass.
@@ -320,9 +324,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
   - Accept: Telugu renders correctly (no boxes or broken conjuncts) on phone and laptop.
   - Partly there: English + Telugu boards at Jagannatha Gattu, the police stations and hospitals, and Codex's facades on the station and GGH (2026-12-04); place names pop up in both languages (U.6). Not yet a board at each of the 10 landmarks.
   - **Bunny check:** Bunny verifies Telugu spellings.
-- [ ] **4.3 Airport.** Highway link, runway, terminal with sign, 2 or 3 parked planes, "Planes coming soon" sign. No flying.
-  - Accept: can drive from the city to the airport and down the runway.
-  - Status (checked 2026-12-05): the map file has the runway and a drivable link road from NH40; the runway shows on the minimap, the full map and the guide. Not built: no runway, terminal, sign or planes are drawn in 3D yet (nothing in `src/map` uses `map.airport`).
+- **4.3 Airport.** Parked by Bunny on 2026-12-28 and taken out of the game and the map. (Not a task any more; a checked spot for later is in MAP-SPEC.)
 
 ## Phase 5: Vehicles and life
 - [ ] **5.1 Vehicle types.** Auto and bike/scooter models with params (bike lean, auto body roll). Bus and lorry as simple box shapes with their own params.

@@ -343,7 +343,7 @@ export class FullMap {
     const [ox, oz] = this.toScreen(b.minX, b.minZ);
     g.imageSmoothingEnabled = this.k < 1 / M_PER_PX ? true : this.k < 0.5;
     g.drawImage(this.city, ox, oz, (b.maxX - b.minX) * this.k, (b.maxZ - b.minZ) * this.k);
-    // The edge of the mapped city (east of it there is only the road to the airport).
+    // The edge of the map.
     const pa = this.map.playArea;
     const [px0, pz0] = this.toScreen(pa.minX, pa.minZ);
     const [px1, pz1] = this.toScreen(pa.maxX, pa.maxZ);
@@ -469,7 +469,7 @@ export class FullMap {
     const font = water ? 'italic 600 13px system-ui, sans-serif' : big ? "800 15px 'Baloo 2', system-ui, sans-serif" : '600 12px system-ui, sans-serif';
     g.font = font;
     const tw = g.measureText(p.en).width;
-    const icon = p.kind === 'police' || p.kind === 'hospital' || p.kind === 'airport';
+    const icon = p.kind === 'police' || p.kind === 'hospital';
     const padX = water ? 0 : 8;
     const boxW = tw + padX * 2 + (icon ? 18 : 0);
     const boxH = water ? 16 : 22;

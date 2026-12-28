@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-28 | The map ends at the city's own east edge: the empty 2.9 km strip (23% of the map) is cut and the airport is parked | Bunny: the strip makes no sense; nothing was ever built there. The checks for road `id: -1` stay in the code for a made-up link road later |
 | 2026-12-15 | Only a real hit on a person is a crime; a close pass scores a near miss | Bunny got a star without touching anyone |
 | 2026-12-15 | Stuck traffic honks, goes round or shoves; squeezing through only out of sight (12 s) or for two knotted traffic vehicles (30 s) | Bunny: seeing vehicles pass through each other looks fake |
 | 2026-12-15 | 2-3 real autos per auto stand, appended after the existing parked list | Real, stealable autos; existing vehicle numbers stay the same on every phone |

@@ -32,7 +32,7 @@ export class RoadIndex {
 
   constructor(map: MapData) {
     map.roads.forEach((road, ri) => {
-      if (road.id === -1) return; // airport link: fine to drive, but not a place to respawn or park
+      if (road.id === -1) return; // a made-up link road (none today): fine to drive, but not a place to respawn or park
       for (let i = 1; i < road.pts.length; i++) {
         const [ax, az] = road.pts[i - 1];
         const [bx, bz] = road.pts[i];
