@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-28 — Seema Villas (bunny/villas, on top of bunny/phone-smooth, not merged)
+
+- The riverbank plot Bunny agreed to: outer wall, gate with the name, guard and cabin, avenue with palms and lamps, a fountain circle, a river walk with benches, six villas in three looks with a car porch and a pool. Windows and lamps glow at night. Outsides only.
+- Solo starts on the garden path of villa 1, with an SUV on the drive ("Seema Villas" is the first choice under Start in; everyone gets it once, then the last pick is kept). Rooms can vote for it: a villa each.
+- Safe at home: no damage inside the walls and the police lose you, so the stars cool. Attacking someone switches that off for 10 s. Not during game rounds.
+- The map file gained only the gate point; everything else in it is identical. 6 more parked vehicles (48 of at most 63).
+- Checked: build, typecheck, all 404 tests; in the game by day and night, on Low and High; all six vehicles drive out of the gate undamaged. Not checked: a real phone, and a room with two players.
+- "Seema Villas" and the 10 s are my picks; Bunny can change them. Next, if agreed: the first gang area, Old City.
+
 ## 2026-12-28 — Smoother on phones (bunny/phone-smooth, not merged)
 
 - Bunny chose "phones first", then the villas on the riverbank plot (TASKS.md, Phase N).

@@ -4,6 +4,7 @@
 |---|---|---|
 | 2026-12-28 | Hide far map pieces with Three.js layers, not `visible`, and test the distance along the camera's view, not straight-line distance | `visible` is already used by street samples and lamp pools. The fog also works along the view, so the test never hides a piece that would show at the screen's corners |
 | 2026-12-28 | A slow frame runs up to 3 game steps of at most 0.036 s, so the game slows down only below about 10 fps | One 1/30 s step per frame meant slow motion on slow phones. 0.036 and not 1/30, so a phone locked at 30 fps does not flip between one and two steps |
+| 2026-12-28 | The villas are drawn from a plan in code; the map file holds only the gate point. Safe at home ends for 10 s when you attack | Easy to change without a map rebuild, and nobody can shoot from safety |
 | 2026-12-28 | Villas on the point where the Handri meets the Tungabhadra | Bunny: near the old city at the riverbank, outside its circle |
 | 2026-12-28 | The map ends at the city's own east edge: the empty 2.9 km strip (23% of the map) is cut and the airport is parked | Bunny: the strip makes no sense; nothing was ever built there. The checks for road `id: -1` stay in the code for a made-up link road later |
 | 2026-12-15 | Only a real hit on a person is a crime; a close pass scores a near miss | Bunny got a star without touching anyone |

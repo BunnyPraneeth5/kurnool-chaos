@@ -304,6 +304,8 @@ Codex (world, realism and models; hand over these):
   - Built on `bunny/phone-smooth`, not merged. Same picture, tests pass.
   - **Bunny check:** on the phone with `?fps` at Raj Vihar: fps, and does driving feel right?
 - [ ] **N.2 Villas.** On the empty point where the Handri meets the Tungabhadra (about 240 x 180 m, centre x 4250, z -1360), outside the old city gang circle: gate and guard, wall, inner road, lamps, trees, 6 villas, start at your door, safe zone. Outsides only at first.
+  - Built on `bunny/villas`, not merged. Name: Seema Villas (Bunny can change it).
+  - **Bunny check:** does it look right as the place the game starts, on the phone too?
 - Proposed after that, not agreed yet: gang areas in the open map (Old City first), then the rest.
 
 ## Phase B: Bank heist (later; details decided when it is built)
