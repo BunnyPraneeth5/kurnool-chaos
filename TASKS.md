@@ -301,13 +301,13 @@ Codex (world, realism and models; hand over these):
 
 ## Phase N: Smooth phones, then the villas (Bunny, 2026-12-28)
 - [ ] **N.1 Smooth on phones.** Skip map pieces the fog hides, real speed under 30 fps, a reload message when the graphics stop.
-  - Built on `bunny/phone-smooth`, not merged. Same picture, tests pass.
+  - Merged into `main` 2026-12-29 (Bunny: put it live). Same picture, tests pass.
   - **Bunny check:** on the phone with `?fps` at Raj Vihar: fps, and does driving feel right?
 - [ ] **N.2 Villas.** On the empty point where the Handri meets the Tungabhadra (about 240 x 180 m, centre x 4250, z -1360), outside the old city gang circle: gate and guard, wall, inner road, lamps, trees, 6 villas, start at your door, safe zone. Outsides only at first.
-  - Built on `bunny/villas`, not merged. Name: Seema Villas (Bunny can change it).
+  - Merged into `main` 2026-12-29. Name: Seema Villas (Bunny can change it).
   - **Bunny check:** does it look right as the place the game starts, on the phone too?
 - [ ] **N.3 Crazier villas.** Six different houses, decorations and infrastructure, everything in the villas solid.
-  - Built on `bunny/villas`, not merged. House names are Claude's picks; Bunny can change them.
+  - Merged into `main` 2026-12-29. House names are Claude's picks; Bunny can change them.
   - **Bunny check:** the looks, and fps on the phone with `?fps` in the villas.
 - [ ] **N.4 Missing collisions in the city** (list from a walk-through check on High, 2026-12-29; Bunny decides which):
   - Things a vehicle should hit: park trees (about 850, none solid), sides of flyover and bridge ramps (about 1,200 spots), checkpost booths (about 12 spots), sides of the 8 stunt ramps, some canal walls (about 15 spots), stadium stands (partly), some rail embankment and track pieces.

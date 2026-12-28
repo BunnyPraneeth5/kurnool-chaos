@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-29 — Bigger, crazier villas, everything there solid (bunny/villas, not merged)
+## 2026-12-29 — Bigger, crazier villas, everything there solid (merged into `main`)
 
 - Bunny: crazier, better-looking houses with proper infrastructure and decorations, and collisions. Six different houses now: Raja Bhavanam (palace, gold domes), Addala Meda (glass and neon, roof pool), Penkutillu (tiled mansion), Kota Illu (fort, cannons), Gaganam (round, helicopter on the roof), Thota Meda (hanging gardens, elephants). Names are my picks.
 - Around them: gate towers with domes, water walls, flags and a barrier; lot walls with name boards and open gates; pools with sunbeds and a bar; kerbs, lamps, hydrants, bins; a badminton court, club and play area in the north; a lotus pond, water tower and power yard in the south; benches, planters and shelters on the river walk.
@@ -10,7 +10,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Checked: build, typecheck, all 406 tests; day and night, Low and High; all six vehicles leave by the gate undamaged, and one was driven into steps, wall, fountain, pool, hedge, pond, railing and stopped at each. On Low a picture takes about 7 to 8 ms in the villas, 6 to 7 ms at Raj Vihar (laptop). Not checked: a real phone, and two players.
 - Missing collisions in the rest of the city are listed in TASKS.md, N.4, for Bunny to decide. Nothing outside the villas was changed.
 
-## 2026-12-28 — Seema Villas (bunny/villas, on top of bunny/phone-smooth, not merged)
+## 2026-12-28 — Seema Villas (merged into `main` 2026-12-29)
 
 - The riverbank plot Bunny agreed to: outer wall, gate with the name, guard and cabin, avenue with palms and lamps, a fountain circle, a river walk with benches, six villas in three looks with a car porch and a pool. Windows and lamps glow at night. Outsides only.
 - Solo starts on the garden path of villa 1, with an SUV on the drive ("Seema Villas" is the first choice under Start in; everyone gets it once, then the last pick is kept). Rooms can vote for it: a villa each.
@@ -19,7 +19,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Checked: build, typecheck, all 404 tests; in the game by day and night, on Low and High; all six vehicles drive out of the gate undamaged. Not checked: a real phone, and a room with two players.
 - "Seema Villas" and the 10 s are my picks; Bunny can change them. Next, if agreed: the first gang area, Old City.
 
-## 2026-12-28 — Smoother on phones (bunny/phone-smooth, not merged)
+## 2026-12-28 — Smoother on phones (merged into `main` 2026-12-29)
 
 - Bunny chose "phones first", then the villas on the riverbank plot (TASKS.md, Phase N).
 - Map pieces the fog hides are skipped (`src/world/fogCull.ts`): about 250 to 570 of 4,380 pieces are looked at per frame. Fixed pieces no longer work out their position every frame. Preparing a frame on the laptop (Low, Raj Vihar): 7.3 ms before, about 4.2 ms after. The picture is identical, byte for byte, in 24 day views without the position change and 12 day and night views with it.
