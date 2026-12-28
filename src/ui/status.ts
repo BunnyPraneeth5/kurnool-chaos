@@ -34,8 +34,8 @@ export function showError(title: string, detail: string, actions?: StatusAction[
 }
 
 /** A problem that does not stop the game: a box at the top, over every screen, until a
- * button is tapped. A newer notice replaces the one showing. */
-export function showNotice(title: string, detail: string, actions: StatusAction[]): void {
+ * button is tapped. A newer notice replaces the one showing. Returns a way to take it away. */
+export function showNotice(title: string, detail: string, actions: StatusAction[]): () => void {
   document.getElementById('notice')?.remove();
   const note = Object.assign(document.createElement('div'), { id: 'notice' });
   note.setAttribute('role', 'alert');
@@ -51,6 +51,7 @@ export function showNotice(title: string, detail: string, actions: StatusAction[
   }
   note.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: detail }), row);
   document.body.append(note);
+  return () => note.remove();
 }
 
 export function hideStatus(): void {

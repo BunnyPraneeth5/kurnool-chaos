@@ -17,10 +17,13 @@ import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
 import { detectQuality } from './world/quality';
+import { FogCull } from './world/fogCull';
+import { frameSteps } from './world/frameSteps';
 import { SlowWatch, nextStep } from './world/autoQuality';
 import { saveSettings, settings as currentSettings } from './ui/settings';
 import { Game } from './game';
 import { sound } from './audio/sound';
+import { watchGraphics } from './ui/lostGraphics';
 import { showLoading, showError, hideStatus } from './ui/status';
 import { createFpsMeter } from './ui/fps';
 import { readNetConfig, NetConfigError, type NetConfig } from './net/config';
@@ -84,10 +87,18 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     showError('3D graphics not available', 'This browser or device could not start WebGL. Try Chrome, or turn on hardware acceleration.');
     return;
   }
+  let roomCode = '';
+  let graphicsLost = false;
+  let holdPlayer = (): void => {}; // set once the game runs
+  watchGraphics(gl, () => roomCode, (lost) => {
+    graphicsLost = lost;
+    holdPlayer(); // nobody drives blind
+  });
   const quality = detectQuality();
   renderer.setPixelRatio(quality.pixelRatio);
 
   const scene = new THREE.Scene();
+  scene.matrixAutoUpdate = false; // it never moves; see fogCull.ts
   const camera = new THREE.PerspectiveCamera(58, 1, 0.5, 1300);
   const sky = createSky(scene, renderer, quality.fogFar);
 
@@ -149,12 +160,16 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
       () => buildHospitals(map),
-      () => vehicleWarmup(), // every vehicle model ready before play, no stutter on the road
     ];
+    const fixed: THREE.Object3D[] = [];
     for (const build of parts) {
       await pause();
-      scene.add(build());
+      const part = build();
+      fixed.push(part);
+      scene.add(part);
     }
+    scene.add(vehicleWarmup()); // every vehicle model ready before play, no stutter on the road
+    const cityCull = new FogCull(fixed);
     const junctionScene = new JunctionScenery(map);
     scene.add(junctionScene.group);
     flyover = new Flyover(map, camera);
@@ -167,6 +182,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         flyover!.update(Math.min(clock.getDelta(), 1 / 20));
         junctionScene.update(Date.now());
         sky.update(camera);
+        cityCull.update(camera);
         renderer.render(scene, camera);
         if (first) {
           first = false;
@@ -174,7 +190,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         }
       });
     }
-    return { map, junctionScene };
+    return { map, junctionScene, cityCull };
   })().then(
     (c) => ({ ok: true as const, ...c }),
     (e: unknown) => ({ ok: false as const, e }),
@@ -184,7 +200,6 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   menu.close();
   lobbyOpen = false;
   let joinP: Promise<Room> | null = null;
-  let roomCode = '';
   if (choice.kind === 'room') {
     const cfg = netConfigOrError();
     if (!cfg) return;
@@ -216,7 +231,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     showError('Could not load the map', detail);
     return;
   }
-  const { map, junctionScene } = city;
+  const { map, junctionScene, cityCull } = city;
 
   let room: Room | null = null;
   let beforeUpdate: (dt: number) => void = () => {};
@@ -250,6 +265,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // Roads and borders (Phase R): drawn from the same data as the collision world's borders.
   const borderMeshes = new BorderMeshes(map, game.world, quality);
   scene.add(borderMeshes.group);
+  const borderCull = new FogCull([borderMeshes.group]);
   sky.onLook((l) => borderMeshes.setLamps(l.lamps)); // street lamps glow at night
   sky.onLook((l) => setVehicleLamps(l.lamps)); // and so do vehicle head and tail lights
   menu.add(
@@ -303,8 +319,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // full city map, the camera and an upright phone hold the player still.
   let upright = false;
   const hold = (): void => {
-    game.isHeld = fullMap.isOpen || photo.isOn || upright;
+    game.isHeld = fullMap.isOpen || photo.isOn || upright || graphicsLost;
   };
+  holdPlayer = hold;
   const fullMap = game.minimap.full;
   menu.addAction({ id: 'map', title: 'Map', icon: 'map', run: () => fullMap.open() });
   menu.onToggle = (open) => {
@@ -331,12 +348,17 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   }
   hideStatus();
   hideFlatMap();
+  const draw = (): void => {
+    sky.update(camera);
+    cityCull.update(camera);
+    borderCull.update(camera);
+    renderer.render(scene, camera);
+  };
   await fly.dive(toPos, toQuat, () => {
     buildings?.updateSamples(game.car ?? game.player);
     junctionScene.update(Date.now());
     borderMeshes.update();
-    sky.update(camera);
-    renderer.render(scene, camera);
+    draw();
   });
 
   if (import.meta.env.DEV) {
@@ -347,7 +369,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       afterUpdate();
       events.update(dt);
     };
-    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky });
+    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky, __cull: [cityCull, borderCull] });
   }
 
   const fps = createFpsMeter(quality.level);
@@ -377,17 +399,17 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     timer.update(ts);
     const raw = timer.getDelta();
     if (!picked && slow.frame(raw, !document.hidden && !menu.isOpen && performance.now() - startedAt > 8000)) stepDown();
-    // Capped so a stalled frame never teleports anything; vehicles also sub-step.
-    const dt = Math.min(raw, 1 / 30);
-    beforeUpdate(dt);
-    game.update(dt);
+    // A slow frame runs two or three short game steps, so the game keeps its real speed and
+    // nothing teleports; vehicles also sub-step.
+    const { steps, dt } = frameSteps(raw);
+    beforeUpdate(steps * dt);
+    for (let i = 1; i <= steps; i++) game.update(dt, i === steps);
     afterUpdate();
-    events.update(dt);
+    events.update(steps * dt);
     junctionScene.update(Date.now());
     borderMeshes.update();
     buildings?.updateSamples(game.car ?? game.player);
-    sky.update(camera);
-    renderer.render(scene, camera);
+    draw();
     photo.afterRender(renderer.domElement);
     fps.frame(ts);
   });
