@@ -299,6 +299,13 @@ Codex (world, realism and models; hand over these):
 - [x] **L.4 Other screens.** Start screen, room pieces, game card (starts folded on mobiles), round bar, results and camera fitted to a mobile held sideways.
 - [ ] Bunny: check on a real Android phone (auto turn, full screen, fps, button sizes) and on an iPhone when one is around.
 
+## Phase N: Smooth phones, then the villas (Bunny, 2026-12-28)
+- [ ] **N.1 Smooth on phones.** Skip map pieces the fog hides, real speed under 30 fps, a reload message when the graphics stop.
+  - Built on `bunny/phone-smooth`, not merged. Same picture, tests pass.
+  - **Bunny check:** on the phone with `?fps` at Raj Vihar: fps, and does driving feel right?
+- [ ] **N.2 Villas.** On the empty point where the Handri meets the Tungabhadra (about 240 x 180 m, centre x 4250, z -1360), outside the old city gang circle: gate and guard, wall, inner road, lamps, trees, 6 villas, start at your door, safe zone. Outsides only at first.
+- Proposed after that, not agreed yet: gang areas in the open map (Old City first), then the rest.
+
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.
 

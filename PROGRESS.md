@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-28 — Smoother on phones (bunny/phone-smooth, not merged)
+
+- Bunny chose "phones first", then the villas on the riverbank plot (TASKS.md, Phase N).
+- Map pieces the fog hides are skipped (`src/world/fogCull.ts`): about 250 to 570 of 4,380 pieces are looked at per frame. Fixed pieces no longer work out their position every frame. Preparing a frame on the laptop (Low, Raj Vihar): 7.3 ms before, about 4.2 ms after. The picture is identical, byte for byte, in 24 day views without the position change and 12 day and night views with it.
+- No slow motion under 30 fps (`src/world/frameSteps.ts`): a slow frame runs two or three short game steps. Measured game speed at 20, 15 and 11 fps: 100%, was 67%, 50% and 37%.
+- When the phone takes the graphics away (`src/ui/lostGraphics.ts`): the player is held still; if the picture does not come back in 1.5 s, a "Graphics stopped" box offers Reload, which leads back to the same room link (one tap on Join room; money and weapons start again as on any reload). Tested by forcing it: it recovers by itself when the device gives the graphics back.
+- Typecheck, build and all 398 tests pass; a room opens on High without errors (one player). Not tested: a real phone, and two players.
+
 ## 2026-12-28 — Empty east strip cut, airport parked (merged into `main`)
 
 - Bunny looked at the whole map and asked to cut the empty right side and drop the airport. `bounds` is now the play area (x up to 4821, was 7721). Codex is away, so Claude made this map change; Codex should start from it.
