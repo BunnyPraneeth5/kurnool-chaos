@@ -2,11 +2,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadRealMapWithTerrain } from './realMap';
 import { CollisionWorld } from '../src/map/collision';
 import { RoadIndex } from '../src/map/roadIndex';
-import { DEPTH, HALF, LOTS, VILLA_COUNT, inVillas, lotPoint, villaAt, villaDoor, villaDrives, villaWalls } from '../src/map/villas';
+import { DEPTH, HALF, LOTS, VILLA_COUNT, inVillas, lotPoint, villaAt, villaDoor, villaDrives, villaPlan, villaWalls } from '../src/map/villas';
 import { spawnParkedVehicles } from '../src/vehicles/parked';
 import { areaStart } from '../src/world/areas';
 import { Health, HOME_OFF_S } from '../src/combat/health';
 import { pointInRing } from '../src/util/rng';
+import { groundY } from '../src/map/terrain';
 import type { MapData, Pt } from '../src/map/types';
 
 // The villas (task N.2) on the real map: they stand on free land and you can get in and out.
@@ -93,5 +94,49 @@ describe('safe at home', () => {
     expect(h.hp).toBe(70);
     h.update(HOME_OFF_S);
     expect(h.atHome()).toBe(true);
+  });
+});
+
+describe('everything in the villas is solid', () => {
+  /** Walk a person to (x, z) from 8 sides, stepping up on floors; true if every side is stopped. */
+  const shut = (x: number, z: number, from: number): boolean => {
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      let y = world.heightAt(x + Math.sin(a) * from, z + Math.cos(a) * from, -1e9, true), free = true;
+      for (let d = from; d >= 0 && free; d -= 0.2) {
+        const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+        y = world.heightAt(px, pz, y, true);
+        free = !world.collide(px, pz, 0.5, y + 0.3).hit;
+      }
+      if (free) return false;
+    }
+    return true;
+  };
+
+  it('nothing you can see at body height lets you walk through it', () => {
+    const { parts } = villaPlan(map);
+    const through: string[] = [];
+    for (const p of parts) {
+      const [x, z] = villaAt(map, p.u, p.v), g = groundY(x, z);
+      const floor = world.heightAt(x, z, g, true);
+      // Thin trims, small lamps, flowers and things above your head or below your knee do not count.
+      if (p.fine || Math.min(p.wu, p.wv) < 0.3 || p.y1 < floor + 0.7 || p.y0 > floor + 1.4) continue;
+      if (!shut(x, z, Math.hypot(p.wu, p.wv) / (p.shape === 'box' || p.shape === 'frustum' ? 2 : 1) + 2)) through.push(`${p.shape} ${p.mat} u ${p.u.toFixed(1)} v ${p.v.toFixed(1)} from ${(p.y0 - g).toFixed(1)} to ${(p.y1 - g).toFixed(1)} size ${p.wu.toFixed(1)} x ${p.wv.toFixed(1)}`);
+    }
+    expect(through).toEqual([]);
+  });
+
+  it('you can walk up on to the porch of every house', () => {
+    LOTS.forEach((l, i) => {
+      const d = villaDoor(map, i);
+      let y = world.heightAt(d.x, d.z, -1e9, true), b = 24;
+      const start = y;
+      for (; b > 0; b -= 0.1) {
+        const [x, z] = villaAt(map, ...lotPoint(l, -1.6, b));
+        y = world.heightAt(x, z, y, true);
+        if (world.collide(x, z, 0.5, y + 0.3).hit) break;
+      }
+      expect(y - start, `villa ${i} stopped at ${b.toFixed(1)}`).toBeGreaterThan(0.35);
+    });
   });
 });

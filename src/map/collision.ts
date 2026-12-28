@@ -12,7 +12,7 @@ import { aqueductPiers } from './waterways';
 import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
-import { lowGround, villaWalls } from './villas';
+import { villaFloors, villaWalls } from './villas';
 import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
 
 // Collision world (ARCHITECTURE: Collision): a uniform 32 m hash grid of wall
@@ -219,10 +219,11 @@ export class CollisionWorld {
       }
     }
 
-    // The villas (N.2): walls, houses, hedges and garden things, each only as high as it stands.
-    for (const { pts, top: h } of villaWalls(map)) {
-      const hi = Math.max(...pts.map(([x, z]) => groundY(x, z))) + h;
-      for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lowGround(pts) - 2, hi, 0, h);
+    // The villas (N.2, N.3): everything solid there comes from the same list that draws it.
+    for (const { pts, lo, hi, top: h, step } of villaWalls(map)) for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lo, hi, step ? 2 : 0, h);
+    for (const { ring, y } of villaFloors(map)) {
+      const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+      this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     }
 
     // Roads and borders (Phase R): dividers, station walls, flyover barriers; kerbs; breakables; raised surfaces.

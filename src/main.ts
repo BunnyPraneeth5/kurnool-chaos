@@ -162,7 +162,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildPoliceStations(map),
       () => buildHospitals(map),
       () => {
-        const v = new VillaMeshes(map);
+        const v = new VillaMeshes(map, quality);
         sky.onLook((l) => v.setGlow(l.windows, l.lamps));
         return v;
       },
