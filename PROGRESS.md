@@ -2,14 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-28 — Empty east strip cut, airport parked (branch `bunny/cut-east-strip`, not merged)
+## 2026-12-28 — Empty east strip cut, airport parked (merged into `main`)
 
 - Bunny looked at the whole map and asked to cut the empty right side and drop the airport. `bounds` is now the play area (x up to 4821, was 7721). Codex is away, so Claude made this map change; Codex should start from it.
 - Compared with the old map: the only things gone are the airport block, its link road, one junction and one connection. All other 5,058 roads, 68,763 buildings, street details and 364,105 ground heights are identical. Ground file 0.94 to 0.73 MB.
 - The airport is gone from the city map, the minimap, the guide and the place popups.
 - Supabase was paused (free plan, unused) and rooms did not connect; Bunny had it restored and a two-tab room works again. The `race_results` table does not exist there yet (task 6.2).
 - Checked: all 392 tests, typecheck and build pass; the map rebuilds to the same files; a car stops at the new edge and can back away. Phone not tested. Tip: running the tests in two halves at once overloads the laptop (the hospital map test passes its 30 s limit, on the old code too); run them one after the other.
-- Next: Bunny's look, then merge. Border decoration at the map edges was offered, not asked for.
+- Bunny said to put it live the same day. Next: a look on the phone. Border decoration at the map edges was offered, not asked for.
 
 ## 2026-12-15 — Street fixes (bunny/street-fixes)
 

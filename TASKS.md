@@ -20,7 +20,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 
 - [ ] **Bus Stand development pilot (2026-12-13).** Review the 600 m road, façade and terminal upgrade with Bunny after the car, lorry, footpath and phone-size performance checks. Hold the citywide rollout for Bunny's review.
 
-- [ ] **D.3 Cut the empty east strip** (Bunny, 2026-12-28, branch `bunny/cut-east-strip`). The map ends at the city's own edge; the airport and its road are gone from the map, the city map, the minimap and the guide.
+- [x] **D.3 Cut the empty east strip** (Bunny, 2026-12-28, merged into `main`). The map ends at the city's own edge; the airport and its road are gone from the map, the city map, the minimap and the guide.
   - Accept: every other road, junction, building, tree and ground height identical to before; no airport anywhere in the game; the edge stops you with ground still in view.
   - **Bunny check:** the city map and the new east edge.
 
