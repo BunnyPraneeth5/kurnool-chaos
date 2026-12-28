@@ -61,6 +61,8 @@ export interface Target {
   speed: number;
   /** on a bicycle (F.7): the cops only notice you from right beside you */
   quiet?: boolean;
+  /** safe at the villas: cops lose you, so the stars cool */
+  home?: boolean;
 }
 
 /** A cop this close knows you, bicycle or not. */
@@ -194,7 +196,7 @@ export class Cops {
       this.known = null;
       return null;
     }
-    const hidden = !!target.quiet && !this.cops.some((c) => c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < QUIET_M);
+    const hidden = !!target.home || !!target.quiet && !this.cops.some((c) => c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < QUIET_M);
     if (!hidden || !this.known) this.known = { x: target.x, z: target.z, a: target.a, speed: hidden ? 0 : target.speed };
     const chase = this.known;
     const rung = this.rung;

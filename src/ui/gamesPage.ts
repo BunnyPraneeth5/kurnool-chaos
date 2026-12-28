@@ -120,7 +120,7 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
         if (!pick) kids.push(h('p', 'gpsmall', 'Pick at least 2, or clear for random ones.'));
       } else kids.push(h('p', 'gpsmall', 'None picked: random landmarks, more with a longer game.'));
     } else {
-      chips('Play area', (x) => x === area, (x) => (area = x as AreaId), AREA_IDS.map((x) => ({ id: x, name: AREAS[x].name })));
+      chips('Play area', (x) => x === area, (x) => (area = x as AreaId), AREA_IDS.filter((x) => x !== 'villas').map((x) => ({ id: x, name: AREAS[x].name })));
       pick = area === 'city' ? null : { area };
       kids.push(h('p', 'gpsmall', area === 'city' ? 'Anywhere in the city.' : `Everyone starts in ${AREAS[area].name}. A chor outside it for 8 s is out.`));
     }

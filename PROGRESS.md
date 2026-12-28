@@ -2,6 +2,31 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — Bigger, crazier villas, everything there solid (merged into `main`)
+
+- Bunny: crazier, better-looking houses with proper infrastructure and decorations, and collisions. Six different houses now: Raja Bhavanam (palace, gold domes), Addala Meda (glass and neon, roof pool), Penkutillu (tiled mansion), Kota Illu (fort, cannons), Gaganam (round, helicopter on the roof), Thota Meda (hanging gardens, elephants). Names are my picks.
+- Around them: gate towers with domes, water walls, flags and a barrier; lot walls with name boards and open gates; pools with sunbeds and a bar; kerbs, lamps, hydrants, bins; a badminton court, club and play area in the north; a lotus pond, water tower and power yard in the south; benches, planters and shelters on the river walk.
+- One list of parts makes both the picture and the walls, so what you see is what you bump into. People can walk up the steps on to the porches. New tests walk a person into every visible part from 8 sides.
+- Checked: build, typecheck, all 406 tests; day and night, Low and High; all six vehicles leave by the gate undamaged, and one was driven into steps, wall, fountain, pool, hedge, pond, railing and stopped at each. On Low a picture takes about 7 to 8 ms in the villas, 6 to 7 ms at Raj Vihar (laptop). Not checked: a real phone, and two players.
+- Missing collisions in the rest of the city are listed in TASKS.md, N.4, for Bunny to decide. Nothing outside the villas was changed.
+
+## 2026-12-28 — Seema Villas (merged into `main` 2026-12-29)
+
+- The riverbank plot Bunny agreed to: outer wall, gate with the name, guard and cabin, avenue with palms and lamps, a fountain circle, a river walk with benches, six villas in three looks with a car porch and a pool. Windows and lamps glow at night. Outsides only.
+- Solo starts on the garden path of villa 1, with an SUV on the drive ("Seema Villas" is the first choice under Start in; everyone gets it once, then the last pick is kept). Rooms can vote for it: a villa each.
+- Safe at home: no damage inside the walls and the police lose you, so the stars cool. Attacking someone switches that off for 10 s. Not during game rounds.
+- The map file gained only the gate point; everything else in it is identical. 6 more parked vehicles (48 of at most 63).
+- Checked: build, typecheck, all 404 tests; in the game by day and night, on Low and High; all six vehicles drive out of the gate undamaged. Not checked: a real phone, and a room with two players.
+- "Seema Villas" and the 10 s are my picks; Bunny can change them. Next, if agreed: the first gang area, Old City.
+
+## 2026-12-28 — Smoother on phones (merged into `main` 2026-12-29)
+
+- Bunny chose "phones first", then the villas on the riverbank plot (TASKS.md, Phase N).
+- Map pieces the fog hides are skipped (`src/world/fogCull.ts`): about 250 to 570 of 4,380 pieces are looked at per frame. Fixed pieces no longer work out their position every frame. Preparing a frame on the laptop (Low, Raj Vihar): 7.3 ms before, about 4.2 ms after. The picture is identical, byte for byte, in 24 day views without the position change and 12 day and night views with it.
+- No slow motion under 30 fps (`src/world/frameSteps.ts`): a slow frame runs two or three short game steps. Measured game speed at 20, 15 and 11 fps: 100%, was 67%, 50% and 37%.
+- When the phone takes the graphics away (`src/ui/lostGraphics.ts`): the player is held still; if the picture does not come back in 1.5 s, a "Graphics stopped" box offers Reload, which leads back to the same room link (one tap on Join room; money and weapons start again as on any reload). Tested by forcing it: it recovers by itself when the device gives the graphics back.
+- Typecheck, build and all 398 tests pass; a room opens on High without errors (one player). Not tested: a real phone, and two players.
+
 ## 2026-12-28 — Empty east strip cut, airport parked (merged into `main`)
 
 - Bunny looked at the whole map and asked to cut the empty right side and drop the airport. `bounds` is now the play area (x up to 4821, was 7721). Codex is away, so Claude made this map change; Codex should start from it.

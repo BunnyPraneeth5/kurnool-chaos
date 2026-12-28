@@ -143,6 +143,8 @@ export interface MapData {
   cowStretch?: Pt[];
   ramps?: (RoadsidePlace & { length: number; height: number })[];
   foodStalls?: (RoadsidePlace & { kind: 'tea' | 'tiffin' | 'meals'; name: string; nameTe: string })[];
+  /** The villas' gate (N.2, an invented place); the plan is in src/map/villas.ts. */
+  villas?: { x: number; z: number };
   parkedScenery?: { kind: 'bicycle' | 'bullockCart' | 'suv'; x: number; z: number; a: number }[];
   terrain: TerrainMeta; // ground heights grid in a separate file (public/map/terrain.bin)
   /** Public police station roadside spots (FC.1). */
