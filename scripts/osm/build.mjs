@@ -379,7 +379,7 @@ const nodeOf = (id, xz) => {
 
 const roads = [];
 const edges = [];
-const roadNames = []; // build-time only (Park Road lookup, airport link log)
+const roadNames = []; // build-time only (Park Road lookup)
 const roadTunnel = []; // build-time only: OSM tunnel=yes (underpasses)
 for (const r of runs) {
   const roadIdx = roads.length;
@@ -1299,16 +1299,6 @@ const stationFootbridgeWay = main.find((el) => el.id === 97689841 && el.tags?.br
 const stationFootbridge = stationFootbridgeWay && wayLines(stationFootbridgeWay)[0].map((p) => P(p).map(r1));
 if (!stationFootbridge || stationFootbridge.length < 2) throw new Error('Mapped Kurnool City station footbridge is missing');
 
-function rectRing(cx, cz, ux, uz, w, d) {
-  const nx = -uz, nz = ux, hw = w / 2, hd = d / 2;
-  return [
-    [cx - ux * hw - nx * hd, cz - uz * hw - nz * hd],
-    [cx + ux * hw - nx * hd, cz + uz * hw - nz * hd],
-    [cx + ux * hw + nx * hd, cz + uz * hw + nz * hd],
-    [cx - ux * hw + nx * hd, cz - uz * hw + nz * hd],
-  ];
-}
-
 /* ================= SATELLITE HEIGHTS (task K.5) ================= */
 // Google Open Buildings 2.5D heights (2023, 4 m pixels). A building without an OSM level
 // count takes the 80th percentile of the pixels inside its outline, if enough of them show a
@@ -1637,45 +1627,6 @@ buildings.forEach((b) => {
   scanRing(box, (k) => (wallOcc[k] = 1));
   walled++;
 });
-
-/* ================= AIRPORT + LINK ROAD ================= */
-// Pulled in to about 1.5 km east of the play area (MAP-SPEC), linked from the
-// biggest road that reaches the east edge (trunk, then primary, then secondary).
-const LINK_PENALTY = { trunk: 0, primary: 150, secondary: 300 };
-let linkNode = -1;
-let linkScore = Infinity;
-let linkRoad = -1;
-for (const e of edges) {
-  const road = roads[e.road];
-  if (!(road.kind in LINK_PENALTY)) continue;
-  for (const n of [e.a, e.b]) {
-    const s = PA.maxX - nodes[n][0] + LINK_PENALTY[road.kind];
-    if (s < linkScore && PA.maxX - nodes[n][0] < 400) {
-      linkScore = s;
-      linkNode = n;
-      linkRoad = e.road;
-    }
-  }
-}
-if (linkNode < 0) throw new Error('No trunk, primary or secondary road within 400 m of the east edge to link the airport');
-const [lx, lz] = nodes[linkNode];
-const RUNWAY_LEN = 1200;
-const RUNWAY_W = 30;
-const runway = { x: r1(PA.maxX + 1500 + RUNWAY_LEN / 2), z: r1(lz - 250), len: RUNWAY_LEN, w: RUNWAY_W, heading: Math.round((Math.PI / 2) * 1000) / 1000 };
-const termCx = runway.x - 300;
-const termCz = runway.z + 140;
-const terminal = { pts: finishRing(rectRing(termCx, termCz, 1, 0, 140, 40)) };
-const linkPts = [
-  [lx, lz],
-  [r1(PA.maxX + 600), lz],
-  [r1(PA.maxX + 1100), r1(termCz + 80)],
-  [r1(termCx), r1(termCz + 80)],
-];
-const linkIdx = roads.length;
-roads.push({ id: -1, kind: 'trunk', width: 14, traffic: 'main', oneway: false, bridge: false, pts: linkPts });
-const airportNode = nodes.length;
-nodes.push(linkPts[linkPts.length - 1]);
-edges.push({ a: linkNode, b: airportNode, road: linkIdx, len: r1(polyLen(linkPts)), i0: 0, i1: linkPts.length - 1 });
 
 /* ================= SPAWN ================= */
 const spawnLm = lmById.rajvihar;
@@ -2018,12 +1969,8 @@ for (const ab of corrections.addBuildings) {
 }
 
 /* ================= ASSEMBLE + VALIDATE ================= */
-const bounds = {
-  minX: PA.minX,
-  minZ: r1(Math.min(PA.minZ, runway.z - 300)),
-  maxX: r1(Math.max(PA.maxX, runway.x + RUNWAY_LEN / 2 + 200)),
-  maxZ: r1(Math.max(PA.maxZ, termCz + 300)),
-};
+// The map ends where the city data ends (Bunny, 2026-12-28: the empty strip in the east is gone).
+const bounds = { ...PA };
 /* ================= TERRAIN (task K.5) ================= */
 // Ground heights from the Copernicus DEM (roofs and trees taken off), on a 20 m grid over the
 // whole map plus a margin, in metres relative to Raj Vihar (the spawn). Under rivers, canals and
@@ -2386,7 +2333,6 @@ const map = {
   ramps,
   foodStalls,
   parkedScenery,
-  airport: { runway, terminal },
   terrain,
   police,
   hospitals,
@@ -2470,8 +2416,6 @@ function validate(m) {
       if (!(w.w > 0 && w.d > 0 && Number.isFinite(w.a) && 'hmc'.includes(w.r))) err(`worship ${i}: bad shape`);
     });
   }
-  pt([m.airport.runway.x, m.airport.runway.z], 'runway');
-  poly(m.airport.terminal.pts, 'terminal');
   pt([m.spawn.x, m.spawn.z], 'spawn');
   if (!Number.isFinite(m.spawn.heading)) err('spawn heading not finite');
   if (errs.length) throw new Error(`Map validation failed:\n  ${errs.join('\n  ')}`);
@@ -2521,7 +2465,7 @@ console.log(`Speed breakers (R.3): ${bumps.length / 4}`);
 console.log(`Transport grounds: ${clearedTransportBuildings} conflicting building footprints removed`);
 console.log(`Public police stations (FC.1): ${police.length} (${police.map((p) => p.name).join(', ')})`);
 console.log(`Hospitals (M.7): ${hospitals.length} (${hospitals.map((p) => p.name).join(', ')})`);
-console.log(`Roads: ${roads.length - 1} from OSM + 1 airport link, graph ${nodes.length} nodes / ${edges.length} edges`);
+console.log(`Roads: ${roads.length} from OSM, graph ${nodes.length} nodes / ${edges.length} edges`);
 console.log(
   `Buildings: ${bStats.kept} from OSM (${bStats.shrunk} shrunk off roads). ` +
     `Dropped: ${bStats.dropped} on roads, ${bStats.tiny} tiny, ${bStats.broken} broken, ${bStats.outside} outside`,
@@ -2558,7 +2502,6 @@ console.log(`Parks: ${osmParks} from OSM. Water: ${wStats.polygons} OSM polygons
 console.log(`City detail: ${pedestrianWays.length} mapped pedestrian ways, ${busStops.length} stops (${busStops.filter((s) => s.sign?.shelter).length} shelters), ${cityPlaces.length} destinations`);
 console.log(`Landmarks: ${landmarks.map((l) => l.id).join(', ')}`);
 if (missing.length) console.log(`MISSING landmarks (need a pin from Bunny in scripts/osm/corrections.json landmarkPins): ${missing.join(', ')}`);
-console.log(`Airport link from "${roadNames[linkRoad] || 'unnamed ' + roads[linkRoad].kind}" at x=${lx} z=${lz}; runway at x=${runway.x} z=${runway.z}`);
 console.log(`Spawn: x=${spawn.x} z=${spawn.z} heading=${spawn.heading} (${Math.round(sd)} m from Rajvihar)`);
 
 /* ================= PREVIEW ================= */
@@ -2568,12 +2511,11 @@ const ROAD_CLASS = {
   residential: 3, unclassified: 3, road: 3, service: 4, living_street: 4,
 };
 const flat = (pts) => pts.flatMap((p) => [Math.round(p[0]), Math.round(p[1])]);
-const runwayRing = rectRing(runway.x, runway.z, 1, 0, RUNWAY_LEN, RUNWAY_W);
 const preview = {
   box: [[PA.minX, PA.minZ], [PA.maxX, PA.maxZ]],
   wide: [[bounds.minX, bounds.minZ], [bounds.maxX, bounds.maxZ]],
   roads: roads.map((r) => [ROAD_CLASS[r.kind], ...flat(r.pts)]),
-  buildings: [...buildings.map((b) => flat(b.pts)), flat(runwayRing), flat(terminal.pts)],
+  buildings: buildings.map((b) => flat(b.pts)),
   filler: [],
   water: water.map((w) => flat(w.pts)),
   waterLines: [],

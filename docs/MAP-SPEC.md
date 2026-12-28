@@ -4,7 +4,8 @@
 - Centre around the old city, between the Tungabhadra on the north and the railway station on the south.
 - Bounding box: south 15.748, west 77.975, north 15.870, east 78.065. About 9.6 x 13.5 km. Extended south on 2026-11-26 (Bunny) to include Jagannath Gattu hill and IIITDM Kurnool (summit about 15.764, 78.033, 434 m above sea level, 153 m above Raj Vihar). Stretched north at task 1.3 so the NH44 Tungabhadra bridge is inside, then (Bunny, after task 2.3) south to include G. Pulla Reddy College (15.775, 78.057) and west to include Peddapadu village (15.807, 77.981).
 - Play area is bigger than the first 4 x 4 km target, to fit the river bridge. Chunk culling and the quality setting have to keep phones at 30+ fps.
-- Real scale, 1 unit = 1 metre. Do not shrink the city itself, only the airport distance.
+- Real scale, 1 unit = 1 metre. Do not shrink the city itself.
+- The map ends where the city data ends (Bunny, 2026-12-28): `bounds` and `playArea` are the same box.
 - Real ground heights (Copernicus DEM): the city slopes down north to the Tungabhadra (about 20 m below Raj Vihar) and rises to rocky hills in the south-east (about 35 m above inside the box, 100 m+ east of it).
 - At task 1.3, also check whether the Handri river and the KC Canal fall inside the area. Water blocks driving everywhere except on bridges.
 
@@ -224,12 +225,8 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Sri Varasiddhi Vinayaka Swamy Devalayam | Gudi (Temple) | గుడి |
 | Adoration Chapel | Church | చర్చి |
 
-## Airport
-- The real Kurnool Airport is at Orvakal, about 20 km east of the city along the Nandyal road. In the game it is pulled in.
-- Place it about 1.5 km east of the play area's east edge, on flat open ground.
-- Highway link: extend the main eastbound road (the Nandyal road direction) out of the city to the airport. 4 lanes, divider, street lights.
-- Contents: one runway (about 1.2 km x 30 m, roughly east-west), a terminal building with a "Kurnool Airport / కర్నూలు విమానాశ్రయం" sign, 2 or 3 parked planes (static low-poly), and a big sign: "Planes coming soon". No taxiway, apron or hangars in v1. No flying.
-- Everything at the airport is drivable. Racing down the runway should feel good.
+## Airport (parked)
+Parked by Bunny on 2026-12-28 and taken out of the map, with the empty strip east of the city it stood in. The real one is at Orvakal, about 20 km out. If it comes back, the checked spot is the empty south-west: a clear, nearly flat 1000 x 360 m plot around x -1800, z 3849.
 
 ## Roads
 | OSM highway | Width (m) | Notes |

@@ -20,7 +20,7 @@ Browser multiplayer open-city driving game, just for fun with friends. Map is re
 ## Read before working
 - `docs/PRD.md` what v1 is and is not
 - `docs/ARCHITECTURE.md` data shapes and flows
-- `docs/MAP-SPEC.md` map area, landmarks, airport, scale
+- `docs/MAP-SPEC.md` map area, landmarks, scale
 - `TASKS.md` pick the next unchecked task. `PROGRESS.md` last session's state.
 - `reference/port-meridian-demo.html` the original single-file prototype. Reuse its car handling, cops, heat and HUD ideas.
 

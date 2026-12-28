@@ -145,10 +145,6 @@ export interface MapData {
   foodStalls?: (RoadsidePlace & { kind: 'tea' | 'tiffin' | 'meals'; name: string; nameTe: string })[];
   parkedScenery?: { kind: 'bicycle' | 'bullockCart' | 'suv'; x: number; z: number; a: number }[];
   terrain: TerrainMeta; // ground heights grid in a separate file (public/map/terrain.bin)
-  airport: {
-    runway: { x: number; z: number; len: number; w: number; heading: number };
-    terminal: { pts: Pt[] };
-  };
   /** Public police station roadside spots (FC.1). */
   police?: { name: string; nameTe?: string; x: number; z: number; a: number }[];
   /** OSM hospitals (task M.7): where players get up when their health runs out */

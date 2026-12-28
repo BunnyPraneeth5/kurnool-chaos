@@ -25,7 +25,6 @@ function tinyMap(): MapData {
     landmarks: [],
     props: { poles: [], trees: [], hoardings: [], worship: [], autoStands: [], crossings: [], platforms: [], bumps: [1000, 0, 0, 35] },
     terrain: { file: 'terrain.bin', x0: -600, z0: -600, cell: 600, w: 3, h: 3, ref: 0 },
-    airport: { runway: { x: 0, z: 0, len: 10, w: 10, heading: 0 }, terminal: { pts: [] } },
     spawn: { x: 0, z: 0, heading: 0 },
     meta: { osmBase: '', credit: '' },
   } as unknown as MapData;

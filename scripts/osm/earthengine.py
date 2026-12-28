@@ -10,7 +10,7 @@ Run (all layers, or name some: heights water terrain trees):
 Writes committed snapshots read by build.mjs, so the build never needs Earth Engine:
     scripts/osm/ee-heights.bin.gz   building height, 4 m grid, uint8 in half metres (0..100 m)
     scripts/osm/ee-water.bin.gz     water probability, 5 m grid, uint8 0..100
-    scripts/osm/ee-terrain.bin.gz   ground height, 10 m grid, uint16 decimetres above 200 m (box + airport)
+    scripts/osm/ee-terrain.bin.gz   ground height, 10 m grid, uint16 decimetres above 200 m (box + a wider strip in the east)
     scripts/osm/ee-trees.bin.gz     tree probability, 10 m grid, uint8 0..100
     scripts/osm/earthengine.json    grid shapes, sources and licences
 
@@ -39,7 +39,7 @@ import numpy as np
 
 # Same box and metres-per-degree as scripts/osm/common.mjs.
 BBOX = {"south": 15.748, "west": 77.975, "north": 15.870, "east": 78.065}
-# Terrain also covers the airport, which the game places about 1.5 to 3 km east of the box.
+# Terrain is wider in the east, for the airport that was parked and cut on 2026-12-28. The map build uses only what it needs.
 TERRAIN_BBOX = {"south": 15.738, "west": 77.965, "north": 15.880, "east": 78.105}
 TERRAIN_BASE = 200  # metres; terrain is stored as decimetres above this
 LAT0 = (BBOX["south"] + BBOX["north"]) / 2

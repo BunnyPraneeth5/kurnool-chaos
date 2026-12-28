@@ -43,7 +43,6 @@ kurnool-chaos/
    - Public spaces: export mapped park and sports-field polygons, separate pedestrian ways, and sidewalk sides from road tags. Leave lots without source footprints open. Export bus-stop coordinates and choose a clear roadside position for tagged furniture. Curated civic, heritage and recreation destinations use OSM geometry.
    - Water: river polygons. River centreline as fallback if no polygon. Roads tagged `bridge=yes` cross water: water collision is removed under them.
    - Landmarks: id, name_en, name_te, position, footprint, type.
-   - Adds the airport block (see MAP-SPEC) and the highway link to it.
    - Rounds coordinates to 0.1 m to keep the file small. Target under 6 MB (about 1.5 MB gzipped); raised from 3 MB when the map was expanded.
    - Validates before writing: no NaN, every point inside bounds, polygons with 3+ points and no self-crossing, `version` set. Fails loudly if not.
 3. Output JSON is committed. A gzipped `scripts/osm/raw.json.gz` snapshot is committed too, so the build can be re-run on the same data later. Game loads the map with `fetch('/map/kurnool.json')` and shows a clear error screen if the fetch or parse fails.
@@ -53,7 +52,7 @@ kurnool-chaos/
 type MapData = {
   version: 2
   center: { lat: number; lon: number }
-  bounds: { minX: number; minZ: number; maxX: number; maxZ: number }   // play area + airport
+  bounds: { minX: number; minZ: number; maxX: number; maxZ: number }   // the whole map, same as playArea
   playArea: { minX: number; minZ: number; maxX: number; maxZ: number } // the OSM box only
   roads: { id: number; kind: string; width: number; oneway: boolean; bridge: boolean; pts: [number, number][]; lift?: number[]; sidewalks?: (1 | -1)[]; carriageway?: string; divider?: true; roundabout?: true; traffic?: 'main' | 'none' }[]
   graph: {
@@ -82,7 +81,6 @@ type MapData = {
   }
   parkedScenery?: { kind: 'bicycle' | 'bullockCart' | 'suv'; x: number; z: number; a: number }[]
   terrain: { file: 'terrain.bin'; x0: number; z0: number; cell: number; w: number; h: number; ref: number } // ref = metres above sea level of height 0
-  airport: { runway: { x: number; z: number; len: number; w: number; heading: number }; terminal: { pts: [number, number][] } }
   police: { name: string; x: number; z: number; a: number }[] // public police stations: roadside sign position and heading
   spawn: { x: number; z: number; heading: number }
   meta: { osmBase: string; overtureRelease: string; credit: string }
@@ -98,7 +96,7 @@ Conventions:
 - Credit (`meta.credit` and `#credit` in index.html): "© OpenStreetMap contributors, Overture Maps Foundation, Google Open Buildings, Dynamic World, Copernicus DEM". Copernicus DEM: produced using Copernicus WorldDEM-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the EU and ESA. OSM and Overture are ODbL, the two Google datasets CC BY 4.0. On phones it is 9 px and fits under the controls.
 - Polygons are open rings (no repeated closing point) with positive shoelace area in (x, z).
 - Heading is radians with forward = (sin h, cos h), same as the demo.
-- Roads with `oneway` run in point order. The airport link road has `id: -1`.
+- Roads with `oneway` run in point order. `id: -1` is kept for a made-up link road (none today).
 - Rivers and canals that OSM only has as centrelines become strips of quads in `water`.
 - Landmark names come from the table in MAP-SPEC.md. Landmarks OSM lacks get a pin in `scripts/osm/corrections.json` (`landmarkPins`).
 - Build: `npm run map:build`. It also writes `scripts/osm/map-preview.html` (gitignored) for a top-down check.
@@ -160,7 +158,7 @@ Real numbers in `src/vehicles/params.ts` (also turn rate, roll, weight, camera).
 - Cops (H.9): at 2+ stars they lead the player by up to 1.5 s and ram; at 3 stars a two-car roadblock about 160 m ahead along the player's road; bike cops in lanes 7 m wide or less.
 - Sound (H.7, `src/audio/sound.ts`): Web Audio playing the CC0 recordings in `public/sounds/` (297 KB; list, sources and loop points in `src/audio/clips.ts`). Downloaded at boot, decoded on the first tap or key. An engine loop per vehicle type (playback speed follows speed), held and traffic horns (panned), siren by distance, crash, beeps. A file that fails to load is named in a box with Retry; no generated fallback.
 - Chaos points (H.10, `src/modes/chaosPoints.ts`): local; see DECISIONS for values.
-- HUD (`src/ui/minimap.ts`, `hud.ts`): minimap top right (roads, water, parks, runway and landmarks drawn once at 6 m per pixel; turns with the camera; cops, friends, game target; tap for the whole city), heat stars beside it.
+- HUD (`src/ui/minimap.ts`, `hud.ts`): minimap top right (roads, water, parks and landmarks drawn once at 6 m per pixel; turns with the camera; cops, friends, game target; tap for the whole city), heat stars beside it.
 - Police vehicles say "POLICE" only. No real department logos.
 
 ## Moves and fighting (Phase M, tasks M.6 to M.12)
