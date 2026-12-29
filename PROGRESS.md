@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-29 — Tidy junctions, one footpath, slim dividers (branch `bunny/real-roads`, not live)
+## 2026-12-29 — Tidy junctions, one footpath, slim dividers (merged into `main`)
 
 - Bunny saw doubled footpaths at Raj Vihar and dividers that were too big. This covers the whole city, not only the places in the pictures.
 - Footpaths: one paving everywhere. Ours stop where Raj Vihar's own begin, and a mapped footpath beside ours is not built again.
@@ -14,7 +14,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - The game works out borders in about 1 s when it opens (laptop).
 - Picture: `docs/design/tidy-junctions.jpg`.
 
-## 2026-12-29 — Real roads and three dividers (branch `bunny/real-roads`, not live)
+## 2026-12-29 — Real roads and three dividers (merged into `main`)
 
 - Bunny's marks file is in the map (`scripts/osm/bunny-marks.json`, 38 roads): 31 service roads, 5 connecting roads, 2 roads at 7 m.
 - Forward and backward ways are proper pairs now: 17.8 km of highway with 3 lanes (10.5 m) each way, also over the Tungabhadra; 28.3 km of main road, 2 lanes (7 m) each way unless surveyed wider. Lines moved by at most 3.9 m so each pair has a steady gap; Raj Vihar, RS Road and the bus stand did not move.
