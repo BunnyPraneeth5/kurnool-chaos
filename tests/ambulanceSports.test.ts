@@ -44,7 +44,9 @@ describe('the two new vehicle types', () => {
       expect(ENGINES[t]).not.toBeNull();
       expect(HORNS[t].honk).toBeGreaterThan(0);
     }
-    expect(ENGINES.sports!.top).toBeGreaterThan(ENGINES.car!.top);
+    // The sports car has one more gear and changes quicker.
+    expect(ENGINES.sports!.gears.length).toBeGreaterThan(ENGINES.car!.gears.length);
+    expect(ENGINES.sports!.shift).toBeLessThan(ENGINES.car!.shift);
   });
 
   it('the sports car is in the shop at 450, the ambulance is not', () => {

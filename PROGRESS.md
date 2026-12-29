@@ -2,6 +2,24 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — New vehicle sounds in the game (merged into `main`)
+
+- Bunny's verdict: auto keeps its sound; new car, SUV, ambulance, bus and lorry; sports car is the WRX; tyres and air brakes good; bikes get all the bike sounds at random.
+- Bikes: four engines (1970 Bullet, Enfield 350, GT 650, CRM 250), one picked per bike. It keeps it, also when you take it from traffic; a friend's bike always sounds the same to you. Your friend may hear another engine on the same bike.
+- The GT 650 and the CRM 250 play alone now, with a new cut for the 250: Bunny has not heard them like this yet.
+- `src/audio/drive.ts`: a bite and then the long squeal while you slide on tarmac, a chirp on a full-throttle start or a jab on the brake (at most every 4 s), air when a bus or lorry brakes to a stop. Your own vehicle only.
+- Every engine is matched to the old one's loudness in the game's own mix; the trial page's limiter had hidden that three bikes were 5 to 8 dB too quiet.
+- 36 files, 488 KB in all (was 297; the limit is 500). The old car, bus and lorry engine files are gone. Credits on the About page, one line per recording.
+- Checked: build, typecheck, all tests (three slow ones ran into the time limit when run beside the build, and pass alone); in the game all 8 vehicles pulling away, sliding and stopping, four taken bikes, sound levels. Not checked: a person listening, a real phone, two players.
+
+## 2026-12-29 — New vehicle sounds: trial page
+
+- Bunny chose all 18 recordings. They are downloaded (all CC0) and cut into 30 short clips; nothing is in `public/sounds` or the game code yet.
+- `docs/design/sounds-trial.html`: each vehicle with pedal, brake and slide, using the game's gears, speeds and sound mix; old and new at the same loudness; choices to copy into the chat.
+- To decide there: bike (Enfield 350 alone, or 350 + GT 650 + 250), sports car (supercar, WRX or V8), and each of the others.
+- Checked by measuring a full drive of every version: all gears, no gaps, no distortion, loudness within about 1 dB of the old one while driving. Not checked: how it sounds to a person, a real phone.
+- Next: Bunny's verdict, then the chosen clips go into the game with credits on the About page, tyre screech and air brakes.
+
 ## 2026-12-29 — Tidy junctions, one footpath, slim dividers (merged into `main`)
 
 - Bunny saw doubled footpaths at Raj Vihar and dividers that were too big. This covers the whole city, not only the places in the pictures.

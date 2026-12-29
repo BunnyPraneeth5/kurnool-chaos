@@ -9,6 +9,8 @@ export interface EngineLayer {
   clip: ClipName;
   /** How high the engine was revving in this recording, as pitch (1 = standing still). */
   pitch: number;
+  /** Loudness, so every vehicle is about as loud as the next (1 = as recorded). */
+  level?: number;
 }
 
 export interface EngineSet {
@@ -21,6 +23,8 @@ export interface EngineSet {
   gears: number[];
   /** Seconds a gear change takes: quick in a sports car, slow in a lorry. */
   shift: number;
+  /** Rolling noise that grows with speed. */
+  road?: { clip: ClipName; level: number };
 }
 
 export interface Revs {

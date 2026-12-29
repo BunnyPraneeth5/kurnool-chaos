@@ -34,6 +34,8 @@ interface Track {
   checkT: number;
   owed: number;
   seen: boolean;
+  /** Sliding sideways on tarmac, 0..1: what the tyres squeal about. */
+  slip: number;
 }
 
 /** How bright dust and smoke look: 1 by day, less at night. */
@@ -160,7 +162,7 @@ export class DriveFx {
   track(key: string, type: VehicleType, x: number, y: number, z: number, a: number, speed: number, air: boolean, dt: number): void {
     let t = this.tracks.get(key);
     if (!t || Math.hypot(x - t.x, z - t.z) > 8) {
-      this.tracks.set(key, { x, z, speed, air, lx: NaN, lz: 0, rx: 0, rz: 0, offRoad: false, checkT: 0, owed: 0, seen: true });
+      this.tracks.set(key, { x, z, speed, air, lx: NaN, lz: 0, rx: 0, rz: 0, offRoad: false, checkT: 0, owed: 0, seen: true, slip: 0 });
       return;
     }
     t.seen = true;
@@ -186,6 +188,7 @@ export class DriveFx {
     if (t.air && !air) this.burst(wx, y, wz, t.offRoad ? 14 : 8, t.offRoad); // landed
     t.air = air;
     const skid = air || p.noEngine ? 0 : skidding(slide, v, slowing);
+    t.slip = air || t.offRoad || p.noEngine ? 0 : skidding(slide, v, 0);
     // Off the road, tyres leave faint ruts all the time.
     const dark = skid > 0 ? skid * 0.8 : t.offRoad && !air && v > 4 && !p.noEngine ? 0.22 : 0;
     if (dark > 0) this.mark(t, wx, wz, y, fx, fz, half, p.w < 0.9 ? 0.07 : p.len > 6 ? 0.2 : 0.12, dark, t.offRoad);
@@ -207,6 +210,11 @@ export class DriveFx {
     t.x = x;
     t.z = z;
     t.speed = speed;
+  }
+
+  /** How far a tracked vehicle slides sideways on tarmac now, 0..1. */
+  slipOf(key: string): number {
+    return this.tracks.get(key)?.slip ?? 0;
   }
 
   /** Sparks and bits flying from a crash; `strength` 0 to 1. */

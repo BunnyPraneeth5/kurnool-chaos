@@ -1,6 +1,6 @@
 # Sound candidates (A.5)
 
-Found 2026-12-29. Every one says Creative Commons 0 on its own page (checked). Nothing is downloaded yet: Bunny decides. The size is Freesound's public MP3 preview; the game gets short cuts of a few seconds.
+Found 2026-12-29. Every one says Creative Commons 0 on its own page (checked). Bunny listened on `docs/design/sounds.html` and chose all 18 (2026-12-29); they were downloaded outside the project and cut into 30 short clips. Bunny drove them on `docs/design/sounds-trial.html` and chose: all of these are in the game except the tuk tuk (the auto keeps its old sound), the supercar and the V8. The size is Freesound's public MP3 preview; the game gets short cuts of a few seconds.
 
 | For | Recording | By | Link | KB |
 |---|---|---|---|---|

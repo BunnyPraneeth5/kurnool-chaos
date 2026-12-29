@@ -664,7 +664,8 @@ export class Game {
     const fx = -m[8], fz = -m[10];
     sound.setListener(cam.position.x, cam.position.z, Math.atan2(fx, fz));
     const c = this.car;
-    sound.engine(c ? c.type : null, c ? c.speed : 0, c ? inp.thr : 0, dt);
+    sound.engine(c, c ? inp.thr : 0, dt);
+    sound.tyres(c ? { type: c.type, speed: c.speed, throttle: inp.thr, hand: inp.hand, slip: this.driveFx.slipOf('me') } : null, dt);
     sound.others([...this.extraCars, ...this.life.solid()], dt);
     sound.horn(!!c && !still && c.type !== 'ambulance' && this.held('horn'), c ? c.type : null);
     // The pick-up siren (a knock-out) is as loud as an ambulance that far away: the nearer of the two.
@@ -992,6 +993,7 @@ export class Game {
     c.y = near.y;
     c.hp = near.hp;
     c.wreck = near.wreck;
+    sound.sameEngine(near, c);
     this.life.traffic.remove(near);
     this.takeOver(c, how);
   }
@@ -1001,6 +1003,7 @@ export class Game {
     const c = new Vehicle(g.type, vehicleColour(g.type, g.info.ci), g.x, g.z, g.a);
     c.y = g.y;
     c.hp = g.info.hp;
+    sound.sameEngine(g, c);
     this.takeGhost(g);
     this.takenGhost = { v: c, nid: g.nid };
     this.takeOver(c, how);

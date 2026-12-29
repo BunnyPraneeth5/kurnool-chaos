@@ -4,7 +4,7 @@ import { canVibrate } from './haptics';
 import { canFullScreen, goLandscape } from './landscape';
 import { stats } from './stats';
 import { VEHICLES, VEHICLE_TYPES } from '../vehicles/params';
-import { CLIP_NAMES, clipInfo, sourceUrl } from '../audio/clips';
+import { CLIP_NAMES, clipInfo, sourceUrl, type Clip } from '../audio/clips';
 
 declare const __APP_VERSION__: string;
 
@@ -147,13 +147,20 @@ export function statsPage(chaosNow: () => { total: number; best: number }): Menu
 /** Every recording with what it is used for, its name, author and page. */
 function soundList(): HTMLUListElement {
   const list = h('ul', 'sounds');
+  // One line per recording: several clips can come from the same one.
+  const uses = new Map<number, { clip: Clip; use: Set<string> }>();
   for (const name of CLIP_NAMES) {
     const clip = clipInfo(name);
+    const known = uses.get(clip.source.id);
+    if (known) known.use.add(clip.use);
+    else uses.set(clip.source.id, { clip, use: new Set([clip.use]) });
+  }
+  for (const { clip, use } of uses.values()) {
     const link = h('a', '', `freesound.org/s/${clip.source.id}`);
     link.href = sourceUrl(clip);
     link.target = '_blank';
     link.rel = 'noopener';
-    const item = h('li', '', `${clip.use}: “${clip.source.title}” by ${clip.source.author}, `);
+    const item = h('li', '', `${[...use].join(', ')}: “${clip.source.title}” by ${clip.source.author}, `);
     item.append(link);
     list.append(item);
   }

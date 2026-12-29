@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-29 | Each bike gets one of four engines at random, and it is not sent to friends | Bunny: use all the bike sounds at random. Sending it would add to every room message for little |
 | 2026-12-29 | Main road dividers never exceed 1.3 m (built 1.2), connecting roads 0.6; asphalt takes the spare room | Bunny: 1.3 m is more than enough |
 | 2026-12-29 | Signals only where roads really cross: 15 junctions | Nine of the old 24 stood where nothing crosses, such as along a highway |
 | 2026-12-29 | Street corners are worked out in the map build, not when the game opens | It takes about 15 s, too long for a phone; it adds 0.25 MB to the map file (0.04 MB as sent) |
