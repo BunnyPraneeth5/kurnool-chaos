@@ -507,7 +507,7 @@ export class Game {
     this.updateDriveFx(dt);
     this.world.updateBreaks();
     this.updateLife(dt, last);
-    this.updateSound(inp, still);
+    this.updateSound(inp, still, dt);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.home ? Infinity : this.combat.health.safe);
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
@@ -658,13 +658,14 @@ export class Game {
     v.sync();
   }
 
-  private updateSound(inp: MoveInput, still: boolean): void {
+  private updateSound(inp: MoveInput, still: boolean, dt: number): void {
     const cam = this.camera;
     const m = cam.matrixWorld.elements; // the camera looks down its -z axis
     const fx = -m[8], fz = -m[10];
     sound.setListener(cam.position.x, cam.position.z, Math.atan2(fx, fz));
     const c = this.car;
-    sound.engine(c ? c.type : null, c ? c.speed : 0, c ? inp.thr : 0);
+    sound.engine(c ? c.type : null, c ? c.speed : 0, c ? inp.thr : 0, dt);
+    sound.others([...this.extraCars, ...this.life.solid()], dt);
     sound.horn(!!c && !still && c.type !== 'ambulance' && this.held('horn'), c ? c.type : null);
     // The pick-up siren (a knock-out) is as loud as an ambulance that far away: the nearer of the two.
     const pl = pickupSiren(c ?? this.player);
