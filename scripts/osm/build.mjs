@@ -10,6 +10,7 @@ import { roadOffsets, roadSectionCount } from '../../src/map/roadRibbon.mjs';
 import { developPilotRoads } from './busstand-pilot.mjs';
 import { developBusStandHub } from './busstand-hub.mjs';
 import { layOutRoads, loadMarks, SERVICE_W } from './dual.mjs';
+import { streetCorners } from './corners.mjs';
 import { BBOX, CENTER, project, unproject, loadEarthEngine, DRIVABLE, loadRaw, loadOverture, loadDetails, loadCorrections, MAP_OUT_PATH, TERRAIN_OUT_PATH, MAP_PREVIEW_PATH } from './common.mjs';
 import {
   wayLines, polygons, centerOf, allNames, uid, polyLen, ringArea, ringCentroid, pointInRing,
@@ -2457,6 +2458,8 @@ const pilotSettings = JSON.parse(await readFile(new URL('./busstand-pilot.json',
 developPilotRoads(map, pilotSettings);
 developBusStandHub(map, STYLE);
 validate(map);
+// Raj Vihar's corners are laid out by hand (src/map/rajStreet.ts).
+const corners = streetCorners({ roads: map.roads, nodes, edges }, [[1969, -2177, 62]]);
 
 // Building outlines go into the file as whole-decimetre deltas (src/map/loadMap.ts unpacks them).
 function packBuildingRing(ring) {
@@ -2482,6 +2485,9 @@ function packBuilding(b) {
 // Graph edges go into the file as one flat list [a, b, road, len in decimetres, i0, i1, ...]
 // (src/map/loadMap.ts unpacks them).
 const packedEdges = edges.flatMap((e) => [e.a, e.b, e.road, Math.round(e.len * 10), e.i0, e.i1]);
+// Street corners go in as centimetre deltas, like the building outlines.
+const packLine = (line) => line.flatMap((p, i) => [0, 1].map((k) => Math.round(p[k] * 100) - (i ? Math.round(line[i - 1][k] * 100) : 0)));
+map.corners = { spots: corners.spots.flat(), kerbs: corners.kerbs.map(packLine), fills: corners.fills.map(packLine), islands: corners.islands.map(packLine) };
 const json = JSON.stringify({ ...map, graph: { nodes, edges: packedEdges }, buildings: buildings.map(packBuilding) });
 await mkdir(dirname(MAP_OUT_PATH), { recursive: true });
 await writeFile(MAP_OUT_PATH, json);
@@ -2494,6 +2500,7 @@ const sha = createHash('sha256').update(json).digest('hex').slice(0, 16);
 /* ================= REPORT ================= */
 console.log('\n================ Kurnool map build ================');
 console.log(`Wrote public/map/kurnool.json: ${(json.length / 1e6).toFixed(2)} MB (gzip ${(gzBytes / 1e6).toFixed(2)} MB), sha256 ${sha}`);
+console.log(`Street corners: ${corners.spots.length} junctions, ${corners.kerbs.length} kerb lines, ${corners.fills.length} rounded corners, ${corners.islands.length} circle gardens`);
 console.log(`Speed breakers (R.3): ${bumps.length / 4}`);
 console.log(`Transport grounds: ${clearedTransportBuildings} conflicting building footprints removed`);
 console.log(`Public police stations (FC.1): ${police.length} (${police.map((p) => p.name).join(', ')})`);

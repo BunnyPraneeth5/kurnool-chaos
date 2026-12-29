@@ -141,6 +141,9 @@ export function layOutRoads(runs, keep) {
   // One-way links between roads were drawn 14 m wide, as wide as a whole highway.
   for (const r of runs) if (r.oneway && /_link$/.test(r.kind) && r.street.width > 9.9) r.street.width = LINK_W;
 
+  // A circle keeps its shape: the roads that meet it bend towards it instead.
+  const circle = new Set(runs.filter((r) => r.street.roundabout || r.ids[0] === r.ids[r.ids.length - 1]).flatMap((r) => r.ids));
+
   // How far each point must move, away from the other side (+) or towards it (-).
   const push = new Map(); // point id -> [x, z, n]
   const shift = (r, want) => {
@@ -163,12 +166,14 @@ export function layOutRoads(runs, keep) {
     const list = found.get(r);
     let last = 0;
     const known = list.map((b, i) => {
+      if (circle.has(r.ids[i])) return 0;
       if (!b || !b.o.twin) return null;
       const T = (r.street.width + b.o.street.width) / 2 + DIVIDER[r.kind] + 2 * KERB_GAP;
       return Math.max(-MOVE_IN, Math.min(MOVE_OUT, (T - b.d) / 2)) * kept(r.xz[i]);
     });
     const want = known.map((v) => (v === null ? last : (last = v)));
     const s = shift(r, want);
+    r.ids.forEach((id, i) => { if (circle.has(id)) s[i] = 0; });
     r.xz.forEach((p, i) => {
       const [dx, dz] = dirAt(r.xz, i);
       // Keep left: the other direction is always on the right, (-dz, dx) from forward.

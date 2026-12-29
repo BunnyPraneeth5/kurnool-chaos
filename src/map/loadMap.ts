@@ -1,4 +1,4 @@
-import type { Building, MapData, PackedBuilding, Pt } from './types';
+import type { Building, Corners, MapData, PackedBuilding, Pt } from './types';
 import { Terrain, type TerrainMeta } from './terrain';
 
 /** Thrown with a message that is safe to show to the player. */
@@ -64,6 +64,7 @@ export async function loadMap(url: string, onProgress?: (bytes: number) => void)
   if (!Array.isArray(m.rail) || !Array.isArray(m.waterways)) problems.push('no railway or waterways');
   if (!m.terrain || !(m.terrain.w > 1 && m.terrain.h > 1)) problems.push('no terrain');
   if (!m.props || !Array.isArray(m.props.poles) || !Array.isArray(m.props.trees) || !Array.isArray(m.props.worship)) problems.push('no street details');
+  if (!m.corners?.kerbs) problems.push('no street corners');
   if (problems.length) {
     throw new MapLoadError(`The map file is not usable: ${problems.join(', ')}. Rebuild it with npm run map:build.`);
   }
@@ -77,7 +78,16 @@ export async function loadMap(url: string, onProgress?: (bytes: number) => void)
   const flat = m.graph!.edges as unknown as number[];
   const edges: MapData['graph']['edges'] = [];
   for (let i = 0; i < flat.length; i += 6) edges.push({ a: flat[i], b: flat[i + 1], road: flat[i + 2], len: flat[i + 3] / 10, i0: flat[i + 4], i1: flat[i + 5] });
-  return { ...(m as Omit<MapData, 'buildings'>), graph: { nodes: m.graph!.nodes, edges }, buildings };
+  const packed = m.corners as unknown as { spots: number[]; kerbs: number[][]; fills: number[][]; islands: number[][] };
+  const corners: Corners = { spots: [], kerbs: packed.kerbs.map(unpackLine), fills: packed.fills.map(unpackLine), islands: packed.islands.map(unpackLine) };
+  for (let i = 0; i < packed.spots.length; i += 3) corners.spots.push([packed.spots[i], packed.spots[i + 1], packed.spots[i + 2]]);
+  return { ...(m as Omit<MapData, 'buildings'>), graph: { nodes: m.graph!.nodes, edges }, buildings, corners };
+}
+
+/** Street corners are stored as centimetre deltas. */
+function unpackLine(p: number[]): Pt[] {
+  let x = 0, z = 0;
+  return Array.from({ length: p.length / 2 }, (_, i) => [(x += p[i * 2]) / 100, (z += p[i * 2 + 1]) / 100]);
 }
 
 /** Building outlines are stored as decimetre deltas (see docs/ARCHITECTURE.md) to keep the file small. */

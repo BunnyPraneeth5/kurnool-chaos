@@ -1,6 +1,6 @@
 import { roadOffsets, roadSectionCount } from './roadRibbon.mjs';
 import * as THREE from 'three';
-import { junctionsOf } from '../ai/junctions';
+import { junctionsOf, ZEBRA } from '../ai/junctions';
 import type { MapData, Pt } from './types';
 import { hasRajStreet, rajPoint } from './rajStreet';
 import { FlatMeshBuilder, SolidMeshBuilder, drapePolygon } from './meshBuilder';
@@ -19,6 +19,8 @@ interface RoadStyle {
   color: number;
 }
 // Bigger roads are lighter so the main routes read clearly from above.
+/** Highways, main roads and the surfaces between them. */
+export const ASPHALT = 0x5e5d64;
 const STYLE: Record<string, RoadStyle> = {
   service: { y: 0.08, color: 0x5d5a5e },
   living_street: { y: 0.08, color: 0x5d5a5e },
@@ -345,13 +347,14 @@ export function buildRoads(map: MapData): THREE.Group {
     return mb;
   };
   const color = new THREE.Color();
+  let humps = 0;
   const lanePaint = new THREE.Color(0xc0beb0);
   const edgePaint = new THREE.Color(0xd9a634); // yellow beside the divider
-  const pilotAsphalt = 0x56545a;
+  const TOWN_ASPHALT = ASPHALT; // one colour for highways, main roads, connecting roads and circles, so junctions have no patches
   const flyover = new Set([240045214, 240045227, 240045217, 1427243637, 1427243638, 1427243644]);
   const surface = (road: Road) => flyover.has(road.id) ? 0x495363 :
-    road.pilot || (road.kind === 'trunk' && road.carriageway) ? pilotAsphalt :
-    (road.reviewed && (road.kind === 'primary' || road.kind === 'tertiary')) || (road.carriageway && !road.bridge) ? 0x62626a :
+    road.pilot ? TOWN_ASPHALT :
+    (road.reviewed && (road.kind === 'primary' || road.kind === 'tertiary')) || (!road.bridge && (road.carriageway || road.roundabout || /^(trunk|primary|secondary|tertiary)/.test(road.kind))) ? TOWN_ASPHALT :
     road.bridge ? BRIDGE_COLOR : roadStyle(road.kind).color;
   const degree = new Map<number, number>();
   const radii = new Map<number, number>();
@@ -367,12 +370,11 @@ export function buildRoads(map: MapData): THREE.Group {
     nodes.set(road, local);
   }
   // Share the actual grouped signal approaches with the pole, stop and traffic logic.
-  const crossings = new Map<Road, { stop: Pt; heading: number }[]>();
-  for (const j of junctionsOf(map).list) for (const ap of j.approaches) {
-    const road = map.roads[map.graph.edges[ap.edge].road];
-    if (road.roundabout || road.divider || road.width < 5.5) continue;
+  const crossings = new Map<Road, { stop: Pt; heading: number; bar: boolean }[]>();
+  for (const j of junctionsOf(map).list) for (const zebra of j.zebras) for (const { road: ri, at, bar } of zebra.on) {
+    const road = map.roads[ri];
     const list = crossings.get(road) ?? [];
-    list.push(ap);
+    list.push({ stop: at, heading: zebra.heading, bar });
     crossings.set(road, list);
   }
 
@@ -405,7 +407,7 @@ export function buildRoads(map: MapData): THREE.Group {
     }
     const edges = marked && (major || road.bridge) && hw >= 3;
     const gaps = [...(nodes.get(road) ?? [])].filter(n => degree.get(n)! >= 3);
-    const stops = marked || major ? crossings.get(road) : undefined;
+    const stops = crossings.get(road);
     let along = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
@@ -424,12 +426,35 @@ export function buildRoads(map: MapData): THREE.Group {
       const r1 = mb.vertex(b[0] - off[i + 1][0] * hw, yr1, b[1] - off[i + 1][1] * hw, color);
       mb.tri(l0, r0, l1);
       mb.tri(r0, r1, l1);
+      // A wide flat strip can dip under uneven ground: there, one more surface follows the ground.
+      let hump = false;
+      if (map.corners && hw >= 3 && !road.bridge && !road.lift && !road.tunnel) {
+        const layer = roadY(road.kind, false);
+        hump = [[0.5, 0], [0.5, 0.5], [0.5, -0.5], [0.25, 0], [0.75, 0]].some(([t, s]) => {
+          const cx = off[i][0] * (1 - t) + off[i + 1][0] * t, cz = off[i][1] * (1 - t) + off[i + 1][1] * t;
+          const x = a[0] + (b[0] - a[0]) * t + cx * s * 2 * hw * 0.9, z = a[1] + (b[1] - a[1]) * t + cz * s * 2 * hw * 0.9;
+          const l = yl0 * (1 - t) + yl1 * t, r = yr0 * (1 - t) + yr1 * t;
+          return groundY(x, z) + layer * 0.35 > (l + r) / 2 + (l - r) * s * 0.9;
+        });
+        if (hump) {
+          humps++;
+          drapePolygon(chunkFor, [[a[0] + off[i][0] * hw, a[1] + off[i][1] * hw], [b[0] + off[i + 1][0] * hw, b[1] + off[i + 1][1] * hw],
+            [b[0] - off[i + 1][0] * hw, b[1] - off[i + 1][1] * hw], [a[0] - off[i][0] * hw, a[1] - off[i][1] * hw]], [],
+          (x, z) => groundY(x, z) + layer * 0.6, color, 2.5, 0.03);
+        }
+      }
       if (!circle && !stripes.length && !edges && !stops) continue;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
       if (length < 0.05) continue;
       const blocked = (t: number, pad: number) => gaps.some(n => {
         const [x, z] = map.graph.nodes[n];
         return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < radii.get(n)! + pad;
+      });
+      // No lane lines over a zebra.
+      const onStop = (t: number) => !!stops?.some(({ stop, heading }) => {
+        const x = a[0] + dx * t - stop[0], z = a[1] + dz * t - stop[1];
+        const ahead = x * Math.sin(heading) + z * Math.cos(heading);
+        return ahead > -0.5 && ahead < 7 && Math.abs(x * Math.cos(heading) - z * Math.sin(heading)) < 12;
       });
       // Interpolate on the same two triangles as the asphalt, including banked curves.
       let paint = lanePaint;
@@ -440,8 +465,11 @@ export function buildRoads(map: MapData): THREE.Group {
         const blend = (left0: number, right0: number, left1: number, right1: number) =>
           weights[0] * left0 + weights[1] * right0 + weights[2] * left1 + weights[3] * right1;
         const lateral = (k: number) => hw * blend(off[i][k], -off[i][k], off[i+1][k], -off[i+1][k]);
-        return mb.vertex(a[0] + t * dx + lateral(0), blend(yl0, yr0, yl1, yr1) + 0.018,
-          a[1] + t * dz + lateral(1), paint);
+        const x = a[0] + t * dx + lateral(0), z = a[1] + t * dz + lateral(1);
+        const flat = blend(yl0, yr0, yl1, yr1);
+        // Where another surface lies over the ribbon (a hump, a circle), the paint lies on that one.
+        const top = hump || (stops && !road.bridge && !road.lift && !road.tunnel) ? groundY(x, z) + roadY('primary', false) + 0.004 : flat;
+        return mb.vertex(x, Math.max(flat, top) + 0.018, z, paint);
       };
       const strip = (from: number, to: number, l: number, r: number) => {
         const p = vertex(from, l), q = vertex(from, r), u = vertex(to, l), v = vertex(to, r);
@@ -457,20 +485,24 @@ export function buildRoads(map: MapData): THREE.Group {
         }
       }
       if (edges && !blocked(0.5, length / 2 + 1)) {
-        strip(0, 1, -hw + 0.25, -hw + 0.39);
-        if (road.oneway && road.carriageway) paint = edgePaint;
-        strip(0, 1, hw - 0.39, hw - 0.25); // the right-hand side: the other way is there
-        paint = lanePaint;
+        const n = stops ? Math.ceil(length / 1.5) : hump ? Math.ceil(length / 5) : 1; // short pieces near a zebra, which has no lines on it
+        for (let k = 0; k < n; k++) {
+          if (stops && onStop((k + 0.5) / n)) continue;
+          strip(k / n, (k + 1) / n, -hw + 0.25, -hw + 0.39);
+          if (road.oneway && road.carriageway) paint = edgePaint;
+          strip(k / n, (k + 1) / n, hw - 0.39, hw - 0.25); // the right-hand side: the other way is there
+          paint = lanePaint;
+        }
       }
       for (let start = Math.floor(along / 9) * 9; start < along + length; start += 9) {
         const lower = Math.max(along, start), upper = Math.min(along + length, start + 3.2);
         const t0 = (lower - along) / length, t1 = (upper - along) / length;
-        if (upper - lower < 0.15 || blocked((t0 + t1) / 2, 7)) continue;
+        if (upper - lower < 0.15 || blocked((t0 + t1) / 2, 7) || onStop((t0 + t1) / 2)) continue;
         for (const s of stripes) strip(t0, t1, s - 0.06, s + 0.06);
       }
-      if (stops) for (const { stop, heading } of stops) {
+      if (stops) for (const { stop, heading, bar } of stops) {
         const dir = (Math.sin(heading) * dx + Math.cos(heading) * dz) / length;
-        if (Math.abs(dir) < 0.92) continue;
+        if (Math.abs(dir) < 0.8) continue;
         const s = ((stop[0] - a[0]) * dx + (stop[1] - a[1]) * dz) / length;
         if (s < -4 || s > length + 4 ||
           Math.abs((stop[0] - a[0]) * dz - (stop[1] - a[1]) * dx) > length * hw) continue;
@@ -482,8 +514,8 @@ export function buildRoads(map: MapData): THREE.Group {
         // Keep the stop bar on the asphalt across the ribbon's diagonal.
         const left = road.oneway || dir > 0 ? -hw + 0.3 : 0;
         const right = road.oneway || dir < 0 ? hw - 0.3 : 0;
-        for (let x = left; x < right; x += 0.6) band(-0.4, 0, x, Math.min(x + 0.6, right));
-        for (let x = -hw + 0.45; x < hw - 0.8; x += 0.95) band(0.8, 3.4, x, x + 0.48);
+        if (bar) for (let x = left; x < right; x += 0.6) band(-0.4, 0, x, Math.min(x + 0.6, right));
+        for (let x = -hw + 0.3; x < hw - 0.5; x += 1) band(ZEBRA.start, ZEBRA.end, x, x + 0.5);
       }
       along += length;
     }
@@ -496,7 +528,27 @@ export function buildRoads(map: MapData): THREE.Group {
       [14,10.4], [10,12], [8.5,15], [8.5,31], [-11,31], [-11,16], [-13,12],
       [-16,11], [-29,11], [-54,9]];
     drapePolygon(chunkFor, apron.map(([u,v]) => rajPoint(u,v)), [],
-      (x,z) => groundY(x,z) + 0.093, new THREE.Color(0x62626a), 2, 0.025);
+      (x,z) => groundY(x,z) + 0.093, new THREE.Color(TOWN_ASPHALT), 2, 0.025);
+  }
+
+  // Rounded street corners (scripts/osm/corners.mjs), just under the road beside them.
+  for (const ring of map.corners?.fills ?? []) {
+    drapePolygon(chunkFor, ring, [], (x, z) => groundY(x, z) + roadY('primary', false) - 0.012, new THREE.Color(TOWN_ASPHALT), 2.5, 0.03);
+  }
+  // Small circles: one surface that follows the ground, or a hump in the middle shows through.
+  if (map.corners) for (const road of map.roads) {
+    const { pts } = road, last = pts[pts.length - 1];
+    if (pts.length < 6 || road.bridge || road.lift || road.tunnel || road.id === -1 || road.id === 1436494149 || pts[0][0] !== last[0] || pts[0][1] !== last[1]) continue;
+    const around = (line: Pt[]) => line.reduce((s, p, i) => s + Math.hypot(p[0] - line[(i + 1) % line.length][0], p[1] - line[(i + 1) % line.length][1]), 0);
+    const round = around(pts);
+    if (round > 120 || !/^(trunk|primary|secondary|tertiary)/.test(road.kind)) continue;
+    const off = roadOffsets(pts);
+    const [a, b] = [1, -1].map((side) => pts.slice(0, -1).map(([x, z], i): Pt => [x + (off[i][0] * side * road.width) / 2, z + (off[i][1] * side * road.width) / 2]));
+    const rim = around(a) > around(b) ? a : b; // the outer edge
+    const lay = (ring: Pt[]) => drapePolygon(chunkFor, ring, [], (x, z) => groundY(x, z) + roadY('primary', false) + 0.004, new THREE.Color(TOWN_ASPHALT), 2.5, 0.03);
+    lay(rim);
+    // Its outer bends are round, like the kerb there.
+    for (const [x, z] of pts.slice(1)) lay(Array.from({ length: 16 }, (_, k): Pt => [x + (Math.sin((k * Math.PI) / 8) * road.width) / 2, z + (Math.cos((k * Math.PI) / 8) * road.width) / 2]));
   }
 
   // Junction discs: at every node where two or more road pieces meet, a disc the
@@ -547,6 +599,7 @@ export function buildRoads(map: MapData): THREE.Group {
     polygonOffsetUnits: -4,
   });
   const group = new THREE.Group();
+  group.userData.humps = humps;
   group.name = 'roads';
   addFlyovers(map, group);
   for (const [key, mb] of chunks) {

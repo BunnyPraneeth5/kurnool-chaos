@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-29 | Main road dividers never exceed 1.3 m (built 1.2), connecting roads 0.6; asphalt takes the spare room | Bunny: 1.3 m is more than enough |
+| 2026-12-29 | Signals only where roads really cross: 15 junctions | Nine of the old 24 stood where nothing crosses, such as along a highway |
+| 2026-12-29 | Street corners are worked out in the map build, not when the game opens | It takes about 15 s, too long for a phone; it adds 0.25 MB to the map file (0.04 MB as sent) |
 | 2026-12-29 | Three dividers: highway 2.5 m planted and solid, main road 1.2 m with a low fence that breaks, connecting road 0.6 m only where it meets a bigger road | Bunny asked for three kinds, highways wider, main roads half to three quarters of a player; the player is 1.75 m tall |
 | 2026-12-29 | Highways are 10.5 m each way; one-way main roads 7 m, or their surveyed width | Bunny: three vehicles side by side on a highway, main roads not so wide. OpenStreetMap's default of 14 m each way made the two sides overlap |
 | 2026-12-29 | The map build moves paired one-way lines (4 m at most) to give each divider a steady width | The drawn lines are 5 to 17 m apart, so no fixed width fitted between them |

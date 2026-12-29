@@ -7,7 +7,7 @@ import { loadRealMap } from './realMap';
 describe('traffic lights on the real map', () => {
   it('are few, spaced out, and keep the two traffic policemen', async () => {
     const j = junctionsOf(await loadRealMap());
-    expect(j.list.length).toBeGreaterThan(15);
+    expect(j.list.length).toBeGreaterThanOrEqual(12);
     expect(j.list.length).toBeLessThanOrEqual(30);
     expect(j.list.filter((x) => x.police).length).toBe(2);
     for (const a of j.list) for (const b of j.list) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(450);

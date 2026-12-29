@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData } from './types';
 import { groundY } from './terrain';
+import { roadProfile, SLAB } from './roads';
 import { junctionsOf, lightFor, type Junction } from '../ai/junctions';
 import { inRajViharIsland } from './landmarkModels';
 
@@ -13,6 +14,38 @@ import { inRajViharIsland } from './landmarkModels';
 const LAMP_ON = { red: new THREE.Color(0xff3a2a), amber: new THREE.Color(0xffb020), green: new THREE.Color(0x3cff6a) };
 const LAMP_OFF = new THREE.Color(0x1d1b22);
 const ORDER = ['red', 'amber', 'green'] as const;
+const ARM_H = 6.2; // m, clear of a lorry
+const POLE = 0x8d9096, BLACK = 0x1c1c22, WHITE = 0xe9e6dc, CONCRETE = 0xb8b2a6, SIGN_BLUE = 0x1f5fae;
+
+/** How high the arm may be at a pole: lower where a flyover passes over it. */
+export function armHeight(map: MapData, x: number, z: number): number {
+  let h = ARM_H;
+  for (const road of map.roads) {
+    if (!road.bridge && !road.lift) continue;
+    const { pts, y } = roadProfile(road);
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) > road.width / 2 + 7) continue; // the arm is up to 7 m long
+      const under = y[i - 1] + (y[i] - y[i - 1]) * t - SLAB - groundY(x, z);
+      if (under > 3) h = Math.min(h, under - 0.6);
+    }
+  }
+  return h;
+}
+
+/** One colour for a whole piece, so everything merges into one mesh. */
+function tint(geo: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
+  const out = geo.index ? geo.toNonIndexed() : geo;
+  if (out !== geo) geo.dispose();
+  const c = new THREE.Color(colour), n = out.attributes.position.count, cols = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) cols.set([c.r, c.g, c.b], i * 3);
+  out.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  out.deleteAttribute('uv');
+  return out;
+}
+
 const policeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 interface Policeman {
@@ -57,36 +90,42 @@ export class JunctionScenery {
       if (!c) chunks.set(key, (c = { poles: [], lamps: [], heads: [] }));
       for (const a of j.approaches) {
         const y = groundY(a.pole[0], a.pole[1]);
+        const top = armHeight(map, a.pole[0], a.pole[1]);
         const face = a.heading + Math.PI; // the lamps look back at arriving traffic
         q.setFromAxisAngle(up, face);
-        const main = /^(primary|secondary|trunk)$/.test(map.roads[map.graph.edges[a.edge].road].kind);
-        // Local +X points from the left verge into the arriving lane.
-        const reach = main ? Math.min(5, Math.hypot(a.stop[0] - a.pole[0], a.stop[1] - a.pole[1])) : 0;
-        const height = main ? 6.15 : 3.9;
-        const parts = [
-          new THREE.BoxGeometry(0.18, height, 0.18).translate(0, height / 2, 0),
-          new THREE.BoxGeometry(0.51, 1.36, 0.32).translate(reach, height, 0),
-        ];
-        if (main) {
-          parts.push(new THREE.BoxGeometry(reach, 0.16, 0.16).translate(reach / 2, height, 0),
-            new THREE.BoxGeometry(0.34, 0.85, 0.34).translate(0, 0.425, 0));
-          for (const dy of [-0.2, 0.2, 0.6]) {
-            parts.push(new THREE.BoxGeometry(0.46, 0.055, 0.24).translate(reach, height + dy, 0.25));
-          }
-        }
-        for (const g of parts) {
-          g.applyMatrix4(m.compose(new THREE.Vector3(a.pole[0], y, a.pole[1]), q, one));
+        // Local +X points from the footpath over the arriving lane.
+        const reach = Math.min(7, Math.hypot(a.stop[0] - a.pole[0], a.stop[1] - a.pole[1]));
+        const part = (geo: THREE.BufferGeometry, colour: number, x: number, h: number, z = 0): void => {
+          const g = tint(geo, colour).translate(x, h, z).applyMatrix4(m.compose(new THREE.Vector3(a.pole[0], y, a.pole[1]), q, one));
           c.poles.push(g);
+        };
+        // A round pole with a striped foot, an arm over the lane and two heads: one above the lane,
+        // one at eye level for the first car.
+        part(new THREE.CylinderGeometry(0.34, 0.4, 0.5, 8), CONCRETE, 0, 0.25);
+        for (let k = 0; k < 4; k++) part(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 8), k % 2 ? WHITE : BLACK, 0, 0.66 + k * 0.32);
+        part(new THREE.CylinderGeometry(0.085, 0.125, top - 1.7, 8), POLE, 0, 1.78 + (top - 1.7) / 2);
+        part(new THREE.CylinderGeometry(0.055, 0.085, reach + 0.3, 6).rotateZ(-Math.PI / 2), POLE, (reach + 0.3) / 2 - 0.05, top + 0.1);
+        part(new THREE.CylinderGeometry(0.03, 0.03, Math.hypot(reach * 0.45, 0.9), 5).rotateZ(-Math.atan2(reach * 0.45, 0.9) + Math.PI), POLE, reach * 0.225, top - 0.35);
+        const heads: [number, number, number][] = [[reach, top - 0.75, 1], [0, 3.1, 0.72]];
+        for (const [hx, hy, k] of heads) {
+          part(new THREE.BoxGeometry(0.78 * k, 1.62 * k, 0.05), WHITE, hx, hy, 0.02); // white-edged back board
+          part(new THREE.BoxGeometry(0.68 * k, 1.52 * k, 0.06), BLACK, hx, hy, 0.03);
+          part(new THREE.BoxGeometry(0.44 * k, 1.3 * k, 0.26), BLACK, hx, hy, 0.13);
+          for (const dy of [0.63, 0.22, -0.19]) part(new THREE.BoxGeometry(0.4 * k, 0.05, 0.26), BLACK, hx, hy + dy * k, 0.36);
         }
+        // Blue keep-left sign, as on every Indian junction pole.
+        part(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 14).rotateX(Math.PI / 2), SIGN_BLUE, 0, 2.18, 0.16);
+        part(new THREE.BoxGeometry(0.24, 0.07, 0.02), WHITE, 0.02, 2.18, 0.195);
+        part(new THREE.ConeGeometry(0.09, 0.13, 3).rotateZ(Math.PI / 2), WHITE, -0.13, 2.18, 0.195);
         const first = c.lamps.length;
-        for (let k = 0; k < 3; k++) {
-          const local = new THREE.Vector3(reach, height + 0.4 - k * 0.4, 0.18).applyQuaternion(q);
-          c.lamps.push(new THREE.Matrix4().compose(new THREE.Vector3(a.pole[0], y, a.pole[1]).add(local), q, one));
+        for (const [hx, hy, k] of heads) for (let n = 0; n < 3; n++) {
+          const local = new THREE.Vector3(hx, hy + (0.42 - n * 0.41) * k, 0.27).applyQuaternion(q);
+          c.lamps.push(new THREE.Matrix4().compose(new THREE.Vector3(a.pole[0], y, a.pole[1]).add(local), q, new THREE.Vector3(k, k, 1)));
         }
         c.heads.push({ j, g: a.group, i: first, last: '' });
       }
     }
-    const poleMat = new THREE.MeshLambertMaterial({ color: 0x2a2a30 });
+    const poleMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const lampGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10).rotateX(Math.PI / 2);
     for (const c of chunks.values()) {
@@ -112,15 +151,7 @@ export class JunctionScenery {
     g.position.set(j.x, y, j.z);
     // Few meshes: the stand and umbrella, the body, and the two arms (vertex colours).
     const part = (geo: THREE.BufferGeometry, colour: number, x: number, yy: number, z = 0): THREE.BufferGeometry => {
-      const out = geo.toNonIndexed().translate(x, yy, z);
-      geo.dispose();
-      const c = new THREE.Color(colour);
-      const n = out.attributes.position.count;
-      const cols = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) cols.set([c.r, c.g, c.b], i * 3);
-      out.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      out.deleteAttribute('uv');
-      return out;
+      return tint(geo, colour).translate(x, yy, z);
     };
     const merge = (parts: THREE.BufferGeometry[]): THREE.Mesh => {
       const geo = mergeGeometries(parts);
@@ -160,7 +191,7 @@ export class JunctionScenery {
       const light = lightFor(h.j, h.g, nowMs);
       if (light === h.last) continue;
       h.last = light;
-      ORDER.forEach((c, k) => h.lamps.setColorAt(h.i + k, c === light ? LAMP_ON[c] : LAMP_OFF));
+      for (const n of [0, 3]) ORDER.forEach((c, k) => h.lamps.setColorAt(h.i + n + k, c === light ? LAMP_ON[c] : LAMP_OFF));
       dirty.add(h.lamps);
     }
     for (const l of dirty) if (l.instanceColor) l.instanceColor.needsUpdate = true;

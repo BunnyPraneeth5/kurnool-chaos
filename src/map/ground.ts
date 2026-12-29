@@ -67,7 +67,10 @@ export function buildGround(map: MapData): THREE.Group {
       for (let j = 0; j < nh - 1; j++) {
         for (let i = 0; i < nw - 1; i++) {
           const a = j * nw + i, b = a + 1, d = a + nw, e = d + 1;
-          idx.push(a, d, b, b, d, e);
+          // Split along the lower diagonal: the drawn ground then never stands above groundY(), so it
+          // does not show through roads and footpaths.
+          if (pos[a * 3 + 1] + pos[e * 3 + 1] < pos[b * 3 + 1] + pos[d * 3 + 1]) idx.push(a, d, e, a, e, b);
+          else idx.push(a, d, b, b, d, e);
         }
       }
       const g = new THREE.BufferGeometry();

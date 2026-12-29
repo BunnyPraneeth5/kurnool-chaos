@@ -2,6 +2,18 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — Tidy junctions, one footpath, slim dividers (branch `bunny/real-roads`, not live)
+
+- Bunny saw doubled footpaths at Raj Vihar and dividers that were too big. This covers the whole city, not only the places in the pictures.
+- Footpaths: one paving everywhere. Ours stop where Raj Vihar's own begin, and a mapped footpath beside ours is not built again.
+- Dividers: main road 1.2 m at most (1.22 measured), connecting road 0.6 m; asphalt fills the rest of a wide gap. Highways keep up to 4.1 m.
+- Street corners are laid out by the map build at 774 junctions: round kerbs, asphalt to the kerb, a garden in 20 circles.
+- Signals: 15 junctions instead of 24; the others had no real crossing. A pole with an arm over the lane, two heads, a stop line, a zebra from kerb to kerb with dropped kerbs and yellow tiles, and a gap in the divider. Traffic stops before the zebra.
+- Fixed on the way: earth showing through wide roads; a circle that had lost its shape; kerbs and poles under a flyover that cars on top of it bumped into.
+- Checked: build, typecheck, all 435 tests, the map build gives the same files twice. In the game: 11 of the 15 junctions from above, 9 approaches from the road, day and night; traffic for 80 s at four signals, none standing on a zebra. Not checked: a real phone, two players.
+- The game works out borders in about 1 s when it opens (laptop).
+- Picture: `docs/design/tidy-junctions.jpg`.
+
 ## 2026-12-29 — Real roads and three dividers (branch `bunny/real-roads`, not live)
 
 - Bunny's marks file is in the map (`scripts/osm/bunny-marks.json`, 38 roads): 31 service roads, 5 connecting roads, 2 roads at 7 m.

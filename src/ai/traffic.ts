@@ -419,11 +419,12 @@ export class Traffic {
     const ctl = amb ? null : this.junctions.approachOf(c.arc); // an ambulance on a call ignores red lights
     if (ctl) {
       const light = lightFor(ctl.j, ctl.a.group, Date.now());
-      if (light !== 'green' && (light === 'red' || laneLeft > 9) && laneLeft + 1 < gap) {
-        gap = laneLeft + 1;
+      const left = laneLeft - ctl.a.back; // to the stop line, before the zebra
+      if (light !== 'green' && left > -1.5 && (light === 'red' || left > 9) && left + 1 < gap) {
+        gap = left + 1;
         blocker = null;
         blockNudge = blockPerson = false;
-        atRed = laneLeft < 12;
+        atRed = left < 12;
       }
     } else if (!amb && laneLeft < GIVE_LOOK_M && laneLeft + 1 < gap && this.graph.out[c.arc.to].length > 2 && this.junctionBusy(c, laneLeft)) {
       // No lights: wait at the edge of the junction while someone from another road is in it or
