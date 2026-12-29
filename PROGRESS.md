@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-29 — Race ways, upright phone, marking page (branch `bunny/race-phone-marker`, not live)
+## 2026-12-29 — Race ways, upright phone, marking page (merged into `main`)
 
 - Race: keeps to the main roads now and drives on the left side of divided roads. A second choice, the long way (Old City to C-Camp: 3.7 or 6.7 km). Checkpoints stand past real turns and every 300 m on straights. The way is a blue line on the minimap and the city map and gets shorter at each checkpoint. The setup asks one thing at a time, with a map of both ways. The time limit follows the length (up to 15 minutes, new).
 - Of 72 pairs, 2 are too close to race (Raj Vihar and Abdullah Khan Estate) and 2 more have no long way (Raj Vihar and the station). Races to the medical college turn back once at a divider gap.

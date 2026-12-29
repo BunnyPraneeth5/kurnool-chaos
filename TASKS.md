@@ -9,7 +9,7 @@ Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S,
 Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
 
 ## After the friends playtest of 2026-12-29 (plan: `docs/design/areas-and-missions.md`)
-- [ ] **A.1 Race on the real way.** Main road or long way, blue line on both maps, one question at a time. Branch `bunny/race-phone-marker` (built 2026-12-29).
+- [ ] **A.1 Race on the real way.** Main road or long way, blue line on both maps, one question at a time. Branch `bunny/race-phone-marker`, merged into `main` 2026-12-29.
   - **Bunny check:** race with friends; are the checkpoints where they should be?
 - [ ] **A.2 SeemaFonu stays upright.** Same shape in every app, up and down scrolling only. Same branch.
   - **Bunny check:** on your own phone, open every app.
