@@ -12,14 +12,14 @@ it('keeps the wider Tungabhadra decks flush at the banks without abrupt end rise
   const map = await loadRealMapWithTerrain();
   for (const id of [240045243, 293501825]) {
     const road = map.roads.find(r => r.id === id)!;
-    expect(road.width).toBe(7.4);
-    expect(road.lanes).toBe(2);
+    expect(road.width).toBe(10.5);
+    expect(road.lanes).toBe(3);
     const { pts, y } = roadProfile(road);
     for (const i of [0, y.length - 1]) {
       const [x, z] = pts[i];
       const approach = map.roads.find(r => riverApproaches.has(r.id) && r.pts.some(p => p[0] === x && p[1] === z))!;
-      expect(approach.width).toBe(7.4);
-      expect(approach.lanes).toBe(2);
+      expect(approach.width).toBe(10.5);
+      expect(approach.lanes).toBe(3);
       const ramp = roadProfile(approach);
       expect(y[i]).toBeCloseTo(ramp.y[ramp.pts.findIndex(p => p[0] === x && p[1] === z)], 5);
     }

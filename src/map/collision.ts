@@ -51,7 +51,7 @@ export const BREAK_SPEED_HEAVY = 4.2;
 /** Broken pieces are fixed after this long (shared with friends). */
 export const FIX_MS = 120000;
 /** How tall each breakable piece is: someone jumping higher clears it (task M.6). */
-const BREAK_TOP: Record<BreakItem['kind'], number> = { rail: 1.1, barrier: 1.0, cone: 0.75, fence: 1.8 };
+const BREAK_TOP: Record<BreakItem['kind'], number> = { rail: 1.1, divider: 0.85, barrier: 1.0, cone: 0.75, fence: 1.8 };
 
 /** Half the drawn ramp width (props.ts draws ±1.6 m). */
 const RAMP_HW = 1.6;

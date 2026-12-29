@@ -21,6 +21,7 @@ export interface Road {
   pts: Pt[];
   lift?: number[]; // flyovers and their ramps: metres above the ground at each point
   sidewalks?: (1 | -1)[]; // right = 1, left = -1, relative to game point order
+  cityWalks?: true; // those footpaths are ours, only built where there are houses
   carriageway?: string; // mapped divided corridor's ref or name
   lanes?: number;
   reviewed?: true; // surveyed transport corridor, with no generated gameplay obstructions

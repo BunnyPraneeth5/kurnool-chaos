@@ -6,7 +6,7 @@ import type { QualitySettings } from '../world/quality';
 import { SolidMeshBuilder } from './meshBuilder';
 import { groundY } from './terrain';
 import { glowPoints, setGlow } from '../world/soft';
-import { bordersOf, BOOTH as BOOTH_SIZE, MEDIAN_H, PLANTER_H, type BreakItem, type BreakKind, type Median } from './borders';
+import { bordersOf, BOOTH as BOOTH_SIZE, dividerHeight, type BreakItem, type BreakKind, type Median } from './borders';
 
 // Drawing the roads and borders (Phase R): static pieces merged per 500 m chunk (dividers,
 // lights, flyover barriers, footpaths, islands, speed breakers, station walls, bridge
@@ -33,6 +33,8 @@ const POOL_OPACITY = 0.55;
 const WALL = C(0xd9cfb8);
 const WALL_CAP = C(0x9a5a40);
 const STEEL = C(0xa7adb3);
+const TAR = C(0x62626a); // as roads.ts paints divided roads
+const TAR_HIGHWAY = C(0x56545a);
 const STONE = C(0x8c8577);
 const EARTH = C(0x6d7a45);
 const EARTH_SIDE = C(0x7a6748);
@@ -85,13 +87,14 @@ export class BorderMeshes {
 
     /* Dividers: striped black-and-yellow sides, planted or concrete top. */
     for (const md of b.medians) {
-      const painted = md.finish === 'flowers' || md.finish === 'triangles';
-      const h = md.planter ? PLANTER_H : MEDIAN_H;
+      const painted = md.finish === 'flowers' || md.finish === 'triangles' || md.style === 'highway';
+      const h = dividerHeight(md);
       const base = (p: Pt): number => groundY(p[0], p[1]) + md.y - 0.05;
       if (md.finish) {
         decoratedDivider(at, md, base, h);
       } else band(at, md.l, md.r, base, h, md.planter ? SOIL : CONCRETE, !low);
-      if (md.planter || painted) {
+      // A fenced divider has no room for plants.
+      if ((md.planter || painted) && !md.fence) {
         // Small plants along the middle.
         const every = low ? 10 : 5;
         let next = every / 2;
@@ -121,6 +124,25 @@ export class BorderMeshes {
           }
           along += L;
         }
+      }
+    }
+    for (const f of b.fills) {
+      const y = (p: Pt): number => groundY(p[0], p[1]) + f.y - 0.012;
+      const mb = at(f.l[0][0], f.l[0][1]);
+      quad(mb, [f.l[0], y(f.l[0])], [f.l[1], y(f.l[1])], [f.r[1], y(f.r[1])], [f.r[0], y(f.r[0])], up(), f.highway ? TAR_HIGHWAY : TAR);
+    }
+    for (const n of b.noses) {
+      // A striped board on a post, or a short yellow post on the small divider.
+      const mb = at(n.x, n.z);
+      const y = groundY(n.x, n.z) + n.y;
+      const across = n.h + Math.PI / 2;
+      if (n.tall) {
+        box(mb, n.x, n.z, across, 0.1, 0.1, y - 0.1, y + 0.6, POLE);
+        for (let k = 0; k < 4; k++) box(mb, n.x, n.z, across, 0.7, 0.08, y + 0.6 + k * 0.2, y + 0.8 + k * 0.2, k % 2 ? BLACK : YELLOW);
+      } else {
+        box(mb, n.x, n.z, across, 0.16, 0.16, y - 0.05, y + 0.45, YELLOW);
+        box(mb, n.x, n.z, across, 0.17, 0.17, y + 0.45, y + 0.62, LAMP);
+        box(mb, n.x, n.z, across, 0.16, 0.16, y + 0.62, y + 0.75, YELLOW);
       }
     }
     for (const l of b.lights) {
@@ -350,6 +372,12 @@ export class BorderMeshes {
         { kind: 'bar', y0: 0.5, y1: 0.6, len: 4, col: 0xc9ced3 },
         { kind: 'bar', y0: 0.9, y1: 1.0, len: 4, col: 0xc9ced3 },
       ]),
+      divider: panelGeo([
+        { kind: 'post', z: -1.95, y0: 0, y1: 0.85, w: 0.12, col: 0xf4f1ea },
+        { kind: 'post', z: 0, y0: 0, y1: 0.85, w: 0.12, col: 0xf4f1ea },
+        { kind: 'bar', y0: 0.2, y1: 0.4, len: 4, col: 0x1f7a5c },
+        { kind: 'bar', y0: 0.56, y1: 0.76, len: 4, col: 0xf2b32d },
+      ]),
       fence: panelGeo([
         { kind: 'post', z: -1.95, y0: -0.1, y1: 1.8, w: 0.2, col: 0xb9b2a6 },
         { kind: 'bar', y0: 0.25, y1: 1.65, len: 3.9, col: 0x7f8f86 },
@@ -370,7 +398,7 @@ export class BorderMeshes {
         return g;
       })(),
     };
-    const nominal: Record<BreakKind, number> = { rail: 4, fence: 4, barrier: 1.4, cone: 1 };
+    const nominal: Record<BreakKind, number> = { rail: 4, divider: 4, fence: 4, barrier: 1.4, cone: 1 };
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     const groups = new Map<string, BreakItem[]>();
     for (const it of items) {
@@ -393,7 +421,7 @@ export class BorderMeshes {
     this.nominal = nominal;
   }
 
-  private nominal: Record<BreakKind, number> = { rail: 4, fence: 4, barrier: 1.4, cone: 1 };
+  private nominal: Record<BreakKind, number> = { rail: 4, divider: 4, fence: 4, barrier: 1.4, cone: 1 };
 
   /** Standing, or lying broken beside where it stood. */
   private pose(it: BreakItem, nominal: number, broken: boolean): THREE.Matrix4 {
@@ -404,7 +432,7 @@ export class BorderMeshes {
     if (!broken) {
       this.e.set(0, it.a, 0);
       this.v.set(it.x, it.y, it.z);
-    } else if (it.kind === 'rail' || it.kind === 'fence') {
+    } else if (it.kind === 'rail' || it.kind === 'divider' || it.kind === 'fence') {
       this.e.set(0, it.a + (r - 0.5) * 0.4, (r < 0.5 ? 1 : -1) * 1.45);
       this.v.set(it.x, it.y - 0.1, it.z);
     } else {

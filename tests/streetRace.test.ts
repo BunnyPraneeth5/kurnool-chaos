@@ -96,8 +96,8 @@ describe('race ways', () => {
     const map = await loadRealMap();
     const mode = raceMode(map, new RoadGraph(map));
     const world = ctx({}, 'a', map);
-    expect(mode.cleanPick!({ from: 'station', to: 'rajvihar', way: 'long' }, world)).toBeNull();
-    expect(mode.cleanPick!({ from: 'station', to: 'rajvihar', way: 'main' }, world)).not.toBeNull();
+    expect(mode.cleanPick!({ from: 'rajvihar', to: 'station', way: 'long' }, world)).toBeNull();
+    expect(mode.cleanPick!({ from: 'rajvihar', to: 'station', way: 'main' }, world)).not.toBeNull();
   });
 });
 

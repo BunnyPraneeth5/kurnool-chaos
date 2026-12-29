@@ -180,8 +180,9 @@ export class Footpaths {
         const dx = pts[k][0] - pts[k - 1][0], dz = pts[k][1] - pts[k - 1][1];
         const l2 = dx * dx + dz * dz;
         if (l2 < 1e-6) continue;
-        const t = ((x - pts[k - 1][0]) * dx + (z - pts[k - 1][1]) * dz) / l2;
-        if (t <= 0 || t >= 1) continue; // beside its end, a junction, not a median
+        const raw = ((x - pts[k - 1][0]) * dx + (z - pts[k - 1][1]) * dz) / l2;
+        if ((k === oe.i0 + 1 && raw <= 0) || (k === oe.i1 && raw >= 1)) continue; // beside its end, a junction, not a median
+        const t = Math.max(0, Math.min(1, raw)); // a bend counts too
         const cx = pts[k - 1][0] + t * dx - x, cz = pts[k - 1][1] + t * dz - z;
         if (Math.hypot(cx, cz) > DIVIDER_REACH || cx * nx + cz * nz <= 0) continue;
         const l = Math.sqrt(l2);

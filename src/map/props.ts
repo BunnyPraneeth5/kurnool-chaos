@@ -160,9 +160,37 @@ export function kerbLines(map: MapData): { pts: Pt[]; y: number; road: number; s
   return out;
 }
 
+const builtUpCache = new WeakMap<MapData, (x: number, z: number) => boolean>();
+
+/** Is there a built-up street at (x, z): at least 8 houses close by? */
+export function builtUp(map: MapData): (x: number, z: number) => boolean {
+  let hit = builtUpCache.get(map);
+  if (hit) return hit;
+  const key = (i: number, j: number): number => (i + 4096) * 8192 + (j + 4096);
+  const count = new Map<number, number>();
+  for (const b of map.buildings) {
+    let cx = 0, cz = 0;
+    for (const [x, z] of b.pts) {
+      cx += x;
+      cz += z;
+    }
+    const k = key(Math.floor(cx / b.pts.length / 50), Math.floor(cz / b.pts.length / 50));
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  hit = (x, z) => {
+    const i = Math.floor(x / 50), j = Math.floor(z / 50);
+    let n = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += count.get(key(i + a, j + b)) ?? 0;
+    return n >= 8;
+  };
+  builtUpCache.set(map, hit);
+  return hit;
+}
+
 function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; side: number }[] {
   // Gaps of 5 m past the widest road at junctions, so turning slowly never catches a kerb end.
   const kerbGrid = new PointGrid(junctions(map, 5));
+  const city = builtUp(map);
   const out: { pts: Pt[]; y: number; road: number; side: number }[] = [];
   map.roads.forEach((road, ri) => {
     if (road.bridge || road.lift || road.id === -1) return;
@@ -170,7 +198,7 @@ function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; 
     if (!sides.length) return;
     const hw = road.width / 2;
     const y = roadY(road.kind, road.bridge);
-    for (const run of clipRuns(road.pts, (x, z) => !kerbGrid.near(x, z))) {
+    for (const run of clipRuns(road.pts, (x, z) => !kerbGrid.near(x, z) && (!road.cityWalks || city(x, z)))) {
       for (const side of sides) out.push({ pts: offsetLine(densify(run, 16), side * (hw + KERB_W / 2)), y, road: ri, side });
     }
   });

@@ -1,0 +1,121 @@
+{
+ "version": 1,
+ "roads": {
+  "97689922": {
+   "type": "service"
+  },
+  "198024779": {
+   "type": "link"
+  },
+  "220215075": {
+   "type": "service"
+  },
+  "239851255": {
+   "width": 7
+  },
+  "240045260": {
+   "type": "service"
+  },
+  "240048045": {
+   "type": "service"
+  },
+  "240048047": {
+   "type": "service"
+  },
+  "279949239": {
+   "type": "link"
+  },
+  "616321766": {
+   "type": "service"
+  },
+  "619203160": {
+   "width": 7
+  },
+  "625073500": {
+   "type": "service"
+  },
+  "742856172": {
+   "type": "link"
+  },
+  "744432650": {
+   "type": "service"
+  },
+  "744432666": {
+   "type": "link"
+  },
+  "749180429": {
+   "type": "service"
+  },
+  "1056904747": {
+   "type": "service"
+  },
+  "1073480602": {
+   "type": "service"
+  },
+  "1073480608": {
+   "type": "service"
+  },
+  "1073480609": {
+   "type": "service"
+  },
+  "1073480610": {
+   "type": "service"
+  },
+  "1073480611": {
+   "type": "service"
+  },
+  "1074801377": {
+   "type": "service"
+  },
+  "1074801378": {
+   "type": "service"
+  },
+  "1079716112": {
+   "type": "service"
+  },
+  "1138296886": {
+   "type": "service"
+  },
+  "1215928843": {
+   "type": "link"
+  },
+  "1240459320": {
+   "type": "service"
+  },
+  "1289801339": {
+   "type": "service"
+  },
+  "1351999706": {
+   "type": "service"
+  },
+  "1352292697": {
+   "type": "service"
+  },
+  "1352292698": {
+   "type": "service"
+  },
+  "1427243655": {
+   "type": "service"
+  },
+  "1427243656": {
+   "type": "service"
+  },
+  "1427243657": {
+   "type": "service"
+  },
+  "1427243658": {
+   "type": "service"
+  },
+  "1427243663": {
+   "type": "service"
+  },
+  "1427243664": {
+   "type": "service"
+  },
+  "1427243665": {
+   "type": "service"
+  }
+ },
+ "lines": [],
+ "places": []
+}

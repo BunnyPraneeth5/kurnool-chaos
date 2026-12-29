@@ -242,7 +242,7 @@ Parked by Bunny on 2026-12-28 and taken out of the map, with the empty strip eas
 - Keep left. Traffic AI uses the left lane.
 - Junctions: fill with a simple polygon so ribbons don't show gaps.
 - Tagged sidewalks are placed on the stated side of the way. Separately mapped paths follow their own geometry. Zebra markings require a mapped marked crossing.
-- Raised dividers follow explicit divider tags or opposite one-way carriageways tagged with the same road name or reference. Roundabout islands require a mapped roundabout.
+- Raised dividers stand between opposite one-way highways, main roads and connecting roads, in the middle of two-way main roads 12 m and wider, and for 24 m on two-way connecting roads where they meet a bigger road (Bunny, 2026-12-29). Roundabout islands require a mapped roundabout.
 - Bus stop pins follow OSM nodes and bus platforms. A shelter appears where OSM records one and there is space for its model. Traffic buses can pull in at stops along their mapped road.
 
 ## Buildings

@@ -2,6 +2,17 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — Real roads and three dividers (branch `bunny/real-roads`, not live)
+
+- Bunny's marks file is in the map (`scripts/osm/bunny-marks.json`, 38 roads): 31 service roads, 5 connecting roads, 2 roads at 7 m.
+- Forward and backward ways are proper pairs now: 17.8 km of highway with 3 lanes (10.5 m) each way, also over the Tungabhadra; 28.3 km of main road, 2 lanes (7 m) each way unless surveyed wider. Lines moved by at most 3.9 m so each pair has a steady gap; Raj Vihar, RS Road and the bus stand did not move.
+- Three dividers: highway about 2.5 m, planted and solid, a U-turn gap about every 450 m (13 km); main road about 1.3 m, painted kerb with a low fence that breaks above 30 km/h, or flowers where there is room (26 km); connecting road 0.6 m low blocks, 24 m long at 44 junctions with bigger roads, and all along where its two ways are separate.
+- Dividers open only where a road really crosses. Asphalt between the two ways in the gaps, no bare earth.
+- Main roads have footpaths with kerbs in built-up streets; every highway and main road has lane lines, white edge lines and a yellow line by the divider; connecting roads have a centre line.
+- Traffic does not overtake beside the short dividers. Races now have a long way from the station to Raj Vihar.
+- Checked: build, typecheck, all 432 tests (three of the slowest passed the time limit only when run on their own; the limit is tight when everything runs at once); in the game a car against each divider at 18 and 65 km/h; 19,000 traffic positions at 4 places, none on a divider; day and night. Raj Vihar on Low at night 3.6 ms a picture (laptop). Opening the game takes about 0.3 s longer on the laptop. Not checked: a real phone, two players, driving a whole race.
+- Picture: `docs/design/three-dividers.jpg`.
+
 ## 2026-12-29 — Looks and driving feel; engines with gears (merged into `main`)
 
 - Looks (A.4): soft shade on the ground round every building, tree, pole, billboard, vehicle and person; warmer sun, brown earth and grey roads instead of purple; a little more colour and contrast; glow round street, villa and vehicle lamps; boards shine at night; windows are lit on Low too.

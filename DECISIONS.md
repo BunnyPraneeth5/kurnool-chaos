@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-29 | Three dividers: highway 2.5 m planted and solid, main road 1.2 m with a low fence that breaks, connecting road 0.6 m only where it meets a bigger road | Bunny asked for three kinds, highways wider, main roads half to three quarters of a player; the player is 1.75 m tall |
+| 2026-12-29 | Highways are 10.5 m each way; one-way main roads 7 m, or their surveyed width | Bunny: three vehicles side by side on a highway, main roads not so wide. OpenStreetMap's default of 14 m each way made the two sides overlap |
+| 2026-12-29 | The map build moves paired one-way lines (4 m at most) to give each divider a steady width | The drawn lines are 5 to 17 m apart, so no fixed width fitted between them |
 | 2026-12-29 | Soft shade is drawn patches on the ground, and the colour grade sits in each material's shader; no real shadows, no extra screen pass | Phones: no measurable cost on Low |
 | 2026-12-29 | No water spray | Vehicles cannot reach water anywhere |
 | 2026-12-29 | Freesound's search pages are not opened by script; recordings are found by web search and checked on their own page | The site's robots.txt asks for it |

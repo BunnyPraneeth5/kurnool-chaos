@@ -346,11 +346,12 @@ export function buildRoads(map: MapData): THREE.Group {
   };
   const color = new THREE.Color();
   const lanePaint = new THREE.Color(0xc0beb0);
+  const edgePaint = new THREE.Color(0xd9a634); // yellow beside the divider
   const pilotAsphalt = 0x56545a;
   const flyover = new Set([240045214, 240045227, 240045217, 1427243637, 1427243638, 1427243644]);
   const surface = (road: Road) => flyover.has(road.id) ? 0x495363 :
-    road.pilot || road.carriageway === 'NH44' ? pilotAsphalt :
-    road.reviewed && (road.kind === 'primary' || road.kind === 'tertiary') ? 0x62626a :
+    road.pilot || (road.kind === 'trunk' && road.carriageway) ? pilotAsphalt :
+    (road.reviewed && (road.kind === 'primary' || road.kind === 'tertiary')) || (road.carriageway && !road.bridge) ? 0x62626a :
     road.bridge ? BRIDGE_COLOR : roadStyle(road.kind).color;
   const degree = new Map<number, number>();
   const radii = new Map<number, number>();
@@ -386,21 +387,23 @@ export function buildRoads(map: MapData): THREE.Group {
     const off = roadOffsets(pts);
     const laneCount = road.lanes ?? 0;
     const major = /^(trunk|primary|secondary)$/.test(road.kind);
-    const marked = road.id !== -1 && !road.roundabout && (road.pilot || road.reviewed || corridors.has(road.id));
+    // Every highway and main road is painted, and the connecting roads get a centre line.
+    const link = road.kind === 'tertiary' && !road.oneway;
+    const marked = road.id !== -1 && !road.roundabout && (road.pilot || road.reviewed || corridors.has(road.id) || major || link);
     const stripes: number[] = [];
     if (marked && laneCount > 1 && road.width / laneCount >= 2.7) {
       for (let lane = 1; lane < laneCount; lane++) {
         if (!road.oneway && road.divider && lane * 2 === laneCount) continue;
         stripes.push(-hw + lane * road.width / laneCount);
       }
-    } else if (marked && major && !road.oneway && !road.divider && !laneCount && hw >= 3.3) {
+    } else if (marked && (major || link) && !road.oneway && !road.divider && !laneCount && hw >= 3.3) {
       stripes.push(0);
     }
     const circle = road.id === 279947197;
     if (circle && pts.length > 3) {
       off[0] = off[pts.length - 1] = roadOffsets([pts[pts.length - 2], pts[0], pts[1]])[1];
     }
-    const edges = marked && (road.kind === 'trunk' || road.bridge) && hw >= 3;
+    const edges = marked && (major || road.bridge) && hw >= 3;
     const gaps = [...(nodes.get(road) ?? [])].filter(n => degree.get(n)! >= 3);
     const stops = marked || major ? crossings.get(road) : undefined;
     let along = 0;
@@ -429,6 +432,7 @@ export function buildRoads(map: MapData): THREE.Group {
         return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < radii.get(n)! + pad;
       });
       // Interpolate on the same two triangles as the asphalt, including banked curves.
+      let paint = lanePaint;
       const vertex = (t: number, cross: number): number => {
         const u = (cross + hw) / road.width;
         const w = Math.max(0, t - u);
@@ -437,7 +441,7 @@ export function buildRoads(map: MapData): THREE.Group {
           weights[0] * left0 + weights[1] * right0 + weights[2] * left1 + weights[3] * right1;
         const lateral = (k: number) => hw * blend(off[i][k], -off[i][k], off[i+1][k], -off[i+1][k]);
         return mb.vertex(a[0] + t * dx + lateral(0), blend(yl0, yr0, yl1, yr1) + 0.018,
-          a[1] + t * dz + lateral(1), lanePaint);
+          a[1] + t * dz + lateral(1), paint);
       };
       const strip = (from: number, to: number, l: number, r: number) => {
         const p = vertex(from, l), q = vertex(from, r), u = vertex(to, l), v = vertex(to, r);
@@ -454,7 +458,9 @@ export function buildRoads(map: MapData): THREE.Group {
       }
       if (edges && !blocked(0.5, length / 2 + 1)) {
         strip(0, 1, -hw + 0.25, -hw + 0.39);
-        strip(0, 1, hw - 0.39, hw - 0.25);
+        if (road.oneway && road.carriageway) paint = edgePaint;
+        strip(0, 1, hw - 0.39, hw - 0.25); // the right-hand side: the other way is there
+        paint = lanePaint;
       }
       for (let start = Math.floor(along / 9) * 9; start < along + length; start += 9) {
         const lower = Math.max(along, start), upper = Math.min(along + length, start + 3.2);
