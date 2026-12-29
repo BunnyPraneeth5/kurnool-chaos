@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Green circles off the road; horns and sirens to choose (branch `bunny/horns-and-green`)
+
+- Bunny's screenshot: a round garden, up to 45 m wide, lying over the road. The map build looks for the biggest round garden inside a ragged hole between roads, and it also looked in open ground across the road. 7 of the 20 circles were wrong.
+- Fixed in `scripts/osm/corners.mjs`: a garden stays inside its own hole and 0.45 m off every road; a round one under 3 m radius becomes road. 12 circles left, nothing else in the map changed except the corner asphalt beside them. New test in `tests/corners.test.ts`. Picture: `docs/design/green-circles-fixed.jpg`.
+- Horns and sirens per vehicle: `docs/design/horns.html` plays today's sounds and 18 new recordings from Freesound's own player, with how each would be used. Nothing downloaded, nothing in the game yet.
+- Checked: build, typecheck, all tests (11 files ran into the time limit when two parts ran together and pass one at a time); the wrong places looked at in the game. Not checked: a person listening, a real phone, two players.
+- Next: Bunny's choices, then a trial page, then the game. Only 12 KB is left under the 500 KB sound limit, so old files must go or the limit must change.
+
 ## 2026-12-30 — New vehicle sounds in the game (merged into `main`)
 
 - Bunny's verdict: auto keeps its sound; new car, SUV, ambulance, bus and lorry; sports car is the WRX; tyres and air brakes good; bikes get all the bike sounds at random.
