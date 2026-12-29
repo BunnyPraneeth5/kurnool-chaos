@@ -9,6 +9,8 @@ import { createHash } from 'node:crypto';
 import { roadOffsets, roadSectionCount } from '../../src/map/roadRibbon.mjs';
 import { developPilotRoads } from './busstand-pilot.mjs';
 import { developBusStandHub } from './busstand-hub.mjs';
+import { layOutRoads, loadMarks, SERVICE_W } from './dual.mjs';
+import { streetCorners } from './corners.mjs';
 import { BBOX, CENTER, project, unproject, loadEarthEngine, DRIVABLE, loadRaw, loadOverture, loadDetails, loadCorrections, MAP_OUT_PATH, TERRAIN_OUT_PATH, MAP_PREVIEW_PATH } from './common.mjs';
 import {
   wayLines, polygons, centerOf, allNames, uid, polyLen, ringArea, ringCentroid, pointInRing,
@@ -27,6 +29,7 @@ const ROAD_WIDTH = {
 const FLOOR_H = 3.2;
 const MIN_BUILDING_AREA = 12; // m2
 const ROAD_CLEARANCE = 1; // m kept free beyond half the road width
+const WALK_CLEARANCE = 1.8; // m, room for a footpath along the main roads
 const transportGrounds = JSON.parse(await readFile(new URL('../../src/map/transportGrounds.json', import.meta.url), 'utf8'));
 const SIMPLIFY_TOL = 1; // m
 const COMMERCIAL_RADIUS = 350; // m around Rajvihar and the bus stand
@@ -126,6 +129,8 @@ class Grid {
 
 /* ================= ROADS + GRAPH ================= */
 const roadOverrides = new Map(corrections.roadOverrides.map((entry) => [entry.id, entry]));
+const marks = await loadMarks();
+const marksUsed = new Set();
 const roadWays = main.flatMap((el) => {
   if (el.type !== 'way' || !el.tags?.highway || !el.geometry || !el.nodes) return [];
   const override = roadOverrides.get(el.id);
@@ -170,6 +175,26 @@ const roadWays = main.flatMap((el) => {
   return DRIVABLE.has(el.tags.highway) ? [el] : [];
 });
 if (roadOverrides.size) throw new Error(`Unmatched road overrides: ${[...roadOverrides.keys()].join(', ')}`);
+// Bunny's word beats OpenStreetMap (bunny-marks.json, from /mark.html).
+for (let i = roadWays.length - 1; i >= 0; i--) {
+  const w = roadWays[i], m = marks.get(w.id);
+  if (!m) continue;
+  marksUsed.add(w.id);
+  if (m.remove) {
+    roadWays.splice(i, 1);
+    continue;
+  }
+  const tags = { ...w.tags };
+  if (m.kind && m.kind !== tags.highway) {
+    tags.highway = m.kind;
+    delete tags.lanes;
+    if (m.type === 'service') tags.width = String(SERVICE_W);
+  }
+  if (m.width) tags.width = String(m.width);
+  roadWays[i] = { ...w, tags, mark: m.type };
+}
+const unusedMarks = [...marks.keys()].filter((id) => !marksUsed.has(id));
+if (unusedMarks.length) throw new Error(`bunny-marks.json: no such roads: ${unusedMarks.join(', ')}`);
 
 // Reviewed against the corridor imagery in MAP-SPEC. The two sides share a
 // corridor only where the road geometry shows separate opposing carriageways.
@@ -214,8 +239,8 @@ function roadDetails(t, id) {
   // Game design allowance on the two Tungabhadra spans, including the paved margins.
   if (lanes) out.lanes = lanes;
   if (riverCorridor.has(id)) {
-    out.width = 7.4;
-    out.lanes = 2;
+    out.width = 10.5;
+    out.lanes = 3;
   }
   const left = t['sidewalk:left'] ?? t['sidewalk:both'];
   const right = t['sidewalk:right'] ?? t['sidewalk:both'];
@@ -343,7 +368,7 @@ for (const w of roadWays) {
       continue;
     }
     if (!cur) {
-      cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, name: t.name || '', street: roadDetails(t, w.id), ids: [], xz: [] };
+      cur = { id: w.id, kind: t.highway, oneway, bridge, tunnel, mark: w.mark, name: t.name || '', ref: t.ref || '', street: roadDetails(t, w.id), ids: [], xz: [] };
       const previous = samples[i - 1]?.[1];
       if (w.clipToPlayArea && previous && !inPA(...previous)) {
         cur.ids.push(`box:${w.id}:${i}:start`);
@@ -355,6 +380,10 @@ for (const w of roadWays) {
   }
   flush();
 }
+
+// Laid out by hand in the game (rajStreet.ts, borders.ts, busstand-pilot.mjs): nothing moves there.
+const LAID_OUT = [[1969, -2177, 130], [1761, -2443, 90], [833, -1700, 190], [1390, -2650, 110]];
+const layout = layOutRoads(runs, LAID_OUT);
 
 // A node shared by two runs (or a run end) splits roads into graph edges.
 const uses = new Map();
@@ -387,7 +416,7 @@ for (const r of runs) {
   let start = 0;
   for (let i = 1; i < r.ids.length; i++) {
     if (i !== r.ids.length - 1 && uses.get(r.ids[i]) < 2) continue;
-    const seg = simplify(r.xz.slice(start, i + 1), SIMPLIFY_TOL).map((p) => [r1(p[0]), r1(p[1])]);
+    const seg = simplify(r.xz.slice(start, i + 1), r.twin && !r.xz.slice(start, i + 1).every(layout.still) ? 0.2 : SIMPLIFY_TOL).map((p) => [r1(p[0]), r1(p[1])]);
     const i0 = out.length ? out.length - 1 : 0;
     if (out.length) out.push(...seg.slice(1));
     else out.push(...seg);
@@ -508,7 +537,7 @@ for (const [ri, road] of roads.entries()) {
   for (let i = 1; i < road.pts.length; i++) {
     const a = road.pts[i - 1];
     const b = road.pts[i];
-    const s = { a, b, hw, road: ri };
+    const s = { a, b, hw, road: ri, clear: road.cityWalks ? WALK_CLEARANCE : ROAD_CLEARANCE };
     segGrid.add(s, Math.min(a[0], b[0]) - hw, Math.min(a[1], b[1]) - hw, Math.max(a[0], b[0]) + hw, Math.max(a[1], b[1]) + hw);
   }
 }
@@ -562,9 +591,9 @@ function overlapsRoad(ring, blockers) {
     if (!blockers) return true;
     blockers.add(pavement.road);
   }
-  const m = maxHalfWidth + ROAD_CLEARANCE;
+  const m = maxHalfWidth + WALK_CLEARANCE;
   for (const s of segGrid.query(x0 - m, z0 - m, x1 + m, z1 + m)) {
-    const need = s.hw + ROAD_CLEARANCE;
+    const need = s.hw + s.clear;
     if (!pointInRing(...s.a, ring) && !pointInRing(...s.b, ring) &&
       !ring.some((p, i) => segSegDist(p, ring[(i + 1) % ring.length], s.a, s.b) < need)) continue;
     if (!blockers) return true;
@@ -2289,7 +2318,7 @@ walkRoad(bellary.pts, 25, 100, (x, z) => {
 });
 const ramps = [[-1750, -4950], [1300, -1820], [1500, -990], [3500, -1610], [1790, 1250], [-1050, 4650], [-1850, 6150], [3100, 4100]]
   .map(at => ({
-    ...roadsideSpot(at, 440, { radius: 2.25, along: [0, 2, 4, 6, 8, 10, 12, 14, 16], junction: 18 }),
+    ...roadsideSpot(at, 440, { radius: 2.25, along: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18], junction: 18 }),
     length: 8, height: 1.1,
   }));
 
@@ -2429,6 +2458,8 @@ const pilotSettings = JSON.parse(await readFile(new URL('./busstand-pilot.json',
 developPilotRoads(map, pilotSettings);
 developBusStandHub(map, STYLE);
 validate(map);
+// Raj Vihar's corners are laid out by hand (src/map/rajStreet.ts).
+const corners = streetCorners({ roads: map.roads, nodes, edges }, [[1969, -2177, 62]]);
 
 // Building outlines go into the file as whole-decimetre deltas (src/map/loadMap.ts unpacks them).
 function packBuildingRing(ring) {
@@ -2454,6 +2485,9 @@ function packBuilding(b) {
 // Graph edges go into the file as one flat list [a, b, road, len in decimetres, i0, i1, ...]
 // (src/map/loadMap.ts unpacks them).
 const packedEdges = edges.flatMap((e) => [e.a, e.b, e.road, Math.round(e.len * 10), e.i0, e.i1]);
+// Street corners go in as centimetre deltas, like the building outlines.
+const packLine = (line) => line.flatMap((p, i) => [0, 1].map((k) => Math.round(p[k] * 100) - (i ? Math.round(line[i - 1][k] * 100) : 0)));
+map.corners = { spots: corners.spots.flat(), kerbs: corners.kerbs.map(packLine), fills: corners.fills.map(packLine), islands: corners.islands.map(packLine) };
 const json = JSON.stringify({ ...map, graph: { nodes, edges: packedEdges }, buildings: buildings.map(packBuilding) });
 await mkdir(dirname(MAP_OUT_PATH), { recursive: true });
 await writeFile(MAP_OUT_PATH, json);
@@ -2466,6 +2500,7 @@ const sha = createHash('sha256').update(json).digest('hex').slice(0, 16);
 /* ================= REPORT ================= */
 console.log('\n================ Kurnool map build ================');
 console.log(`Wrote public/map/kurnool.json: ${(json.length / 1e6).toFixed(2)} MB (gzip ${(gzBytes / 1e6).toFixed(2)} MB), sha256 ${sha}`);
+console.log(`Street corners: ${corners.spots.length} junctions, ${corners.kerbs.length} kerb lines, ${corners.fills.length} rounded corners, ${corners.islands.length} circle gardens`);
 console.log(`Speed breakers (R.3): ${bumps.length / 4}`);
 console.log(`Transport grounds: ${clearedTransportBuildings} conflicting building footprints removed`);
 console.log(`Public police stations (FC.1): ${police.length} (${police.map((p) => p.name).join(', ')})`);
@@ -2480,6 +2515,7 @@ console.log(
     `Skipped: ${oStats.onOsm} already in OSM, ${oStats.dropped} on roads, ${oStats.tiny} tiny, ${oStats.broken} broken, ${oStats.outside} outside`,
 );
 console.log(`  Overture added by source: ${Object.entries(oBySource).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+console.log(`Bunny's marks: ${marksUsed.size} roads. Divided roads: highway ${layout.highwayKm.toFixed(1)} km, main ${layout.mainKm.toFixed(1)} km, connecting ${layout.linkKm.toFixed(1)} km; ${layout.moved} points moved, at most ${layout.most.toFixed(1)} m; ${layout.service} service roads moved clear`);
 console.log(`Buildings total: ${buildings.length} = OSM ${bStats.kept} + Overture ${oStats.kept} - ${inWater} in water - ${removeBuilding.size} replaced by temples, mosques, churches (corrections listed below)`);
 console.log('Minor service way conflicts (OSM way followed by building IDs):', JSON.stringify(Object.fromEntries(minorCuts)));
 if (conflictAudit) {

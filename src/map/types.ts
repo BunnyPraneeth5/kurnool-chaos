@@ -21,6 +21,7 @@ export interface Road {
   pts: Pt[];
   lift?: number[]; // flyovers and their ramps: metres above the ground at each point
   sidewalks?: (1 | -1)[]; // right = 1, left = -1, relative to game point order
+  cityWalks?: true; // those footpaths are ours, only built where there are houses
   carriageway?: string; // mapped divided corridor's ref or name
   lanes?: number;
   reviewed?: true; // surveyed transport corridor, with no generated gameplay obstructions
@@ -116,6 +117,19 @@ export interface Props {
   bumps?: number[]; // speed breakers (R.3): [x, z, headingDeg, halfWidth, ...] in decimetres
 }
 
+/**
+ * Street corners from the map build (scripts/osm/corners.mjs). `spots` = [x, z, r]: inside these
+ * circles the kerb runs along `kerbs` (outside is on the (-dz, dx) side) instead of beside each road.
+ */
+export interface Corners {
+  spots: [number, number, number][];
+  kerbs: Pt[][];
+  /** asphalt in the rounded corners */
+  fills: Pt[][];
+  /** gardens in the middle of circles */
+  islands: Pt[][];
+}
+
 export interface MapData {
   version: 2;
   center: { lat: number; lon: number };
@@ -126,6 +140,7 @@ export interface MapData {
   buildings: Building[];
   water: { pts: Pt[]; holes?: Pt[][] }[]; // holes = islands
   parks: { pts: Pt[]; field?: boolean }[];
+  corners?: Corners; // none on small test maps
   pedestrianWays?: { pts: Pt[]; width: number; kind: 'path' | 'sidewalk' | 'crossing' }[];
   stationFootbridge?: Pt[]; // OSM Kurnool City railway pedestrian overbridge
   busStops?: { name: string; nameTe?: string; x: number; z: number; road?: number; sign?: { x: number; z: number; a: number; shelter?: true } }[];

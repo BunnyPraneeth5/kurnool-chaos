@@ -67,6 +67,32 @@ describe('borders', () => {
     expect(b.kerbs.some((line) => line.every(([x]) => x < -7 && x > -8))).toBe(false);
   });
 
+  it("follows Bunny's road rules (2026-12-29): marks, highway width and the three dividers", async () => {
+    const city = await loadRealMap();
+    const road = (id: number) => city.roads.filter((r) => r.id === id);
+    // The marks from /mark.html.
+    expect(road(97689922).every((r) => r.kind === 'service')).toBe(true);
+    expect(road(198024779).every((r) => r.kind === 'tertiary')).toBe(true);
+    expect(road(239851255).every((r) => r.width === 7)).toBe(true);
+    // A divided highway fits three vehicles side by side each way.
+    const highway = city.roads.filter((r) => r.kind === 'trunk' && r.oneway && r.carriageway);
+    expect(highway.length).toBeGreaterThan(80);
+    expect(highway.every((r) => r.width >= 10.5)).toBe(true);
+    const { medians } = bordersOf(city);
+    const usual = (style: string): number => {
+      const w = medians.filter((m) => m.style === style).map((m) => {
+        const k = m.l.length >> 1;
+        return Math.hypot(m.l[k][0] - m.r[k][0], m.l[k][1] - m.r[k][1]);
+      }).sort((a, b) => a - b);
+      expect(w.length).toBeGreaterThan(20);
+      return w[w.length >> 1];
+    };
+    expect(usual('highway')).toBeCloseTo(2.5, 0);
+    expect(usual('main')).toBeGreaterThan(0.9);
+    expect(usual('main')).toBeLessThan(1.5);
+    expect(usual('link')).toBeCloseTo(0.6, 1);
+  }, 60000);
+
   it('keeps mapped carriageway dividers and named places in the shipped Kurnool data', async () => {
     const city = await loadRealMap();
     const borders = bordersOf(city);

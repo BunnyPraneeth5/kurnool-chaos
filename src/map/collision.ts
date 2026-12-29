@@ -51,12 +51,14 @@ export const BREAK_SPEED_HEAVY = 4.2;
 /** Broken pieces are fixed after this long (shared with friends). */
 export const FIX_MS = 120000;
 /** How tall each breakable piece is: someone jumping higher clears it (task M.6). */
-const BREAK_TOP: Record<BreakItem['kind'], number> = { rail: 1.1, barrier: 1.0, cone: 0.75, fence: 1.8 };
+const BREAK_TOP: Record<BreakItem['kind'], number> = { rail: 1.1, divider: 0.85, barrier: 1.0, cone: 0.75, fence: 1.8 };
 
 /** Half the drawn ramp width (props.ts draws ±1.6 m). */
 const RAMP_HW = 1.6;
 /** Lower than this between the ground and a bridge's underside, nobody gets under it. */
 const HEADROOM = 2;
+const POLE_REACH = 4.5;
+const KERB_REACH = 1; // metres above the ground a kerb is felt
 /** A road along the foot of a ramp keeps at least this much (m). */
 const FREE_WIDTH = 4;
 /** Special walls (see `kerb` below). */
@@ -215,7 +217,12 @@ export class CollisionWorld {
     }
 
     // Solid street details (task K.3): poles, tree trunks, hoarding posts, temples, mosques, churches, autos, dividers.
-    for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...civicFixtureWalls(map), ...propWalls(map), ...railWalls(map), ...junctionWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
+    for (const line of [...busShelterWalls(map), ...landmarkPierWalls(map), ...civicFixtureWalls(map), ...propWalls(map), ...railWalls(map)]) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
+    // Signal poles end below a flyover's deck.
+    for (const line of junctionWalls(map)) {
+      const g = groundY(...line[0]);
+      for (let i = 1; i < line.length; i++) addWall(...line[i - 1], ...line[i], g - 1, g + POLE_REACH);
+    }
     for (const { pts, posts, clearance } of mapCanopies(map)) {
       const bottom = canopyBottom(pts, clearance);
       const roofTop = bottom + CANOPY_THICKNESS;
@@ -261,7 +268,11 @@ export class CollisionWorld {
     }
     const borders = bordersOf(map);
     for (const w of borders.walls) for (let i = 1; i < w.pts.length; i++) addWall(w.pts[i - 1][0], w.pts[i - 1][1], w.pts[i][0], w.pts[i][1], w.lo, w.hi, 0, w.top);
-    for (const line of borders.kerbs) for (let i = 1; i < line.length; i++) addWall(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1], -1e9, 1e9, 1);
+    // Kerbs stand on the ground: a flyover above one must not feel it.
+    for (const line of borders.kerbs) for (let i = 1; i < line.length; i++) {
+      const g = [groundY(...line[i - 1]), groundY(...line[i])];
+      addWall(...line[i - 1], ...line[i], Math.min(...g) - 1, Math.max(...g) + KERB_REACH, 1);
+    }
     this.breakables = borders.breakables;
     this.broken = new Uint8Array(this.breakables.length);
     this.fixAt = new Float64Array(this.breakables.length);

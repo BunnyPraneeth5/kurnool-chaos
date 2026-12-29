@@ -190,6 +190,7 @@ export class Traffic {
   private spawnWait = 0;
   readonly junctions;
   private readonly divided: Set<number>;
+  private readonly dividedEdges: Set<number>;
   /** main-road edges and their middles (F.1) */
   private readonly mains: { edge: number; len: number; x: number; z: number }[] = [];
   /** A vehicle honks (for the sound): when held up 1.5 s, then every few seconds while it is. */
@@ -217,6 +218,7 @@ export class Traffic {
   ) {
     this.junctions = junctionsOf(graph.map, graph);
     this.divided = bordersOf(graph.map).dividedRoads;
+    this.dividedEdges = bordersOf(graph.map).dividedEdges;
     this.busStops = graph.map.busStops;
     graph.map.graph.edges.forEach((e, edge) => {
       const road = graph.map.roads[e.road];
@@ -417,11 +419,12 @@ export class Traffic {
     const ctl = amb ? null : this.junctions.approachOf(c.arc); // an ambulance on a call ignores red lights
     if (ctl) {
       const light = lightFor(ctl.j, ctl.a.group, Date.now());
-      if (light !== 'green' && (light === 'red' || laneLeft > 9) && laneLeft + 1 < gap) {
-        gap = laneLeft + 1;
+      const left = laneLeft - ctl.a.back; // to the stop line, before the zebra
+      if (light !== 'green' && left > -1.5 && (light === 'red' || left > 9) && left + 1 < gap) {
+        gap = left + 1;
         blocker = null;
         blockNudge = blockPerson = false;
-        atRed = laneLeft < 12;
+        atRed = left < 12;
       }
     } else if (!amb && laneLeft < GIVE_LOOK_M && laneLeft + 1 < gap && this.graph.out[c.arc.to].length > 2 && this.junctionBusy(c, laneLeft)) {
       // No lights: wait at the edge of the junction while someone from another road is in it or
@@ -434,7 +437,7 @@ export class Traffic {
 
     // Overtaking (H.7): a slow vehicle ahead on a wide two-way road, nothing coming the other way.
     // Never across a divider (Phase R.2).
-    const twoWay = !road.oneway && road.width >= OVERTAKE_ROAD_W && !this.divided.has(c.arc.road);
+    const twoWay = !road.oneway && road.width >= OVERTAKE_ROAD_W && !this.divided.has(c.arc.road) && !this.dividedEdges.has(c.arc.edge);
     const shift = road.width * 0.5; // from our lane into the other one
     if (c.overtaking) {
       c.overtakeT += dt;

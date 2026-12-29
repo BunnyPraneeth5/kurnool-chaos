@@ -4,12 +4,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData, Pt, Worship } from './types';
 import type { QualitySettings } from '../world/quality';
 import { SolidMeshBuilder } from './meshBuilder';
-import { roadY } from './roads';
+import { roadProfile, roadY } from './roads';
 import { makeRng } from '../util/rng';
 import { densify, groundY, lowestGround } from './terrain';
 import { atKurnoolStation, platformCentre, STATION_PLATFORM_HEIGHT } from './stationWalkway';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 import signs from './signNames.json';
+import { onRajWalk } from './rajStreet';
 
 // Street details (task K.3): black-and-yellow kerbs and dividers with street lights on
 // main roads, electric poles and wires, roadside neem trees, hoardings, temples, mosques
@@ -160,9 +161,60 @@ export function kerbLines(map: MapData): { pts: Pt[]; y: number; road: number; s
   return out;
 }
 
+const builtUpCache = new WeakMap<MapData, (x: number, z: number) => boolean>();
+
+/** Is there a built-up street at (x, z): at least 8 houses close by? */
+export function builtUp(map: MapData): (x: number, z: number) => boolean {
+  let hit = builtUpCache.get(map);
+  if (hit) return hit;
+  const key = (i: number, j: number): number => (i + 4096) * 8192 + (j + 4096);
+  const count = new Map<number, number>();
+  for (const b of map.buildings) {
+    let cx = 0, cz = 0;
+    for (const [x, z] of b.pts) {
+      cx += x;
+      cz += z;
+    }
+    const k = key(Math.floor(cx / b.pts.length / 50), Math.floor(cz / b.pts.length / 50));
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  hit = (x, z) => {
+    const i = Math.floor(x / 50), j = Math.floor(z / 50);
+    let n = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += count.get(key(i + a, j + b)) ?? 0;
+    return n >= 8;
+  };
+  builtUpCache.set(map, hit);
+  return hit;
+}
+
+/** clipRuns looks every metre: move a run's ends on to the exact spot where it is cut. */
+function meet(run: Pt[], pts: Pt[], open: (x: number, z: number) => boolean): void {
+  for (const end of [0, run.length - 1]) {
+    const p = run[end], q = run[end ? end - 1 : 1];
+    if (pts[0] === p || pts[pts.length - 1] === p) continue;
+    const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+    let lo = 0, hi = 1.05;
+    const at = (t: number): Pt => [p[0] + ((p[0] - q[0]) / l) * t, p[1] + ((p[1] - q[1]) / l) * t];
+    if (open(...at(hi))) continue;
+    for (let k = 0; k < 6; k++) {
+      const t = (lo + hi) / 2;
+      if (open(...at(t))) lo = t;
+      else hi = t;
+    }
+    run[end] = at(lo);
+  }
+}
+
 function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; side: number }[] {
   // Gaps of 5 m past the widest road at junctions, so turning slowly never catches a kerb end.
-  const kerbGrid = new PointGrid(junctions(map, 5));
+  // Where the map build laid out the street corners, the kerb follows those instead.
+  const spots = map.corners?.spots ?? [];
+  const taken = new Set(spots.map(([x, z]) => `${x},${z}`));
+  const kerbGrid = new PointGrid([...junctions(map, 5).filter((j) => !taken.has(`${j.x},${j.z}`)), ...spots.map(([x, z, r]) => ({ x, z, r }))]);
+  const raj = onRajWalk(map);
+  const byRaj = (line: Pt[]): boolean => line.some(([x, z]) => Math.abs(x - 1969) < 100 && Math.abs(z + 2177) < 100);
+  const city = builtUp(map);
   const out: { pts: Pt[]; y: number; road: number; side: number }[] = [];
   map.roads.forEach((road, ri) => {
     if (road.bridge || road.lift || road.id === -1) return;
@@ -170,10 +222,34 @@ function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; 
     if (!sides.length) return;
     const hw = road.width / 2;
     const y = roadY(road.kind, road.bridge);
-    for (const run of clipRuns(road.pts, (x, z) => !kerbGrid.near(x, z))) {
-      for (const side of sides) out.push({ pts: offsetLine(densify(run, 16), side * (hw + KERB_W / 2)), y, road: ri, side });
+    const open = (x: number, z: number): boolean => !kerbGrid.near(x, z) && (!road.cityWalks || city(x, z));
+    for (const run of clipRuns(road.pts, open)) {
+      if (map.corners) meet(run, road.pts, open);
+      for (const side of sides) {
+        const line = offsetLine(densify(run, 16), side * (hw + KERB_W / 2));
+        for (const pts of byRaj(line) ? clipRuns(line, (x, z) => !raj(x, z)) : [line]) out.push({ pts, y, road: ri, side });
+      }
     }
   });
+  // Where a flyover's ramp is still low, it covers the corner: no kerb under it.
+  const ramps: { x: number; z: number; r: number }[] = [];
+  if (map.corners) for (const road of map.roads) {
+    if (!road.bridge && !road.lift) continue;
+    const { pts, y } = roadProfile(road);
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+      for (let k = 0; k <= n; k++) {
+        const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n;
+        const up = y[i - 1] + ((y[i] - y[i - 1]) * k) / n - groundY(x, z);
+        if (up > 0.25 && up < 2.4) ramps.push({ x, z, r: road.width / 2 + 0.6 });
+      }
+    }
+  }
+  const ramp = new PointGrid(ramps);
+  for (const line of map.corners?.kerbs ?? []) {
+    for (const run of clipRuns(line, (x, z) => city(x, z) && !raj(x, z) && !ramp.near(x, z))) out.push({ pts: offsetLine(run, KERB_W / 2), y: roadY('primary', false), road: -1, side: 1 });
+  }
   return out;
 }
 

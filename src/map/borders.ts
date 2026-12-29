@@ -2,9 +2,9 @@ import { hasRajStreet, rajPoint, rajWalks } from './rajStreet';
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
-import { boxRing, clipRuns, offsetLine, junctions, PointGrid, kerbLines } from './props';
+import { boxRing, clipRuns, offsetLine, junctions, PointGrid, kerbLines, builtUp } from './props';
 import { pointInRing, makeRng } from '../util/rng';
-import { junctionsOf } from '../ai/junctions';
+import { junctionsOf, onZebra } from '../ai/junctions';
 import { STATION_BRIDGE_WIDTH, stationWalkway } from './stationWalkway';
 
 // Roads and borders (Phase R): dividers, kerbs, footpaths, junction islands, speed breakers,
@@ -20,7 +20,20 @@ export const MEDIAN_H = 0.35; // concrete base under a railing (mountable at spe
 export const PLANTER_H = 0.5; // planted divider (solid)
 const MEDIAN_W = 0.9; // centre divider of a two-way road
 const TWIN_MAX_GAP = 14; // m between twin one-way roads to fill with a divider
+const TWIN_MIN_GAP = 0.5;
 const TWIN_RAIL_GAP = 3; // narrower twin dividers get a railing
+// The three dividers (Bunny, 2026-12-29). The map build leaves this much room between the two
+// ways (DIVIDER in scripts/osm/dual.mjs): highway 2.5 m with plants, main road 1.2 m with a low
+// fence, connecting road 0.6 m of low blocks.
+const MAIN_DIVIDER_W = 1.2; // the widest a main road's divider gets, whatever room the two ways leave (Bunny)
+const LINK_DIVIDER_W = 0.6;
+const LINK_DIVIDER_LEN = 24; // m, on a two-way connecting road where it meets a main road
+const LINK_DIVIDER_H = 0.22;
+const HIGHWAY_OPENING_EVERY = 450; // m between U-turn gaps in the highway's solid divider
+const HIGHWAY_OPENING = 14;
+const CROSSING_ROOM = 3.5; // m kept open beside a road that crosses a divider
+const FILL_MAX_GAP = 5;
+const JOIN = 11; // m, ends of one divider closer than this are joined
 const OPENING_EVERY = 300; // U-turn openings on two-way dividers
 const OPENING = 12;
 const LIGHT_EVERY = 35;
@@ -36,11 +49,12 @@ const BUND_HW = 2.6;
 const BUND_H = 0.9;
 const BUMP_HW = 0.7; // speed breaker: half length along the road
 const BUMP_H = 0.13;
+const WATER_CELL = 128;
 const WORKS = 6; // road-works spots
 const WORKS_LEN = 24;
 const CHECKPOSTS = 4;
 
-export type BreakKind = 'rail' | 'fence' | 'barrier' | 'cone';
+export type BreakKind = 'rail' | 'divider' | 'fence' | 'barrier' | 'cone';
 
 /** A piece that breaks when hit hard (Phase R.1). */
 export interface BreakItem {
@@ -70,13 +84,22 @@ export interface Raised {
   ring?: Pt[];
 }
 
+export type DividerStyle = 'highway' | 'main' | 'link';
+
 export interface Median {
   l: Pt[];
   r: Pt[];
   y: number;
   planter: boolean;
+  /** which of the three dividers; none on small test maps */
+  style?: DividerStyle;
+  /** a low fence stands on it */
+  fence?: boolean;
   finish?: 'blocks' | 'triangles' | 'flowers';
 }
+
+/** Height of a divider's base. */
+export const dividerHeight = (m: Median): number => (m.style === 'link' ? LINK_DIVIDER_H : m.planter ? PLANTER_H : MEDIAN_H);
 
 export interface Borders {
   /** solid walls (blocking between lo and hi; lo/hi undefined = always) */
@@ -100,8 +123,16 @@ export interface Borders {
   ghats: { x: number; z: number; a: number }[];
   works: Pt[][];
   booths: { x: number; z: number; a: number }[];
+  /** both ends of every zebra crossing at the lights: a dropped kerb with yellow ground tiles */
+  landings: { x: number; z: number; h: number }[];
+  /** road surface between the two ways where their divider is open */
+  fills: { l: Pt[]; r: Pt[]; y: number }[];
+  /** reflector boards at the ends of highway and connecting-road dividers */
+  noses: { x: number; z: number; y: number; h: number; tall: boolean }[];
   /** roads with a centre divider (no overtaking across it) */
   dividedRoads: Set<number>;
+  /** graph edges of two-way roads with a short divider at their end (no overtaking there) */
+  dividedEdges: Set<number>;
 }
 
 /* ---------- small helpers ---------- */
@@ -192,21 +223,20 @@ function pieces(pts: Pt[], len: number): [Pt, Pt][] {
 
 class Context {
   readonly buildings = new Grid<Pt[]>(25);
-  private readonly count = new Map<number, number>();
+  /** Built-up: houses close by. */
+  readonly city: (x: number, z: number) => boolean;
   readonly roadSegs = new Grid<{ ax: number; az: number; bx: number; bz: number; hw: number; road: number }>(32);
-  readonly water = new Grid<{ pts: Pt[]; holes: Pt[][] }>(64);
+  readonly water = new Grid<{ pts: Pt[]; holes: Pt[][]; box: [number, number, number, number] }>(WATER_CELL);
   readonly rail = new Grid<Pt>(16);
 
   constructor(readonly map: MapData) {
+    this.city = builtUp(map);
     for (const b of map.buildings) {
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, cx = 0, cz = 0;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (const [x, z] of b.pts) {
         x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
-        cx += x; cz += z;
       }
       this.buildings.add(b.pts, x0, z0, x1, z1);
-      const k = key(Math.floor(cx / b.pts.length / 50), Math.floor(cz / b.pts.length / 50));
-      this.count.set(k, (this.count.get(k) ?? 0) + 1);
     }
     map.roads.forEach((road, ri) => {
       const hw = road.width / 2;
@@ -221,21 +251,21 @@ class Context {
       for (const [x, z] of w.pts) {
         x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
       }
-      this.water.add({ pts: w.pts, holes: w.holes ?? [] }, x0, z0, x1, z1);
+      // Filed only where there is water: a river's box covers half the city.
+      const item = { pts: w.pts, holes: w.holes ?? [], box: [x0, z0, x1, z1] as [number, number, number, number] };
+      const shore = new Set<number>();
+      for (let i = 0; i < w.pts.length; i++) {
+        const a = w.pts[i], b = w.pts[(i + 1) % w.pts.length];
+        const i0 = Math.floor(Math.min(a[0], b[0]) / WATER_CELL), i1 = Math.floor(Math.max(a[0], b[0]) / WATER_CELL);
+        const j0 = Math.floor(Math.min(a[1], b[1]) / WATER_CELL), j1 = Math.floor(Math.max(a[1], b[1]) / WATER_CELL);
+        for (let p = i0; p <= i1; p++) for (let q = j0; q <= j1; q++) shore.add(key(p, q));
+      }
+      for (let i = Math.floor(x0 / WATER_CELL); i <= Math.floor(x1 / WATER_CELL); i++) for (let j = Math.floor(z0 / WATER_CELL); j <= Math.floor(z1 / WATER_CELL); j++) {
+        const cx = (i + 0.5) * WATER_CELL, cz = (j + 0.5) * WATER_CELL;
+        if (shore.has(key(i, j)) || pointInRing(cx, cz, w.pts)) this.water.add(item, cx, cz, cx, cz);
+      }
     }
     for (const run of map.rail) for (const p of densify(run.pts, 3)) this.rail.add(p, p[0], p[1], p[0], p[1]);
-  }
-
-  private sum(m: Map<number, number>, x: number, z: number): number {
-    const i = Math.floor(x / 50), j = Math.floor(z / 50);
-    let n = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += m.get(key(i + a, j + b)) ?? 0;
-    return n;
-  }
-
-  /** Built-up: houses close by. */
-  city(x: number, z: number): boolean {
-    return this.sum(this.count, x, z) >= 8;
   }
 
   inBuilding(x: number, z: number): boolean {
@@ -243,12 +273,13 @@ class Context {
   }
 
   inWater(x: number, z: number): boolean {
-    return this.water.some(x, z, 0, (w) => pointInRing(x, z, w.pts) && !w.holes.some((h) => pointInRing(x, z, h)));
+    return this.water.some(x, z, 0, (w) => x >= w.box[0] && z >= w.box[1] && x <= w.box[2] && z <= w.box[3] && pointInRing(x, z, w.pts) && !w.holes.some((h) => pointInRing(x, z, h)));
   }
 
   /** Within `extra` metres of any road's edge. */
   nearRoad(x: number, z: number, extra: number, except = -1): boolean {
-    return this.roadSegs.some(x, z, extra + 8, (s) => s.road !== except && segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.hw + extra);
+    // Segments are filed with their own half width, so `extra` is reach enough.
+    return this.roadSegs.some(x, z, extra, (s) => s.road !== except && segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.hw + extra);
   }
 
   /** Distance to the nearest track point (sampled every 3 m). */
@@ -267,11 +298,13 @@ function build(map: MapData): Borders {
   const ctx = new Context(map);
   const out: Borders = {
     walls: [], kerbs: [], breakables: [], raised: [], medians: [], lights: [], barriers: [], footpaths: [], islands: [], bumps: [],
-    stationWalls: [], compoundWalls: [], bridgeRails: [], stoneEdges: [], bunds: [], ghats: [], works: [], booths: [], dividedRoads: new Set(),
+    stationWalls: [], compoundWalls: [], bridgeRails: [], stoneEdges: [], bunds: [], ghats: [], works: [], booths: [], landings: [], fills: [], noses: [], dividedRoads: new Set(), dividedEdges: new Set(),
   };
   const jGrid = new PointGrid(junctions(map, 4));
+  // Dividers leave a gap where people cross.
+  const zebraNear = zebraFinder(map);
   const nearTunnel = (x: number, z: number, margin: number): boolean =>
-    ctx.roadSegs.some(x, z, margin + 12, s => !!map.roads[s.road].tunnel &&
+    ctx.roadSegs.some(x, z, margin, s => !!map.roads[s.road].tunnel &&
       segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.hw + margin);
   const addBreak = (kind: BreakKind, a: Pt, b: Pt, y: number, solid: boolean): void => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -281,8 +314,8 @@ function build(map: MapData): Borders {
   const addItem = (kind: BreakKind, x: number, z: number, a: number, len: number, y: number): void => {
     out.breakables.push({ id: out.breakables.length, kind, x, z, a, len, y, solid: true });
   };
-  const railings = (line: Pt[], y: (x: number, z: number) => number, solid: boolean): void => {
-    for (const [a, b] of pieces(line, RAIL_PANEL)) addBreak('rail', a, b, y((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), solid);
+  const railings = (line: Pt[], y: (x: number, z: number) => number, solid: boolean, kind: BreakKind = 'rail'): void => {
+    for (const [a, b] of pieces(line, RAIL_PANEL)) addBreak(kind, a, b, y((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), solid);
   };
   const lightsAlong = (line: Pt[], y: number): void => {
     let along = 0;
@@ -312,6 +345,28 @@ function build(map: MapData): Borders {
     } else out.walls.push({ pts: ring(l, r), top: PLANTER_H + 0.15 }); // jumpable (task M.6)
   };
 
+  const halfWidth = (m: Median, k: number): number => Math.hypot(m.l[k][0] - m.r[k][0], m.l[k][1] - m.r[k][1]) / 2;
+  /** One of the three dividers. A highway's is solid, a main road's has a fence that breaks, a connecting road's is low. */
+  const divider = (style: DividerStyle, l: Pt[], r: Pt[], c: Pt[], y: number, finish: Median['finish'], fence: boolean): void => {
+    const m: Median = { l, r, y, planter: style === 'highway', style, finish, fence };
+    out.medians.push(m);
+    if (style === 'highway') out.walls.push({ pts: ring(l, r), top: PLANTER_H + 0.15 }); // jumpable (task M.6)
+    else out.kerbs.push(ring(l, r));
+    if (fence) railings(c, (x, z) => groundY(x, z) + y + MEDIAN_H, true, 'divider');
+    // Feet and wheels go up on it.
+    for (let k = 1; k < c.length; k++) {
+      const hw = Math.min(halfWidth(m, k - 1), halfWidth(m, k));
+      if (hw > 0.2) out.raised.push({ ax: c[k - 1][0], az: c[k - 1][1], bx: c[k][0], bz: c[k][1], hw, h: y + dividerHeight(m) - 0.05, bump: false });
+    }
+    if (style === 'main') return;
+    const n = c.length - 1;
+    for (const [p, q] of [[c[0], c[1]], [c[n], c[n - 1]]]) {
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const t = Math.min(0.5, L / 2) / L;
+      out.noses.push({ x: p[0] + (q[0] - p[0]) * t, z: p[1] + (q[1] - p[1]) * t, y: y + dividerHeight(m), h: Math.atan2(p[0] - q[0], p[1] - q[1]), tall: style === 'highway' });
+    }
+  };
+
   const mappedStreets = map.pedestrianWays !== undefined;
   /* Two-way roads with a mapped divider. Older maps used road class and width. */
   const openings: { x: number; z: number; a: number; y: number }[] = [];
@@ -327,94 +382,24 @@ function build(map: MapData): Borders {
       const p = pointAt(road.pts, s + OPENING / 2);
       if (!jGrid.near(p[0], p[1])) openings.push({ x: p[0], z: p[1], a: headingAt(road.pts, s + OPENING / 2), y });
     }
-    for (const run of clipRuns(road.pts, (x, z, along) => !jGrid.near(x, z) && !nearTunnel(x, z, 8) &&
+    for (const run of clipRuns(road.pts, (x, z, along) => !jGrid.near(x, z) && !nearTunnel(x, z, 8) && !zebraNear(x, z) &&
       (mappedStreets || along % OPENING_EVERY > OPENING))) {
       const c = densify(run, 12);
+      if (mappedStreets) {
+        if (polyLen(run) < 8) continue;
+        const highway = road.kind === 'trunk';
+        divider(highway ? 'highway' : 'main', offsetLine(c, MAIN_DIVIDER_W / 2), offsetLine(c, -MAIN_DIVIDER_W / 2), c, y, highway ? 'blocks' : 'triangles', !highway);
+        lightsAlong(c, y);
+        continue;
+      }
       median(offsetLine(c, MEDIAN_W / 2), offsetLine(c, -MEDIAN_W / 2), y, rail, c);
       lightsAlong(c, y);
     }
   });
 
-  /* R.2 (a): twin one-way roads side by side (NH44, NH40, ...). */
-  const twinRoads = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => r.oneway && !r.bridge && !r.lift && !r.tunnel && r.id !== -1 && (mappedStreets ? !!r.carriageway : MAJOR.test(r.kind)));
-  const samples = new Grid<{ road: number; x: number; z: number; dx: number; dz: number }>(24);
-  const sampleOf = new Map<number, { x: number; z: number; dx: number; dz: number }[]>();
-  for (const { r, i } of twinRoads) {
-    const pts = densify(r.pts, 6);
-    const list: { x: number; z: number; dx: number; dz: number }[] = [];
-    for (let k = 0; k < pts.length; k++) {
-      const p = pts[Math.max(0, k - 1)], q = pts[Math.min(pts.length - 1, k + 1)];
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const s = { x: pts[k][0], z: pts[k][1], dx: (q[0] - p[0]) / l, dz: (q[1] - p[1]) / l };
-      list.push(s);
-      samples.add({ road: i, ...s }, s.x, s.z, s.x, s.z);
-    }
-    sampleOf.set(i, list);
-  }
-  for (const { r, i } of twinRoads) {
-    const hwA = r.width / 2;
-    const list = sampleOf.get(i)!;
-    // For each sample: the closest opposite-direction sample of another twin road (higher index, so each pair once).
-    let curL: Pt[] = [], curR: Pt[] = [], curC: Pt[] = [], curGap = 0, partner = -1;
-    const flush = (): void => {
-      if (curL.length >= 3) {
-        const reviewed = !!(r.reviewed || map.roads[partner]?.reviewed);
-        const withRail = BUSY_ROADS.test(r.kind) && curGap / curL.length < TWIN_RAIL_GAP;
-        const highway = r.carriageway === 'NH44';
-        const boulevard = reviewed && /^(primary|secondary|trunk)$/.test(r.kind);
-        const finish = highway ? 'blocks' : boulevard ? (r.carriageway === 'SH27' ? 'triangles' : 'flowers') : undefined;
-        // Round the three garden noses at Raj Vihar inside their mapped
-        // envelope. Collision and paint share these same edge points.
-        if (boulevard && Math.hypot(curC[0][0] - 1969.3, curC[0][1] + 2176.8) < 21) {
-          const mix = (a: Pt, b: Pt, t: number): Pt =>
-            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-          for (const edge of [curL, curR]) {
-            const nose = [[0, 0.16], [0.05, 0.58], [0.14, 0.86], [0.28, 1]]
-              .map(([t, w]) => mix(mix(curC[0], curC[1], t), mix(edge[0], edge[1], t), w));
-            edge.splice(0, 1, ...nose);
-          }
-        }
-        median(curL, curR, roadY(r.kind, false), !reviewed && withRail, curC, reviewed, finish);
-        if ((!reviewed || boulevard || r.pilot || map.roads[partner]?.pilot) && curGap / curL.length < 8) lightsAlong(curC, roadY(r.kind, false));
-        out.dividedRoads.add(i);
-        if (partner >= 0) out.dividedRoads.add(partner);
-      }
-      curL = []; curR = []; curC = []; curGap = 0; partner = -1;
-    };
-    for (const s of list) {
-      let best: { road: number; x: number; z: number; d: number } | null = null;
-      for (const o of samples.near(s.x, s.z, TWIN_MAX_GAP + 10)) {
-        if (o.road <= i || o.dx * s.dx + o.dz * s.dz > -0.85) continue;
-        if (mappedStreets && r.carriageway !== map.roads[o.road].carriageway) continue;
-        if (mappedStreets && Math.abs((o.x - s.x) * s.dx + (o.z - s.z) * s.dz) > 4) continue;
-        const d = Math.hypot(o.x - s.x, o.z - s.z);
-        if (!best || d < best.d) best = { road: o.road, x: o.x, z: o.z, d };
-      }
-      const hwB = best ? map.roads[best.road].width / 2 : 0;
-      const gap = best ? best.d - hwA - hwB : -1;
-      if (!best || gap < 0.8 || gap > TWIN_MAX_GAP || jGrid.near(s.x, s.z) || jGrid.near(best.x, best.z) ||
-        nearTunnel(s.x, s.z, 8) || nearTunnel(best.x, best.z, 8)) {
-        flush();
-        continue;
-      }
-      const mx = (s.x + best.x) / 2, mz = (s.z + best.z) / 2;
-      if (mappedStreets && (ctx.inBuilding(mx, mz) || ctx.inWater(mx, mz) ||
-        ctx.roadSegs.some(mx, mz, 1, (seg) => seg.road !== i && seg.road !== best?.road &&
-          segDist(mx, mz, seg.ax, seg.az, seg.bx, seg.bz) < seg.hw))) {
-        flush();
-        continue;
-      }
-      if (partner >= 0 && best.road !== partner) flush();
-      partner = best.road;
-      const ux = (best.x - s.x) / best.d, uz = (best.z - s.z) / best.d;
-      const a: Pt = [s.x + ux * (hwA + 0.15), s.z + uz * (hwA + 0.15)];
-      const b: Pt = [best.x - ux * (hwB + 0.15), best.z - uz * (hwB + 0.15)];
-      curL.push(a);
-      curR.push(b);
-      curC.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
-      curGap += gap;
-    }
-    flush();
+  if (mappedStreets) {
+    twinDividers(map, ctx, (x, z, m) => nearTunnel(x, z, m), zebraNear, out, divider, lightsAlong);
+    junctionDividers(map, ctx, nearTunnel, zebraNear, out, divider);
   }
 
   /* R.2 (c): centre barriers on two-way flyovers and big bridges. */
@@ -440,20 +425,33 @@ function build(map: MapData): Borders {
     const width = FOOTPATH_WIDE;
     const offset = KERB_W / 2;
     const inner = offsetLine(kerb.pts, kerb.side * offset);
-    for (const run of clipRuns(inner, (x, z) => !ctx.inBuilding(x, z) && !ctx.inWater(x, z) && !ctx.nearRoad(x, z, 0.2, kerb.road))) {
+    for (const run of clipRuns(inner, (x, z) => !ctx.nearRoad(x, z, 0.2, kerb.road) && !ctx.inBuilding(x, z))) {
+      if (map.corners && polyLen(run) < 3) continue; // a scrap
       const l = densify(run, 6);
       const r = offsetLine(l, kerb.side * width);
       const mid = offsetLine(l, kerb.side * width / 2);
+      const clear = mid.map((m, k) => [r[k], m].every(([x, z]) => !ctx.nearRoad(x, z, 0.2, kerb.road) && !ctx.inBuilding(x, z) && !ctx.inWater(x, z)));
       for (let k = 1; k < mid.length; k++) {
-        if ([r[k - 1], mid[k - 1], mid[k], r[k]].some(([x, z]) => ctx.inBuilding(x, z) || ctx.inWater(x, z) || ctx.nearRoad(x, z, 0.2, kerb.road))) continue;
+        if (!clear[k - 1] || !clear[k]) continue;
         out.footpaths.push({ l: [l[k - 1], l[k]], r: [r[k - 1], r[k]], y: kerb.y });
         out.raised.push({ ax: mid[k - 1][0], az: mid[k - 1][1], bx: mid[k][0], bz: mid[k][1], hw: width / 2, h: kerb.y + 0.2, bump: false });
       }
     }
   }
+  // Footpaths and crossings from the map, but never on top of ours, and crossings only on the road.
+  const ours = new Grid<Raised>(16);
+  for (const r of out.raised) if (!r.ring) ours.add(r, Math.min(r.ax, r.bx) - 8, Math.min(r.az, r.bz) - 8, Math.max(r.ax, r.bx) + 8, Math.max(r.az, r.bz) + 8);
+  const lit = map.corners ? junctionsOf(map).list : [];
   for (const path of map.pedestrianWays ?? []) {
     const crossing = path.kind === 'crossing';
-    for (const run of clipRuns(path.pts, (x, z) => !ctx.inBuilding(x, z) && !ctx.inWater(x, z) && (crossing || !ctx.nearRoad(x, z, 0)))) {
+    const doubled = (x: number, z: number): boolean => crossing
+      ? !!map.corners && (!ctx.nearRoad(x, z, 0) || lit.some((j) => Math.hypot(j.x - x, j.z - z) < 45))
+      : !!map.corners && ours.some(x, z, 0, (r) => {
+        const d = segDist(x, z, r.ax, r.az, r.bx, r.bz) - r.hw - path.width / 2;
+        return d < 0.6 || (d < 5 && along(path.pts, x, z, r)); // or it runs beside ours
+      });
+    for (const run of clipRuns(path.pts, (x, z) => !ctx.inBuilding(x, z) && !ctx.inWater(x, z) && !doubled(x, z) && (crossing || !ctx.nearRoad(x, z, 0)))) {
+      if (map.corners && polyLen(run) < (crossing ? 3 : 4)) continue; // a scrap
       const c = densify(run, crossing ? 0.6 : 6);
       const hw = path.width / 2;
       const l = offsetLine(c, hw), r = offsetLine(c, -hw);
@@ -536,8 +534,29 @@ function build(map: MapData): Borders {
       }
     }
   }
+  // Zebra ends: a dropped kerb with yellow tiles.
+  if (map.corners) for (const j of junctionsOf(map).list) for (const c of j.zebras) {
+    const l = Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1]) || 1;
+    const ux = (c.to[0] - c.from[0]) / l, uz = (c.to[1] - c.from[1]) / l;
+    for (const [p, s] of [[c.from, -1], [c.to, 1]] as const) {
+      const x = p[0] + ux * s * 0.85, z = p[1] + uz * s * 0.85;
+      if (!ctx.inBuilding(x, z) && !out.landings.some((o) => Math.hypot(o.x - x, o.z - z) < 2.5)) out.landings.push({ x, z, h: Math.atan2(ux, uz) });
+    }
+  }
+  // The middle of a circle is a garden, with the outline the map build found.
+  for (const ring of map.corners?.islands ?? []) {
+    let x = 0, z = 0;
+    for (const p of ring) {
+      x += p[0] / ring.length;
+      z += p[1] / ring.length;
+    }
+    if (out.islands.some((is) => pointInRing(x, z, is.ring)) || ctx.nearRoad(x, z, 0.5) || ctx.inBuilding(x, z)) continue;
+    out.islands.push({ ring, y: 0.12 });
+    out.kerbs.push([...ring, ring[0]]);
+    out.raised.push({ ax: x, az: z, bx: x, bz: z, hw: 0, h: 0.32, bump: false, ring });
+  }
   // Roundabout centres: lit junctions whose nodes sit round a circle.
-  for (const j of junctionsOf(map).list) {
+  if (!map.corners) for (const j of junctionsOf(map).list) {
     if (j.nodes.size < 3 || out.islands.some(is => is.garden && pointInRing(j.x, j.z, is.ring))) continue;
     let minD = Infinity;
     let widest = 0;
@@ -747,7 +766,7 @@ function build(map: MapData): Borders {
     const ap = j.approaches.reduce((p, q) => (q.hw > p.hw ? q : p), j.approaches[0]);
     if (!ap) continue;
     const road = roadOfEdge(map, ap.edge);
-    if (!road || road.oneway || out.dividedRoads.has(map.roads.indexOf(road))) continue;
+    if (!road || road.oneway || out.dividedRoads.has(map.roads.indexOf(road)) || out.dividedEdges.has(ap.edge)) continue;
     const off = road.width * 0.25; // the stop point is on the left lane; the centre is this far right
     const cx = ap.stop[0] - Math.cos(ap.heading) * off, cz = ap.stop[1] + Math.sin(ap.heading) * off;
     for (let k = 0; k < 3; k++) {
@@ -832,6 +851,274 @@ function build(map: MapData): Borders {
     }
   });
   return out;
+}
+
+type AddDivider = (style: DividerStyle, l: Pt[], r: Pt[], c: Pt[], y: number, finish: Median['finish'], fence: boolean) => void;
+type NearTunnel = (x: number, z: number, margin: number) => boolean;
+
+const styleOf = (kind: string): DividerStyle | null =>
+  kind === 'trunk' ? 'highway' : kind === 'primary' || kind === 'secondary' ? 'main' : kind === 'tertiary' ? 'link' : null;
+
+/** A stretch of divider between two one-way roads; `l` is on the left going along it. */
+interface Chain {
+  style: DividerStyle;
+  l: Pt[];
+  r: Pt[];
+  c: Pt[];
+  road: Road;
+  partner: Road;
+}
+
+/**
+ * R.2 (a): the space between the two ways of a highway, main road or connecting road. It is cut only
+ * where another road really crosses it, so a side street that joins one way does not open it.
+ */
+function twinDividers(map: MapData, ctx: Context, nearTunnel: NearTunnel, zebraNear: (x: number, z: number) => boolean, out: Borders, add: AddDivider, lightsAlong: (line: Pt[], y: number) => void): void {
+  const twins = map.roads.map((r, i) => ({ r, i })).filter(({ r }) => r.oneway && r.carriageway && !r.roundabout && !r.bridge && !r.tunnel && r.id !== -1 && styleOf(r.kind));
+  const samples = new Grid<{ road: number; x: number; z: number; dx: number; dz: number }>(24);
+  type Twin = { road: number; x: number; z: number; d: number };
+  const sampleOf = new Map<number, { x: number; z: number; dx: number; dz: number; up: boolean }[]>();
+  for (const { r, i } of twins) {
+    const pts = densify(r.pts, 5);
+    const list = pts.map((p, k) => {
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return { x: p[0], z: p[1], dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, up: false };
+    });
+    // A way up to a flyover: only its flat part gets a divider (the ramp has its own sides).
+    if (r.lift) for (const s of list) {
+      s.up = r.lift.some((h, k) => k > 0 && (h > 0.05 || r.lift![k - 1] > 0.05) &&
+        segDist(s.x, s.z, r.pts[k - 1][0], r.pts[k - 1][1], r.pts[k][0], r.pts[k][1]) < 3);
+    }
+    for (const s of list) if (!s.up) samples.add({ road: i, x: s.x, z: s.z, dx: s.dx, dz: s.dz }, s.x, s.z, s.x, s.z);
+    sampleOf.set(i, list);
+  }
+  /** Does a road cross the divider at (x, z), which runs along (dx, dz)? */
+  const crossed = (x: number, z: number, dx: number, dz: number): boolean =>
+    ctx.roadSegs.some(x, z, CROSSING_ROOM, (s) => {
+      if (segDist(x, z, s.ax, s.az, s.bx, s.bz) > s.hw + CROSSING_ROOM) return false;
+      const road = map.roads[s.road];
+      const l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1;
+      if (road.oneway && road.carriageway && Math.abs((s.bx - s.ax) * dx + (s.bz - s.az) * dz) / l > 0.85) return false;
+      const a = (s.ax - x) * dz - (s.az - z) * dx, b = (s.bx - x) * dz - (s.bz - z) * dx;
+      return Math.min(a, b) < 0.3 && Math.max(a, b) > -0.3;
+    });
+  const shut = (x: number, z: number, dx: number, dz: number): boolean =>
+    zebraNear(x, z) || crossed(x, z, dx, dz) || ctx.inBuilding(x, z) || ctx.inWater(x, z) || nearTunnel(x, z, 8);
+
+  let chains: Chain[] = [];
+  for (const { r, i } of twins) {
+    const style = styleOf(r.kind)!;
+    let cur: Chain | null = null;
+    let last: { a: Pt; b: Pt; open: boolean } | null = null;
+    for (const s of sampleOf.get(i)!) {
+      if (s.up) {
+        cur = last = null;
+        continue;
+      }
+      let found: Twin | null = null;
+      samples.each(s.x, s.z, TWIN_MAX_GAP + 11, (o) => {
+        if (o.road === i || o.dx * s.dx + o.dz * s.dz > -0.85 || styleOf(map.roads[o.road].kind) !== style) return;
+        if (Math.abs((o.x - s.x) * s.dx + (o.z - s.z) * s.dz) > 4) return;
+        const d = Math.hypot(o.x - s.x, o.z - s.z);
+        if (!found || d < found.d) found = { road: o.road, x: o.x, z: o.z, d };
+      });
+      const best = found as Twin | null;
+      const other = best && map.roads[best.road];
+      const gap = best && other ? best.d - r.width / 2 - other.width / 2 : -1;
+      const mx = best ? (s.x + best.x) / 2 : 0, mz = best ? (s.z + best.z) / 2 : 0;
+      const open = !best || gap < TWIN_MIN_GAP || gap > TWIN_MAX_GAP || shut(mx, mz, s.dx, s.dz);
+      // Where the divider is open, asphalt joins the two ways instead of bare earth.
+      // A main road's divider is slim: road surface fills the rest of a wide gap.
+      const most = style === 'main' ? MAIN_DIVIDER_W : style === 'link' ? LINK_DIVIDER_W : Infinity;
+      const slim = gap > most + 0.15;
+      if (best && other && gap > 0 && gap < (slim ? TWIN_MAX_GAP : FILL_MAX_GAP) && (!open || (!ctx.inBuilding(mx, mz) && !ctx.inWater(mx, mz) && !nearTunnel(mx, mz, 8)))) {
+        const t = (r.width / 2 - 0.2) / best.d, u = 1 - (other.width / 2 - 0.2) / best.d;
+        const a: Pt = [s.x + (best.x - s.x) * t, s.z + (best.z - s.z) * t], b: Pt = [s.x + (best.x - s.x) * u, s.z + (best.z - s.z) * u];
+        if (last && (open || last.open || slim)) out.fills.push({ l: [last.a, a], r: [last.b, b], y: roadY(r.kind, false) });
+        last = { a, b, open };
+      } else last = null;
+      // Each pair once, from the road that comes first in the map.
+      if (!best || !other || best.road < i || open) {
+        cur = null;
+        continue;
+      }
+      const edge = Math.max(Math.min(0.03, (gap - 0.4) / 2), (gap - most) / 2);
+      const ux = (best.x - s.x) / best.d, uz = (best.z - s.z) / best.d;
+      const a: Pt = [s.x + ux * (r.width / 2 + edge), s.z + uz * (r.width / 2 + edge)];
+      const b: Pt = [best.x - ux * (other.width / 2 + edge), best.z - uz * (other.width / 2 + edge)];
+      if (!cur) chains.push((cur = { style, l: [], r: [], c: [], road: r, partner: other }));
+      cur.l.push(a);
+      cur.r.push(b);
+      cur.c.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      out.dividedRoads.add(i);
+      out.dividedRoads.add(best.road);
+    }
+  }
+
+  // The map cuts roads into many pieces: join the dividers that run on from one piece to the next.
+  const turned = (c: Chain): Chain => ({ ...c, l: c.r.slice().reverse(), r: c.l.slice().reverse(), c: c.c.slice().reverse() });
+  chains = chains.filter((c) => c.c.length > 1);
+  const joined: Chain[] = [];
+  while (chains.length) {
+    let cur = chains.shift()!;
+    for (let end = 0; end < 2; end++) {
+      for (;;) {
+        const p = cur.c[cur.c.length - 1], q = cur.c[cur.c.length - 2];
+        const L = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+        const dx = (p[0] - q[0]) / L, dz = (p[1] - q[1]) / L;
+        let best: { k: number; next: Chain; d: number } | null = null;
+        chains.forEach((other, k) => {
+          if (other.style !== cur.style) return;
+          for (const next of [other, null]) {
+            const from = next ? other.c[0] : other.c[other.c.length - 1];
+            const d = Math.hypot(from[0] - p[0], from[1] - p[1]);
+            if (d > JOIN || (best && d >= best.d) || (from[0] - p[0]) * dx + (from[1] - p[1]) * dz < -0.5) continue;
+            const n = next ?? turned(other);
+            const nx = n.c[1][0] - n.c[0][0], nz = n.c[1][1] - n.c[0][1];
+            if ((nx * dx + nz * dz) / (Math.hypot(nx, nz) || 1) < 0.7) continue;
+            if (d > 1 && shut((from[0] + p[0]) / 2, (from[1] + p[1]) / 2, dx, dz)) continue;
+            best = { k, next: n, d };
+          }
+        });
+        const hit = best as { k: number; next: Chain; d: number } | null;
+        if (!hit) break;
+        chains.splice(hit.k, 1);
+        const skip = hit.d < 1 ? 1 : 0;
+        cur = { ...cur, l: [...cur.l, ...hit.next.l.slice(skip)], r: [...cur.r, ...hit.next.r.slice(skip)], c: [...cur.c, ...hit.next.c.slice(skip)] };
+      }
+      cur = turned(cur);
+    }
+    joined.push(cur);
+  }
+
+  for (const chain of joined) {
+    const parts = chain.style === 'highway' ? openUp(chain) : [chain];
+    parts.forEach((p, k) => {
+      const q = parts[k + 1];
+      if (q) out.fills.push({ l: [p.l[p.l.length - 1], q.l[0]], r: [p.r[p.r.length - 1], q.r[0]], y: roadY(chain.road.kind, false) });
+    });
+    for (const { l, r, c } of parts.map(thin)) {
+      if (c.length < 2 || polyLen(c) < 6) continue;
+      const { road, partner, style } = chain;
+      const y = roadY(road.kind, false);
+      const wide = l.reduce((s, p, k) => s + Math.hypot(p[0] - r[k][0], p[1] - r[k][1]), 0) / l.length;
+      const surveyed = !!(road.reviewed || partner.reviewed);
+      roundNose(l, r, c);
+      for (const line of [l, r, c]) line.reverse();
+      roundNose(l, r, c);
+      for (const line of [l, r, c]) line.reverse();
+      const finish = style !== 'main' ? 'blocks' : surveyed && road.carriageway !== 'SH27' ? 'flowers' : 'triangles';
+      // A surveyed street keeps its garden; other main roads get the low fence unless there is room for plants.
+      add(style, l, r, c, y, finish, style === 'main' && !surveyed && wide < TWIN_RAIL_GAP);
+      if (style !== 'link' && wide < 8) lightsAlong(c, y);
+    }
+  }
+}
+
+/** Cuts U-turn gaps into a long highway divider. */
+function openUp(chain: Chain): { l: Pt[]; r: Pt[]; c: Pt[] }[] {
+  const total = polyLen(chain.c);
+  const n = Math.floor(total / HIGHWAY_OPENING_EVERY);
+  const out: { l: Pt[]; r: Pt[]; c: Pt[] }[] = [];
+  let cur: { l: Pt[]; r: Pt[]; c: Pt[] } = { l: [], r: [], c: [] };
+  let along = 0;
+  chain.c.forEach((p, k) => {
+    if (k) along += Math.hypot(p[0] - chain.c[k - 1][0], p[1] - chain.c[k - 1][1]);
+    const step = total / (n + 1);
+    const nearest = Math.round(along / step);
+    if (nearest > 0 && nearest <= n && Math.abs(along - nearest * step) < HIGHWAY_OPENING / 2) {
+      if (cur.c.length) out.push(cur);
+      cur = { l: [], r: [], c: [] };
+      return;
+    }
+    cur.l.push(chain.l[k]);
+    cur.r.push(chain.r[k]);
+    cur.c.push(p);
+  });
+  if (cur.c.length) out.push(cur);
+  return out;
+}
+
+/** Leaves out points a straight stretch does not need (at most 15 m apart, so it follows the ground). */
+function thin({ l, r, c }: { l: Pt[]; r: Pt[]; c: Pt[] }): { l: Pt[]; r: Pt[]; c: Pt[] } {
+  const keep = [0];
+  const straight = (from: number, to: number): boolean => {
+    if (Math.hypot(c[to][0] - c[from][0], c[to][1] - c[from][1]) > 15) return false;
+    for (const line of [l, r]) for (let k = from + 1; k < to; k++) {
+      if (segDist(line[k][0], line[k][1], line[from][0], line[from][1], line[to][0], line[to][1]) > 0.06) return false;
+    }
+    return true;
+  };
+  for (let k = 2; k < c.length; k++) if (!straight(keep[keep.length - 1], k)) keep.push(k - 1);
+  if (c.length > 1) keep.push(c.length - 1);
+  const pick = (line: Pt[]): Pt[] => keep.map((k) => line[k]);
+  return { l: pick(l), r: pick(r), c: pick(c) };
+}
+
+/** Rounds the start of a divider, inside its own outline. Collision and paint share these points. */
+function roundNose(l: Pt[], r: Pt[], c: Pt[]): void {
+  const mix = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  for (const edge of [l, r]) {
+    const nose = [[0, 0.16], [0.05, 0.58], [0.14, 0.86], [0.28, 1]]
+      .map(([t, w]) => mix(mix(c[0], c[1], t), mix(edge[0], edge[1], t), w));
+    edge.splice(0, 1, ...nose);
+  }
+  c.splice(0, 1, ...[0, 0.05, 0.14, 0.28].map((t) => mix(c[0], c[1], t)));
+}
+
+/** The small divider: on a two-way connecting road, only where it meets a main road or a highway. */
+function junctionDividers(map: MapData, ctx: Context, nearTunnel: NearTunnel, zebraNear: (x: number, z: number) => boolean, out: Borders, add: AddDivider): void {
+  const rank = (kind: string): number => (kind === 'trunk' ? 3 : kind === 'primary' ? 2 : kind === 'secondary' ? 1 : 0);
+  const at = new Map<number, { rank: number; hw: number }>();
+  map.graph.edges.forEach((e) => {
+    const road = map.roads[e.road];
+    for (const n of [e.a, e.b]) {
+      const was = at.get(n) ?? { rank: 0, hw: 0 };
+      at.set(n, { rank: Math.max(was.rank, rank(road.kind)), hw: Math.max(was.hw, road.width / 2) });
+    }
+  });
+  map.graph.edges.forEach((e, ei) => {
+    const road = map.roads[e.road];
+    if (road.oneway || road.divider || road.bridge || road.lift || road.tunnel || road.id === -1 || road.reviewed || road.pilot) return;
+    if (!/^(tertiary|secondary)$/.test(road.kind) || road.width < 7) return;
+    for (const start of [true, false]) {
+      const here = at.get(start ? e.a : e.b)!, there = at.get(start ? e.b : e.a)!;
+      // The road it meets is a bigger one, and this road ends or crosses there.
+      if (here.rank <= rank(road.kind)) continue;
+      const line = road.pts.slice(e.i0, e.i1 + 1);
+      if (!start) line.reverse();
+      let from = here.hw + CROSSING_ROOM;
+      // At the lights it starts behind the zebra.
+      for (let s = from; s < from + 30 && s < polyLen(line); s++) if (zebraNear(...pointAt(line, s))) from = s + 1;
+      const to = Math.min(from + LINK_DIVIDER_LEN, polyLen(line) - there.hw - CROSSING_ROOM);
+      if (to - from < 7) continue;
+      const c: Pt[] = [];
+      for (let k = 0, n = Math.ceil((to - from) / 4); k <= n; k++) c.push(pointAt(line, from + ((to - from) * k) / n));
+      if (c.some(([x, z]) => ctx.nearRoad(x, z, 1, e.road) || nearTunnel(x, z, 8) || ctx.inWater(x, z))) continue;
+      const l = offsetLine(c, LINK_DIVIDER_W / 2), r = offsetLine(c, -LINK_DIVIDER_W / 2);
+      add('link', l, r, c, roadY(road.kind, false), 'blocks', false);
+      out.dividedEdges.add(ei);
+    }
+  });
+}
+
+/** Does a path run the same way as a strip, at the point of the path nearest (x, z)? */
+function along(pts: Pt[], x: number, z: number, r: Raised): boolean {
+  let best = Infinity, cos = 0;
+  const L = Math.hypot(r.bx - r.ax, r.bz - r.az) || 1;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], d = segDist(x, z, a[0], a[1], b[0], b[1]);
+    if (d >= best) continue;
+    best = d;
+    cos = Math.abs((b[0] - a[0]) * (r.bx - r.ax) + (b[1] - a[1]) * (r.bz - r.az)) / (L * (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1));
+  }
+  return cos > 0.94;
+}
+
+function zebraFinder(map: MapData): (x: number, z: number) => boolean {
+  const zebras = junctionsOf(map).list.flatMap((j) => j.zebras);
+  return (x, z) => zebras.some((c) => Math.abs(c.from[0] - x) < 60 && Math.abs(c.from[1] - z) < 60 && onZebra(c, x, z, 0.8));
 }
 
 function pointAt(pts: Pt[], s: number): Pt {
