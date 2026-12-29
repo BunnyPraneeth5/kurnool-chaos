@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — New vehicle sounds in the game (branch `bunny/vehicle-sounds`, not live)
+
+- Bunny's verdict: auto keeps its sound; new car, SUV, ambulance, bus and lorry; sports car is the WRX; tyres and air brakes good; bikes get all the bike sounds at random.
+- Bikes: four engines (1970 Bullet, Enfield 350, GT 650, CRM 250), one picked per bike. It keeps it, also when you take it from traffic; a friend's bike always sounds the same to you. Your friend may hear another engine on the same bike.
+- The GT 650 and the CRM 250 play alone now, with a new cut for the 250: Bunny has not heard them like this yet.
+- `src/audio/drive.ts`: a bite and then the long squeal while you slide on tarmac, a chirp on a full-throttle start or a jab on the brake (at most every 4 s), air when a bus or lorry brakes to a stop. Your own vehicle only.
+- Every engine is matched to the old one's loudness in the game's own mix; the trial page's limiter had hidden that three bikes were 5 to 8 dB too quiet.
+- 36 files, 488 KB in all (was 297; the limit is 500). The old car, bus and lorry engine files are gone. Credits on the About page, one line per recording.
+- Checked: build, typecheck, all tests (three slow ones ran into the time limit when run beside the build, and pass alone); in the game all 8 vehicles pulling away, sliding and stopping, four taken bikes, sound levels. Not checked: a person listening, a real phone, two players.
+
 ## 2026-12-29 — New vehicle sounds: trial page (branch `bunny/vehicle-sounds`, not in the game)
 
 - Bunny chose all 18 recordings. They are downloaded (all CC0) and cut into 30 short clips; nothing is in `public/sounds` or the game code yet.

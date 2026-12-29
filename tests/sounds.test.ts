@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-ignore: the tests run in Node, but the project has no Node types
 import { readdirSync, statSync } from 'node:fs';
-import { CLIP_NAMES, CUES, ENGINES, HORNS, clipInfo, fetchClip } from '../src/audio/clips';
+import { BIKES, CLIP_NAMES, CUES, DRIVE, ENGINES, HORNS, clipInfo, fetchClip } from '../src/audio/clips';
 
 const DIR = 'public/sounds';
 
@@ -24,13 +24,13 @@ describe('sound files', () => {
   });
 
   it('gives engines, the siren and horns a part that repeats', () => {
-    const looped = [...Object.values(ENGINES).flatMap((e) => e?.layers ?? []), ...Object.values(HORNS)].map((v) => v.clip);
-    for (const n of [...looped, 'siren' as const]) {
+    const looped = [...[...Object.values(ENGINES), ...BIKES].flatMap((e) => [...(e?.layers ?? []), ...(e?.road ? [e.road] : [])]), ...Object.values(HORNS)].map((v) => v.clip);
+    for (const n of [...looped, 'siren' as const, 'tyre-skid' as const]) {
       const [from, to] = clipInfo(n).loop!;
       expect(to).toBeGreaterThan(from);
     }
     // One-shots must not repeat.
-    for (const n of [...Object.values(CUES).map((c) => c.clip), 'crash' as const]) expect(clipInfo(n).loop).toBeUndefined();
+    for (const n of [...Object.values(CUES).map((c) => c.clip), ...Object.values(DRIVE).map((c) => c.clip), 'crash' as const]) expect(clipInfo(n).loop).toBeUndefined();
   });
 });
 

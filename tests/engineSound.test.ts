@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ENGINES } from '../src/audio/clips';
+import { BIKES, ENGINES, engineOf } from '../src/audio/clips';
 import { mix, nearestEngines, newRevs, pitchAt, stepRevs, type EngineSet } from '../src/audio/engine';
 
 const three: EngineSet = {
-  layers: [{ clip: 'engine-car', pitch: 1 }, { clip: 'engine-bus', pitch: 1.6 }, { clip: 'engine-lorry', pitch: 2.4 }],
+  layers: [{ clip: 'engine-car-idle', pitch: 1 }, { clip: 'engine-car-mid', pitch: 1.6 }, { clip: 'engine-car-high', pitch: 2.4 }],
   idle: 1, top: 2.6, gears: [0.25, 0.5, 1], shift: 0.2,
 };
 
 describe('engine sound', () => {
   it('goes up through every gear as it speeds up, and back down when it stops', () => {
-    for (const set of Object.values(ENGINES)) {
+    for (const set of [...Object.values(ENGINES), ...BIKES]) {
       if (!set) continue;
       const r = newRevs();
       let ups = 0;
@@ -43,6 +43,23 @@ describe('engine sound', () => {
     expect(mix(three, 1.6)[1]).toBeCloseTo(1);
     for (let p = 1; p < 2.6; p += 0.05) expect(mix(three, p).reduce((s, g) => s + g * g, 0)).toBeCloseTo(1);
     expect(pitchAt(three, 0)).toBe(1);
+  });
+
+  it('gives bikes different engines and every other vehicle its own', () => {
+    expect(new Set([0, 1, 2, 3].map((k) => engineOf('bike', k))).size).toBe(4);
+    expect(engineOf('bike', 5)).toBe(engineOf('bike', 1));
+    expect(engineOf('car', 0)).toBe(engineOf('car', 3));
+    expect(engineOf('bicycle', 2)).toBeNull();
+  });
+
+  it('has its recordings in order and never stretches one too far', () => {
+    for (const set of [...Object.values(ENGINES), ...BIKES]) {
+      if (!set) continue;
+      const p = set.layers.map((l) => l.pitch);
+      expect(p).toEqual([...p].sort((a, b) => a - b));
+      expect(set.idle / p[0]).toBeGreaterThan(0.6);
+      expect(set.top / p[p.length - 1]).toBeLessThan(2.7);
+    }
   });
 
   it('picks the nearest moving vehicles only', () => {
