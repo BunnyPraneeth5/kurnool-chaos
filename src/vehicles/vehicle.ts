@@ -178,6 +178,7 @@ export class Vehicle implements Bumper {
   /** Ground or air for this frame (F.13). Returns a landing shake (0 for none). */
   private fly(dt: number, world: CollisionWorld): number {
     const ground = world.heightAt(this.x, this.z, this.y) + RIDE_Y;
+    this.mesh.userData.lift = this.air ? Math.max(0, this.y - ground) : 0; // its shade stays below
     if (this.air) {
       this.vy -= GRAVITY * dt;
       this.y += this.vy * dt;

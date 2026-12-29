@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
 import { seatedAvatar } from '../player/playerModels';
+import { softBox, softRound } from '../world/soft';
 import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageBeacon, garageMaterial, type GarageId } from '../assets/garageVehicles';
 
 type SeatedPose = Parameters<typeof seatedAvatar>[1];
@@ -13,16 +14,6 @@ type Shape = 'taper' | 'ring';
 type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number, roll?: number];
 
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-const shadowMat = new THREE.MeshBasicMaterial({
-  color: 0x140f24,
-  transparent: true,
-  opacity: 0.34,
-  depthWrite: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -2,
-  polygonOffsetUnits: -2,
-});
-
 const TYRE = 0x121217;
 const TAPER_X = 0.87;
 const TAPER_Z = 0.84;
@@ -362,6 +353,8 @@ function headlightSpot(geo: THREE.BufferGeometry): { z: number; y: number } {
 
 export interface BeamPool {
   readonly mesh: THREE.InstancedMesh;
+  /** A glow round the head and tail lamps of the same vehicles. */
+  readonly glows: THREE.Points;
   /** Place beams for the nearest lit vehicles; returns how many are drawn. */
   update(camera: THREE.Camera, lamps: number): number;
 }
@@ -413,6 +406,20 @@ export function createBeamPool(): BeamPool {
   mesh.count = 0;
   mesh.visible = false;
 
+  // Two lamps in front and two behind per vehicle (a bike has one of each).
+  const glowGeo = new THREE.BufferGeometry();
+  const glowPos = new THREE.BufferAttribute(new Float32Array(BEAM_MAX * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const glowCol = new THREE.BufferAttribute(new Float32Array(BEAM_MAX * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  glowGeo.setAttribute('position', glowPos);
+  glowGeo.setAttribute('color', glowCol);
+  const glows = new THREE.Points(glowGeo, new THREE.PointsMaterial({
+    map: softRound(), size: 1.5, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  glows.name = 'vehicle lamp glow';
+  glows.frustumCulled = false;
+  glows.visible = false;
+  glows.renderOrder = 3;
+
   const bestD = new Float32Array(BEAM_MAX);
   const best: (THREE.Mesh | null)[] = new Array(BEAM_MAX).fill(null);
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -425,7 +432,7 @@ export function createBeamPool(): BeamPool {
 
   const update = (camera: THREE.Camera, lamps: number): number => {
     if (lamps < BEAM_MIN_LAMPS) {
-      mesh.visible = false;
+      mesh.visible = glows.visible = false;
       mesh.count = 0;
       return 0;
     }
@@ -453,6 +460,7 @@ export function createBeamPool(): BeamPool {
       if (n < BEAM_MAX) n++;
     }
     live.length = w;
+    let g = 0;
     for (let i = 0; i < n; i++) {
       const m = best[i]!;
       const type = m.userData.vehicle as VehicleType;
@@ -468,54 +476,129 @@ export function createBeamPool(): BeamPool {
       const fade = 1 - Math.min(1, Math.max(0, (Math.sqrt(bestD[i]) - 45) / 25));
       tint.setRGB(1, 0.92, 0.7).multiplyScalar(lamps * fade);
       mesh.setColorAt(i, tint);
+      const across = half.wid < 0.55 ? 0 : half.wid * 0.68;
+      const k = lamps * fade;
+      for (const front of [1, 0]) {
+        for (let side = -1; side <= 1; side += 2) {
+          if (!across && side > 0) continue;
+          pos.set(side * across, spot.y, front ? spot.z + 0.12 : -half.len - 0.12).applyQuaternion(quat).add(m.position);
+          glowPos.setXYZ(g, pos.x, pos.y, pos.z);
+          if (front) glowCol.setXYZ(g, 0.9 * k, 0.78 * k, 0.5 * k);
+          else glowCol.setXYZ(g, 0.55 * k, 0.05 * k, 0.03 * k);
+          g++;
+        }
+      }
     }
+    glowGeo.setDrawRange(0, g);
+    glows.visible = g > 0;
+    glowPos.needsUpdate = glowCol.needsUpdate = true;
     mesh.count = n;
     mesh.visible = n > 0;
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor!.needsUpdate = true;
     return n;
   };
-  return { mesh, update };
+  return { mesh, glows, update };
 }
 
 let beams: BeamPool | undefined;
 
 /**
  * Call once per frame. With `enabled` (high quality) the beams of the nearest lit vehicles are drawn
- * (one draw call in all, none by day); otherwise nothing is built or drawn.
+ * (two draw calls in all, none by day); otherwise nothing is built or drawn.
  */
 export function updateHeadlightBeams(scene: THREE.Scene, camera: THREE.Camera, enabled: boolean): void {
   if (!enabled) {
-    if (beams) beams.mesh.visible = false;
+    if (beams) beams.mesh.visible = beams.glows.visible = false;
     return;
   }
   if (!beams) {
     beams = createBeamPool();
-    scene.add(beams.mesh);
+    scene.add(beams.mesh, beams.glows);
   }
   beams.update(camera, lampGlow.value);
 }
 
-const shadowCache = new Map<VehicleType, THREE.BufferGeometry>();
+// ---- Soft shade under every vehicle -----------------------------------------------------------
+// One InstancedMesh (one draw call) for all of them: yours, parked, traffic, cops and friends'.
 
-/** One shadow shape per type, shared, so a new vehicle sends nothing new to the graphics chip. */
-function shadowGeometry(type: VehicleType): THREE.BufferGeometry {
-  let geo = shadowCache.get(type);
-  if (!geo) {
-    const t = VEHICLES[type];
-    shadowCache.set(type, (geo = new THREE.PlaneGeometry(t.w + 0.7, t.len + 0.6).rotateX(-Math.PI / 2)));
-  }
-  return geo;
+const SHADE_MAX = 80;
+const SHADE_RANGE = 130; // m from the camera
+
+export interface ShadePool {
+  readonly mesh: THREE.InstancedMesh;
+  /** Put a patch under each vehicle standing in `scene`; returns how many are drawn. */
+  update(scene: THREE.Scene, camera: THREE.Camera): number;
 }
 
-/** A vehicle: its garage body (or `model`, such as the delivery scooter on a bike) and a soft shadow. */
-export function buildVehicleMesh(type: VehicleType, colour: number, shadow = true, model?: GarageId): THREE.Object3D {
-  const mesh = vehicleBody(type, colour, model);
-  if (shadow) {
-    const s = new THREE.Mesh(shadowGeometry(type), shadowMat);
-    s.position.y = 0.2;
-    mesh.add(s);
+export function createShadePool(): ShadePool {
+  const mat = new THREE.MeshBasicMaterial({
+    map: softBox(),
+    color: 0x140f1c,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, SHADE_MAX);
+  mesh.name = 'vehicle shade';
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  mesh.count = 0;
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const quat = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  const mtx = new THREE.Matrix4();
+  return {
+    mesh,
+    update(scene, camera) {
+      const cx = camera.position.x, cz = camera.position.z;
+      let n = 0, w = 0;
+      for (let i = 0; i < live.length; i++) {
+        const m = live[i].deref();
+        if (!m) continue;
+        live[w++] = live[i];
+        if (n >= SHADE_MAX || m.parent !== scene || !m.visible || m.userData.noShade) continue;
+        const dx = m.position.x - cx, dz = m.position.z - cz;
+        if (dx * dx + dz * dz > SHADE_RANGE * SHADE_RANGE) continue;
+        const half = bodyHalf(m.geometry);
+        // Off a ramp the patch stays on the ground, and thins out under a high jump.
+        const lift = (m.userData.lift as number | undefined) ?? 0;
+        const k = 1 / (1 + lift * 0.12);
+        quat.setFromEuler(euler.set(lift > 0 ? 0 : m.rotation.x, m.rotation.y, 0, 'YXZ'));
+        pos.set(0, 0.14, 0).applyQuaternion(quat).add(m.position);
+        pos.y -= lift;
+        scale.set((half.wid * 2 + 1.3) * k, 1, (half.len * 2 + 1.3) * k);
+        mesh.setMatrixAt(n++, mtx.compose(pos, quat, scale));
+      }
+      live.length = w;
+      mesh.count = n;
+      mesh.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      return n;
+    },
+  };
+}
+
+let shades: ShadePool | undefined;
+
+/** Call once per frame, on every quality. */
+export function updateVehicleShade(scene: THREE.Scene, camera: THREE.Camera): void {
+  if (!shades) {
+    shades = createShadePool();
+    scene.add(shades.mesh);
   }
+  shades.update(scene, camera);
+}
+
+/** A vehicle: its garage body (or `model`, such as the delivery scooter on a bike). `shade`: soft shade under it. */
+export function buildVehicleMesh(type: VehicleType, colour: number, shade = true, model?: GarageId): THREE.Object3D {
+  const mesh = vehicleBody(type, colour, model);
+  if (!shade) mesh.userData.noShade = true;
   if (type === 'ambulance' && !model) mesh.add(ambulanceBar());
   return mesh;
 }

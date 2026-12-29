@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softRound } from '../world/soft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CollisionWorld } from '../map/collision';
 import type { MoveInput } from './input';
@@ -40,8 +41,8 @@ type Limb = THREE.Group;
 // weapon one mesh, all with shared vertex-colour materials. Geometries are cached.
 /** F.6 natukodi pulusu: the same colours, flushed red. */
 const redMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: 0xff5a46, emissive: 0x3a0800 });
-const shadowGeo = new THREE.CircleGeometry(0.55, 14).rotateX(-Math.PI / 2);
-const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
+const shadowGeo = new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2);
+const shadowMat = new THREE.MeshBasicMaterial({ map: softRound(), color: 0x140f1c, transparent: true, opacity: 0.75, depthWrite: false });
 const geoCache = new Map<string, THREE.BufferGeometry>();
 
 /** A box with one colour baked in, moved to (x, y, z). */

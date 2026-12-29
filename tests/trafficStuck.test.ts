@@ -81,7 +81,7 @@ describe('stuck traffic on the real map', () => {
   function put(traffic: Traffic, type: VehicleType, arc: Arc, lane: Pt[], d: number, wrecked = false): TrafficCar {
     const p = along(lane, d);
     const y = world.heightAt(p.x, p.z, world.heightAt(p.x, p.z, -1e9) + 0.5);
-    const car = new TrafficCar(type, 0xffffff, p.x, p.z, p.a, y, false);
+    const car = new TrafficCar(type, 0xffffff, p.x, p.z, p.a, y);
     car.arc = arc;
     car.path = lane.slice(p.next);
     car.speed = wrecked ? 0 : 6;
@@ -98,7 +98,7 @@ describe('stuck traffic on the real map', () => {
 
   it('goes round a broken-down lorry on a wide road instead of squeezing through it', () => {
     sameRun(3);
-    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, false, () => ++nid);
+    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, () => ++nid);
     const { arc, lane } = straightArc(traffic, (w, oneway, divided) => w >= 9 && !oneway && !divided);
     const lorry = put(traffic, 'lorry', arc, lane, 60, true);
     const car = put(traffic, 'car', arc, lane, 25);
@@ -124,7 +124,7 @@ describe('stuck traffic on the real map', () => {
 
   it('stuck behind the player’s car on a wide road: honks, then goes round on the right, no push', () => {
     sameRun(4);
-    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, false, () => ++nid);
+    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, () => ++nid);
     const { arc, lane } = straightArc(traffic, (w, oneway, divided) => w >= 9 && !oneway && !divided);
     const p = along(lane, 60);
     const mine: Bumper & { speed: number } = { x: p.x, z: p.z, a: p.a, type: 'car', speed: 0 };
@@ -159,7 +159,7 @@ describe('stuck traffic on the real map', () => {
 
   it('a queue behind a stopped bus works its way round, no one through anyone', () => {
     sameRun(5);
-    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, false, () => ++nid);
+    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, () => ++nid);
     const { arc, lane } = straightArc(traffic, (w, oneway, divided) => w >= 9 && !oneway && !divided);
     const bus = put(traffic, 'bus', arc, lane, 75, true);
     const queue = [put(traffic, 'car', arc, lane, 55), put(traffic, 'auto', arc, lane, 42), put(traffic, 'bike', arc, lane, 32), put(traffic, 'car', arc, lane, 20)];
@@ -181,7 +181,7 @@ describe('stuck traffic on the real map', () => {
   /** A narrow two-way road with the player's car parked across it, and a car coming up behind. */
   function blockedLane(seed: number) {
     sameRun(seed);
-    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, false, () => ++nid);
+    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, () => ++nid);
     const { arc, lane } = straightArc(traffic, (w, oneway) => w <= 5 && !oneway);
     const road = map.roads[arc.road];
     const p = along(lane, 60);
@@ -262,7 +262,7 @@ describe('stuck traffic on the real map', () => {
 
   it('two vehicles nose to nose on a one-way road both keep left and get past', () => {
     sameRun(11);
-    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, false, () => ++nid);
+    const traffic = new Traffic(new THREE.Scene(), graph, world, 0, () => ++nid);
     const fwd = straightArc(traffic, (w, oneway) => oneway && w >= 5.5 && w < 7);
     const back = graph.out[fwd.arc.to].find((a) => a.edge === fwd.arc.edge && !a.legal)!;
     const backLane = graph.lane(back);

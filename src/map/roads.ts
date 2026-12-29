@@ -20,21 +20,21 @@ interface RoadStyle {
 }
 // Bigger roads are lighter so the main routes read clearly from above.
 const STYLE: Record<string, RoadStyle> = {
-  service: { y: 0.08, color: 0x5b5566 },
-  living_street: { y: 0.08, color: 0x5b5566 },
-  residential: { y: 0.1, color: 0x645e6f },
-  unclassified: { y: 0.1, color: 0x645e6f },
-  road: { y: 0.1, color: 0x645e6f },
-  tertiary: { y: 0.12, color: 0x716a7b },
-  tertiary_link: { y: 0.12, color: 0x716a7b },
-  secondary: { y: 0.14, color: 0x7d7486 },
-  secondary_link: { y: 0.14, color: 0x7d7486 },
-  primary: { y: 0.16, color: 0x887e8f },
-  primary_link: { y: 0.16, color: 0x887e8f },
-  trunk: { y: 0.16, color: 0x8f8494 },
-  trunk_link: { y: 0.16, color: 0x8f8494 },
+  service: { y: 0.08, color: 0x5d5a5e },
+  living_street: { y: 0.08, color: 0x5d5a5e },
+  residential: { y: 0.1, color: 0x625f64 },
+  unclassified: { y: 0.1, color: 0x625f64 },
+  road: { y: 0.1, color: 0x625f64 },
+  tertiary: { y: 0.12, color: 0x6a676c },
+  tertiary_link: { y: 0.12, color: 0x6a676c },
+  secondary: { y: 0.14, color: 0x716e73 },
+  secondary_link: { y: 0.14, color: 0x716e73 },
+  primary: { y: 0.16, color: 0x77747a },
+  primary_link: { y: 0.16, color: 0x77747a },
+  trunk: { y: 0.16, color: 0x7a777d },
+  trunk_link: { y: 0.16, color: 0x7a777d },
 };
-const BRIDGE_COLOR = 0x9a8f9c;
+const BRIDGE_COLOR = 0x8d8a8e;
 const DEFAULT_STYLE = STYLE.residential;
 
 export function roadStyle(kind: string): RoadStyle {
@@ -346,11 +346,11 @@ export function buildRoads(map: MapData): THREE.Group {
   };
   const color = new THREE.Color();
   const lanePaint = new THREE.Color(0xc0beb0);
-  const pilotAsphalt = 0x575361;
+  const pilotAsphalt = 0x56545a;
   const flyover = new Set([240045214, 240045227, 240045217, 1427243637, 1427243638, 1427243644]);
   const surface = (road: Road) => flyover.has(road.id) ? 0x495363 :
     road.pilot || road.carriageway === 'NH44' ? pilotAsphalt :
-    road.reviewed && (road.kind === 'primary' || road.kind === 'tertiary') ? 0x626373 :
+    road.reviewed && (road.kind === 'primary' || road.kind === 'tertiary') ? 0x62626a :
     road.bridge ? BRIDGE_COLOR : roadStyle(road.kind).color;
   const degree = new Map<number, number>();
   const radii = new Map<number, number>();
@@ -490,7 +490,7 @@ export function buildRoads(map: MapData): THREE.Group {
       [14,10.4], [10,12], [8.5,15], [8.5,31], [-11,31], [-11,16], [-13,12],
       [-16,11], [-29,11], [-54,9]];
     drapePolygon(chunkFor, apron.map(([u,v]) => rajPoint(u,v)), [],
-      (x,z) => groundY(x,z) + 0.093, new THREE.Color(0x626373), 2, 0.025);
+      (x,z) => groundY(x,z) + 0.093, new THREE.Color(0x62626a), 2, 0.025);
   }
 
   // Junction discs: at every node where two or more road pieces meet, a disc the

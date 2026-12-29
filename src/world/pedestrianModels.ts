@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softRound } from './soft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Each outfit shares one geometry and material across local and remote people.
@@ -100,6 +101,21 @@ export const PEDESTRIAN_PROFILES = [
 ] as const;
 
 let outfits: THREE.BufferGeometry[] | undefined;
+
+/** The soft shade under every pedestrian: one draw call. */
+export function createPedestrianShade(capacity: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: softRound(), color: 0x140f1c, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+    capacity,
+  );
+  mesh.name = 'pedestrian shade';
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  mesh.count = 0;
+  return mesh;
+}
 
 export function createPedestrianMeshes(capacity: number): THREE.InstancedMesh[] {
   outfits ??= PEDESTRIAN_OUTFITS.map((_, index) => model(index));

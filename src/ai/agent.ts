@@ -64,9 +64,8 @@ export class Agent implements Bumper {
     z: number,
     heading: number,
     y: number,
-    shadow: boolean,
   ) {
-    this.mesh = buildVehicleMesh(type, colour, shadow);
+    this.mesh = buildVehicleMesh(type, colour);
     setRider(this.mesh, 0x6c7a99);
     this.x = this.px = x;
     this.z = this.pz = z;

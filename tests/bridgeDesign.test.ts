@@ -92,9 +92,9 @@ it('drives both vehicles and a traffic agent across each river and Bus Stand dec
       expect(pitchDelta).toBeLessThan(0.01);
       expect(dist(v, targets.at(-1)!)).toBeLessThan(12);
     }
-    const traffic = new Traffic(new Scene(), graph, world, 1, false, () => 1);
+    const traffic = new Traffic(new Scene(), graph, world, 1, () => 1);
     const lane = graph.lane(incoming);
-    const car = new TrafficCar('car', 0, x + Math.cos(h), z - Math.sin(h), h, height, false);
+    const car = new TrafficCar('car', 0, x + Math.cos(h), z - Math.sin(h), h, height);
     car.arc = incoming;
     car.path = [lane.at(-1)!];
     car.speed = 12;
