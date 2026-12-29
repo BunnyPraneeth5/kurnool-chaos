@@ -15,8 +15,8 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - **Bunny check:** on your own phone, open every app.
 - [ ] **A.3 Marking page** (`/mark.html`): road types, widths, dividers, missing roads, wrong places. Same branch.
   - **Bunny check:** mark the roads you know and send the file.
-- [ ] **A.4 Looks and feel:** colours and light, soft shade, lamp glow, skid marks, dust, spray, wider view at speed.
-- [ ] **A.5 Vehicle sounds.**
+- [x] **A.4 Looks and feel:** colours and light, soft shade, lamp glow, skid marks, dust, sparks, wider view at speed. No spray: vehicles cannot reach water. Bunny checks it on a phone.
+- [ ] **A.5 Vehicle sounds.** Done: gears, revs, engines of nearby vehicles. Left: new recordings per vehicle (`docs/design/sound-candidates.md`, needs Bunny's OK to download), tyre screech, brakes, listening page.
 - [ ] **A.6 Real roads, dividers and roadside** from Bunny's marks (needs A.3).
 - [ ] **A.7 Old City area:** boss house, gang, missions, billboards.
 - [ ] **A.8 The other areas; area fight in rooms.**

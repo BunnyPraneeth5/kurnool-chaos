@@ -3,6 +3,7 @@ import type { MapData, Pt } from './types';
 import { FlatMeshBuilder, SolidMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
 import type { QualitySettings } from '../world/quality';
+import { glowPoints, setGlow } from '../world/soft';
 import type { Mat, Part, Plate } from './villaKit';
 import { HOUSE_NAMES } from './villaHouses';
 import {
@@ -12,11 +13,11 @@ import {
 
 // Draws the villas (plan in villas.ts, houses in villaHouses.ts): one mesh each for everything
 // painted (cut in six, a lot each, so the ones behind you are skipped), the glass (lit at night),
-// the lamps, the water, the ground, the name boards and the light pools at night: at most twelve
+// the lamps, the water, the ground, the name boards and the light pools at night: at most thirteen
 // draw calls for the whole colony. Outsides only.
 
 const PALM = 0x4f9a3e;
-const LAWN = 0x5f9a48, LAWN_B = 0x6aa650, SHADE = 0x4b7f3b, ROAD = 0x645e6f, LINE = 0xe9e6dc, PAVE = 0xc9b48f, PAVE_B = 0xb7a07a, DRIVE = 0xa89a86, DECK = 0xb98d5f;
+const LAWN = 0x5f9a48, LAWN_B = 0x6aa650, SHADE = 0x4b7f3b, ROAD = 0x625f64, LINE = 0xe9e6dc, PAVE = 0xc9b48f, PAVE_B = 0xb7a07a, DRIVE = 0xa89a86, DECK = 0xb98d5f;
 const GLASS_LIT = 0xffc36b;
 /** Lamps by day (a little dull) and at night (their own colour). */
 const LAMP_DAY = new THREE.Color(0.86, 0.86, 0.84), LAMP_NIGHT = new THREE.Color(1, 1, 1);
@@ -30,6 +31,7 @@ export class VillaMeshes extends THREE.Group {
     vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
   private pools: THREE.Mesh | null = null;
+  private halos: THREE.Points | null = null;
 
   /** Day and night: lit windows, pools and street lamps, 0 to 1. */
   setGlow(windows: number, lamps: number): void {
@@ -38,6 +40,7 @@ export class VillaMeshes extends THREE.Group {
     this.lamp.color.copy(LAMP_DAY).lerp(LAMP_NIGHT, lamps);
     this.pool.opacity = POOL_OPACITY * lamps;
     if (this.pools) this.pools.visible = lamps > 0.02;
+    if (this.halos) setGlow(this.halos, lamps * 0.7);
   }
 
   constructor(map: MapData, quality: QualitySettings) {
@@ -107,6 +110,13 @@ export class VillaMeshes extends THREE.Group {
     add(this.ground(map, low), new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3 }), 'villa ground');
     this.boards(map, plates);
     this.pools = this.lightPools(map);
+    this.halos = glowPoints(LAMPS.flatMap(([u, v]) => {
+      const [x, z] = villaAt(map, u, v);
+      const mid = u >= WALK_U ? 0 : v > 0 ? -0.45 : 0.45; // the two lanterns (villas.ts)
+      return [mid - 0.7, mid + 0.7].map((s) => ({ x, y: groundY(x, z) + 4.3, z: z + s }));
+    }), 3, 0xffc46a);
+    this.halos.name = 'villa lamp glow';
+    this.add(this.halos);
   }
 
   /** Lawns, paths, drives, the court and the avenue, from the bottom layer up. */

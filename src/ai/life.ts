@@ -35,11 +35,11 @@ export class Life {
   /** Network ids for everything this screen spawns (Phase S); a room sets our slot. */
   private ids = new IdSource(0);
 
-  constructor(map: MapData, scene: THREE.Scene, private readonly world: CollisionWorld, trafficCount: number, shadows: boolean, pedCount: number) {
+  constructor(map: MapData, scene: THREE.Scene, private readonly world: CollisionWorld, trafficCount: number, pedCount: number) {
     this.graph = new RoadGraph(map);
     const nextId = (): number => this.ids.next();
-    this.traffic = new Traffic(scene, this.graph, world, trafficCount, shadows, nextId);
-    this.cops = new Cops(scene, this.graph, world, shadows, nextId);
+    this.traffic = new Traffic(scene, this.graph, world, trafficCount, nextId);
+    this.cops = new Cops(scene, this.graph, world, nextId);
     this.junctions = junctionsOf(map, this.graph);
     this.peds = new Pedestrians(scene, this.graph, world, pedCount, nextId);
   }

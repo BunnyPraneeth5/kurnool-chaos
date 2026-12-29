@@ -177,7 +177,7 @@ function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; 
   return out;
 }
 
-const decode = (flat: number[], stride: number): number[][] => {
+export const decode = (flat: number[], stride: number): number[][] => {
   const out: number[][] = [];
   for (let i = 0; i + stride <= flat.length; i += stride) out.push(flat.slice(i, i + stride));
   return out;
@@ -196,6 +196,11 @@ function poleRuns(map: MapData): Pt[][] {
     }
     return pts;
   });
+}
+
+/** Every electric pole. */
+export function poleSpots(map: MapData): Pt[] {
+  return poleRuns(map).flat();
 }
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
@@ -514,6 +519,24 @@ function neemGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/** How strongly billboards, stall boards and bus stop signs shine: 0 by day, 1 at night. */
+const boardGlow = { value: 0 };
+export function setBoardGlow(k: number): void {
+  boardGlow.value = k;
+}
+
+/** Lights up whatever wears a sign from the ad sheet (its last cell is plain white, for the rest). */
+function shineBoards(mat: THREE.MeshLambertMaterial): void {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uBoards = boardGlow;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uBoards;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	if (vMapUv.x < ${((AD_COLS - 1) / AD_COLS).toFixed(3)} || vMapUv.y > ${(1 / AD_ROWS).toFixed(3)}) totalEmissiveRadiance += diffuseColor.rgb * uBoards;`);
+  };
+  mat.customProgramCacheKey = () => 'props with boards';
+}
+
 export function buildProps(map: MapData, quality: QualitySettings, anisotropy: number): THREE.Group {
   const group = new THREE.Group();
   group.name = 'street details';
@@ -796,6 +819,7 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
 
   // Meshes.
   const propMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: propAtlas(anisotropy, map) });
+  shineBoards(propMat);
   for (const [k, mb] of props) {
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), propMat);

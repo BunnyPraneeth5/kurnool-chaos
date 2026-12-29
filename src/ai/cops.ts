@@ -92,7 +92,6 @@ export class Cops {
     private readonly scene: THREE.Scene,
     private readonly graph: RoadGraph,
     private readonly world: CollisionWorld,
-    private readonly shadows: boolean,
     /** network ids for new cops (Phase S) */
     private readonly nextId: () => number = () => -1,
   ) {}
@@ -157,7 +156,7 @@ export class Cops {
           // Across the road: noses pointing sideways, one each side of the centre.
           const off = side * road.width * 0.22;
           const cx = x + Math.cos(h) * off, cz = z - Math.sin(h) * off;
-          const c = new Cop('car', COP_COLOUR, cx, cz, h + Math.PI / 2, this.world.heightAt(cx, cz, this.world.heightAt(cx, cz, -1e9) + 0.5), this.shadows);
+          const c = new Cop('car', COP_COLOUR, cx, cz, h + Math.PI / 2, this.world.heightAt(cx, cz, this.world.heightAt(cx, cz, -1e9) + 0.5));
           c.block = true;
           c.stays = true;
           c.nid = this.nextId();
@@ -352,7 +351,7 @@ export class Cops {
       const here = this.graph.nearest(t.x, t.z, 30);
       const narrow = !!here && this.graph.map.roads[this.graph.map.graph.edges[here.edge].road].width <= NARROW_W;
       const type = this.chasers(true) < this.rung.bikes || (narrow && Math.random() < 0.5) ? 'bike' : 'car';
-      const c = new Cop(type, COP_COLOUR, p.x, p.z, Math.atan2(t.x - p.x, t.z - p.z), y, this.shadows);
+      const c = new Cop(type, COP_COLOUR, p.x, p.z, Math.atan2(t.x - p.x, t.z - p.z), y);
       c.nid = this.nextId();
       setPoliceLook(c.mesh, true);
       c.settle(this.world);

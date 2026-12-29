@@ -1,4 +1,5 @@
 import type { VehicleType } from '../vehicles/params';
+import type { EngineSet } from './engine';
 
 // The recordings in public/sounds/: where each came from (all CC0 on Freesound, listed on
 // the About page), which part repeats, and which vehicle or event plays it. They were cut
@@ -41,20 +42,20 @@ export function sourceUrl(clip: Clip): string {
   return `https://freesound.org/s/${clip.source.id}/`;
 }
 
-/** Engine recording per vehicle, and its playback speed (pitch) standing still and at top speed. */
-export const ENGINES: Record<VehicleType, { clip: ClipName; idle: number; top: number } | null> = {
-  car: { clip: 'engine-car', idle: 1, top: 2.3 },
+/** Each vehicle's engine: its recordings, its revs and its gears (engine.ts). Null: pedals or bulls. */
+export const ENGINES: Record<VehicleType, EngineSet | null> = {
+  car: { layers: [{ clip: 'engine-car', pitch: 1 }], idle: 1, top: 2.3, gears: [0.24, 0.45, 0.7, 1], shift: 0.22 },
   // Recorded while driving, so it is slowed down to stand still.
-  auto: { clip: 'engine-auto', idle: 0.7, top: 1.55 },
-  bike: { clip: 'engine-bike', idle: 1, top: 2.6 },
-  bus: { clip: 'engine-bus', idle: 0.95, top: 1.9 },
-  lorry: { clip: 'engine-lorry', idle: 0.85, top: 1.7 },
-  suv: { clip: 'engine-car', idle: 0.85, top: 1.95 },
+  auto: { layers: [{ clip: 'engine-auto', pitch: 1 }], idle: 0.7, top: 1.55, gears: [0.32, 0.62, 1], shift: 0.25 },
+  bike: { layers: [{ clip: 'engine-bike', pitch: 1 }], idle: 1, top: 2.6, gears: [0.24, 0.46, 0.72, 1], shift: 0.16 },
+  bus: { layers: [{ clip: 'engine-bus', pitch: 1 }], idle: 0.95, top: 1.9, gears: [0.2, 0.4, 0.68, 1], shift: 0.5 },
+  lorry: { layers: [{ clip: 'engine-lorry', pitch: 1 }], idle: 0.85, top: 1.7, gears: [0.18, 0.36, 0.62, 1], shift: 0.55 },
+  suv: { layers: [{ clip: 'engine-car', pitch: 1 }], idle: 0.85, top: 1.95, gears: [0.26, 0.5, 0.75, 1], shift: 0.28 },
   bicycle: null,
   bullockCart: null,
   // Revs higher than the car's; the ambulance is a heavy van.
-  sports: { clip: 'engine-car', idle: 1.2, top: 2.8 },
-  ambulance: { clip: 'engine-car', idle: 0.8, top: 1.8 },
+  sports: { layers: [{ clip: 'engine-car', pitch: 1 }], idle: 1.2, top: 2.8, gears: [0.22, 0.4, 0.6, 0.8, 1], shift: 0.12 },
+  ambulance: { layers: [{ clip: 'engine-car', pitch: 1 }], idle: 0.8, top: 1.8, gears: [0.25, 0.5, 0.75, 1], shift: 0.35 },
 };
 
 /** Horn recording per vehicle, and how long a traffic vehicle's honk lasts (seconds). */

@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-29 | Soft shade is drawn patches on the ground, and the colour grade sits in each material's shader; no real shadows, no extra screen pass | Phones: no measurable cost on Low |
+| 2026-12-29 | No water spray | Vehicles cannot reach water anywhere |
+| 2026-12-29 | Freesound's search pages are not opened by script; recordings are found by web search and checked on their own page | The site's robots.txt asks for it |
 | 2026-12-29 | Races weigh roads by kind (small lanes count 3 to 5 times longer) and against one-way 4 times; two ways, main and long | The shortest road went through colony lanes, on the wrong side of dividers. Bunny: main road, plus one long way |
 | 2026-12-29 | SeemaFonu never turns sideways or changes shape | Bunny's phone showed two scroll directions and a changing phone; it should feel like one real phone |
 | 2026-12-29 | Real road types come from Bunny through `/mark.html`: a file sent by hand, nothing stored on a server | Bunny knows the roads better than OpenStreetMap; a file needs no login and cannot be spammed |

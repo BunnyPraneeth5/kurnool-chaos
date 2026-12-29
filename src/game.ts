@@ -3,7 +3,9 @@ import { MAX_HP, SAFE_S } from './combat/health';
 import { showBill } from './ui/bill';
 import * as THREE from 'three';
 import { setKeyHint } from './ui/keyhint';
-import type { MapData } from './map/types';
+import type { MapData, Pt } from './map/types';
+import { groundY } from './map/terrain';
+import { pointInRing } from './util/rng';
 import { CollisionWorld } from './map/collision';
 import { RoadIndex } from './map/roadIndex';
 import { Keyboard, type MoveInput } from './player/input';
@@ -17,7 +19,9 @@ import type { P3 } from './combat/aim';
 import { Crosshair } from './ui/crosshair';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
-import { addDent, hitSide, setDamageLook, updateHeadlightBeams } from './vehicles/models';
+import { DriveFx } from './vehicles/driveFx';
+import grounds from './map/transportGrounds.json';
+import { addDent, hitSide, setDamageLook, updateHeadlightBeams, updateVehicleShade } from './vehicles/models';
 import { setAmbulanceLights } from './modes/visuals';
 import { AMBU_SIREN_M, healInAmbulance, sirenActive, type Siren } from './vehicles/ambulance';
 import { pickupSiren } from './combat/pickup';
@@ -129,7 +133,6 @@ export class Game {
   boostsLeft = 0;
   /** Nitro tank, 0 to 1; full = ready (free roam, F.13). */
   nitro = 1;
-  private tyreT = 0;
   private nearFriend: Bumper | null = null;
   /** Traffic, cops and heat (local to this screen). */
   readonly life: Life;
@@ -182,14 +185,14 @@ export class Game {
   private lastLabels = '';
   private readonly hud = new Hud();
   private readonly chase: ChaseCamera;
+  /** Skid marks, dust, tyre smoke and sparks. */
+  readonly driveFx: DriveFx;
   private readonly free: FreeCamera;
   private readonly hint = document.getElementById('hint');
   private nearCar: Vehicle | TrafficCar | GhostCar | null = null;
   private readonly shirt: number;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onFootBody: Bumper;
-  /** Vehicles cast shadows (quality); the shared world draws friends' traffic the same way. */
-  readonly shadows: boolean;
   /** Low quality (phones): no headlight beams on the road. */
   private readonly low: boolean;
   /** F.2: slow motion left (real seconds), and the wait before the next one. */
@@ -209,13 +212,12 @@ export class Game {
     readonly map: MapData,
     readonly scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
-    canvas: HTMLCanvasElement,
+    private readonly canvas: HTMLCanvasElement,
     shirt: number | undefined,
-    opts: { traffic: number; shadows: boolean; pedestrians: number; low?: boolean },
+    opts: { traffic: number; pedestrians: number; low?: boolean },
   ) {
     this.world = new CollisionWorld(map);
     this.roads = new RoadIndex(map);
-    this.shadows = opts.shadows;
     this.low = !!opts.low;
     this.shirt = shirt ?? DEFAULT_PLAYER_SHIRT;
     this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, this.shirt);
@@ -227,6 +229,16 @@ export class Game {
       v.home = { x: v.x, z: v.z, a: v.a };
     }
     this.camera = camera;
+    const floors = Object.values(grounds).filter((g): g is number[][] => Array.isArray(g)) as Pt[][];
+    this.driveFx = new DriveFx(
+      scene,
+      (x, z, y) => this.world.heightAt(x, z, y),
+      (x, z, y) => {
+        const r = this.roads.nearest(x, z, 0, 40);
+        return (!!r && r.dist < r.hw + 0.4) || y > groundY(x, z) + 0.6 || inVillas(map, x, z) || floors.some((f) => pointInRing(x, z, f));
+      },
+      this.low,
+    );
     this.chase = new ChaseCamera(camera);
     this.chase.snap(this.player, this.world);
     this.free = new FreeCamera(camera, canvas);
@@ -255,7 +267,7 @@ export class Game {
       };
       window.addEventListener('pointerdown', first);
     }
-    this.life = new Life(map, scene, this.world, opts.traffic, opts.shadows, opts.pedestrians);
+    this.life = new Life(map, scene, this.world, opts.traffic, opts.pedestrians);
     this.life.traffic.onFlag = () => this.hud.toast('Bus stopping for you');
     this.life.traffic.onHonk = (c) => sound.honkAt(c.x, c.z, c.type);
     // Traffic stuck behind your vehicle or a parked one with no way round creeps up and shoves it,
@@ -436,6 +448,10 @@ export class Game {
         buzz(Math.round(Math.min(90, 25 + crash * 80)));
         stats.crashes++;
         sound.thud(crash * 2);
+        const at = this.car.bumped, c = this.car;
+        // Sparks where it hit: between the two vehicles, or at the end that was in front.
+        const way = c.speed < 0 ? -1 : 1, reach = c.t.len * 0.45;
+        if (c.impact > 0) this.driveFx.sparks(at ? (at.x + c.x) / 2 : c.x + Math.sin(c.va) * reach * way, c.y + 0.7, at ? (at.z + c.z) / 2 : c.z + Math.cos(c.va) * reach * way, Math.min(1, crash));
       }
       // Railings, fences and barricades we smashed (Phase R.1).
       if (this.car.broke.length) {
@@ -488,16 +504,18 @@ export class Game {
     const aim = this.combat.aim;
     if (aim && this.throwMode) this.crosshair.show(this.crossX, this.crossY, !!aim.lock, this.combat.throwLabel());
     else this.crosshair.hide();
+    this.updateDriveFx(dt);
     this.world.updateBreaks();
     this.updateLife(dt, last);
-    this.updateSound(inp, still);
+    this.updateSound(inp, still, dt);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.home ? Infinity : this.combat.health.safe);
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);
     this.hud.update(dt);
-    updateHeadlightBeams(this.scene, this.camera, !this.low); // one draw call at night, high quality only
+    updateVehicleShade(this.scene, this.camera); // one draw call for every vehicle
+    updateHeadlightBeams(this.scene, this.camera, !this.low); // two draw calls at night, high quality only
     // Labels that follow the weapon, its ammo and crouching.
     const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}|${this.hasNitro() ? Math.floor(this.nitro * 10) : ''}`;
     if (lk2 !== this.lastLabels) {
@@ -505,6 +523,18 @@ export class Game {
       this.refreshLabels();
     }
     this.keys.endFrame();
+  }
+
+  /** Marks, dust and smoke from your vehicle and your friends'. */
+  private updateDriveFx(dt: number): void {
+    const c = this.car;
+    if (c) this.driveFx.track('me', c.type, c.x, c.y, c.z, c.a, c.speed, c.air, dt);
+    const me = c ?? this.player;
+    for (const f of this.extraCars) {
+      if (!f.id || Math.abs(f.x - me.x) > 90 || Math.abs(f.z - me.z) > 90) continue;
+      this.driveFx.track(f.id, f.type, f.x, this.world.heightAt(f.x, f.z, me.y) + 0.12, f.z, f.a, f.speed ?? 0, false, dt);
+    }
+    this.driveFx.update(dt, this.canvas.height, this.camera.fov);
   }
 
   /** P.1: the ray from the camera through the crosshair (and the crosshair, -1..1). */
@@ -628,13 +658,14 @@ export class Game {
     v.sync();
   }
 
-  private updateSound(inp: MoveInput, still: boolean): void {
+  private updateSound(inp: MoveInput, still: boolean, dt: number): void {
     const cam = this.camera;
     const m = cam.matrixWorld.elements; // the camera looks down its -z axis
     const fx = -m[8], fz = -m[10];
     sound.setListener(cam.position.x, cam.position.z, Math.atan2(fx, fz));
     const c = this.car;
-    sound.engine(c ? c.type : null, c ? c.speed : 0, c ? inp.thr : 0);
+    sound.engine(c ? c.type : null, c ? c.speed : 0, c ? inp.thr : 0, dt);
+    sound.others([...this.extraCars, ...this.life.solid()], dt);
     sound.horn(!!c && !still && c.type !== 'ambulance' && this.held('horn'), c ? c.type : null);
     // The pick-up siren (a knock-out) is as loud as an ambulance that far away: the nearer of the two.
     const pl = pickupSiren(c ?? this.player);
@@ -1108,12 +1139,6 @@ export class Game {
     if (inp.hand && Math.abs(c.speed) > 10 && slide > 0.3) {
       this.driftT += dt;
       this.nitro = Math.min(1, this.nitro + dt * 0.15); // drifting fills the nitro
-      this.tyreT -= dt;
-      if (this.tyreT <= 0 && !c.t.noEngine) {
-        this.tyreT = 0.07;
-        const back = c.t.len * 0.4, side = (Math.random() < 0.5 ? -1 : 1) * c.t.w * 0.4;
-        this.combat.effects.puff(c.x - sa * back + ca * side, c.y + 0.2, c.z - ca * back - sa * side, 'smoke', 0.35);
-      }
       this.notDriftT = 0;
     } else if (this.driftT > 0) {
       this.notDriftT += dt;

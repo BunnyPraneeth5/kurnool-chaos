@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createPedestrianMeshes, PEDESTRIAN_PROFILES } from '../world/pedestrianModels';
+import { createPedestrianMeshes, createPedestrianShade, PEDESTRIAN_PROFILES } from '../world/pedestrianModels';
 import type { CollisionWorld } from '../map/collision';
 import { VEHICLES } from '../vehicles/params';
 import { hullDistance, type Bumper } from '../vehicles/hull';
@@ -88,6 +88,7 @@ export class Pedestrians {
   readonly peds: Ped[] = [];
   private readonly models: THREE.InstancedMesh[];
   private readonly modelCounts: number[];
+  private readonly shade: THREE.InstancedMesh;
   private readonly graph: RoadGraph;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -131,7 +132,8 @@ export class Pedestrians {
     this.graph = graph;
     this.models = createPedestrianMeshes(count + EXTRA_CAP);
     this.modelCounts = this.models.map(() => 0);
-    scene.add(...this.models);
+    this.shade = createPedestrianShade(count + EXTRA_CAP);
+    scene.add(...this.models, this.shade);
   }
 
   /**
@@ -483,6 +485,7 @@ export class Pedestrians {
       model.setColorAt(slot, this.modelTint.setHex(profile.cloth));
       const skin = this.modelTint.setHex(profile.skin);
       model.geometry.getAttribute('instanceSkin').setXYZ(slot, skin.r, skin.g, skin.b);
+      this.shade.setMatrixAt(k, this.m.makeTranslation(x, y + 0.22, z));
       k++;
     };
     for (let i = 0; i < n && k < cap; i++) {
@@ -493,6 +496,8 @@ export class Pedestrians {
       if (k >= cap) break;
       put(p.x, p.y, p.z, p.a, p.phase, p.down, p.shirt);
     }
+    this.shade.count = k;
+    this.shade.instanceMatrix.needsUpdate = true;
     for (const [i, mesh] of this.models.entries()) {
       mesh.count = this.modelCounts[i];
       if (!mesh.count) continue;

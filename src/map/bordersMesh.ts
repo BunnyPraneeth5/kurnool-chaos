@@ -5,6 +5,7 @@ import type { CollisionWorld } from './collision';
 import type { QualitySettings } from '../world/quality';
 import { SolidMeshBuilder } from './meshBuilder';
 import { groundY } from './terrain';
+import { glowPoints, setGlow } from '../world/soft';
 import { bordersOf, BOOTH as BOOTH_SIZE, MEDIAN_H, PLANTER_H, type BreakItem, type BreakKind, type Median } from './borders';
 
 // Drawing the roads and borders (Phase R): static pieces merged per 500 m chunk (dividers,
@@ -26,7 +27,7 @@ const POLE = C(0x8d9096);
 const LAMP = C(0xfff1b8);
 // Street lamps (day and night): unlit, so their colour is set by the time of day.
 const LAMP_DAY = 0xd8cfa6;
-const LAMP_NIGHT = new THREE.Color(0xffe6a0);
+const LAMP_NIGHT = new THREE.Color(0xffe9b0);
 const POOL_R = 9; // m: the pool of light on the road round each pole
 const POOL_OPACITY = 0.55;
 const WALL = C(0xd9cfb8);
@@ -63,6 +64,7 @@ export class BorderMeshes {
     polygonOffsetUnits: -2,
   });
   private pools: THREE.InstancedMesh | null = null;
+  private halos: THREE.Points | null = null;
   private glow = -1;
 
   constructor(
@@ -426,6 +428,7 @@ export class BorderMeshes {
     this.lampMat.color.setHex(LAMP_DAY).lerp(LAMP_NIGHT, g);
     this.poolMat.opacity = POOL_OPACITY * g;
     if (this.pools) this.pools.visible = g > 0.02;
+    if (this.halos) setGlow(this.halos, g * 0.8);
   }
 
   /** Lamp heads, two per pole, in one instanced mesh; the pools under them in another. */
@@ -441,7 +444,7 @@ export class BorderMeshes {
     for (let i = 0; i < pos.count; i++) {
       const r = Math.hypot(pos.getX(i), pos.getZ(i)) / POOL_R;
       const k = Math.max(0, 1 - r) ** 1.5;
-      cols.push(1 * k, 0.86 * k, 0.6 * k);
+      cols.push(1 * k, 0.72 * k, 0.38 * k);
     }
     pool.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     const pools = new THREE.InstancedMesh(pool, this.poolMat, lights.length);
@@ -449,18 +452,22 @@ export class BorderMeshes {
     pools.renderOrder = 1;
     pools.visible = false;
     const m = this.m, q = this.q, v = this.v, one = this.s.set(1, 1, 1);
+    const bulbs: { x: number; y: number; z: number }[] = [];
     lights.forEach((l, i) => {
       const y = groundY(l.x, l.z) + l.y;
       q.setFromEuler(this.e.set(0, l.h, 0));
       const ux = Math.sin(l.h), uz = Math.cos(l.h);
       [-1.75, 1.75].forEach((s, k) => {
+        bulbs.push({ x: l.x - uz * s, y: y + 8.6, z: l.z + ux * s });
         heads.setMatrixAt(i * 2 + k, m.compose(v.set(l.x - uz * s, y + 8.725, l.z + ux * s), q, one));
       });
-      pools.setMatrixAt(i, m.compose(v.set(l.x, y + 0.08, l.z), q, one));
+      pools.setMatrixAt(i, m.compose(v.set(l.x, y + 0.24, l.z), q, one));
     });
     heads.computeBoundingSphere();
     pools.computeBoundingSphere();
-    this.group.add(heads, pools);
+    this.halos = glowPoints(bulbs, 5, 0xffc46a);
+    this.halos.name = 'street lamp glow';
+    this.group.add(heads, pools, this.halos);
     this.pools = pools;
   }
 

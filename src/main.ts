@@ -7,16 +7,20 @@ import { buildRoads } from './map/roads';
 import { buildLandmarkModels } from './map/landmarkModels';
 import { buildBuildings } from './map/buildings';
 import { buildParks } from './map/parks';
-import { buildProps } from './map/props';
+import { buildProps, setBoardGlow } from './map/props';
+import { ShadeMeshes } from './map/shade';
 import { buildRail } from './map/rail';
 import { buildWaterways } from './map/waterways';
 import { buildPoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
 import { VillaMeshes } from './map/villasMesh';
+import { baseFov } from './player/chaseCamera';
+import { setDriveLight } from './vehicles/driveFx';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
 import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
+import { useGrade } from './world/grade';
 import { detectQuality } from './world/quality';
 import { FogCull } from './world/fogCull';
 import { frameSteps } from './world/frameSteps';
@@ -95,6 +99,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     graphicsLost = lost;
     holdPlayer(); // nobody drives blind
   });
+  useGrade(renderer);
   const quality = detectQuality();
   renderer.setPixelRatio(quality.pixelRatio);
 
@@ -108,7 +113,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     const h = window.innerHeight || 600;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w < h ? 72 : 58;
+    camera.fov = baseFov(camera.aspect);
     camera.updateProjectionMatrix();
   };
   window.addEventListener('resize', resize);
@@ -158,6 +163,14 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         return b;
       },
       () => buildProps(map, quality, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1),
+      () => {
+        const s = new ShadeMeshes(map);
+        sky.onLook((l) => {
+          s.setNight(l.lamps);
+          setBoardGlow(l.lamps * 0.75);
+        });
+        return s;
+      },
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
       () => buildHospitals(map),
@@ -262,7 +275,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const flyQuat = camera.quaternion.clone();
   if (!flyover) throw new Error('City built without its fly-over');
   const fly: Flyover = flyover;
-  const game = new Game(map, scene, camera, gl, room ? playerColour(room.self.slot) : undefined, { traffic: quality.traffic, shadows: quality.vehicleShadows, pedestrians: quality.pedestrians, low: quality.level === 'low' });
+  const game = new Game(map, scene, camera, gl, room ? playerColour(room.self.slot) : undefined, { traffic: quality.traffic, pedestrians: quality.pedestrians, low: quality.level === 'low' });
   if (choice.kind === 'solo') {
     // Solo start area (task P.4).
     const sp = areaStart(map, game.roads, choice.area, 0, Date.now() & 0xffff);
@@ -273,6 +286,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   scene.add(borderMeshes.group);
   const borderCull = new FogCull([borderMeshes.group]);
   sky.onLook((l) => borderMeshes.setLamps(l.lamps)); // street lamps glow at night
+  sky.onLook((l) => setDriveLight(1 - l.lamps * 0.88)); // dust and smoke are dimmer at night
   sky.onLook((l) => setVehicleLamps(l.lamps)); // and so do vehicle head and tail lights
   menu.add(
     settingsPage(quality.level, {

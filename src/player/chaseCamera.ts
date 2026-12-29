@@ -19,6 +19,8 @@ export interface Followable {
   /** vehicles set their own camera distance and height */
   camDist?: number;
   camHeight?: number;
+  /** seconds of nitro left */
+  boostT?: number;
 }
 
 function angDiff(a: number, b: number): number {
@@ -34,7 +36,22 @@ const PITCH_MAX = 1.1;
 /** Seconds after letting go before the view swings back behind you. */
 const RETURN_AFTER = 0.6;
 
+/** How wide the picture is, in degrees up and down: wider when the phone is held upright. */
+export function baseFov(aspect: number): number {
+  return aspect < 1 ? 72 : 58;
+}
+
+/** Degrees added at speed: none in town traffic, all of it near the sports car's top speed. */
+export function speedFov(speed: number, boost: boolean): number {
+  const k = Math.min(1, Math.max(0, (Math.abs(speed) - 12) / 26));
+  return 13 * k * k * (3 - 2 * k) + (boost ? 5 : 0);
+}
+
 export class ChaseCamera {
+  /** Degrees wider than normal right now. */
+  private wide = 0;
+  /** People who asked their device for less motion keep a steady picture. */
+  private readonly calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   private camA = 0;
   /** Swipe-to-look offsets (task M.3): turn round the target, and tilt up or down. */
   private yaw = 0;
@@ -53,6 +70,7 @@ export class ChaseCamera {
     this.yaw = this.pitch = 0;
     this.place(t, world, inCar);
     this.pos.copy(this.target);
+    this.widen(1e3, 0);
     this.apply(t);
   }
 
@@ -83,12 +101,23 @@ export class ChaseCamera {
     }
     this.place(t, world, inCar);
     this.pos.lerp(this.target, Math.min(1, dt * 6));
+    this.widen(dt, inCar && !this.calm ? speedFov(t.speed, (t.boostT ?? 0) > 0) : 0);
     this.apply(t);
     if (this.shakeAmt > 0) {
       this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.6);
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmt;
       this.camera.position.y += (Math.random() - 0.5) * this.shakeAmt;
     }
+  }
+
+  /** Open the picture up as you go faster, so speed is felt; it closes again gently. */
+  private widen(dt: number, want: number): void {
+    this.wide += (want - this.wide) * Math.min(1, dt * 2.6);
+    if (want === 0 && this.wide < 0.05) this.wide = 0;
+    const fov = baseFov(this.camera.aspect) + this.wide;
+    if (Math.abs(fov - this.camera.fov) < 0.01) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
   }
 
   private place(t: Followable, world: CollisionWorld, inCar: boolean): void {

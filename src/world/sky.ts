@@ -50,7 +50,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   dome.setAttribute('color', new THREE.BufferAttribute(domeCols, 3));
   const skyMesh = new THREE.Mesh(
     dome,
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }),
   );
   skyMesh.renderOrder = -2;
   skyMesh.frustumCulled = false;
@@ -76,6 +76,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     opacity: 0,
     fog: false,
     depthWrite: false,
+    toneMapped: false,
   });
   const stars = new THREE.Points(starGeo, starMat);
   stars.renderOrder = -1;
@@ -84,7 +85,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   group.add(stars);
 
   // The sun's disc by day; the same disc, smaller and pale, is the moon at night.
-  const discMat = new THREE.MeshBasicMaterial({ color: 0xffe6b8, fog: false, depthWrite: false });
+  const discMat = new THREE.MeshBasicMaterial({ color: 0xffe6b8, fog: false, depthWrite: false, toneMapped: false });
   const disc = new THREE.Mesh(new THREE.CircleGeometry(64, 40), discMat);
   disc.renderOrder = -1;
   disc.frustumCulled = false;

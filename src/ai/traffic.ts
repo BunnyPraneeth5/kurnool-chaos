@@ -212,7 +212,6 @@ export class Traffic {
     private readonly world: CollisionWorld,
     /** how many vehicles around you (lowered by the automatic slow-down, task M.13) */
     public count: number,
-    private readonly shadows: boolean,
     /** network ids for new vehicles (Phase S) */
     private readonly nextId: () => number,
   ) {
@@ -239,7 +238,7 @@ export class Traffic {
     const i = this.cars.indexOf(car);
     if (i < 0) return;
     this.cars.splice(i, 1);
-    this.scene.remove(car.mesh); // bodies and shadows are shared: nothing to free
+    this.scene.remove(car.mesh); // bodies are shared: nothing to free
   }
 
   /** Clear the road around a spot (a game round puts a player there). */
@@ -871,7 +870,7 @@ export class Traffic {
       if (!best || score > best.score) best = { arc, lane, i: bi, score };
     }
     if (!best) return null;
-    const car = new TrafficCar(w.type, vehicleColour(w.type, w.ci), w.x, w.z, w.h, w.y, this.shadows);
+    const car = new TrafficCar(w.type, vehicleColour(w.type, w.ci), w.x, w.z, w.h, w.y);
     car.ci = w.ci;
     car.nid = w.id;
     car.arc = best.arc;
@@ -976,7 +975,7 @@ export class Traffic {
     // A flyover's road is up on its deck; everything else starts on the ground.
     const y = this.world.heightAt(x, z, road.lift || road.bridge ? 1e9 : this.world.heightAt(x, z, -1e9) + 0.5);
     const ci = Math.floor(Math.random() * 8);
-    const car = new TrafficCar(type, vehicleColour(type, ci), x, z, heading, y, this.shadows);
+    const car = new TrafficCar(type, vehicleColour(type, ci), x, z, heading, y);
     if (others.some((o) => overlap(car, o.body))) return;
     car.ci = ci;
     car.arc = arc;

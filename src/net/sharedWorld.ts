@@ -304,7 +304,6 @@ export class SharedWorld {
     private readonly game: Game,
     readonly myId: string,
     private readonly hooks: WorldHooks,
-    private readonly shadows: boolean,
   ) {}
 
   // --- sending ------------------------------------------------------------------------------
@@ -815,7 +814,7 @@ export class SharedWorld {
     const old = g.info;
     if (!g.mesh || !old || old.type !== c.type || old.ci !== c.ci || old.cop !== c.cop || old.people !== c.people) {
       if (g.mesh) this.scene.remove(g.mesh);
-      const mesh = buildVehicleMesh(c.type, c.cop ? 0xf4f1ea : vehicleColour(c.type, c.ci), this.shadows);
+      const mesh = buildVehicleMesh(c.type, c.cop ? 0xf4f1ea : vehicleColour(c.type, c.ci));
       setRider(mesh, 0x6c7a99);
       if (c.cop) setPoliceLook(mesh, true);
       else addPassengers({ mesh, type: c.type, people: 0 }, c.people);
@@ -853,7 +852,7 @@ export class SharedWorld {
   private dropCar(id: number): void {
     const g = this.cars.get(id);
     if (!g) return;
-    if (g.mesh) this.scene.remove(g.mesh); // bodies and shadows are shared: nothing to free
+    if (g.mesh) this.scene.remove(g.mesh); // bodies are shared: nothing to free
     this.cars.delete(id);
   }
 }

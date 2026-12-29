@@ -13,10 +13,10 @@ const MARGIN = 2500; // ground beyond the map edge, hidden by fog
 const CHUNK_CELLS = 32; // 640 m chunks of the 20 m terrain grid, culled when off screen
 const SKIRT_CELL = 200;
 
-const base = new THREE.Color(0x5a4b4a);
-const warm = new THREE.Color(0x66503f);
-const cool = new THREE.Color(0x4d4652);
-const rock = new THREE.Color(0x7a6f68);
+const base = new THREE.Color(0x7a6553);
+const warm = new THREE.Color(0x8a6c52);
+const cool = new THREE.Color(0x706558);
+const rock = new THREE.Color(0x8a7a6b);
 
 /** Dusty ground colour with gentle variation, greyer rock on steep slopes. */
 function groundColour(out: THREE.Color, x: number, z: number, slope: number): THREE.Color {

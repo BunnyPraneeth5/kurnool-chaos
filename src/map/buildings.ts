@@ -221,6 +221,7 @@ function atlasTextures(anisotropy: number): { map: THREE.CanvasTexture; lit: THR
 // Style -> atlas row for the ground floor and for upper floors. Shop rows are not tinted by the wall colour.
 const ATLAS_GLSL = /* glsl */ `
 float atlasUntint = 0.0;
+float wallH = -1.0; // metres above the floor, for walls whose texture counts floors
 vec4 atlasSample(sampler2D tex, vec2 uv) {
   float s = floor(uv.y / ${STYLE_V.toFixed(1)});
   float vf = uv.y - s * ${STYLE_V.toFixed(1)};
@@ -237,6 +238,7 @@ vec4 atlasSample(sampler2D tex, vec2 uv) {
   else if (s == ${DEVELOPED_MALL.toFixed(1)}) row = ground ? ${DEVELOPED_ROWS.shops.toFixed(1)} : ${DEVELOPED_ROWS.glass.toFixed(1)};
   else if (s >= 8.0 && s < ${ROWS.toFixed(1)}) row = s;
   float y = clamp(fract(vf), 1.5 / 64.0, 1.0 - 1.5 / 64.0);
+  if (s != ${PLAIN_STYLE.toFixed(1)} && s != ${SAMPLE_ROWS.sign.toFixed(1)} && s != ${SAMPLE_ROWS.shop.toFixed(1)} && s != ${DEVELOPED_ROWS.signs.toFixed(1)}) wallH = vf * ${FLOOR_M.toFixed(1)};
   if (s == ${SAMPLE_ROWS.sign.toFixed(1)}) {
     atlasUntint = 1.0;
     float bay = floor(uv.x * 8.0);
@@ -271,7 +273,9 @@ function patchAtlas(mat: THREE.MeshLambertMaterial): void {
   const chunk = THREE.ShaderChunk;
   const mapChunk = swap(chunk.map_fragment, 'texture2D( map, vMapUv )', 'atlasSample( map, vMapUv )');
   const litChunk = swap(chunk.emissivemap_fragment, 'texture2D( emissiveMap, vEmissiveMapUv )', 'atlasSample( emissiveMap, vEmissiveMapUv )');
-  const colChunk = swap(chunk.color_fragment, 'diffuseColor *= vColor;', 'diffuseColor.rgb *= mix( vColor.rgb, vec3( 1.0 ), atlasUntint );');
+  const colChunk = swap(chunk.color_fragment, 'diffuseColor *= vColor;', `diffuseColor.rgb *= mix( vColor.rgb, vec3( 1.0 ), atlasUntint );
+	// Soft shade at the foot of a wall, a little lighter towards the top.
+	if ( wallH >= 0.0 ) diffuseColor.rgb *= mix( 0.7, 1.0, smoothstep( 0.0, 2.2, wallH ) ) * mix( 0.95, 1.05, clamp( wallH / 16.0, 0.0, 1.0 ) );`);
   mat.onBeforeCompile = (shader) => {
     let fs = shader.fragmentShader;
     fs = swap(fs, '#include <common>', `#include <common>\n${ATLAS_GLSL}`);
@@ -521,7 +525,7 @@ function samplePanel(mb: SolidMeshBuilder, p: Pick<SamplePanel, 'a' | 'b' | 'nor
 
 export class BuildingMeshes extends THREE.Group {
   private readonly nearSamples: { mesh: THREE.Mesh; x: number; z: number }[] = [];
-  /** The shared material with lit windows (null on low quality, which has none). */
+  /** The shared material with lit windows (set once they are built). */
   windowMat: THREE.MeshLambertMaterial | null = null;
 
   /** Day and night: how bright the lit windows glow (0 by day). */
@@ -610,16 +614,15 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true,
     map: tex.map,
-    emissive: quality.litWindows ? 0xffffff : 0x000000,
-    emissiveMap: quality.litWindows ? tex.lit : null,
+    emissive: 0xffffff,
+    emissiveMap: tex.lit,
     emissiveIntensity: 0.85,
   });
-  if (!quality.litWindows) tex.lit.dispose();
   patchAtlas(mat);
 
   const group = new BuildingMeshes();
   group.name = 'buildings';
-  if (quality.litWindows) group.windowMat = mat;
+  group.windowMat = mat;
   for (const [key, mb] of chunks) {
     if (mb.empty) continue;
     const mesh = new THREE.Mesh(mb.build(), mat);

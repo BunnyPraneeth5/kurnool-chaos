@@ -48,7 +48,7 @@ describe('Driving (F.7, F.13)', () => {
     const v = new Vehicle(type, 0, 0, 0, 0);
     v.speed = 18;
     const block = [-1.8, 1.8].map((x) => {
-      const c = new Agent('car', 0, x, 30, Math.PI / 2, 0, false);
+      const c = new Agent('car', 0, x, 30, Math.PI / 2, 0);
       c.stays = true;
       return c;
     });
@@ -68,7 +68,7 @@ describe('Driving (F.7, F.13)', () => {
   it('a car does not get through the same roadblock at speed', () => {
     const v = new Vehicle('car', 0, 0, 0, 0);
     v.speed = 18;
-    const block = [-1.8, 1.8].map((x) => new Agent('car', 0, x, 30, Math.PI / 2, 0, false));
+    const block = [-1.8, 1.8].map((x) => new Agent('car', 0, x, 30, Math.PI / 2, 0));
     let slowest = 99;
     run(v, 3, block, GAS, () => (slowest = Math.min(slowest, v.speed)));
     expect(slowest).toBeLessThan(10);

@@ -81,7 +81,7 @@ describe('the real city', () => {
     const scene = new THREE.Scene();
     let id = 0;
     const peds = new Pedestrians(scene, graph, world, 25, () => ++id);
-    const traffic = new Traffic(scene, graph, world, 20, false, () => ++id);
+    const traffic = new Traffic(scene, graph, world, 20, () => ++id);
     const edges = map.graph.edges;
     let edge = -1, bd = Infinity;
     edges.forEach((e, i) => {
@@ -174,7 +174,7 @@ describe('the real city', () => {
     const p = at('ccamp');
     sameRun(1);
     let id = 0;
-    const traffic = new Traffic(new THREE.Scene(), graph, world, 32, false, () => ++id);
+    const traffic = new Traffic(new THREE.Scene(), graph, world, 32, () => ++id);
     const still = new Map<number, number>();
     let worst = 0;
     for (let f = 0; f < 600 * 20; f++) {
