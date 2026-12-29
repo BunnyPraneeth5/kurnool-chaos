@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — Looks and driving feel; engines with gears (branch `bunny/looks-and-sounds`, not live)
+
+- Looks (A.4): soft shade on the ground round every building, tree, pole, billboard, vehicle and person; warmer sun, brown earth and grey roads instead of purple; a little more colour and contrast; glow round street, villa and vehicle lamps; boards shine at night; windows are lit on Low too.
+- Driving: skid marks, tyre smoke, dust and ruts off the road, sparks in a crash, friends' vehicles too; the view opens from 58 to about 67 degrees at speed (not for people who ask their device for less motion).
+- No water spray: no vehicle can reach water anywhere (the banks are walls).
+- Sound (A.5, half done): real gears with revs that drop at each change, duller off the pedal, and the engines of the 3 nearest moving vehicles. Still the old recordings: car, SUV, sports car and ambulance share one.
+- Waiting for Bunny: OK to download 18 CC0 recordings from Freesound (about 18 MB, listed in `docs/design/sound-candidates.md`). After that: 2 or 3 recordings per engine, tyre screech, brakes and the listening page.
+- Checked: build, typecheck, all 431 tests; day and night on High in the game, skids, dust, sparks, gears 1 to 4. Drawing time on the laptop (Raj Vihar, night): Low 5.0 to 5.8 ms with it, 5.5 without; High 12.4 to 13.9 with it, 10.9 without. Not checked: a real phone, two players, and how the engines sound to a person.
+
 ## 2026-12-29 — Race ways, upright phone, marking page (merged into `main`)
 
 - Race: keeps to the main roads now and drives on the left side of divided roads. A second choice, the long way (Old City to C-Camp: 3.7 or 6.7 km). Checkpoints stand past real turns and every 300 m on straights. The way is a blue line on the minimap and the city map and gets shorter at each checkpoint. The setup asks one thing at a time, with a map of both ways. The time limit follows the length (up to 15 minutes, new).
