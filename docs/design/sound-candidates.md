@@ -1,6 +1,6 @@
 # Sound candidates (A.5)
 
-Found 2026-12-29. Every one says Creative Commons 0 on its own page (checked). Nothing is downloaded yet: Bunny listens first on `docs/design/sounds.html` (open it in a normal browser; it plays from Freesound and says how each sound is used), then only the chosen ones are downloaded, and Bunny hears those with a pedal before they go into the game. The size is Freesound's public MP3 preview; the game gets short cuts of a few seconds.
+Found 2026-12-29. Every one says Creative Commons 0 on its own page (checked). Bunny listened on `docs/design/sounds.html` and chose all 18 (2026-12-29); they were downloaded outside the project and cut into 30 short clips. Next: Bunny drives them on `docs/design/sounds-trial.html` (pedal, brake, slide, old and new at the same loudness). Only what gets a yes there goes into the game. The clips, loop points and pitches are inside that page. The size is Freesound's public MP3 preview; the game gets short cuts of a few seconds.
 
 | For | Recording | By | Link | KB |
 |---|---|---|---|---|

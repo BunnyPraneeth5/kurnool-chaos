@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — New vehicle sounds: trial page (branch `bunny/vehicle-sounds`, not in the game)
+
+- Bunny chose all 18 recordings. They are downloaded (all CC0) and cut into 30 short clips; nothing is in `public/sounds` or the game code yet.
+- `docs/design/sounds-trial.html`: each vehicle with pedal, brake and slide, using the game's gears, speeds and sound mix; old and new at the same loudness; choices to copy into the chat.
+- To decide there: bike (Enfield 350 alone, or 350 + GT 650 + 250), sports car (supercar, WRX or V8), and each of the others.
+- Checked by measuring a full drive of every version: all gears, no gaps, no distortion, loudness within about 1 dB of the old one while driving. Not checked: how it sounds to a person, a real phone.
+- Next: Bunny's verdict, then the chosen clips go into the game with credits on the About page, tyre screech and air brakes.
+
 ## 2026-12-29 — Tidy junctions, one footpath, slim dividers (merged into `main`)
 
 - Bunny saw doubled footpaths at Raj Vihar and dividers that were too big. This covers the whole city, not only the places in the pictures.
