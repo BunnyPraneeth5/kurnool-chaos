@@ -2,7 +2,7 @@ import { finishTime, isRace, raceClock } from './streetRace';
 import * as THREE from 'three';
 import type { Room } from '../net/room';
 import { pickOf, type RoundController } from './round';
-import type { RoundState } from './types';
+import type { RoundState, RouteLine } from './types';
 
 // Game-round screens (TASKS G.2): the invite card (F.10: Join, Start now),
 // the 3-2-1-GO countdown, the round bar (timer, role, goal, arrow to the target)
@@ -110,6 +110,14 @@ export class GameUi {
     const s = c.state;
     if (s.phase !== 'playing' || !s.players.includes(this.room.myId)) return null;
     return c.mode.hud(s, this.room.myId, c.ctx, c.elapsedMs()).target ?? null;
+  }
+
+  /** The way to drive, for both maps, or null. */
+  route(): RouteLine | null {
+    const c = this.ctrl;
+    const s = c.state;
+    if ((s.phase !== 'playing' && s.phase !== 'countdown') || !s.players.includes(this.room.myId)) return null;
+    return c.mode.hud(s, this.room.myId, c.ctx, c.elapsedMs()).route ?? null;
   }
 
   /** A second marker in the world (a challenge's bonus gate), or null. */

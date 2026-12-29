@@ -2548,7 +2548,7 @@ body.driving #ctl .b-hand {
 /* ---- SeemaFonu (F.4; Phase L, 2026-12-08): one slim phone, held upright at the right on
    mobiles and laptops, the game still running beside it. Its size follows the screen height;
    sizes inside use cqw (hundredths of the phone's width), so it keeps its proportions.
-   Pages with a lot to read (.wide) turn it sideways. ---- */
+   Every page keeps that shape and scrolls up and down only. ---- */
 #menu {
   --ph-card: rgb(var(--cream-rgb) / 0.07);
   --ph-card-2: rgb(var(--cream-rgb) / 0.11);
@@ -2573,7 +2573,7 @@ body.driving #ctl .b-hand {
   top: 50%;
   right: max(40px, 5vw);
   box-sizing: border-box;
-  width: calc(var(--ph-h) * 0.49);
+  width: calc(var(--ph-h) * 0.56);
   height: var(--ph-h);
   display: flex;
   flex-direction: column;
@@ -2591,11 +2591,6 @@ body.driving #ctl .b-hand {
   color: var(--cream);
   transform: translateY(-50%);
   animation: ph-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-#menu.wide .pframe {
-  width: min(calc(100vw - 48px), calc(var(--ph-h) * 2), 900px);
-  height: min(var(--ph-h), 460px);
-  border-radius: 30px;
 }
 @keyframes ph-up {
   from { transform: translateY(calc(-50% + 30px)); opacity: 0; }
@@ -2896,13 +2891,17 @@ body.driving #ctl .b-hand {
 #menu .mbody {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+  overflow-wrap: anywhere;
   width: 100%;
   box-sizing: border-box;
   padding: 8px var(--ph-pad) 14px;
   font-size: var(--ph-text);
   scrollbar-width: thin;
+  scrollbar-color: rgb(var(--cream-rgb) / 0.3) transparent;
 }
 #menu .mbody h2 {
   font: 800 17px var(--font-display);
@@ -3137,10 +3136,6 @@ body.touch #menuback {
   }
   #menu .pframe {
     right: max(18px, calc(env(safe-area-inset-right) + 6px));
-    min-width: 162px;
-  }
-  #menu.wide .pframe {
-    width: min(calc(100vw - 2 * max(18px, calc(env(safe-area-inset-right) + 6px))), calc(var(--ph-h) * 2));
   }
   #menu .pdate {
     display: none;
@@ -3155,39 +3150,26 @@ body.touch #menuback {
 }
 /* Pages inside the small upright phone: tighter cards, less small print. */
 @media (max-height: 559px) and (orientation: landscape) {
-  #menu:not(.wide) .mtitle {
+  #menu .mtitle {
     font-size: 14px;
   }
-  #menu:not(.wide) .mbar {
+  #menu .mbar {
     gap: 6px;
     padding: 2px 6px 4px;
   }
-  #menu:not(.wide) .note,
-  #menu:not(.wide) small {
+  #menu .note,
+  #menu small {
     margin: 2px 0 6px;
     font-size: 11px;
     line-height: 1.3;
   }
-  #menu:not(.wide) ul.shoplist,
-  #menu:not(.wide) .card {
+  #menu ul.shoplist,
+  #menu .card {
     border-radius: 12px;
   }
   #menu .mbody .chform {
     gap: 5px;
     margin-bottom: 6px;
-  }
-  /* Ready-made lines and emotes scroll sideways, so the messages stay on screen. */
-  #menu .mbody .ctquick,
-  #menu .mbody .ctemotes {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  #menu .mbody .ctquick button,
-  #menu .mbody .ctemotes button {
-    flex: none;
-    white-space: nowrap;
   }
   #menu .mbody .chform input {
     height: 34px;
@@ -3202,39 +3184,38 @@ body.touch #menuback {
     min-width: 0;
     padding: 0 10px;
   }
-  #menu:not(.wide) .scclock b {
+  #menu .scclock b {
     font-size: 24px;
   }
-  #menu:not(.wide) .scround {
+  #menu .scround {
     font-size: 11px;
     white-space: nowrap;
   }
-  #menu:not(.wide) .sclist li {
+  #menu .sclist li {
     gap: 6px;
     padding: 6px 8px;
   }
-  #menu:not(.wide) .scrank {
+  #menu .scrank {
     width: 20px;
     height: 20px;
     font-size: 11px;
   }
-  #menu:not(.wide) .scname span {
+  #menu .scname span {
     font-size: 11px;
   }
-  #menu:not(.wide) .scmine {
+  #menu .scmine {
     gap: 4px;
   }
-  #menu:not(.wide) .scmine b {
+  #menu .scmine b {
     font-size: 15px;
   }
-  #menu:not(.wide) .gacts {
+  #menu .gacts {
     flex-direction: column;
   }
 }
 /* Upright mobile (the guide on the start screen): the phone fills the screen. */
 @media (orientation: portrait) and (max-width: 600px) {
-  #menu .pframe,
-  #menu.wide .pframe {
+  #menu .pframe {
     right: 10px;
     width: calc(100vw - 20px);
     height: calc(100dvh - 24px);
@@ -4715,6 +4696,44 @@ body.mapview #eventbar {
   gap: 6px;
   align-items: center;
   margin: 4px 0 8px;
+}
+#menu .gpstep {
+  color: var(--cream);
+  font-weight: 700;
+}
+#menu .gplist {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+}
+#menu .mbody .gplist button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 11px;
+  line-height: 1.2;
+  text-align: left;
+}
+#menu .gplist button:disabled {
+  opacity: 0.45;
+}
+#menu .routemap {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#menu .gpfoot {
+  position: sticky;
+  bottom: -14px;
+  margin: 8px 0 -14px;
+  padding: 8px 0 10px;
+  background: #0f0f0e;
+}
+#menu .gpfoot button {
+  flex: 1;
 }
 #menu .gpmodes {
   display: grid;

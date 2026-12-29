@@ -233,7 +233,8 @@ export function startRoomSession(
     const st = rounds.state;
     return isArea(st.area) ? areaStart(map, game.roads, st.area, ctx.slotOf(id), st.areaRev) : lobbySpot(lobby, ctx.slotOf(id));
   };
-  const rounds: RoundController = new RoundController(r, game, ctx, { race: raceMode(map, game.life.graph), hunt: huntMode, chor: chorPoliceMode }, homeSpot);
+  const race = raceMode(map, game.life.graph);
+  const rounds: RoundController = new RoundController(r, game, ctx, { race, hunt: huntMode, chor: chorPoliceMode }, homeSpot);
   rounds.onArea = (area, rev) => {
     const sp = areaStart(map, game.roads, area, r.self.slot, rev);
     game.toFoot(sp.x, sp.z, sp.heading);
@@ -241,7 +242,7 @@ export function startRoomSession(
   };
   const gameUi = new GameUi(rounds, r, camera);
   // F.10: games are proposed and joined from the Aatalu app; whoever does not join keeps free roaming.
-  exits.menu.add(gamesPage(rounds, r, exits.event, () => exits.menu.refresh('games')), 'shop');
+  exits.menu.add(gamesPage(rounds, r, exits.event, () => exits.menu.refresh('games'), race.courseFor, game.minimap.city), 'shop');
   const beacon = new Beacon(scene);
   const gateBeacon = new Beacon(scene, 0x6fe3d6);
   let lastPhase = rounds.state.phase;
@@ -457,6 +458,7 @@ export function startRoomSession(
       // Rounds have their own police: no local cops while one runs for us.
       game.life.calm = (s.phase === 'countdown' || s.phase === 'playing') && s.players.includes(r.myId);
       game.minimap.target = gameUi.mapTarget() ?? (rounds.inRound ? null : game.minimap.target);
+      game.minimap.route = gameUi.route();
       gateBeacon.set(gameUi.marker(), now);
       game.minimap.friends = [];
       for (const p of r.players) {
