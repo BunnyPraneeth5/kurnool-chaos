@@ -8,6 +8,22 @@ Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S,
 
 Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
 
+## After the friends playtest of 2026-12-29 (plan: `docs/design/areas-and-missions.md`)
+- [ ] **A.1 Race on the real way.** Main road or long way, blue line on both maps, one question at a time. Branch `bunny/race-phone-marker` (built 2026-12-29).
+  - **Bunny check:** race with friends; are the checkpoints where they should be?
+- [ ] **A.2 SeemaFonu stays upright.** Same shape in every app, up and down scrolling only. Same branch.
+  - **Bunny check:** on your own phone, open every app.
+- [ ] **A.3 Marking page** (`/mark.html`): road types, widths, dividers, missing roads, wrong places. Same branch.
+  - **Bunny check:** mark the roads you know and send the file.
+- [ ] **A.4 Looks and feel:** colours and light, soft shade, lamp glow, skid marks, dust, spray, wider view at speed.
+- [ ] **A.5 Vehicle sounds.**
+- [ ] **A.6 Real roads, dividers and roadside** from Bunny's marks (needs A.3).
+- [ ] **A.7 Old City area:** boss house, gang, missions, billboards.
+- [ ] **A.8 The other areas; area fight in rooms.**
+- [ ] **A.9 Playable start.**
+- [ ] **A.10 Buildings, area by area.**
+- [ ] **A.11 God mode** (needs Bunny's choice).
+
 ## Bunny's plan (2026-12-12, `C:\Users\karup\Downloads\Kurnool_Chaos_Design_Discussion.md`)
 - [ ] **D.1 Day and night (item 9).** Dawn, day, dusk and night over 10 minutes, the same in a room; lamps and windows glow at night; night stays easy to see. Branch `bunny/day-night` (built 2026-12-13, merged into `main` 2026-12-13).
   - Accept: tests for the looks and the sun (`tests/daytime.test.ts`); the four times checked in the game on high and low; draw calls reported.

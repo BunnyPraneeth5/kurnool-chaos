@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-29 | Races weigh roads by kind (small lanes count 3 to 5 times longer) and against one-way 4 times; two ways, main and long | The shortest road went through colony lanes, on the wrong side of dividers. Bunny: main road, plus one long way |
+| 2026-12-29 | SeemaFonu never turns sideways or changes shape | Bunny's phone showed two scroll directions and a changing phone; it should feel like one real phone |
+| 2026-12-29 | Real road types come from Bunny through `/mark.html`: a file sent by hand, nothing stored on a server | Bunny knows the roads better than OpenStreetMap; a file needs no login and cannot be spammed |
+| 2026-12-29 | Solo is the saved story, rooms play a short fresh area fight | Saved progress does not fit rooms; nobody has to start again because of friends |
 | 2026-12-29 | Park trees are the same on Low and High (`treeDensity` is gone) | Their trunks are solid now; a tree one phone hides would be an invisible wall |
 | 2026-12-29 | Ramp and bridge sides are solid down to the ground where the gap below is under 2 m, except where a wall would block another road | Low gaps looked solid but let people and cars inside; roads matter more than a closed side |
 | 2026-12-29 | Everything standing in the villas comes from one list of parts (`villaPlan`): the mesh draws it and the collision world makes its walls from it | Two separate lists drift apart, which is how the rest of the city got things you can walk through |
