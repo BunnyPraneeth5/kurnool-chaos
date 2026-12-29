@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 
 // Supabase settings without the VITE_ prefix: Vercel will not save a key-like
@@ -13,5 +14,7 @@ export default defineConfig(({ mode }) => {
   for (const k of PUBLIC_VARS) define[`__${k}__`] = JSON.stringify((process.env[k] ?? env[k] ?? '').trim());
   // The game's version for the About page (not an env var).
   define.__APP_VERSION__ = JSON.stringify((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version);
-  return { define };
+  // Two pages: the game, and the map marking page.
+  const input = { main: resolve(import.meta.dirname, 'index.html'), mark: resolve(import.meta.dirname, 'mark.html') };
+  return { define, input };
 });

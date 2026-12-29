@@ -1,7 +1,7 @@
 // SeemaFonu (task F.4): the in-game phone that replaced the pause menu (H.2, U.5). The Phone
 // button, Esc or P opens it; it never pauses the game, and you can walk or drive on while you
 // look at it. Phase L (Bunny, 2026-12-08): the same slim phone, held upright at the right, on
-// mobiles and laptops; pages with a lot to read turn it sideways. The home screen has at most
+// mobiles and laptops, the same shape on every page (Bunny, 2026-12-29). The home screen has at most
 // nine apps; the rest open from inside another app (SUB_PAGES). Names are everyday Telugu in
 // English letters with the English under them. All text is set with textContent.
 
@@ -61,8 +61,6 @@ export const APP_INFO: Record<string, { icon: IconName; te?: string; en: string;
 const APP_ORDER = ['shop', 'chat', 'map', 'games', 'scores', 'camera', 'garage', 'cheats', 'settings'];
 /** Pages opened from inside another app, not from the home screen. */
 const SUB_PAGES: Record<string, string> = { room: 'chat', stats: 'scores', gallery: 'camera', guide: 'settings', about: 'settings' };
-/** Pages with a lot to read: the phone turns sideways for them. */
-const WIDE = new Set(['settings', 'guide', 'about']);
 
 /** Things the phone says under the clock, picked at random each time it opens. */
 const TAGLINES = ['Em chestunnav ra?', 'Tinnava?', 'Racha cheddama?', 'Ekkadunnav ra?', 'Signal full, pani nil'];
@@ -278,7 +276,6 @@ export class Menu {
   /** The home screen with all the apps. */
   private home(): void {
     this.root.classList.add('home');
-    this.root.classList.remove('wide');
     this.drawHome();
     this.body.replaceChildren();
     this.title.textContent = '';
@@ -291,7 +288,6 @@ export class Menu {
     const was = this.root.classList.contains('home') || this.current !== page.id;
     this.current = page.id;
     this.root.classList.remove('home');
-    this.root.classList.toggle('wide', WIDE.has(page.id));
     const info = APP_INFO[page.id];
     this.title.textContent = info?.te ?? page.title;
     this.titleTe.textContent = info?.te ? (page.id === 'room' ? page.title : info.en) : '';

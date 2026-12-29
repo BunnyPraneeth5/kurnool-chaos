@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-29 — Race ways, upright phone, marking page (merged into `main`)
+
+- Race: keeps to the main roads now and drives on the left side of divided roads. A second choice, the long way (Old City to C-Camp: 3.7 or 6.7 km). Checkpoints stand past real turns and every 300 m on straights. The way is a blue line on the minimap and the city map and gets shorter at each checkpoint. The setup asks one thing at a time, with a map of both ways. The time limit follows the length (up to 15 minutes, new).
+- Of 72 pairs, 2 are too close to race (Raj Vihar and Abdullah Khan Estate) and 2 more have no long way (Raj Vihar and the station). Races to the medical college turn back once at a divider gap.
+- SeemaFonu keeps one upright shape (it was 171 px wide, then 696 px in Settings; now always 195 px at 360 high) and no page is wider than the phone.
+- `/mark.html`: tap a road and say its type, width and divider; whole street at once; draw a missing road; pin a wrong place; undo; share, save or copy the file. Marks stay on that device only. Names come from `public/map/road-names.json` (`node scripts/osm/road-names.mjs`, 358 of 5,039 roads have one).
+- The agreed plan for areas, missions, billboards, looks and god mode is in `docs/design/areas-and-missions.md`.
+- Checked: build, typecheck, all 416 tests; a two-player race from proposal to finish on the laptop (I moved the car from checkpoint to checkpoint); every phone app; every action on the marking page. Not checked: a real phone, driving a whole race, sharing the file from a phone.
+- For Bunny: the boss name, god mode, area names, and your marks.
+
 ## 2026-12-29 — The big things in the city are solid (merged into `main`)
 
 - Bunny: the phone is smooth; make the big things solid (TASKS.md, N.4). Done: park trees (1,264), low sides of flyover ramps, bridges and the aqueduct, checkpost booths, the 8 stunt ramps from the side and the back, canal walls. The stadium stands were already solid.

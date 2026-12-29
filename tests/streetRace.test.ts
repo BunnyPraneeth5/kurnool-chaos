@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../src/ai/graph';
-import { finishTime, raceClock, raceMode, raceSpots, streetCourse } from '../src/modes/streetRace';
+import { finishTime, raceClock, raceMinutes, raceMode, raceSpots, streetCourse } from '../src/modes/streetRace';
 import { ctx, state } from './helpers';
 import { loadRealMap } from './realMap';
 
@@ -18,7 +18,7 @@ describe.each([['rajvihar', 'fort'], ['busstand', 'station'], ['bridge', 'ccamp'
     const world = ctx(pos, 'a', map);
     const players = ['a', 'b'];
     const pick = mode.cleanPick!({ from, to }, world);
-    expect(pick).toEqual({ from, to });
+    expect(pick).toEqual({ from, to, way: 'main' });
     const s = state({ mode: 'race', players, ...mode.setup(players, 5, world, pick) });
     expect(mode.startSpot('a', s, world)).toEqual(course.starts[0]);
     expect(mode.claim(s, 'a', { kind: 'gate', index: 0 }, world)).toBe(false);
@@ -56,3 +56,53 @@ describe('race picks', () => {
     expect(d.from).not.toBe(d.to);
   });
 });
+
+describe('race ways', () => {
+  it('keeps the main way on the main roads and gives a longer second way', async () => {
+    const map = await loadRealMap();
+    const graph = new RoadGraph(map);
+    const main = streetCourse(map, graph, 'fort', 'ccamp')!;
+    const long = streetCourse(map, graph, 'fort', 'ccamp', 'long')!;
+    const big = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
+    // Points every 20 m that lie on a main road, as a share of the line.
+    let on = 0, all = 0;
+    for (let i = 1; i < main.line.length; i++) {
+      const [ax, az] = main.line[i - 1], [bx, bz] = main.line[i];
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 20);
+      for (let k = 0; k < n; k++) {
+        const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
+        all++;
+        if ([...graph.edgesNear(x, z, 5)].some((e) => {
+          const r = map.roads[map.graph.edges[e].road];
+          return big.has(r.kind.replace('_link', '')) && r.pts.some((p, j) => j > 0 && segDist(x, z, r.pts[j - 1], p) < 2);
+        })) on++;
+      }
+    }
+    expect(on / all).toBeGreaterThan(0.95);
+    expect(long.distance).toBeGreaterThan(main.distance * 1.15);
+    for (const c of [main, long]) {
+      // Checkpoints in order along the line, never far apart, and the last one is the finish.
+      const idx = c.gates.map((g) => g.i);
+      expect(idx).toEqual([...idx].sort((a, b) => a - b));
+      expect(c.gates.at(-1)).toMatchObject({ x: c.line.at(-1)![0], z: c.line.at(-1)![1] });
+      const stops = [c.starts[0], ...c.gates];
+      for (let i = 1; i < stops.length; i++) expect(Math.hypot(stops[i].x - stops[i - 1].x, stops[i].z - stops[i - 1].z)).toBeLessThan(400);
+    }
+    expect(raceMinutes(main.distance)).toBe(10);
+    expect(raceMinutes(long.distance)).toBe(15);
+  });
+
+  it('refuses a long way where there is none', async () => {
+    const map = await loadRealMap();
+    const mode = raceMode(map, new RoadGraph(map));
+    const world = ctx({}, 'a', map);
+    expect(mode.cleanPick!({ from: 'station', to: 'rajvihar', way: 'long' }, world)).toBeNull();
+    expect(mode.cleanPick!({ from: 'station', to: 'rajvihar', way: 'main' }, world)).not.toBeNull();
+  });
+});
+
+function segDist(x: number, z: number, a: readonly number[], b: readonly number[]): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
+}

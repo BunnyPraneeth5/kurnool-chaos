@@ -3,6 +3,8 @@ import type { MapData } from '../map/types';
 import { FullMap, drawPin } from './fullmap';
 import { CIRCLE, DEPTH, HALF, villaAt } from '../map/villas';
 import { buildPlaces, type Place } from './places';
+import { routeLeft, strokeRoute } from './routeMap';
+import type { RouteLine } from '../modes/types';
 
 // Minimap (TASKS 5.4), ported from the demo: the real roads, water and landmarks drawn once
 // into a big picture, then a turning window of it around you each frame (what is ahead of the
@@ -31,7 +33,8 @@ function el<T extends HTMLElement>(id: string): T {
 export class Minimap {
   private readonly canvas = el<HTMLCanvasElement>('minimap');
   private readonly g: CanvasRenderingContext2D;
-  private readonly city: HTMLCanvasElement;
+  /** The whole city, drawn once. */
+  readonly city: HTMLCanvasElement;
   private readonly dpr = Math.min(2, window.devicePixelRatio || 1);
   private readonly fwd = new THREE.Vector3();
   readonly places: Place[];
@@ -41,6 +44,8 @@ export class Minimap {
   friends: MapDot[] = [];
   /** Current game target, if any. */
   target: { x: number; z: number } | null = null;
+  /** The race's way, if one is on for us. */
+  route: RouteLine | null = null;
   /** Weapon pickups (task M.9): small diamonds in their colour. */
   pickups: MapDot[] = [];
 
@@ -133,7 +138,7 @@ export class Minimap {
   draw(x: number, z: number, cops: readonly { x: number; z: number }[]): void {
     this.camera.getWorldDirection(this.fwd);
     const yaw = Math.atan2(this.fwd.x, this.fwd.z); // forward = (sin, cos)
-    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.target });
+    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.target, route: this.route });
     const wp = this.full.waypoint;
     if (wp && Math.hypot(wp.x - x, wp.z - z) < 25) {
       this.full.waypoint = null; // arrived
@@ -178,6 +183,7 @@ export class Minimap {
       g.arc(toX(wx), toZ(wz), r * this.dpr, 0, Math.PI * 2);
       g.fill();
     };
+    if (this.route) strokeRoute(g, routeLeft(this.route), (wx, wz) => [toX(wx), toZ(wz)], 4 * this.dpr);
     // Landmarks: a small square and a short name, upright.
     g.font = `600 ${9 * this.dpr}px system-ui, sans-serif`;
     g.textAlign = 'center';

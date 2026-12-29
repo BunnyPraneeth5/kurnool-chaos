@@ -162,8 +162,9 @@ export class RoadGraph {
    * Shortest road path (A*) between two points on the graph, as a polyline from `from` to
    * `to`. Ignores one-way signs (cops may drive against them), so dead ends never trap it.
    * Null if the two are not connected or the search runs too far.
+   * `weigh` makes some roads count as longer than they are (at least 1 per metre).
    */
-  path(from: EdgePoint, to: EdgePoint, maxVisits = 6000): Pt[] | null {
+  path(from: EdgePoint, to: EdgePoint, maxVisits = 6000, weigh: (arc: Arc) => number = (a) => (a.legal ? 1 : 1.3)): Pt[] | null {
     const { nodes, edges } = this.map.graph;
     const start = edges[from.edge];
     const goal = edges[to.edge];
@@ -199,7 +200,7 @@ export class RoadGraph {
         bestEnd = n;
       }
       for (const arc of this.out[n]) {
-        const next = c + arc.len + (arc.legal ? 0 : arc.len * 0.3);
+        const next = c + arc.len * weigh(arc);
         if (next >= (cost.get(arc.to) ?? Infinity)) continue;
         cost.set(arc.to, next);
         came.set(arc.to, arc);

@@ -2,6 +2,8 @@ import type { MapData } from '../map/types';
 import type { MapDot } from './minimap';
 import { ICONS } from './icons';
 import type { Place } from './places';
+import { routeLeft, strokeRoute } from './routeMap';
+import type { RouteLine } from '../modes/types';
 
 // Full city map (Bunny 2026-12-05): a tap on the minimap or M opens the whole of Kurnool,
 // north up, with place names on top of the places. Drag (or the arrow keys) to move, the
@@ -17,6 +19,7 @@ export interface MapState {
   friends: readonly MapDot[];
   pickups: readonly MapDot[];
   target: { x: number; z: number } | null;
+  route: RouteLine | null;
 }
 
 const M_PER_PX = 6; // matches the minimap's city picture
@@ -353,6 +356,8 @@ export class FullMap {
     g.lineWidth = 1.5;
     g.strokeRect(px0, pz0, px1 - px0, pz1 - pz0);
     g.restore();
+
+    if (s?.route) strokeRoute(g, routeLeft(s.route), (x, z) => this.toScreen(x, z), 5);
 
     // Place names on top of the places, most important first; ones that would overlap are left out.
     const zoom = this.k / this.fitK;

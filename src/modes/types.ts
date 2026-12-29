@@ -1,4 +1,4 @@
-import type { MapData } from '../map/types';
+import type { MapData, Pt } from '../map/types';
 import type { RoadIndex } from '../map/roadIndex';
 
 // Game rounds (TASKS Phase G): shapes shared by the round flow and the modes.
@@ -6,7 +6,7 @@ import type { RoadIndex } from '../map/roadIndex';
 // Bunny, 2026-12-11: only these three; the proposer picks the places (race ends, hunt order, chor area).
 export type ModeId = 'race' | 'hunt' | 'chor';
 export type Phase = 'lobby' | 'countdown' | 'playing' | 'results';
-export const ROUND_MINUTES = [3, 5, 10] as const;
+export const ROUND_MINUTES = [3, 5, 10, 15] as const;
 
 /**
  * Round state, owned by the host and broadcast whole (event `g`, kind `state`).
@@ -76,6 +76,12 @@ export interface Claim {
   [k: string]: unknown;
 }
 
+/** The way to drive, drawn on both maps: the line, and the last checkpoint passed (`i` is the next point after it). */
+export interface RouteLine {
+  line: readonly Pt[];
+  from: { x: number; z: number; i: number } | null;
+}
+
 export interface ModeHud {
   /** Big role line, e.g. "You are POLICE". */
   role?: string;
@@ -86,6 +92,7 @@ export interface ModeHud {
   beacon?: boolean;
   /** A second marker in the world, e.g. a challenge's bonus gate. */
   marker?: { x: number; z: number };
+  route?: RouteLine;
 }
 
 export interface GameMode {
