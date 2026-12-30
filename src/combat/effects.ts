@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampBoost } from '../world/hdr';
 
 // Fighting effects (tasks M.8 to M.12): tracers, muzzle and hit flashes, splats, blasts,
 // smoke and fire puffs, thrown things and the throw arc. Everything comes from fixed pools
@@ -125,7 +126,7 @@ export class Effects {
     e.obj.position.set(x, y, z);
     e.base = size;
     e.obj.scale.setScalar(size);
-    ((e.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(colour);
+    ((e.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(colour).multiplyScalar(lampBoost(5));
   }
 
   splat(x: number, y: number, z: number, radius: number, colour: number, life = 6): void {
@@ -143,6 +144,7 @@ export class Effects {
       e.obj.position.set(x, y + 0.6, z);
       e.base = radius * 0.25;
       e.grow = radius * 1.6;
+      ((e.obj as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(0xff9a3c).multiplyScalar(lampBoost(5)); // a water splash may have coloured it
     }
     for (let i = 0; i < this.blastPuffs; i++) this.puff(x + (Math.random() - 0.5) * radius, y + 0.5, z + (Math.random() - 0.5) * radius, i < 2 ? 'fire' : 'smoke', 0.9);
   }

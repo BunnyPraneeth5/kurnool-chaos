@@ -21,7 +21,7 @@ import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
 import { DriveFx } from './vehicles/driveFx';
 import grounds from './map/transportGrounds.json';
-import { addDent, hitSide, setDamageLook, updateHeadlightBeams, updateVehicleShade } from './vehicles/models';
+import { addDent, hitSide, setDamageLook, setLightsOn, updateVehicleShade } from './vehicles/models';
 import { setAmbulanceLights } from './modes/visuals';
 import { AMBU_SIREN_M, healInAmbulance, sirenActive, type Siren } from './vehicles/ambulance';
 import { pickupSiren } from './combat/pickup';
@@ -197,7 +197,7 @@ export class Game {
   private readonly shirt: number;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onFootBody: Bumper;
-  /** Low quality (phones): no headlight beams on the road. */
+  /** Low quality (phones). */
   private readonly low: boolean;
   /** F.2: slow motion left (real seconds), and the wait before the next one. */
   private slowT = 0;
@@ -527,7 +527,7 @@ export class Game {
     if (here) this.hud.place(here.en);
     this.hud.update(dt);
     updateVehicleShade(this.scene, this.camera); // one draw call for every vehicle
-    updateHeadlightBeams(this.scene, this.camera, !this.low); // two draw calls at night, high quality only
+    for (const v of this.vehicles) setLightsOn(v.mesh, v === this.car); // parked: lights off
     // Labels that follow the weapon, its ammo and crouching.
     const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}|${this.hasNitro() ? Math.floor(this.nitro * 10) : ''}`;
     if (lk2 !== this.lastLabels) {
@@ -700,12 +700,15 @@ export class Game {
     const ev = this.events.running, raj = this.rajvihar;
     sound.radio.update({
       inside: !!type && !!engineOf(type, 0), // no radio on a bicycle or a bullock cart
-      busy: this.racing.round || this.racing.event || this.freeRound.quiet() || this.combat.down || !!this.combat.gangMoment || this.life.cops.heat > 0,
+      // Bunny, 2026-12-30: it talks on in police chases, races and games in a room.
+      busy: this.combat.down || !!this.combat.gangMoment,
+      chased: this.life.cops.heat > 0,
       speed: c?.speed ?? 0,
       event: ev,
       phase: this.dayPhase(),
       rajviharM: raj ? Math.hypot(raj.x - me.x, raj.z - me.z) : 0,
     }, dt);
+    sound.music.duck(sound.radio.under);
     document.body.classList.toggle('driving', !!c);
   }
 

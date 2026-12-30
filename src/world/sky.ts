@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { groundY } from '../map/terrain';
+import { lampBoost, whenHdr } from './hdr';
 import { dayPhase, fixedPhase, lookAt, sunAt, type Look } from './daytime';
 
 // Sky, sun, fog and the light over the city. The dusk look was ported from
@@ -139,7 +140,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     disc.position.set((s.dir[0] / flat) * fl * 924, dy * 924, (s.dir[2] / flat) * fl * 924);
     disc.lookAt(0, 0, 0);
     disc.scale.setScalar(s.isSun ? 1 : 0.45);
-    discMat.color.setHex(s.isSun ? 0xffe6b8 : 0xdfe6ff);
+    discMat.color.setHex(s.isSun ? 0xffe6b8 : 0xdfe6ff).multiplyScalar(lampBoost(s.isSun ? 5 : 1.8));
     disc.visible = dy > -0.03 && (s.isSun || look.stars > 0.2);
     starMat.opacity = look.stars;
     stars.visible = look.stars > 0.01;
@@ -149,6 +150,9 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     }
     for (const cb of listeners) cb(look);
   };
+
+  // Everything that shines is set again when the glow goes on or off.
+  whenHdr(() => phase >= 0 && setTime(phase));
 
   return {
     get look() {

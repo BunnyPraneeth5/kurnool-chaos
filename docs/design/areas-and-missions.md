@@ -46,7 +46,7 @@ Free roam comes first: nothing is locked, there is no first mission, and you can
 
 ## After the boss's palace (Bunny, 2026-12-30, ideas from HYD Overdrive, another city's racing game)
 1. **Route line on the map:** tap a place, press Go, and the way shows on both maps. The race already draws such a line. Built 2026-12-30 (A.12).
-2. **Vehicle radio:** one station, Kaburulu FM (working name), with short news instead of songs. The news follows the events running and what the player did; jokes fill the quiet times. Silent in fights, races and chases. Words on screen in English letters, voice from recorded clips. Lines: `docs/design/radio-lines.html`.
+2. **Vehicle radio:** one station, Kaburulu FM (working name), with short news instead of songs. The news follows the events running and what the player did; jokes fill the quiet times. It talks on in police chases, races and games in a room (Bunny, 2026-12-30); silent only in the boss fight and when you are knocked out. Words on screen in English letters, voice from recorded clips. Lines: `docs/design/radio-lines.html`.
 3. **Race ghosts:** race against a recording of a best run. Your own best run is kept on the phone; sharing ghosts with friends would need storage online and is not decided.
 
 ## The real city (after Bunny's marks)

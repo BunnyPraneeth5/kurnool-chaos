@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | The radio is silent only in the boss fight and while knocked out; music goes down under its voice | Bunny: no need to be silent in police chases and rooms. City races follow the same rule |
+| 2026-12-30 | Glow and beams that light things are for High graphics; phones get a lighter version | Bunny asked for volumetric lights and HDR bloom, and it must stay smooth on phones |
+| 2026-12-30 | High draws at 1.25x instead of 1.5x on 1.5x screens | Side by side it looks the same, and it pays for most of the new lights |
+| 2026-12-30 | Parked vehicles have their lights off | Real ones do, and moving ones stand out |
 | 2026-12-30 | Bunny's four tracks play only at big moments, not in free roam; police chases get music from 3 stars. Which track fits which moment is Claude's proposal | They are loud and driving, not radio songs; music all the time would tire, and one or two stars happen all the time |
 | 2026-12-30 | Music is played while it downloads, through one player, and only when its moment comes | A decoded 3 minute track takes about 60 MB of a phone's memory, and friends play on mobile data |
 | 2026-12-30 | The way on the map prefers bigger roads but never goes far round, and counts a metre against a one-way road as three; on foot it is the shortest | A race may take a long main road; somebody going to a place wants to get there |
