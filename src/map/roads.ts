@@ -344,13 +344,13 @@ function addFlyovers(map: MapData, group: THREE.Group): void {
 }
 
 /** Does grass or water lie under this piece of road, or right beside it? Looked up in 8 m squares. */
-function coveredBy(map: MapData): (a: Pt, b: Pt, hw: number) => boolean {
+function coveredBy(map: MapData, areas: readonly { pts: Pt[] }[]): (a: Pt, b: Pt, hw: number) => boolean {
   const { minX, minZ, maxX, maxZ } = map.bounds;
   const w = Math.ceil((maxX - minX) / 8) + 1, h = Math.ceil((maxZ - minZ) / 8) + 1;
   const col = (x: number): number => Math.max(0, Math.min(w - 1, Math.floor((x - minX) / 8)));
   const row = (z: number): number => Math.max(0, Math.min(h - 1, Math.floor((z - minZ) / 8)));
   const cells = new Uint8Array(w * h);
-  for (const { pts } of [...map.water, ...map.parks]) {
+  for (const { pts } of areas) {
     const cuts = new Map<number, number[]>(); // where the outline crosses the middle of each row
     pts.forEach((p, i) => {
       const q = pts[(i + 1) % pts.length];
@@ -376,6 +376,77 @@ function coveredBy(map: MapData): (a: Pt, b: Pt, hw: number) => boolean {
   };
 }
 
+const segDist = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
+  const dx = bx - ax, dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - ax - t * dx, z - az - t * dz);
+};
+
+const SHORE_W = 1.8; // m of earth beside a road that crosses water
+const SHORE = new THREE.Color(0x8f7458);
+
+/** A strip of earth along the road where it runs through water, sloping down into it, so the asphalt never ends in the water. */
+function addShores(map: MapData, chunkFor: (x: number, z: number) => FlatMeshBuilder): void {
+  const waters = map.water.map((w) => {
+    const xs = w.pts.map((p) => p[0]), zs = w.pts.map((p) => p[1]);
+    // Outline edges by 16 m row, so a point only looks at the few beside it.
+    const rows = new Map<number, [Pt, Pt][]>();
+    for (const ring of [w.pts, ...(w.holes ?? [])]) ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length];
+      for (let v = Math.floor(Math.min(p[1], q[1]) / 16); v <= Math.floor(Math.max(p[1], q[1]) / 16); v++) {
+        const list = rows.get(v);
+        if (list) list.push([p, q]);
+        else rows.set(v, [[p, q]]);
+      }
+    });
+    return { rows, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  });
+  const nearWater = coveredBy(map, map.water);
+  // Every piece of road, in 32 m squares.
+  const cells = new Map<number, { road: Road; p: Pt; q: Pt; r: number }[]>();
+  for (const road of map.roads) for (let i = 1; i < road.pts.length; i++) {
+    const p = road.pts[i - 1], q = road.pts[i], r = road.width / 2 + 0.2;
+    if (!nearWater(p, q, r + 20)) continue;
+    for (let u = Math.floor((Math.min(p[0], q[0]) - r) / 32); u <= Math.floor((Math.max(p[0], q[0]) + r) / 32); u++)
+      for (let v = Math.floor((Math.min(p[1], q[1]) - r) / 32); v <= Math.floor((Math.max(p[1], q[1]) + r) / 32); v++) {
+        const k = u * 65536 + v, list = cells.get(k);
+        if (list) list.push({ road, p, q, r });
+        else cells.set(k, [{ road, p, q, r }]);
+      }
+  }
+  for (const road of map.roads) {
+    if (road.id === -1 || road.bridge || road.lift || road.tunnel || road.pts.length < 2) continue;
+    const hw = road.width / 2;
+    if (!road.pts.some((p, i) => i > 0 && nearWater(road.pts[i - 1], p, hw + SHORE_W))) continue;
+    const { pts } = roadProfile(road);
+    const off = roadOffsets(pts);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1], pad = hw + SHORE_W;
+      if (!nearWater(a, b, pad)) continue;
+      const near = waters.filter((q) => Math.max(a[0], b[0]) + pad > q.x0 && Math.min(a[0], b[0]) - pad < q.x1 && Math.max(a[1], b[1]) + pad > q.z0 && Math.min(a[1], b[1]) - pad < q.z1);
+      if (!near.length) continue;
+      const wet = (x: number, z: number): boolean => near.some(({ rows }) => {
+        let inside = false;
+        for (const [p, q] of rows.get(Math.floor(z / 16)) ?? []) if (p[1] > z !== q[1] > z && x < p[0] + ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1])) inside = !inside;
+        return inside;
+      });
+      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
+      for (const s of [1, -1]) for (let k = 0; k < steps; k++) {
+        const at = (t: number, d: number): Pt => [0, 1].map((c) => a[c] + (b[c] - a[c]) * t + s * d * (off[i][c] * (1 - t) + off[i + 1][c] * t)) as unknown as Pt;
+        const mid = at((k + 0.5) / steps, hw + SHORE_W);
+        if (!wet(...mid) && !wet(...at((k + 0.5) / steps, hw + 0.2))) continue;
+        const ends = [k / steps, (k + 1) / steps].map((t) => [at(t, hw - 0.1), at(t, hw + SHORE_W)]);
+        // Never over another road: junctions stay open.
+        if ([...ends.flat(), mid].some(([x, z]) => cells.get(Math.floor(x / 32) * 65536 + Math.floor(z / 32))?.some((o) => o.road !== road && segDist(x, z, ...o.p, ...o.q) < o.r))) continue;
+        const mb = chunkFor(...mid);
+        const [[i0, o0], [i1, o1]] = ends.map(([inner, outer]) => [
+          mb.vertex(inner[0], groundY(...inner) + COVER + 0.03, inner[1], SHORE), mb.vertex(outer[0], groundY(...outer) - 0.05, outer[1], SHORE)]);
+        if (s > 0) { mb.tri(o0, i0, o1); mb.tri(i0, i1, o1); } else { mb.tri(i0, o0, i1); mb.tri(o0, o1, i1); }
+      }
+    }
+  }
+}
+
 /** All drivable roads as chunked ribbon meshes plus discs that fill junctions. */
 export function buildRoads(map: MapData): THREE.Group {
   const chunks = new Map<string, FlatMeshBuilder>();
@@ -387,7 +458,7 @@ export function buildRoads(map: MapData): THREE.Group {
   };
   const color = new THREE.Color();
   let humps = 0;
-  const covered = coveredBy(map);
+  const covered = coveredBy(map, [...map.water, ...map.parks]);
   const lanePaint = new THREE.Color(0xc0beb0);
   const edgePaint = new THREE.Color(0xd9a634); // yellow beside the divider
   const TOWN_ASPHALT = ASPHALT; // one colour for highways, main roads, connecting roads and circles, so junctions have no patches
@@ -653,6 +724,7 @@ export function buildRoads(map: MapData): THREE.Group {
   group.userData.humps = humps;
   group.name = 'roads';
   addFlyovers(map, group);
+  addShores(map, chunkFor);
   for (const [key, mb] of chunks) {
     if (mb.empty) continue;
     const mesh = new THREE.Mesh(mb.build(), mat);
