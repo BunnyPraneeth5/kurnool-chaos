@@ -1,10 +1,11 @@
 import type { MapData } from '../map/types';
 import { DEPTH, VILLAS_NAME, villaAt } from '../map/villas';
+import { PALACE_NAME } from '../map/palace';
 import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 
 // Named places for the full map's labels and the "you are entering" popup (Bunny 2026-12-05).
 // Everything comes from the map file (landmarks, rivers and canals, police stations,
-// hospitals) or the room lobby on Jagannatha Gattu. Only the villas (N.2) are made up.
+// hospitals) or the room lobby on Jagannatha Gattu. Only the villas (N.2) and the boss's palace (A.7) are made up.
 
 export type PlaceKind = 'landmark' | 'hill' | 'water' | 'police' | 'hospital';
 
@@ -57,6 +58,8 @@ export function buildPlaces(map: MapData): Place[] {
     const [x, z] = villaAt(map, DEPTH / 2, 0);
     out.push({ id: 'villas', en: VILLAS_NAME, kind: 'landmark', x, z, prio: 1, r: 130 });
   }
+
+  if (map.palace) out.push({ id: 'palace', en: PALACE_NAME, kind: 'landmark', x: map.palace.x, z: map.palace.z, prio: 1, r: 60 });
 
   // Rivers and canals: one label per name, on the longest stretch (spellings of the canal merged).
   const longest = new Map<string, { pts: [number, number][]; len: number }>();

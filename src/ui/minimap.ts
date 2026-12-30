@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapData } from '../map/types';
 import { FullMap, drawPin } from './fullmap';
 import { CIRCLE, DEPTH, HALF, villaAt } from '../map/villas';
+import { A0, A3, B0, B3, HALF_A, HALF_B, palaceAt } from '../map/palace';
 import { buildPlaces, type Place } from './places';
 import { routeLeft, strokeRoute } from './routeMap';
 import type { RouteLine } from '../modes/types';
@@ -131,6 +132,26 @@ export class Minimap {
       g.moveTo(...at(-20, 0));
       g.lineTo(...at(CIRCLE.u, 0));
       g.stroke();
+    }
+    if (this.map.palace) {
+      // The boss's palace: the yard inside its walls and the house.
+      const box = (a0: number, a1: number, b0: number, b1: number): void => {
+        g.beginPath();
+        [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].forEach(([a, b], i) => {
+          const [x, z] = palaceAt(this.map, a, b);
+          if (i) g.lineTo(px(x), pz(z));
+          else g.moveTo(px(x), pz(z));
+        });
+        g.closePath();
+        g.fill();
+        g.stroke();
+      };
+      g.lineWidth = 1;
+      g.strokeStyle = '#e0b64c';
+      g.fillStyle = '#5a4630';
+      box(-HALF_A, HALF_A, -HALF_B, HALF_B);
+      g.fillStyle = '#7c2d28';
+      box(A0, A3, B0, B3);
     }
     return c;
   }

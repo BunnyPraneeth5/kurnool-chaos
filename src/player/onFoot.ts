@@ -218,6 +218,11 @@ export class OnFootPlayer {
     this.sync();
   }
 
+  /** Leave the body out of the picture while the camera is squeezed right behind it (the shadow stays). */
+  showBody(on: boolean): void {
+    this.body.visible = on;
+  }
+
   get rolling(): boolean {
     return this.rollT > 0;
   }

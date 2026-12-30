@@ -30,6 +30,7 @@ import { ChaseCamera } from './player/chaseCamera';
 import { FreeCamera } from './player/freeCamera';
 import { Vehicle } from './vehicles/vehicle';
 import { inVillas } from './map/villas';
+import { inPalace } from './map/palace';
 import { spawnParkedVehicles } from './vehicles/parked';
 import { setRider } from './vehicles/models';
 import { hullDistance, type Bumper } from './vehicles/hull';
@@ -236,7 +237,7 @@ export class Game {
       (x, z, y) => this.world.heightAt(x, z, y),
       (x, z, y) => {
         const r = this.roads.nearest(x, z, 0, 40);
-        return (!!r && r.dist < r.hw + 0.4) || y > groundY(x, z) + 0.6 || inVillas(map, x, z) || floors.some((f) => pointInRing(x, z, f));
+        return (!!r && r.dist < r.hw + 0.4) || y > groundY(x, z) + 0.6 || inVillas(map, x, z) || inPalace(map, x, z) || floors.some((f) => pointInRing(x, z, f));
       },
       this.low,
     );
@@ -492,6 +493,7 @@ export class Game {
       if (!down) this.friendsRunOver();
       this.keepOffCars();
       this.chase.update(dt, this.player, this.world);
+      this.player.showBody(!this.chase.tooClose);
       this.findNearCar();
     }
     // Stats: distance (teleports do not count) and top speed.

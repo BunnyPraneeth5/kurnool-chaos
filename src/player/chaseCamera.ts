@@ -7,6 +7,10 @@ import { CAMERA_SCALE, settings } from '../ui/settings';
 
 const FOOT_DIST = 6.2;
 const FOOT_HEIGHT = 3.3;
+/** In a room the camera comes this close and low, and stays this far under the ceiling. */
+const ROOM_DIST = 3.7;
+const ROOM_HEIGHT = 2.25;
+const ROOM_TOP = 0.45;
 const CAR_DIST = 9.5;
 const CAR_HEIGHT = 4.4;
 
@@ -58,6 +62,11 @@ export class ChaseCamera {
   private pitch = 0;
   private idle = 0;
   private shakeAmt = 0;
+  /** walls all round (the palace), and inside a room */
+  private walls = false;
+  private room = false;
+  /** metres left between the camera and the player */
+  private squeezed = Infinity;
   private readonly pos = new THREE.Vector3();
   private readonly target = new THREE.Vector3();
   private readonly lookPt = new THREE.Vector3();
@@ -70,6 +79,7 @@ export class ChaseCamera {
     this.yaw = this.pitch = 0;
     this.place(t, world, inCar);
     this.pos.copy(this.target);
+    if (this.walls) this.stayInSight(t, world);
     this.widen(1e3, 0);
     this.apply(t);
   }
@@ -100,7 +110,8 @@ export class ChaseCamera {
       this.pitch -= this.pitch * k;
     }
     this.place(t, world, inCar);
-    this.pos.lerp(this.target, Math.min(1, dt * 6));
+    this.pos.lerp(this.target, Math.min(1, dt * (this.room ? 10 : 6)));
+    if (this.walls) this.stayInSight(t, world);
     this.widen(dt, inCar && !this.calm ? speedFov(t.speed, (t.boostT ?? 0) > 0) : 0);
     this.apply(t);
     if (this.shakeAmt > 0) {
@@ -129,9 +140,44 @@ export class ChaseCamera {
     const h = Math.max(0.8, base * (1 + this.pitch));
     const d = dist * (1 - Math.max(0, this.pitch) * 0.25);
     const a = this.camA + this.yaw;
+    this.walls = world.closeWalls(t.x, t.z);
+    if (this.walls) {
+      // In and around the palace walls are for people of one floor only: go close, then stayInSight().
+      const top = inCar ? null : world.ceilingAt(t.x, t.z, t.y);
+      this.room = top !== null;
+      const back = top === null ? d : ROOM_DIST * CAMERA_SCALE[settings().camera] * (1 - Math.max(0, this.pitch) * 0.25);
+      const up = top === null ? h : Math.max(0.8, Math.min(top - t.y - ROOM_TOP, ROOM_HEIGHT * (1 + this.pitch)));
+      const x = t.x - Math.sin(a) * back, z = t.z - Math.cos(a) * back;
+      // Just outside a door with the camera still in the room behind: under that ceiling and its lamps.
+      const over = inCar || top !== null ? null : world.ceilingAt(x, z, t.y);
+      const y = over === null ? t.y + up : Math.min(t.y + up, t.y + ROOM_HEIGHT * (1 + this.pitch), over - ROOM_TOP);
+      this.target.set(x, Math.max(y, world.heightAt(x, z, t.y) + (this.room || over !== null ? 0.8 : 1.5)), z);
+      return;
+    }
+    this.room = false;
     const r = world.collide(t.x - Math.sin(a) * d, t.z - Math.cos(a) * d, 1.2);
     // Never inside a hill behind the player.
     this.target.set(r.x, Math.max(t.y + h, world.heightAt(r.x, r.z) + 1.5), r.z);
+  }
+
+  /** So close behind the player (back to a wall) that their head would fill the picture. */
+  get tooClose(): boolean {
+    return this.walls && this.squeezed < 0.9;
+  }
+
+  /** Pull the camera in along its line to the player until no wall stands between them. */
+  private stayInSight(t: Followable, world: CollisionWorld): void {
+    const dx = this.pos.x - t.x, dz = this.pos.z - t.z, d = Math.hypot(dx, dz);
+    const n = Math.ceil(d / 0.35);
+    this.squeezed = d;
+    for (let i = 1; i <= n; i++) {
+      if (!world.collide(t.x + (dx * i) / n, t.z + (dz * i) / n, 0.3, this.pos.y).hit) continue;
+      const k = Math.max(0.25 / Math.max(d, 0.25), (i - 1) / n);
+      this.pos.x = t.x + dx * k;
+      this.pos.z = t.z + dz * k;
+      this.squeezed = d * k;
+      return;
+    }
   }
 
   private apply(t: Followable): void {
