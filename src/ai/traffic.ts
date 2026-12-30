@@ -66,12 +66,17 @@ export function busyOf(road: Road): Busy {
   if (road.traffic === 'main') return 'main';
   return road.width >= 7 ? 'road' : 'lane';
 }
-/** At most this share of the traffic starts on lanes, and off the main roads altogether. */
-const LANE_SHARE = 0.3;
-const OFF_MAIN_SHARE = 0.7;
+/** At most this share of the traffic starts on lanes, and off the main roads: with one close by, and with none. */
+const LANE_SHARE = 0.15;
+const OFF_MAIN_SHARE = 0.3;
+const NO_MAIN_SHARE = 0.5;
 /** With fewer than this share on main roads (ahead of you when driving), move vehicles there. */
-const MAIN_SHARE = 0.35;
-const TURN_WEIGHT: Record<Busy, number> = { main: 3, road: 1, lane: 0.4, none: 0 };
+const MAIN_SHARE = 0.6;
+const FAR_MAIN_SHARE = 0.35; // the nearest one is streets away
+/** Main roads this close to the player get this many times more of the new traffic than far ones. */
+const CLOSE_MAIN_M = 190;
+const CLOSE_MAIN = 2.5;
+const TURN_WEIGHT: Record<Busy, number> = { main: 5, road: 1, lane: 0.25, none: 0 };
 const supportsHeavyTraffic = (road: Road): boolean => road.width >= BIG_ROAD_W || (road.width >= 6.5 && MAIN_ROAD.test(road.kind));
 
 const CRUISE: Record<string, number> = { trunk: 13, primary: 12, secondary: 11, tertiary: 9, residential: 7, unclassified: 7, living_street: 5, service: 5 };
@@ -120,6 +125,13 @@ interface Focus {
   z: number;
   a?: number;
   speed?: number;
+}
+
+/** A main-road edge near the player, and its share of the new traffic. */
+interface MainRoad {
+  edge: number;
+  len: number;
+  share: number;
 }
 
 export class TrafficCar extends Agent {
@@ -262,9 +274,10 @@ export class Traffic {
     const want = this.count - this.extraNear;
     if (this.first || this.spawnWait <= 0) {
       const mains = this.mainsNear(focus);
-      if (!this.first && this.cars.length >= want && mains.length) this.freeForMain(focus, want);
+      const close = mains.some((m) => m.share > m.len);
+      if (!this.first && this.cars.length >= want && mains.length) this.freeForMain(focus, want * (close ? MAIN_SHARE : FAR_MAIN_SHARE));
       const tries = this.first ? this.count * 8 : 4;
-      for (let i = 0; i < tries && this.cars.length < want; i++) this.trySpawn(focus, this.first ? SPAWN_MIN_FIRST : SPAWN_MIN, others, i % 2 === 0 ? mains : []);
+      for (let i = 0; i < tries && this.cars.length < want; i++) this.trySpawn(focus, this.first ? SPAWN_MIN_FIRST : SPAWN_MIN, others, (close ? i % 4 === 3 : i % 2 === 1) ? [] : mains, close);
       this.first = false;
       this.spawnWait = 0.25;
     }
@@ -298,19 +311,24 @@ export class Traffic {
   }
 
   /** Main-road edges around the player, further out the way they drive. */
-  private mainsNear(focus: Focus): { edge: number; len: number }[] {
+  private mainsNear(focus: Focus): MainRoad[] {
     const ahead = Math.max(-100, Math.min(100, (focus.speed ?? 0) * 5));
     const x = focus.x + Math.sin(focus.a ?? 0) * ahead, z = focus.z + Math.cos(focus.a ?? 0) * ahead;
-    return this.mains.filter((m) => Math.hypot(m.x - x, m.z - z) < SPAWN_MAX);
+    const out: MainRoad[] = [];
+    for (const m of this.mains) {
+      const d = Math.hypot(m.x - x, m.z - z);
+      if (d < SPAWN_MAX) out.push({ edge: m.edge, len: m.len, share: m.len * (d < CLOSE_MAIN_M ? CLOSE_MAIN : 1) });
+    }
+    return out;
   }
 
   /** Full, but the main roads (ahead, when driving) are nearly empty: drop a far vehicle that is elsewhere. */
-  private freeForMain(focus: Focus, want: number): void {
+  private freeForMain(focus: Focus, enough: number): void {
     const v = focus.speed ?? 0;
     const sx = Math.sin(focus.a ?? 0) * Math.sign(v), cz = Math.cos(focus.a ?? 0) * Math.sign(v);
     const useful = (c: TrafficCar): boolean =>
       busyOf(this.graph.map.roads[c.arc.road]) === 'main' && (Math.abs(v) < 8 || (c.x - focus.x) * sx + (c.z - focus.z) * cz > 0);
-    if (this.cars.filter(useful).length >= want * MAIN_SHARE) return;
+    if (this.cars.filter(useful).length >= enough) return;
     let far: TrafficCar | null = null;
     let fd = SPAWN_MIN;
     for (const c of this.cars) {
@@ -928,16 +946,16 @@ export class Traffic {
     return true;
   }
 
-  /** A main-road edge by length (F.1). */
-  private mainSpot(mains: readonly { edge: number; len: number }[]): { edge: number; x: number; z: number } {
-    let r = Math.random() * mains.reduce((s, m) => s + m.len, 0);
-    const m = mains.find((q) => (r -= q.len) <= 0) ?? mains[mains.length - 1];
+  /** A main-road edge by length (F.1), close ones more often. */
+  private mainSpot(mains: readonly MainRoad[]): { edge: number; x: number; z: number } {
+    let r = Math.random() * mains.reduce((s, m) => s + m.share, 0);
+    const m = mains.find((q) => (r -= q.share) <= 0) ?? mains[mains.length - 1];
     const e = this.graph.map.graph.edges[m.edge];
     const [x, z] = pointAlong(this.graph.map.roads[e.road].pts.slice(e.i0, e.i1 + 1), Math.random() * e.len);
     return { edge: m.edge, x, z };
   }
 
-  private trySpawn(focus: { x: number; z: number }, min: number, others: readonly Obstacle[], mains: readonly { edge: number; len: number }[]): void {
+  private trySpawn(focus: { x: number; z: number }, min: number, others: readonly Obstacle[], mains: readonly MainRoad[], mainNear: boolean): void {
     const ang = Math.random() * Math.PI * 2;
     const dist = min + Math.random() * (SPAWN_MAX - min);
     const p = mains.length ? this.mainSpot(mains) : this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 60);
@@ -956,7 +974,7 @@ export class Traffic {
         if (b === 'lane') lanes++;
         if (b !== 'main') off++;
       }
-      if (off >= this.count * OFF_MAIN_SHARE || (busy === 'lane' && lanes >= this.count * LANE_SHARE)) return;
+      if (off >= this.count * (mainNear ? OFF_MAIN_SHARE : NO_MAIN_SHARE) || (busy === 'lane' && lanes >= this.count * LANE_SHARE)) return;
     }
     let r = Math.random();
     let type = MIX.find(([, share]) => (r -= share) <= 0)?.[0] ?? 'car';

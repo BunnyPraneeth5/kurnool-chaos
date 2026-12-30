@@ -170,22 +170,6 @@ export class BorderMeshes {
       for (let i = 1; i < f.l.length; i++) {
         if (f.crossing && i % 2 === 0) continue;
         const mb = at(f.l[i][0], f.l[i][1]);
-        if (f.frontage) {
-          const a = f.r[i - 1], b = f.r[i];
-          const edge = (p: Pt, q: Pt): Pt => {
-            const t = 0.26 / Math.hypot(q[0] - p[0], q[1] - p[1]);
-            return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-          };
-          const p = edge(a, f.l[i - 1]), q = edge(b, f.l[i]);
-          const paint = i % 2 ? BLACK : YELLOW;
-          quad(mb, [a, top(a)], [b, top(b)], [q, top(q)], [p, top(p)], up(), paint);
-          face(mb, a, b, v => groundY(...v), top, paint, f.l[i]);
-          const l = f.l[i - 1], r = f.l[i];
-          quad(mb, [p, top(p)], [q, top(q)], [r, top(r)], [l, top(l)], up(),
-            i % 2 ? PAVE_A : PAVE_B);
-          face(mb, r, l, v => groundY(...v), top, PAVE_B, a);
-          continue;
-        }
         const col = f.crossing ? LAMP : i % 2 ? PAVE_A : PAVE_B;
         quad(mb, [f.l[i - 1], top(f.l[i - 1])], [f.l[i], top(f.l[i])], [f.r[i], top(f.r[i])], [f.r[i - 1], top(f.r[i - 1])], up(), col);
         if (!f.crossing && f.y >= 0) face(mb, f.r[i - 1], f.r[i], (p) => groundY(p[0], p[1]), top, PAVE_B, f.l[i]);
@@ -226,7 +210,8 @@ export class BorderMeshes {
             const x = a[0] + (cx - a[0]) * t, z = a[1] + (cz - a[1]) * t;
             return [[x,z], groundY(x,z) + 0.37];
           };
-          quad(mb, edge(p,0), edge(q,0), edge(q,0.17), edge(p,0.17), up(), PAVE_A);
+          const wide = (a: Pt): number => (is.bed ? Math.min(0.17, 0.25 / (Math.hypot(cx - a[0], cz - a[1]) || 1)) : 0.17);
+          quad(mb, edge(p,0), edge(q,0), edge(q, wide(q)), edge(p, wide(p)), up(), PAVE_A);
         }
         continue;
       }

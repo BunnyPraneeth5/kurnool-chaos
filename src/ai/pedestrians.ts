@@ -3,7 +3,8 @@ import { createPedestrianMeshes, createPedestrianShade, PEDESTRIAN_PROFILES } fr
 import type { CollisionWorld } from '../map/collision';
 import { VEHICLES } from '../vehicles/params';
 import { hullDistance, type Bumper } from '../vehicles/hull';
-import type { RoadGraph } from './graph';
+import { pointAlong, type RoadGraph } from './graph';
+import { busyOf } from './traffic';
 import { Footpaths, awayFromRoad, crossingSafe, type Foot, type Link, type Mover } from './footpaths';
 import { Tumble, runOverForce } from '../combat/tumble';
 
@@ -15,6 +16,13 @@ import { Tumble, runOverForce } from '../combat/tumble';
 const SPAWN_MIN = 35;
 const SPAWN_MAX = 150;
 const DESPAWN = 190;
+/** Most people are on the main roads (Bunny 2026-12-30): this share of new ones when one is close by... */
+const MAIN_SHARE = 0.75;
+/** ...and only this share of the people in a colony with no main road near. */
+const COLONY_SHARE = 0.7;
+/** With fewer than this share on the main roads, someone this far away (m) elsewhere makes room. */
+const MOVE_SHARE = 0.55;
+const MOVE_M = 95;
 const WALK = 1.3; // m/s
 const CROSS_CHANCE = 0.45; // at a junction, go over a road (when it is safe)
 const CROSS_SPEED = 2; // m/s, people do not dawdle in the road
@@ -100,6 +108,12 @@ export class Pedestrians {
   /** People on the road surface right now: traffic stops for them, and steers round those lying down. */
   readonly inRoad: { body: Bumper; down: boolean }[] = [];
   readonly paths: Footpaths;
+  /** main-road edges people can walk along, and their middles */
+  private readonly mains: { edge: number; len: number; x: number; z: number }[] = [];
+  private readonly mainEdges = new Set<number>();
+  /** the ones close to the player (looked up twice a second) */
+  private near: { edge: number; len: number }[] = [];
+  private lookT = 0;
   /** The same people as `inRoad` (for the shared world's in-road flag, Phase S). */
   readonly inRoadPeds: Ped[] = [];
   /** Set for a frame when the player drove fast right past someone on the roadside. */
@@ -130,6 +144,13 @@ export class Pedestrians {
       return { x: r.x, z: r.z };
     });
     this.graph = graph;
+    graph.map.graph.edges.forEach((e, edge) => {
+      const road = graph.map.roads[e.road];
+      if (busyOf(road) !== 'main' || e.len < 12 || !this.paths.walkable(edge)) return;
+      const [x, z] = pointAlong(road.pts.slice(e.i0, e.i1 + 1), e.len / 2);
+      this.mains.push({ edge, len: e.len, x, z });
+      this.mainEdges.add(edge);
+    });
     this.models = createPedestrianMeshes(count + EXTRA_CAP);
     this.modelCounts = this.models.map(() => 0);
     this.shade = createPedestrianShade(count + EXTRA_CAP);
@@ -146,7 +167,10 @@ export class Pedestrians {
       if (Math.hypot(p.x - focus.x, p.z - focus.z) > DESPAWN && this.others.every((o) => Math.hypot(p.x - o.x, p.z - o.z) > DESPAWN)) this.peds.splice(i, 1);
     }
     if (this.peds.length > this.count) this.peds.length = this.count;
-    for (let tries = 0; tries < 6 && this.peds.length < this.count - this.extraNear; tries++) this.spawn(focus);
+    this.lookT -= dt;
+    if (this.lookT <= 0) this.lookAround(focus);
+    const want = Math.ceil((this.count - this.extraNear) * (this.near.length ? 1 : COLONY_SHARE));
+    for (let tries = 0; tries < 6 && this.peds.length < want; tries++) this.spawn(focus);
     this.inRoad.length = 0;
     this.inRoadPeds.length = 0;
     this.scared = false;
@@ -433,21 +457,41 @@ export class Pedestrians {
     }
   }
 
+  /** Every half second: which main roads are close, and do enough of the people walk there? */
+  private lookAround(focus: { x: number; z: number }): void {
+    this.lookT = 0.5;
+    this.near = this.mains.filter((m) => Math.hypot(m.x - focus.x, m.z - focus.z) < SPAWN_MAX);
+    if (!this.near.length || this.peds.length < this.count - this.extraNear) return;
+    const onMain = (p: Ped): boolean => p.foot !== null && this.mainEdges.has(p.foot.edge);
+    if (this.peds.filter(onMain).length >= this.peds.length * MOVE_SHARE) return;
+    let far = -1, fd = MOVE_M;
+    this.peds.forEach((p, i) => {
+      const d = Math.min(Math.hypot(p.x - focus.x, p.z - focus.z), ...this.others.map((o) => Math.hypot(p.x - o.x, p.z - o.z)));
+      if (d > fd && p.down <= 0 && !onMain(p)) [far, fd] = [i, d];
+    });
+    if (far >= 0) this.peds.splice(far, 1);
+  }
+
   private spawn(focus: { x: number; z: number }): void {
-    const ang = Math.random() * Math.PI * 2;
-    const dist = SPAWN_MIN + Math.random() * (SPAWN_MAX - SPAWN_MIN);
-    const e = this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 40);
-    if (!e) return;
-    if (!this.paths.walkable(e.edge) || Math.hypot(e.x - focus.x, e.z - focus.z) < SPAWN_MIN) return;
-    // Not next to a friend either (Phase S): they would see them pop up.
-    if (this.others.some((o) => Math.hypot(e.x - o.x, e.z - o.z) < SPAWN_MIN)) return;
-    const feet = this.paths.feet(e.edge, Math.random() < 0.5 ? 1 : -1);
+    let edge: number;
+    if (this.near.length && Math.random() < MAIN_SHARE) {
+      let r = Math.random() * this.near.reduce((s, m) => s + m.len, 0);
+      edge = (this.near.find((m) => (r -= m.len) <= 0) ?? this.near[0]).edge;
+    } else {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = SPAWN_MIN + Math.random() * (SPAWN_MAX - SPAWN_MIN);
+      const e = this.graph.nearest(focus.x + Math.sin(ang) * dist, focus.z + Math.cos(ang) * dist, 40);
+      if (!e || !this.paths.walkable(e.edge)) return;
+      edge = e.edge;
+    }
+    const feet = this.paths.feet(edge, Math.random() < 0.5 ? 1 : -1);
     const foot = feet[Math.floor(Math.random() * feet.length)];
     if (!foot) return;
     const i = Math.floor(Math.random() * foot.pts.length);
     const [x, z] = foot.pts[i];
     const far = Math.hypot(x - focus.x, z - focus.z);
-    if (far < SPAWN_MIN || far > DESPAWN || this.others.some((o) => Math.hypot(x - o.x, z - o.z) < SPAWN_MIN)) return;
+    // Not next to a friend either (Phase S): they would see them pop up.
+    if (far < SPAWN_MIN || far > SPAWN_MAX + 20 || this.others.some((o) => Math.hypot(x - o.x, z - o.z) < SPAWN_MIN)) return;
     const p = this.make(this.nextId(), Math.floor(Math.random() * SHIRTS.length), x, z, this.world.heightAt(x, z), Math.random() * Math.PI * 2);
     p.foot = foot;
     p.i = i;

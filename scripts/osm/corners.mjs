@@ -127,10 +127,10 @@ function grow(line, m) {
 }
 
 /**
- * `keepOut` = [x, z, r] places laid out by hand. Returns { spots, kerbs, fills, islands }:
+ * Returns { spots, kerbs, fills, islands }:
  * spots [x, z, r] where this outline takes over from the plain strips beside the roads.
  */
-export function streetCorners({ roads, nodes, edges }, keepOut) {
+export function streetCorners({ roads, nodes, edges }) {
   const ground = (r) => r.id !== -1 && !r.bridge && !r.tunnel;
   const arms = new Map();
   for (const e of edges) for (const n of [e.a, e.b]) {
@@ -143,7 +143,6 @@ export function streetCorners({ roads, nodes, edges }, keepOut) {
     if (list.length < 3 || list.some((a) => !ground(a.road) || a.lift > 0.05)) continue;
     if (!list.some((a) => a.road.sidewalks?.length || /^(trunk|primary|secondary)$/.test(a.road.kind))) continue;
     const [x, z] = nodes[n];
-    if (keepOut.some(([kx, kz, r]) => Math.hypot(kx - x, kz - z) < r)) continue;
     spots.push([x, z, r1(Math.max(...list.map((a) => a.road.width)) / 2 + ARM)]);
   }
   spots.sort((p, q) => p[0] - q[0] || p[1] - q[1]);

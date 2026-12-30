@@ -2458,8 +2458,7 @@ const pilotSettings = JSON.parse(await readFile(new URL('./busstand-pilot.json',
 developPilotRoads(map, pilotSettings);
 developBusStandHub(map, STYLE);
 validate(map);
-// Raj Vihar's corners are laid out by hand (src/map/rajStreet.ts).
-const corners = streetCorners({ roads: map.roads, nodes, edges }, [[1969, -2177, 62]]);
+const corners = streetCorners({ roads: map.roads, nodes, edges });
 
 // Building outlines go into the file as whole-decimetre deltas (src/map/loadMap.ts unpacks them).
 function packBuildingRing(ring) {

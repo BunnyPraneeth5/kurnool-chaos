@@ -4,7 +4,7 @@ import type { MapData, Pt } from './types';
 import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
 import { makeRng, pointInRing } from '../util/rng';
-import { roadNear } from './waterways';
+import { roadInBox, roadNear } from './waterways';
 
 // Green park patches plus low-poly trees, instanced per 500 m chunk. The trees are the same on
 // every quality level: their trunks are solid (task N.4), so everyone must see all of them.
@@ -95,6 +95,7 @@ export function buildParks(map: MapData): THREE.Group {
   group.name = 'parks';
 
   const mb = new FlatMeshBuilder();
+  const onRoad = roadInBox(map);
   const green = new THREE.Color();
 
   map.parks.forEach((park, i) => {
@@ -102,7 +103,7 @@ export function buildParks(map: MapData): THREE.Group {
     if (ring.length < 3) return;
     const rng = parkRng(i);
     green.setHSL(0.27 + rng() * 0.06, park.field ? 0.19 : 0.32, 0.3 + rng() * 0.06);
-    drapePolygon(() => mb, ring, [], (x, z) => groundY(x, z) + PARK_Y, green, 20);
+    drapePolygon(() => mb, ring, [], (x, z) => groundY(x, z) + PARK_Y, green, 20, undefined, onRoad);
   });
 
   if (!mb.empty) {
