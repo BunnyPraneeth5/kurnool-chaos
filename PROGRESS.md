@@ -2,13 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-30 — Horns and sirens in the game (branch `bunny/horns-and-green`, not live yet)
+## 2026-12-30 — Horns and sirens in the game (live)
 
 - Bunny approved everything on the trial page. Bike: today's horn or the motorcycle horn; bicycle and bullock cart: one of two bells each; ambulance: one of two sirens; all at random per vehicle, kept when you take it from traffic. A friend may hear the other one on your vehicle, as with bike engines.
 - Bus: a tap plays the short Kerala horn, held longer than 0.35 s the long one takes over; traffic uses the short one. Police: slow siren far off, the fast one mixes in from 80 m and is alone inside 50 m.
 - Auto, car, SUV, sports car, lorry keep their horns. An ambulance in traffic honks with the car horn now; it had the old bus horn.
 - 45 files, 489 KB: `siren`, `horn-lorry`, `horn-bike`, `engine-auto` and `engine-bike` were made smaller (loudness per band within 0.7 dB, loop points unmoved). The old bus horn is gone. Three recordings are CC BY: named with their licence on the About page.
 - Checked: build, typecheck, all 445 tests; in the game all 10 vehicles tapped and held, both choices heard on 4 kinds, police at six distances, friends' ambulances, traffic honks. Not checked: a real phone, two real players.
+- Live (`f08c8f3`): all 445 tests passed again on `main`; all 45 live sound files match ours; in the live game the bicycle bell and both bus horns were tapped and held, no errors. Sirens and the other vehicles were tried in the local build only.
 
 ## 2026-12-30 — Horns and sirens: trial page (branch `bunny/horns-and-green`)
 
