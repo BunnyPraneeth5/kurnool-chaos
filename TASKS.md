@@ -23,7 +23,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
     - [x] Part 1: the palace itself, inside and outside (`bunny/boss-palace`).
     - [x] Part 2: guards and the boss fight inside (`bunny/boss-palace`).
     - [x] Part 3: his SUV escape and the chase (`bunny/boss-palace`).
-  - [ ] A.7b One villa you can enter: home and garage, money saved.
+  - [x] A.7b One villa you can enter (Raja Bhavanam): bed, weapon cupboard, garage for 3, money saved. Built 2026-12-31 on `bunny/villa-home`; not live, waiting for Bunny.
   - [ ] A.7c Gang in the streets and four optional missions; the SP phones about the thief.
   - [ ] A.7d Billboards: the boss, then the player.
   - [ ] A.7e Real places (police training centre, Kids World, grounds, colleges) and a few parking lots.

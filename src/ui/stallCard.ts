@@ -10,7 +10,7 @@ import { h } from './menu';
 // Tap (or click) to buy and eat on the spot. Rules in src/economy/stalls.ts.
 
 export class StallCard {
-  private readonly el = h('div');
+  private readonly el = h('div', 'standcard');
   private stall: Stall | null = null;
   private readonly buttons: { item: StallItem; b: HTMLButtonElement }[] = [];
 

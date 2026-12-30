@@ -27,7 +27,7 @@ Agreed with Bunny in chat, 2026-12-06, after the first friends playtest. This is
 
 - The currency is called **Kasu** and **Dabbu** (plural **Kasulu**, **Dabbulu**; Bunny, 2026-12-06), used interchangeably (Bunny: "use the two names randomly"). The HUD, toasts, the phone and the bills switch between "Kasu" and "Dabbulu" at random (confirmed).
 - Today's chaos points become this money.
-- **Per session only, never saved.** Everyone, solo or in a room, starts with **200** when they join. Joining late also gives 200.
+- **In a room: per session only, never saved.** Playing alone, your home keeps it on that phone (A.7b, 2026-12-31). Everyone starts with **200** when they join a room, or on a new phone. Joining late also gives 200.
 - **Money and score are separate.** Score is for the round results and resets each round; money carries on through the session. Spending never lowers the score.
 - Money never goes below 0.
 

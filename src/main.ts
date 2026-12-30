@@ -165,6 +165,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let flyover: Flyover | null = null;
   let buildings: ReturnType<typeof buildBuildings> | undefined;
   let palace: PalaceMeshes | undefined;
+  let villas: VillaMeshes | undefined;
   const cityP = (async () => {
     const map = await mapP;
     mapForGuide = map;
@@ -196,7 +197,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       () => buildPoliceStations(map),
       () => buildHospitals(map),
       () => {
-        const v = new VillaMeshes(map, quality);
+        const v = (villas = new VillaMeshes(map, quality));
         sky.onLook((l) => v.setGlow(l.windows, l.lamps));
         return v;
       },
@@ -229,6 +230,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         sky.update(camera);
         cityCull.update(camera);
         palace?.update(camera);
+        villas?.update(camera);
         paint();
         if (first) {
           first = false;
@@ -307,6 +309,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     // Solo start area (task P.4).
     const sp = areaStart(map, game.roads, choice.area, 0, Date.now() & 0xffff);
     game.placeAt(sp.x, sp.z, sp.heading);
+    // Your home keeps your money, weapons and vehicles, and its bed changes the time of day (A.7b).
+    game.home.skipTo = (p) => sky.skipTo(p);
+    game.home.start();
   }
   // Roads and borders (Phase R): drawn from the same data as the collision world's borders.
   const borderMeshes = new BorderMeshes(map, game.world, quality);
@@ -401,6 +406,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     sky.update(camera);
     cityCull.update(camera);
     palace?.update(camera);
+    villas?.update(camera);
     borderCull.update(camera);
     headlights.update(camera, !!painter?.glow, (x, z, near) => game.world.heightAt(x, z, near));
     paint();

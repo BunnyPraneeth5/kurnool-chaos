@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Your home (money, weapon cupboard, 3 vehicles) is saved only when you play alone, and only on that phone; rooms still start everyone with 200 | Rooms must stay fair, and nothing about a player is stored online |
+| 2026-12-31 | The cupboard stores what you put in; it is not a free weapon shop | Otherwise nobody would buy or pick up weapons |
+| 2026-12-31 | A vehicle left in a bay is repaired and keeps its bay, also while you drive it; a blown-up one is gone | A garage you can trust, but losing a vehicle still means something |
 | 2026-12-31 | No race ghosts (A.14 scrapped) | Bunny does not want them |
 | 2026-12-30 | One crash takes at most 15 of 100 vehicle health; hits on a driver do 35% to the vehicle; a wreck gives 4 s to get out and blows up after 8 s | Friends' playtest: vehicles blew up within 2 hits. Replaces the 2026-11-28 crash numbers |
 | 2026-12-30 | The radio is silent only in the boss fight and while knocked out; music goes down under its voice | Bunny: no need to be silent in police chases and rooms. City races follow the same rule |

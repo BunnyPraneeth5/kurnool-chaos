@@ -143,15 +143,15 @@ export class ChaseCamera {
     this.walls = world.closeWalls(t.x, t.z);
     if (this.walls) {
       // In and around the palace walls are for people of one floor only: go close, then stayInSight().
-      const top = inCar ? null : world.ceilingAt(t.x, t.z, t.y);
-      this.room = top !== null;
-      const back = top === null ? d : ROOM_DIST * CAMERA_SCALE[settings().camera] * (1 - Math.max(0, this.pitch) * 0.25);
+      const top = world.ceilingAt(t.x, t.z, t.y);
+      this.room = top !== null && !inCar;
+      const back = !this.room ? d : ROOM_DIST * CAMERA_SCALE[settings().camera] * (1 - Math.max(0, this.pitch) * 0.25);
       const up = top === null ? h : Math.max(0.8, Math.min(top - t.y - ROOM_TOP, ROOM_HEIGHT * (1 + this.pitch)));
       const x = t.x - Math.sin(a) * back, z = t.z - Math.cos(a) * back;
       // Just outside a door with the camera still in the room behind: under that ceiling and its lamps.
       const over = inCar || top !== null ? null : world.ceilingAt(x, z, t.y);
       const y = over === null ? t.y + up : Math.min(t.y + up, t.y + ROOM_HEIGHT * (1 + this.pitch), over - ROOM_TOP);
-      this.target.set(x, Math.max(y, world.heightAt(x, z, t.y) + (this.room || over !== null ? 0.8 : 1.5)), z);
+      this.target.set(x, Math.max(y, world.heightAt(x, z, t.y) + (top !== null || over !== null ? 0.8 : 1.5)), z);
       return;
     }
     this.room = false;

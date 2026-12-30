@@ -3,6 +3,7 @@ import { groundY } from './terrain';
 import { pointInRing } from '../util/rng';
 import { Kit, outline, type Part, type Plate, type Walk } from './villaKit';
 import { furnish } from './palaceFurniture';
+import { roomWall } from './roomWall';
 
 // The Old City boss's palace (task A.7a): an invented place on open land by the river road; the map
 // file only says where its middle is and which way the gate faces. Like the villas, one list of parts
@@ -104,14 +105,6 @@ export interface PalacePlan {
   inner: Part[];
   walks: Walk[];
   plates: Plate[];
-}
-
-/** An opening in a wall: its middle along the wall, width and height; arched unless it says not. */
-interface Gap {
-  c: number;
-  w: number;
-  h: number;
-  flat?: boolean;
 }
 
 /** Everything that stands in the palace, in plan metres and world heights. */
@@ -267,39 +260,7 @@ function house(k: Kit, inside: Kit): void {
     inside.span(a0 + 0.1, a1 - 0.1, b0 + 0.1, b1 - 0.1, C0 - 0.03, C0, CEILING, { solid: false });
   }
 
-  /** A wall along `a` (at b = m) or along `b`, painted outside and inside, with openings. `s`: which side is outside, 0 = neither. */
-  const wall = (dir: 'a' | 'b', m: number, c0: number, c1: number, y0: number, y1: number, s: -1 | 0 | 1, cIn: number, gaps: Gap[] = []): void => {
-    const box = (from: number, to: number, lo: number, hi: number, solid: boolean): void => {
-      if (to - from < 0.01) return;
-      const half = (side: number, t: number, kit: Kit, c: number): void => {
-        const at = m + side;
-        if (dir === 'a') kit.span(from, to, at - t / 2, at + t / 2, lo, hi, c, { solid });
-        else kit.span(at - t / 2, at + t / 2, from, to, lo, hi, c, { solid });
-      };
-      if (s === 0) half(0, T, inside, cIn);
-      else {
-        half((s * T) / 4, T / 2, k, SAND);
-        half((-s * T) / 4, T / 2, inside, cIn);
-      }
-    };
-    let at = c0;
-    for (const g of [...gaps].sort((p, q) => p.c - q.c)) {
-      box(at, g.c - g.w / 2, y0, y1, true);
-      at = g.c + g.w / 2;
-      box(g.c - g.w / 2, at, y0 + g.h, y1, false);
-      if (g.flat) continue;
-      const rise = Math.min(1.5, g.w * 0.42), top = y0 + g.h, kit = s === 0 ? inside : k;
-      if (dir === 'a') kit.arch(g.c, m, g.w, T * 0.9, top - rise, top, g.w, rise * 0.94, CREAM);
-      else kit.arch(m, g.c, g.w, T * 0.9, top - rise, top, g.w, rise * 0.94, CREAM, Math.PI / 2);
-      // A carved frame down both sides.
-      for (const e of [-1, 1]) {
-        const c = g.c + e * (g.w / 2 + 0.12);
-        if (dir === 'a') kit.box(c, m, 0.24, T + 0.16, y0, top, CREAM, { solid: false });
-        else kit.box(m, c, T + 0.16, 0.24, y0, top, CREAM, { solid: false });
-      }
-    }
-    box(at, c1, y0, y1, true);
-  };
+  const wall = roomWall(k, inside, T, SAND, CREAM);
 
   // Downstairs.
   const lo = F0 - 0.05, hi = C0;

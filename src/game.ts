@@ -54,6 +54,8 @@ import { TouchControls } from './ui/touch';
 import { Hud } from './ui/hud';
 import { Economy } from './economy/economy';
 import { StallCard } from './ui/stallCard';
+import { Home } from './economy/home';
+import { HomeCard } from './ui/homeCard';
 import { FreeRoam } from './modes/freeRoam';
 import { EventDirector } from './events/events';
 import { Cheats } from './modes/cheats';
@@ -144,6 +146,9 @@ export class Game {
   readonly econ: Economy;
   /** Roadside food stalls: the card when you stand at one. */
   private readonly stallCard: StallCard;
+  /** Your home in the villas: bed, weapon cupboard, garage and what it saves (A.7b). */
+  readonly home: Home;
+  private readonly homeCard: HomeCard;
   /** Free roam rounds, scoreboard and rampage (task F.8). */
   readonly freeRound = new FreeRoam();
   /** Random city events (F.10). */
@@ -309,6 +314,8 @@ export class Game {
     this.chaos.onChange = (d, label, money) => this.hud.chaosPop(d, label, money);
     this.econ = new Economy(this);
     this.stallCard = new StallCard(this);
+    this.home = new Home(this);
+    this.homeCard = new HomeCard(this);
     // F.8: chaos points are the round's score. F.3: some things pay money too.
     this.chaos.onPoints = (d, label, money) => {
       if (money) this.econ.wallet.add(money);
@@ -512,6 +519,8 @@ export class Game {
     this.combat.update(dt, attack, attackHeld, still);
     this.econ.update(dt);
     this.stallCard.update();
+    this.home.update(dt);
+    this.homeCard.update();
     const aim = this.combat.aim;
     if (aim && this.throwMode) this.crosshair.show(this.crossX, this.crossY, !!aim.lock, this.combat.throwLabel());
     else this.crosshair.hide();
@@ -1008,9 +1017,7 @@ export class Game {
         return;
       }
       this.leave(c);
-      // Driver's door is on the right (Indian cars are right-hand drive).
-      const side = c.t.w / 2 + 1.5;
-      const r = this.world.collide(c.x - Math.cos(c.a) * side, c.z + Math.sin(c.a) * side, 0.5, c.y + 0.3);
+      const r = this.besideCar(c);
       this.player.x = r.x;
       this.player.z = r.z;
       this.player.a = c.a;
@@ -1028,6 +1035,19 @@ export class Game {
       else this.borrow(near, 'borrowed');
     }
     this.refreshLabels();
+  }
+
+  /** Where you get out: on the right (Indian cars are right-hand drive), or round the vehicle if a wall is there. */
+  private besideCar(c: Vehicle): { x: number; z: number } {
+    const side = c.t.w / 2 + 1.5, end = c.t.len / 2 + 0.9, s = Math.sin(c.a), k = Math.cos(c.a);
+    const ways = [[-k * side, s * side], [k * side, -s * side], [-s * end, -k * end], [s * end, k * end]];
+    const free = ways.find(([dx, dz], w) => {
+      // In front or behind there must be room to walk on, or you stand shut in a garage.
+      for (let i = 1, n = w < 2 ? 8 : 13; i <= n; i++) if (this.world.collide(c.x + (dx * i) / 8, c.z + (dz * i) / 8, 0.3, c.y + 0.3).hit) return false;
+      return true;
+    });
+    const [dx, dz] = free ?? ways[0];
+    return this.world.collide(c.x + dx, c.z + dz, 0.5, c.y + 0.3);
   }
 
   /** Take a vehicle out of traffic and sit in it: the cops notice. */

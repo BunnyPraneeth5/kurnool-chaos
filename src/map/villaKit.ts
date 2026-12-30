@@ -33,6 +33,8 @@ export interface Part {
   fine: boolean;
   /** fixed flat on a wall that faces this way (plan axes): its back never shows */
   out?: Pt;
+  /** an upper floor over rooms you can walk into: it stops nobody below its underside */
+  high?: boolean;
 }
 
 /** A floor people can step on to (vehicles bump into its edge). */
@@ -61,6 +63,7 @@ export interface Look {
   seg?: number;
   /** fixed flat on a wall facing this way (the kit's own axes) */
   out?: Pt;
+  high?: boolean;
 }
 
 export type Ground = (u: number, v: number) => number;
@@ -104,6 +107,7 @@ export class Kit {
       rot: t === 0 && this.sb === 1 ? 0 : Math.atan2(this.sa * Math.sin(t), this.sb * Math.cos(t)),
       solid: !fine && (o.solid ?? mat !== 'lamp'),
       out: o.out && [o.out[0] * this.sa, o.out[1] * this.sb],
+      high: o.high,
     });
   }
 

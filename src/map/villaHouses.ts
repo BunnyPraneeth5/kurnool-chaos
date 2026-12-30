@@ -1,17 +1,16 @@
 import type { Kit } from './villaKit';
+import { DOOR, HOME_BODY, HOME_WALL, homeRooms } from './villaHome';
 
 // The six houses of Seema Villas (task N.3), each its own design. Axes: `a` across the lot
 // (towards the car porch), `b` forward to the avenue, heights from the ground floor. All keep to
 // a -17..12 and b -9..13; the front door is on the garden path (a -1.6) and the drive ends under
-// the car porch (a 4..10). Outsides only.
+// the car porch (a 4..10). Outsides only, but for the first: you can walk into that one (villaHome.ts).
 
 /** Names on the plates at the front walls (invented). */
 export const HOUSE_NAMES = ['Raja Bhavanam', 'Addala Meda', 'Penkutillu', 'Kota Illu', 'Gaganam', 'Thota Meda'] as const;
 
 const GOLD = 0xe0b64c, WHITE = 0xf6f3ec, IRON = 0x3a3d44, WOOD = 0x7a4a2c, DARKWOOD = 0x54321f;
 const LEAF = 0x4c9a45, BUSH = 0x3f7a3a, PINK = 0xe0588c;
-/** Where the garden path meets the house, and the middle of most of them. */
-const DOOR = -1.6;
 
 /** Floor slab people can walk on, down to the ground. */
 function plinth(k: Kit, low: number, a0: number, a1: number, b0: number, b1: number, c: number): void {
@@ -35,12 +34,13 @@ function roofKit(k: Kit, a: number, b: number, y: number): void {
 }
 
 /** 1. White palace: tall columns, a gable, a golden dome and two lions. */
-function palace(k: Kit, low: number): void {
+function palace(k: Kit, low: number, inside: Kit): void {
   const wall = 0xfaf5e9, trim = 0xe9d9b4;
   plinth(k, low, -17, 12, -9, 7, trim);
   plinth(k, low, -7.6, 4.4, 7, 11, trim);
   k.steps(-6.2, 3, 11, 3, low, WHITE, trim);
-  k.span(-10, 6.8, -8, 6, 0, 7.6, wall);
+  homeRooms(k, inside);
+  k.span(...HOME_BODY, HOME_WALL, 7.6, wall, { high: true });
   for (const [a0, a1] of [[-16, -10], [6.8, 11.2]]) {
     k.span(a0, a1, -7, 4, 0, 6.9, wall);
     k.span(a0 - 0.25, a1 + 0.25, -7.25, 4.25, 6.9, 7.25, GOLD, { solid: false });
@@ -66,7 +66,6 @@ function palace(k: Kit, low: number): void {
   k.cyl(DOOR, 11.05, 0.02, 0.6, 8.5, 9.3, GOLD, { solid: false, seg: 8 });
   k.span(-4.6, 1.4, 6, 8.2, 3.7, 3.95, WHITE, { solid: false });
   k.balustrade(-4.6, 8.1, 1.4, 8.1, 3.95, GOLD, 0.9);
-  k.door(6, DOOR, 2.4, 2.9, DARKWOOD, GOLD);
   k.window('front', 6, DOOR, 2.4, 4.1, 2.4, GOLD, 3);
   for (const c of [-8.4, -5.2, 2, 5.2]) for (const y of [0.8, 4.4]) k.window('front', 6, c, 1.5, y, 2.1, GOLD);
   k.windows('back', -8, -9.5, 6.5, 5, 1.7, 0.8, 2.1, GOLD);
@@ -397,4 +396,5 @@ function terraces(k: Kit, low: number): void {
   roofKit(k, 5, -6, 7.3);
 }
 
-export const HOUSES: readonly ((k: Kit, low: number) => void)[] = [palace, glassHouse, haveli, fort, roundHouse, terraces];
+/** `inside` takes the rooms you only see from within (the first house has them). */
+export const HOUSES: readonly ((k: Kit, low: number, inside: Kit) => void)[] = [palace, glassHouse, haveli, fort, roundHouse, terraces];

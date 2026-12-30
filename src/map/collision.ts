@@ -13,7 +13,7 @@ import { parkTrees } from './parks';
 import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from './rail';
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
-import { villaFloors, villaWalls } from './villas';
+import { nearHome, villaFloors, villaRooms, villaWalls } from './villas';
 import { HALF_A, HALF_B, palaceDecks, palaceFloors, palacePlanAt, palaceRooms, palaceWalls, type Room } from './palace';
 import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
 
@@ -253,7 +253,7 @@ export class CollisionWorld {
     for (const { a, b, hw, ya, yb } of palaceDecks(map)) {
       this.decks.add({ ax: a[0], az: a[1], bx: b[0], bz: b[1], hw, y: ya, yb, stunt: true }, Math.min(a[0], b[0]) - hw, Math.min(a[1], b[1]) - hw, Math.max(a[0], b[0]) + hw, Math.max(a[1], b[1]) + hw);
     }
-    this.rooms = palaceRooms(map);
+    this.rooms = [...palaceRooms(map), ...villaRooms(map)];
 
     // Park trees (N.4): the trunk.
     for (const t of parkTrees(map)) {
@@ -592,8 +592,9 @@ export class CollisionWorld {
     return null;
   }
 
-  /** Between or right beside the palace's walls: the camera must not look through them. */
+  /** Between or right beside the walls of the palace or your home: the camera must not look through them. */
   closeWalls(x: number, z: number): boolean {
+    if (nearHome(this.map, x, z)) return true;
     if (!this.map.palace) return false;
     const [a, b] = palacePlanAt(this.map, x, z);
     return Math.abs(a) < HALF_A + 8 && Math.abs(b) < HALF_B + 8;

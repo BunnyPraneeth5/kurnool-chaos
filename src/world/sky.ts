@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { groundY } from '../map/terrain';
 import { lampBoost, whenHdr } from './hdr';
-import { dayPhase, fixedPhase, lookAt, sunAt, type Look } from './daytime';
+import { CYCLE_MS, dayPhase, fixedPhase, lookAt, sunAt, type Look } from './daytime';
 
 // Sky, sun, fog and the light over the city. The dusk look was ported from
 // reference/port-meridian-demo.html (gradient sky dome, low sun disc, warm fog,
@@ -29,6 +29,8 @@ export interface Sky {
   hold(phase: number | null): void;
   /** Where in the day the sky is now, 0..1. */
   readonly phase: number;
+  /** Jump to a time of day; the clock runs on from there (sleeping at home, only when you play alone). */
+  skipTo(phase: number): void;
 }
 
 export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fogFar: number): Sky {
@@ -97,6 +99,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   const listeners: ((look: Look) => void)[] = [];
   let look = lookAt(0);
   let phase = -1;
+  let ahead = 0; // ms the clock was put forward
   let domePhase = -1;
 
   const paintDome = (l: Look): void => {
@@ -169,8 +172,13 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
       held = p;
       domePhase = -1;
     },
+    skipTo(p) {
+      held = null;
+      ahead = (p - dayPhase(Date.now())) * CYCLE_MS;
+      domePhase = -1;
+    },
     update(camera, nowMs = Date.now()) {
-      const p = held ?? dayPhase(nowMs);
+      const p = held ?? dayPhase(nowMs + ahead);
       if (p !== phase) setTime(p);
       group.position.copy(camera.position);
       // Height above the ground under the camera (hills included), not above sea level.

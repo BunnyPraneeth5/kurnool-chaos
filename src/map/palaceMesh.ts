@@ -5,7 +5,7 @@ import type { QualitySettings } from '../world/quality';
 import { lampBoost } from '../world/hdr';
 import { glowPoints, setGlow } from '../world/soft';
 import type { Mat, Part } from './villaKit';
-import { bake, shape } from './villasMesh';
+import { ROOM_DAY, ROOM_NIGHT, bake, shape } from './villasMesh';
 import { BACK_GATE, DRIVE_END, GATE_HALF, HALF_A, HALF_B, LAMP_POSTS, PALACE_NAME, palaceAt, palaceDecks, palacePlan, yardY } from './palace';
 
 // Draws the boss's palace (plan in palace.ts, furniture in palaceFurniture.ts): one mesh each for
@@ -17,8 +17,6 @@ const YARD = 0xa9845a, YARD_B = 0x9a774f, LAWN = 0x5f9a48, LAWN_B = 0x6aa650, RO
 const INSIDE_M = 110;
 const POOL_OPACITY = 0.5;
 const LAMP_DAY = new THREE.Color(0.86, 0.86, 0.84), LAMP_NIGHT = new THREE.Color(1, 1, 1);
-/** The light in the rooms by day and with the lamps on: warm, and much brighter than the night outside. */
-const ROOM_DAY = new THREE.Color(1.05, 1.02, 0.96), ROOM_NIGHT = new THREE.Color(7.4, 4.5, 2.1);
 
 export class PalaceMeshes extends THREE.Group {
   private readonly glass = new THREE.MeshLambertMaterial({ color: 0x3a6074, emissive: 0xffc36b, emissiveIntensity: 0 });
