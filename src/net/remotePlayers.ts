@@ -244,6 +244,7 @@ export class RemotePlayers {
             s.z = pose.z;
             s.a = pose.h;
             s.speed = pose.v;
+            s.of = v.info.id;
             this.sirens.push(s);
           }
         }

@@ -2,17 +2,18 @@ import type { VehicleType } from '../vehicles/params';
 import type { DriveCue } from './drive';
 import type { EngineSet } from './engine';
 
-// The recordings in public/sounds/: where each came from (all CC0 on Freesound, listed on
+// The recordings in public/sounds/: where each came from (Freesound, CC0 or CC BY, listed on
 // the About page), which part repeats, and which vehicle or event plays it. They were cut to
 // mono MP3 from Freesound's high-quality previews. Bunny heard and chose the engines, tyres and
-// air brakes on docs/design/sounds-trial.html.
+// air brakes on docs/design/sounds-trial.html, the horns and sirens on docs/design/horns-trial.html.
 
 export interface Clip {
   /** what you hear it for, for the About page */
   use: string;
   /** seconds: the part that repeats (engines, the siren, a held horn) */
   loop?: [number, number];
-  source: { title: string; author: string; id: number };
+  /** `by`: the CC BY version, whose author must be named; without it the recording is CC0 */
+  source: { title: string; author: string; id: number; by?: '3.0' | '4.0' };
 }
 
 export const CLIPS = {
@@ -45,9 +46,18 @@ export const CLIPS = {
   'horn-car': { use: 'Car horn', loop: [0.19187, 0.31675], source: { title: 'Car Horn Skoda Fabia', author: 'innov8_Music', id: 871628 } },
   'horn-auto': { use: 'Auto horn', loop: [0.37581, 0.50662], source: { title: 'auto horn honk real nice clean slight street echo India', author: 'kyles', id: 451321 } },
   'horn-bike': { use: 'Bike horn', loop: [0.52, 1.04], source: { title: 'BEEP BEEP', author: 'Anzbot', id: 563346 } },
-  'horn-bus': { use: 'Bus horn', loop: [1.04019, 1.62038], source: { title: 'school bus truck int horn honk', author: 'kyles', id: 451697 } },
+  'horn-bike-2': { use: 'Bike horn', loop: [0.17, 0.59184], source: { title: 'Motorcycle-horn', author: 'Xampi8', id: 153049, by: '3.0' } },
+  'horn-bus': { use: 'Bus horn', loop: [0.81, 1.74066], source: { title: 'Bus horn long', author: 'arundasstp', id: 403981, by: '4.0' } },
+  'horn-bus-tap': { use: 'Bus horn', source: { title: 'Bus horn short', author: 'arundasstp', id: 403980, by: '4.0' } },
   'horn-lorry': { use: 'Lorry horn', loop: [1.31447, 2.01894], source: { title: 'Loud truck horn in front of a tent jail prison', author: 'felix.blume', id: 667749 } },
-  siren: { use: 'Police and ambulance sirens', loop: [0.1, 5.23506], source: { title: 'SS2000_wail_seamless', author: 'ThePeasantJoe', id: 800708 } },
+  'bell-bicycle': { use: 'Bicycle bell', source: { title: 'bicycle-bell_16', author: 'newagesoup', id: 383629 } },
+  'bell-bicycle-2': { use: 'Bicycle bell', source: { title: 'Loose Classic Bike Bell, Double Ding 1', author: 'manofham', id: 701038 } },
+  'bell-cart': { use: 'Bullock cart bell', source: { title: 'cow bell', author: 'joachim_27', id: 561409 } },
+  'bell-cart-2': { use: 'Bullock cart bell', source: { title: 'cowbell', author: 'WillTaylor', id: 673973 } },
+  'siren-fast': { use: 'Police siren', loop: [0.75, 2.88769], source: { title: 'police siren', author: 'vlammenos', id: 52906 } },
+  'siren-ambulance': { use: 'Ambulance siren', loop: [0.31, 1.30891], source: { title: 'hilo', author: 'guitarguy1985', id: 58018 } },
+  'siren-ambulance-2': { use: 'Ambulance siren', loop: [1.05, 3.00675], source: { title: 'Ambulance siren', author: 'sofialomba', id: 469412 } },
+  siren: { use: 'Police siren', loop: [0.1, 5.23506], source: { title: 'SS2000_wail_seamless', author: 'ThePeasantJoe', id: 800708 } },
   crash: { use: 'Crash', source: { title: 'Car Crash', author: 'squareal', id: 237375 } },
   'beep-get-in': { use: 'Getting in and out', source: { title: 'DSLR Beep', author: 'qubodup', id: 740670 } },
   'beep-star': { use: 'Police star and boost', source: { title: 'Walkie Talkie Beep', author: 'SoundBiterSFX', id: 732209 } },
@@ -119,20 +129,56 @@ export const DRIVE: Record<DriveCue, { clip: ClipName; gain: number }> = {
   airLorry: { clip: 'air-lorry', gain: 0.21 },
 };
 
-/** Horn recording per vehicle, and how long a traffic vehicle's honk lasts (seconds). */
-export const HORNS: Record<VehicleType, { clip: ClipName; honk: number }> = {
-  car: { clip: 'horn-car', honk: 0.4 },
-  auto: { clip: 'horn-auto', honk: 0.45 },
-  bike: { clip: 'horn-bike', honk: 0.42 },
-  bus: { clip: 'horn-bus', honk: 0.55 },
-  lorry: { clip: 'horn-lorry', honk: 0.65 },
-  suv: { clip: 'horn-car', honk: 0.5 },
-  bicycle: { clip: 'horn-bike', honk: 0.3 },
-  bullockCart: { clip: 'horn-bike', honk: 0.3 },
+export interface Horn {
+  /** Repeats while the button is held; a bell (`again`) rings once and rings out by itself. */
+  clip: ClipName;
+  /** Seconds a traffic vehicle's honk lasts (not used by a bell or a horn with a `tap`). */
+  honk: number;
+  /** A short horn of its own for a quick tap and for traffic; held longer, `clip` takes over. */
+  tap?: ClipName;
+  /** A bell: seconds until it rings again while the button is held. */
+  again?: number;
+}
+
+/** Horns per vehicle. Where there are two, each vehicle has one of them at random (hornOf). */
+export const HORNS: Record<VehicleType, readonly Horn[]> = {
+  car: [{ clip: 'horn-car', honk: 0.4 }],
+  auto: [{ clip: 'horn-auto', honk: 0.45 }],
+  bike: [{ clip: 'horn-bike', honk: 0.42 }, { clip: 'horn-bike-2', honk: 0.42 }],
+  bus: [{ clip: 'horn-bus', honk: 0.55, tap: 'horn-bus-tap' }],
+  lorry: [{ clip: 'horn-lorry', honk: 0.65 }],
+  suv: [{ clip: 'horn-car', honk: 0.5 }],
+  bicycle: [{ clip: 'bell-bicycle', honk: 1, again: 0.6 }, { clip: 'bell-bicycle-2', honk: 1, again: 0.85 }],
+  bullockCart: [{ clip: 'bell-cart', honk: 1, again: 1 }, { clip: 'bell-cart-2', honk: 1, again: 0.8 }],
   // A short chirp. The ambulance's Horn button is its siren: only traffic honks use this.
-  sports: { clip: 'horn-car', honk: 0.3 },
-  ambulance: { clip: 'horn-bus', honk: 0.5 },
+  sports: [{ clip: 'horn-car', honk: 0.3 }],
+  ambulance: [{ clip: 'horn-car', honk: 0.5 }],
 };
+
+/** `kind` as in engineOf, counted apart from it: a bike's horn does not follow from its engine. */
+const second = <T>(list: readonly T[], kind: number): T => list[Math.floor(kind / BIKES.length) % list.length];
+
+export function hornOf(type: VehicleType, kind: number): Horn {
+  return second(HORNS[type], kind);
+}
+
+export const AMBU_SIRENS = ['siren-ambulance', 'siren-ambulance-2'] as const satisfies readonly ClipName[];
+
+/** Each ambulance has one of the two sirens. */
+export function ambuSirenOf(kind: number): ClipName {
+  return second(AMBU_SIRENS, kind);
+}
+
+/** Police: the fast siren starts to take over from the slow one here (m)... */
+export const FAST_FROM_M = 80;
+/** ...and is the only one from here on. */
+export const FAST_ONLY_M = 50;
+
+/** How much of each police siren you hear `m` metres from the nearest cop: together always as loud. */
+export function policeMix(m: number): { slow: number; fast: number } {
+  const k = Math.max(0, Math.min(1, (FAST_FROM_M - m) / (FAST_FROM_M - FAST_ONLY_M)));
+  return { slow: Math.cos((k * Math.PI) / 2), fast: Math.sin((k * Math.PI) / 2) };
+}
 
 export type Cue = 'getIn' | 'getOut' | 'star' | 'boost' | 'busted';
 

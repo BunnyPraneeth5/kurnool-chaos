@@ -7,6 +7,8 @@ export interface Siren {
   z: number;
   a: number;
   speed: number;
+  /** which vehicle it is, for the sound: each ambulance has its own siren */
+  of?: object | string;
 }
 
 /** Traffic gives way to a siren up to this far behind it (m). */
@@ -58,15 +60,6 @@ export function sirenActive(type: string, siren: boolean, wreck: number, blown: 
 
 /** Ambulance sirens are heard this far (m), at a lower level than the police. */
 export const AMBU_SIREN_M = 120;
-/** The hi-lo "nee-naa": the siren recording at these two speeds, switching every AMBU_SWITCH_S. */
-export const AMBU_RATES = [1.25, 1.5] as const;
-export const AMBU_SWITCH_S = 0.5;
-
-/** Which of the two hi-lo notes plays at time `t` (seconds). */
-export function ambuNote(t: number): 0 | 1 {
-  return Math.floor(t / AMBU_SWITCH_S) % 2 === 0 ? 0 : 1;
-}
-
 /** Loudness (0 to 1) of an ambulance siren `nearestM` metres away (Infinity = none), before the gain. */
 export function ambuLevel(nearestM: number): number {
   return nearestM < AMBU_SIREN_M ? (1 - nearestM / AMBU_SIREN_M) ** 1.5 : 0;

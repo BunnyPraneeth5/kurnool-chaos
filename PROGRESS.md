@@ -2,6 +2,22 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Horns and sirens in the game (branch `bunny/horns-and-green`, not live yet)
+
+- Bunny approved everything on the trial page. Bike: today's horn or the motorcycle horn; bicycle and bullock cart: one of two bells each; ambulance: one of two sirens; all at random per vehicle, kept when you take it from traffic. A friend may hear the other one on your vehicle, as with bike engines.
+- Bus: a tap plays the short Kerala horn, held longer than 0.35 s the long one takes over; traffic uses the short one. Police: slow siren far off, the fast one mixes in from 80 m and is alone inside 50 m.
+- Auto, car, SUV, sports car, lorry keep their horns. An ambulance in traffic honks with the car horn now; it had the old bus horn.
+- 45 files, 489 KB: `siren`, `horn-lorry`, `horn-bike`, `engine-auto` and `engine-bike` were made smaller (loudness per band within 0.7 dB, loop points unmoved). The old bus horn is gone. Three recordings are CC BY: named with their licence on the About page.
+- Checked: build, typecheck, all 445 tests; in the game all 10 vehicles tapped and held, both choices heard on 4 kinds, police at six distances, friends' ambulances, traffic honks. Not checked: a real phone, two real players.
+
+## 2026-12-30 — Horns and sirens: trial page (branch `bunny/horns-and-green`)
+
+- Bunny chose ten recordings; they are downloaded outside the project and cut into 10 clips (82 KB). Auto, car, SUV, sports car and lorry keep today's horns. The "Maybe" ones (156868, 174819, 182474, 435497, 721413, 870205) are not downloaded.
+- `docs/design/horns-trial.html`: bike (today's horn and a motorcycle horn, random per bike), bus (Kerala horn: short on a tap, long when held), bicycle and bullock cart (two bells each, one ring per press), police (slow siren far, fast one from 80 m, only the fast one inside 50 m), ambulance (two sirens, random per ambulance).
+- Bike and bus horns need the author and the CC BY licence named in the game's credits.
+- Checked: every button plays and stops, horns within 1 dB of today's while held and the bells quieter, sirens within 1.6 dB over a whole loop, phone width. Not checked: a person listening.
+- Next: Bunny's verdict, then the game. The sounds folder would grow to about 550 KB, over our own 500 KB limit in `tests/sounds.test.ts`: raise the limit or squeeze the files.
+
 ## 2026-12-30 — Green circles off the road; horns and sirens to choose (garden fix live)
 
 - Bunny's screenshot: a round garden, up to 45 m wide, lying over the road. The map build looks for the biggest round garden inside a ragged hole between roads, and it also looked in open ground across the road. 7 of the 20 circles were wrong.

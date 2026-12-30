@@ -1,8 +1,8 @@
 import { settings, onSettings } from '../ui/settings';
 import { showNotice } from '../ui/status';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
-import { AMBU_RATES, ambuLevel, ambuNote } from '../vehicles/ambulance';
-import { CLIP_NAMES, CUES, DRIVE, HORNS, clipInfo, engineOf, fetchClip, type ClipName, type Cue } from './clips';
+import { ambuLevel } from '../vehicles/ambulance';
+import { CLIP_NAMES, CUES, DRIVE, ambuSirenOf, clipInfo, engineOf, fetchClip, hornOf, policeMix, type ClipName, type Cue, type Horn } from './clips';
 import { newDrive, stepDrive, type DriveIn } from './drive';
 import { mix, nearestEngines, newRevs, pitchAt, stepRevs, type EngineSet, type Heard, type Revs } from './engine';
 
@@ -19,6 +19,8 @@ const AMBU_GAIN = 0.14;
 const AMBU_OWN = 0.6;
 /** A quick tap on the horn still sounds this long. */
 const MIN_HORN_S = 0.15;
+/** Held longer than this, a horn with a short one of its own goes over to the long one. */
+const HOLD_S = 0.35;
 
 interface Voice {
   src: AudioBufferSourceNode;
@@ -58,10 +60,11 @@ class Sound {
   /** Which bike each one is, picked when it is first heard. */
   private readonly kinds = new WeakMap<object, number>();
   private readonly otherVoices = new Map<string | Heard, EngineVoice>();
-  private hornVoice: (Voice & { type: VehicleType; since: number }) | null = null;
-  private sirenVoice: Voice | null = null;
-  private ambuVoice: Voice | null = null;
-  private ambuLast = -1;
+  /** The horn button is down: what sounds, on which vehicle, since when, and when a bell rings next. */
+  private hornVoice: { of: object; horn: Horn; v: Voice; long: boolean; since: number; next: number } | null = null;
+  private lastTap: Voice | null = null;
+  private sirenVoice: { slow: Voice; fast: Voice } | null = null;
+  private ambuVoice: (Voice & { clip: ClipName }) | null = null;
   /** Listener: where the camera is and which way it looks. */
   private lx = 0;
   private lz = 0;
@@ -216,7 +219,7 @@ class Sound {
     return k;
   }
 
-  /** You took `from` out of traffic and it is now `to`: it keeps its engine. */
+  /** You took `from` out of traffic and it is now `to`: it keeps its engine, horn and siren. */
   sameEngine(from: Heard, to: object): void {
     this.kinds.set(to, this.kindOf(from.id ?? from));
   }
@@ -307,21 +310,43 @@ class Sound {
     }
   }
 
-  /** Your own horn, held down. */
-  horn(on: boolean, type: VehicleType | null): void {
+  /** Your own horn or bell, called every frame: `on` while the button is held in vehicle `of`. */
+  horn(on: boolean, of: { type: VehicleType } | null): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
     const held = this.hornVoice;
-    if (held && (!on || held.type !== type)) {
-      this.release(held, Math.max(t, held.since + MIN_HORN_S), 0.02);
+    if (held && (!on || held.of !== of)) {
+      // A bell and a tapped horn ring out by themselves.
+      if (held.long) this.release(held.v, Math.max(t, held.since + MIN_HORN_S), 0.02);
       this.hornVoice = null;
     }
-    if (!on || !type || this.hornVoice) return;
-    const v = this.voice(HORNS[type].clip, 0.55);
-    if (!v) return;
-    v.src.start(t);
-    this.hornVoice = { ...v, type, since: t };
+    if (!on || !of) return;
+    const now = this.hornVoice;
+    if (!now) {
+      const horn = hornOf(of.type, this.kindOf(of));
+      const v = this.voice(horn.tap ?? horn.clip, 0.55);
+      if (!v) return;
+      if (horn.tap) {
+        if (this.lastTap) this.release(this.lastTap, t, 0.02);
+        this.lastTap = v;
+      }
+      v.src.start(t);
+      this.hornVoice = { of, horn, v, long: !horn.tap && !horn.again, since: t, next: t + (horn.again ?? Infinity) };
+    } else if (t >= now.next) {
+      this.voice(now.horn.clip, 0.55)?.src.start(t);
+      now.next = t + now.horn.again!;
+    } else if (now.horn.tap && !now.long && t >= now.since + HOLD_S) {
+      const v = this.voice(now.horn.clip, 0);
+      if (!v) return;
+      v.gain.gain.setValueAtTime(0, t);
+      v.gain.gain.linearRampToValueAtTime(0.55, t + 0.06);
+      v.src.start(t, v.src.loopStart);
+      this.release(now.v, t, 0.03);
+      this.lastTap = null;
+      now.v = v;
+      now.long = true;
+    }
   }
 
   /** Stereo pan and loudness for a sound at (x, z), or null when out of earshot. */
@@ -334,73 +359,73 @@ class Sound {
     return { gain: (1 - d / HEAR_M) ** 2, pan: Math.max(-1, Math.min(1, right)) };
   }
 
-  /** A short honk from a traffic vehicle (the auto and bike recordings are beep-beeps). */
-  honkAt(x: number, z: number, type: VehicleType): void {
+  /** A short honk or one ring from a traffic vehicle (the auto and bike recordings are beep-beeps). */
+  honkAt(from: Heard): void {
     const ctx = this.ctx;
-    const p = this.place(x, z);
+    const p = this.place(from.x, from.z);
     if (!ctx || !this.master || !p) return;
     const pan = ctx.createStereoPanner();
     pan.pan.value = p.pan;
     pan.connect(this.master);
-    const h = HORNS[type];
+    const h = hornOf(from.type, this.kindOf(from.id ?? from));
     const level = 0.5 * p.gain;
-    const v = this.voice(h.clip, level, pan);
+    const v = this.voice(h.tap ?? h.clip, level, pan);
     if (!v) return;
     const t = ctx.currentTime;
+    v.src.start(t);
+    if (h.tap || h.again) return; // it ends by itself
     v.gain.gain.setValueAtTime(level, t + h.honk);
     v.gain.gain.linearRampToValueAtTime(0, t + h.honk + 0.05);
-    v.src.start(t);
     v.src.stop(t + h.honk + 0.06);
   }
 
-  /** Cop sirens: loudness from the nearest cop's distance (Infinity = none). */
+  /** Cop sirens, by the nearest cop's distance (Infinity = none): the slow one far off, the fast one close by. */
   siren(nearestM: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
     const level = nearestM < SIREN_M ? (1 - nearestM / SIREN_M) ** 1.5 : 0;
     if (level === 0) {
-      if (this.sirenVoice) this.release(this.sirenVoice, t, 0.1);
+      if (this.sirenVoice) {
+        this.release(this.sirenVoice.slow, t, 0.1);
+        this.release(this.sirenVoice.fast, t, 0.1);
+      }
       this.sirenVoice = null;
       return;
     }
     if (!this.sirenVoice) {
-      const v = this.voice('siren', 0);
-      if (!v) return;
-      v.src.start(t, v.src.loopStart);
-      this.sirenVoice = v;
+      const slow = this.voice('siren', 0), fast = this.voice('siren-fast', 0);
+      if (!slow || !fast) return;
+      slow.src.start(t, slow.src.loopStart);
+      fast.src.start(t, fast.src.loopStart);
+      this.sirenVoice = { slow, fast };
     }
-    this.sirenVoice.gain.gain.setTargetAtTime(level * 0.16, t, 0.1);
+    const m = policeMix(nearestM);
+    this.sirenVoice.slow.gain.gain.setTargetAtTime(level * 0.16 * m.slow, t, 0.1);
+    this.sirenVoice.fast.gain.gain.setTargetAtTime(level * 0.16 * m.fast, t, 0.1);
   }
 
   /**
-   * Ambulance sirens: its own voice, the siren recording switching between two speeds (hi-lo).
-   * `nearestM` is the distance to the nearest ambulance with its siren on (Infinity = none);
-   * `own` is true when it is the one you drive (quieter, and the same wherever you look).
+   * Ambulance sirens: the nearest ambulance with its siren on, `nearestM` metres away (Infinity =
+   * none). `of` says which one it is, as each has its own siren; `own` is true when you drive it
+   * (quieter, and the same wherever you look).
    */
-  ambulance(nearestM: number, own: boolean): void {
+  ambulance(nearestM: number, own: boolean, of: object | string): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
     const level = own ? AMBU_OWN : ambuLevel(nearestM);
-    if (level === 0) {
-      if (this.ambuVoice) this.release(this.ambuVoice, t, 0.1);
+    const clip = level === 0 ? null : ambuSirenOf(this.kindOf(of));
+    if (this.ambuVoice && this.ambuVoice.clip !== clip) {
+      this.release(this.ambuVoice, t, 0.1);
       this.ambuVoice = null;
-      this.ambuLast = -1;
-      return;
     }
+    if (!clip) return;
     if (!this.ambuVoice) {
-      const v = this.voice('siren', 0);
+      const v = this.voice(clip, 0);
       if (!v) return;
-      v.src.playbackRate.value = AMBU_RATES[ambuNote(t)];
       v.src.start(t, v.src.loopStart);
-      this.ambuVoice = v;
-      this.ambuLast = ambuNote(t);
-    }
-    const note = ambuNote(t);
-    if (note !== this.ambuLast) {
-      this.ambuLast = note;
-      this.ambuVoice.src.playbackRate.setValueAtTime(AMBU_RATES[note], t);
+      this.ambuVoice = { ...v, clip };
     }
     this.ambuVoice.gain.gain.setTargetAtTime(level * AMBU_GAIN, t, 0.1);
   }
