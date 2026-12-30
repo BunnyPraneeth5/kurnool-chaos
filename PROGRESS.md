@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Songs to choose for the vehicle radio (A.13, branch `bunny/radio`)
+
+- `docs/design/radio-trial.html`: 14 free songs in four station ideas (Indian beats, drums, electronic, slow), each with Yes, Maybe, No. They play from the makers' own sites; nothing was downloaded and nothing is in the game.
+- 13 are by Kevin MacLeod (incompetech.com), one by Shane Ivers (silvermansound.com), all CC BY 4.0: the About page must name them.
+- No Telugu song is on it: free ones were not found, and the film songs marked free on the Internet Archive were put there by other people. The page has four texts for making Telugu songs in Gemini.
+- Next: Bunny's answers, then the radio itself.
+
 ## 2026-12-30 — Bunny's music is live
 
 - Merged `bunny/music` into `main` after Bunny's go-ahead; the live game file and all four tracks are the same as the tested ones.
