@@ -4,7 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2026-12-31 — Camera no longer shakes indoors (start here)
 
-On branch `bunny/indoor-camera`, not live. Bunny: "while player enters indoor it was shaking".
+Live, merged into `main` after Bunny's yes. All 565 tests pass. Bunny: "while player enters indoor it was shaking".
 
 **Cause:** the camera, not the player. Near walls it was cut back in 35 cm steps that changed every picture, hit the beam over the door (a jump of up to 6 m), and copied every porch step.
 
