@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — The route line is live
+
+- Merged `bunny/route-line` into `main` after Bunny's go-ahead; the live site serves the same file as the tested build.
+- Checked on the live site: tapping Seema Villas shows the way in grey, Go turns it blue on both maps (2.1 km), no errors. Following it to the end was only done on the laptop version of the same code.
+- Still open: a real phone, a person driving with it, a room with friends.
+- Next: A.13 vehicle radio. Bunny hears the music first.
+
 ## 2026-12-30 — Route line on the map (A.12, laptop only, branch `bunny/route-line`)
 
 - City map: tap a place's name (or any spot) and a card shows its name and the distance by road, with the way in grey. Go (or Enter) turns it blue and goes back to the game; the way shows on both maps. Stop and Clear end it.
