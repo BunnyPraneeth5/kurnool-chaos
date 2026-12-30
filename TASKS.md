@@ -20,8 +20,8 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [x] **A.6 Real roads, dividers and roadside** from Bunny's marks. Merged into `main` 2026-12-29: marks, 3-lane highways, three dividers, footpaths, lane lines, laid-out junctions with new signals and zebras. Left: Bunny's phone check.
 - [ ] **A.7 Old City area** (`docs/design/areas-and-missions.md`, "Old City"): free roam, nothing locked.
   - [ ] A.7a Boss's palace, played by Bunny part by part, live only after a yes:
-    - [x] Part 1: the palace itself, inside and outside (`bunny/boss-palace`; waiting for Bunny to play it).
-    - [ ] Part 2: guards and the boss fight inside.
+    - [x] Part 1: the palace itself, inside and outside (`bunny/boss-palace`).
+    - [x] Part 2: guards and the boss fight inside (`bunny/boss-palace`; waiting for Bunny to play it).
     - [ ] Part 3: his SUV escape and the chase.
   - [ ] A.7b One villa you can enter: home and garage, money saved.
   - [ ] A.7c Gang in the streets and four optional missions; the SP phones about the thief.

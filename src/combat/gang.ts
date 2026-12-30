@@ -17,7 +17,7 @@ import { dressBoss } from './bossLook';
 
 export const BOSS_NAME = 'Sultan Bhai';
 export const BOSS = 12;
-export const BOSS_HP = 420;
+export const BOSS_HP = 340;
 export const GUARD_HP = 42;
 /** They are there while someone is this close to the middle of the palace; gone again past the second. */
 export const NEAR_M = 130;
@@ -35,10 +35,12 @@ const SHOUT_M = 20;
 const LOSE_S = 6, SEARCH_S = 7;
 /** This many come for you at a time; the others hold their places. */
 export const MAX_FIGHT = 6;
+/** While the boss himself fights, only this many help him. */
+export const MAX_WITH_BOSS = 2;
 const GUN_M = 26, GUN_STAND = 13, GUN_EVERY = 2.4, GUN_DAMAGE = 5, GUN_CHANCE = 0.45, SHOTS_APART = 0.45;
 const STICK_M = 1.9, STICK_EVERY = 1.4, STICK_DAMAGE = 8;
 const BOSS_RUN = 6.4, BOSS_SEE = 20, BOSS_GUN_EVERY = 2, BOSS_GUN_DAMAGE = 12, BOSS_CHANCE = 0.55;
-const BOSS_STICK_EVERY = 1.5, BOSS_STICK_DAMAGE = 18, BOSS_KNOCK = 6;
+const BOSS_STICK_EVERY = 1.7, BOSS_STICK_DAMAGE = 12, BOSS_KNOCK = 6;
 const BOSS_HEAL_AFTER = 20, BOSS_HEAL = 10;
 /** Only a hit this hard throws the boss over. */
 const BOSS_HEAVY = 10;
@@ -76,6 +78,7 @@ export interface Foe {
   y: number;
   z: number;
   crouched: boolean;
+  /** rolling out of the way, or lying where a hit threw them: nobody hits them then */
   rolling: boolean;
   driving: boolean;
   /** making noise: a fast vehicle or a runner */
@@ -405,6 +408,7 @@ export class Gang {
   landsOnUs(e: GangEvent, me: Foe): boolean {
     if (e.k !== 'shot' && e.k !== 'swing') return false;
     const d = Math.hypot(me.x - e.from.x, me.z - e.from.z);
+    if (me.rolling) return false;
     if (e.k === 'swing') return d < STICK_M + 0.8;
     const off = Math.abs(turn(Math.atan2(me.x - e.from.x, me.z - e.from.z), e.a));
     if (d > GUN_M || off > Math.atan2(1.6, Math.max(1, d)) + 0.1 || !this.open(e.from, { x: me.x, y: me.y + 1.2, z: me.z })) return false;
@@ -475,10 +479,11 @@ export class Gang {
       const t = foes.find((f) => f.id === g.foe);
       return t ? Math.hypot(t.x - g.fig.x, t.z - g.fig.z) + Math.abs(t.y - g.fig.y) * 3 : 999;
     };
+    const most = this.bossFight ? MAX_WITH_BOSS : MAX_FIGHT;
     this.list
       .filter((g) => !g.boss && g.up && g.mood === 'fight')
       .sort((p, q) => far(p) - far(q))
-      .forEach((g, i) => (g.holds = i >= MAX_FIGHT));
+      .forEach((g, i) => (g.holds = i >= most));
   }
 
   /** Four times a second: does he see anybody? */
@@ -526,6 +531,7 @@ export class Gang {
 
   private turnOn(g: Guard, foe: string): void {
     g.mood = 'fight';
+    g.holds = true; // until his turn is worked out (within half a second)
     g.foe = foe;
     g.lostT = 0;
     g.to = -1;
@@ -594,7 +600,7 @@ export class Gang {
     if (gun ? g.sees && d < GUN_STAND : g.sees && d < STICK_M - 0.3 && level) this.stand(g, dt, at);
     else if (g.holds) this.stand(g, dt, at);
     else this.goTo(g, at.x, at.y, at.z, RUN, dt, gun ? 3 : 0.6);
-    if (!g.sees || g.cd > 0) return;
+    if (!g.sees || t.rolling || g.cd > 0 || (g.holds && d > 8)) return;
     if (gun && d < GUN_M && this.shotCd <= 0) this.shoot(g, t, GUN_DAMAGE, GUN_EVERY, out);
     else if (!gun && d < STICK_M && level) this.swing(g, t, STICK_DAMAGE, STICK_EVERY, 0, out);
   }
@@ -675,13 +681,13 @@ export class Gang {
     if (rush) {
       if (g.sees && d < STICK_M - 0.2) this.stand(g, dt, at);
       else this.goTo(g, at.x, at.y, at.z, stage === 3 ? BOSS_RUN * 1.1 : BOSS_RUN, dt, 0.8);
-      if (g.sees && d < STICK_M + 0.2 && g.cd <= 0) this.swing(g, t, BOSS_STICK_DAMAGE, BOSS_STICK_EVERY, BOSS_KNOCK, out);
+      if (g.sees && d < STICK_M + 0.2 && g.cd <= 0 && !t.rolling) this.swing(g, t, BOSS_STICK_DAMAGE, BOSS_STICK_EVERY, BOSS_KNOCK, out);
       return;
     }
     const spot = this.nav.at(stage === 3 ? 'balcony' : 'boss');
     if (Math.hypot(spot.x - f.x, spot.z - f.z) > 0.8 && (stage === 3 || !g.sees)) this.goTo(g, spot.x, spot.y, spot.z, BOSS_RUN, dt, 0.7);
     else this.stand(g, dt, at);
-    if (g.sees && g.cd <= 0) this.shoot(g, t, d < 6 ? BOSS_GUN_DAMAGE + 4 : BOSS_GUN_DAMAGE, stage === 3 ? BOSS_GUN_EVERY * 0.8 : BOSS_GUN_EVERY, out);
+    if (g.sees && g.cd <= 0 && !t.rolling) this.shoot(g, t, d < 6 ? BOSS_GUN_DAMAGE + 4 : BOSS_GUN_DAMAGE, stage === 3 ? BOSS_GUN_EVERY * 0.8 : BOSS_GUN_EVERY, out);
   }
 
   /** Two guards run in from the landing: the ones you put down first, else whoever is farthest. */
@@ -827,7 +833,7 @@ export class Gang {
     for (let i = 1; i <= n; i++) {
       const x = p.x + ((q.x - p.x) * i) / n, z = p.z + ((q.z - p.z) * i) / n, y = p.y + ((q.y - p.y) * i) / n;
       if (i < n && this.world.collide(x, z, 0.18, y).hit) return false;
-      const c = Math.abs(y - y0) > 0.01 ? this.world.ceilingAt(x, z, Math.min(y, y0)) : null;
+      const c = Math.abs(y - y0) > 0.01 ? this.world.ceilingAt(x, z, Math.min(y, y0) - 1) : null; // y is at the chest, rooms go by the feet
       if (c !== null && c < Math.max(y, y0)) return false;
       y0 = y;
     }

@@ -36,7 +36,7 @@ Free roam comes first: nothing is locked, there is no first mission, and you can
 
 **Proposed**
 - Working names: Sultan Bhai (boss; Bunny wants a Muslim name, first idea Rahman Malik), SP Raghava. Good people in the Old City have local names too; nothing religious in the gang story.
-- Gang area 700 m round the fort, without the police land and Seema Villas. 12 guards, 6 to 8 fighting at once. Front gate loud, back gate quiet. 1,000 Kasulu for the win.
+- Gang area 700 m round the fort, without the police land and Seema Villas. 12 guards, at most 6 fighting at once and 2 beside the boss (built). Front gate loud, back gate quiet. 1,000 Kasulu for the first win, 200 after that.
 - The SP call: Answer or Cut, no penalty, never in a fight, race or police chase, at least 10 minutes apart. The auto driver waves, the stall owner asks, the racer honks beside you.
 - Villa: Raja Bhavanam first, up to 3 vehicles, saved in solo only and on that phone. The bed fills health and picks morning or night.
 - 10 new billboards, 2 of them score boards; thrown things stain the posters.

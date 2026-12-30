@@ -3,8 +3,8 @@ import { loadRealMapWithTerrain } from './realMap';
 import { CollisionWorld } from '../src/map/collision';
 import { NAV_LINES, PalaceNav } from '../src/map/palaceNav';
 import type { MapData } from '../src/map/types';
-import { F0, F1, palaceAt, palacePlanAt, yardY } from '../src/map/palace';
-import { BOSS, BOSS_HP, GUARD_BACK_S, GUARD_HP, Gang, MAX_FIGHT, WON_S, type Foe, type GangEvent } from '../src/combat/gang';
+import { BACK_GATE, F0, F1, palaceAt, palacePlanAt, yardY } from '../src/map/palace';
+import { BOSS, BOSS_HP, GUARD_BACK_S, GUARD_HP, Gang, MAX_WITH_BOSS, WON_S, type Foe, type GangEvent } from '../src/combat/gang';
 import { packWorld, parseWorld, type WireGang } from '../src/net/worldWire';
 
 // The boss's guards (task A.7a part 2) on the real map.
@@ -131,23 +131,27 @@ describe('the guards', () => {
     expect(g.open(at(0, 1.8, F0), at(0, 1, F1))).toBe(false); // hall and the boss's room over it
     expect(g.open(at(-10, -3.6, F0), at(0, -3.8, F0))).toBe(false); // kitchen wall
     expect(g.open(at(0, 13, 0), at(0, 1.8, F0))).toBe(true); // in at the front door
-    expect(g.open(at(0, -13.8, F0), at(0, -3.8, F0))).toBe(true); // durbar hall to the courtyard
+    expect(g.open(at(2, -13.8, F0), at(2.2, -3.8, F0))).toBe(true); // durbar hall, past the fountain, to the courtyard's front
   });
 
-  it('come from the yard up the stairs to someone in the boss room, six at a time at most', () => {
+  it('come from the yard up the stairs to someone in the boss room, and only two help him at a time', () => {
     const g = newGang();
-    const me = foeAt(6.9, 1.5, F1);
+    const me = foeAt(2.4, 2.9, F1); // in front of him
     run(g, 1.5, [me]);
+    expect(g.bossFight).toBe(true);
     const all = g as unknown as { turnOn(o: unknown, id: string): void };
     for (const q of g.list) all.turnOn(q, '');
     let most = 0;
+    let t0 = 0;
     let near = 0;
-    run(g, 45, [me], () => {
+    run(g, 45, [me], (t) => {
+      if (!g.bossFight) t0 = t;
+      if (t - t0 < 1) return; // who holds is worked out every half second
       const act = g.list.filter((q) => !q.boss && q.mood === 'fight');
       most = Math.max(most, act.filter((q) => !q.holds).length);
       near = Math.max(near, act.filter((q) => g.level(q.fig.y) === 2 && Math.hypot(q.fig.x - me.x, q.fig.z - me.z) < 14).length);
     });
-    expect(most).toBeLessThanOrEqual(MAX_FIGHT + 3); // counted again every half second
+    expect(most).toBe(MAX_WITH_BOSS);
     expect(near).toBeGreaterThanOrEqual(2);
   }, 60000);
 
@@ -233,7 +237,7 @@ describe('Sultan Bhai', () => {
     expect(back).toBe(2);
     expect([...seen].sort()).toEqual(['lathi', 'shotgun']);
     expect(ev.some((e) => e.k === 'shot' && e.boss)).toBe(true);
-    expect(ev.some((e) => e.k === 'swing' && e.damage === 18)).toBe(true);
+    expect(ev.some((e) => e.k === 'swing' && e.damage === 12)).toBe(true);
     expect(g.beaten).toBe(true);
     expect(g.bossFight).toBe(false);
   }, 60000);
@@ -255,6 +259,34 @@ describe('Sultan Bhai', () => {
     away(WON_S);
     expect(g.list.every((q) => q.up)).toBe(true);
     expect(g.boss.hp).toBe(BOSS_HP);
+  }, 60000);
+
+  it('miss someone who creeps in the back way at the right moment, and spot someone who walks in', () => {
+    const { b, end } = BACK_GATE;
+    const way = [[-end - 0.4, b, 0], [-19, b, 0], [-19, -20.7, 0], [-6.4, -20.7, 0], [-6.4, -17.5, F0], [-6.4, -14.8, F0], [-11.5, -14.4, F0], [-11.5, -11, F0], [-9.2, -7, F0], [-11.5, -3.2, F0], [-11.5, -0.4, F0]];
+    const goIn = (speed: number, wait: number): boolean => {
+      const g = newGang(), crouched = speed <= 2;
+      let k = 1, [a, bb] = way[0];
+      run(g, wait, [foeAt(a, bb, 0, { crouched })]);
+      while (k < way.length && !fighting(g)) {
+        const [ta, tb, up] = way[k], d = Math.hypot(ta - a, tb - bb), m = Math.min(1, (speed * DT) / d);
+        a += (ta - a) * m;
+        bb += (tb - bb) * m;
+        if (m === 1) k++;
+        run(g, DT / 2, [foeAt(a, bb, up, { crouched })]);
+      }
+      return !fighting(g);
+    };
+    expect(goIn(2, 28)).toBe(true);
+    expect(goIn(2, 4)).toBe(false); // the man in the lane comes your way
+    for (const wait of [0, 12, 28]) expect(goIn(4, wait), `walking after ${wait} s`).toBe(false);
+  }, 60000);
+
+  it('nobody hits someone who is rolling or lying on the floor', () => {
+    const g = newGang();
+    const ev = run(g, 12, [foeAt(2.4, 2.9, F1, { rolling: true })]);
+    expect(g.bossFight).toBe(true);
+    expect(ev.some((e) => e.k === 'shot' || e.k === 'swing')).toBe(false);
   }, 60000);
 
   it('gets his health back when you leave him alone', () => {

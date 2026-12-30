@@ -1207,7 +1207,7 @@ export class Combat {
     const g = this.game, p = g.player, c = g.car;
     if (this.down || this.health.safe > 0 || g.ride || g.life.calm) return null;
     const at = c ?? p;
-    return { id: '', x: at.x, y: at.y, z: at.z, crouched: !c && p.crouched, rolling: !c && p.rolling, driving: !!c, loud: c ? Math.abs(c.speed) > 5 : p.speed > 7 };
+    return { id: '', x: at.x, y: at.y, z: at.z, crouched: !c && p.crouched, rolling: !c && (p.rolling || p.tumbling), driving: !!c, loud: c ? Math.abs(c.speed) > 5 : p.speed > 7 };
   }
 
   private updateGang(dt: number): void {

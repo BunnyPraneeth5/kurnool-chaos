@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | 12 guards, at most 6 fight at once and only 2 while Sultan Bhai himself fights; nobody hits someone who rolls or lies on the floor | With more, a player rushing his room was knocked out in seconds |
+| 2026-12-30 | First win pays 1,000 Kasulu, later ones 200, a guard 10; no police stars for fighting them; all back after 5 minutes. Working numbers, Bunny has not confirmed them | The win matters once, and repeating it must not be the best way to earn |
+| 2026-12-30 | One phone runs the gang and friends' phones copy it; a hit is sent to the phone that runs it | Same idea as shared traffic: everyone fights the same men |
 | 2026-12-30 | The palace is one parts list that is both drawn and solid, like the villas; its yard is one level terrace with a ramp to the road | What you see is what stops you, and the ground drops 3 m towards the river |
 | 2026-12-30 | Your body is hidden while the camera is squeezed right behind it indoors | Otherwise your own head fills the picture when your back is to a wall |
 | 2026-12-30 | Route line, vehicle radio and race ghosts are planned after the boss's palace | Bunny picked them from HYD Overdrive's ideas |
