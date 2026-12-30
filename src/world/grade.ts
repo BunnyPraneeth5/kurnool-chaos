@@ -13,7 +13,7 @@ export const SATURATION = 1.14;
 const GRADE = /* glsl */ `vec3 CustomToneMapping( vec3 color ) {
 	float grey = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
 	vec3 c = max( mix( vec3( grey ), color, ${SATURATION.toFixed(2)} ), 0.0 );
-	return clamp( c * ( c * 1.6 + 0.84 ) / ( c * 1.35 + 0.95 ), 0.0, 1.0 );
+	return c * ( c * 1.6 + 0.84 ) / ( c * 1.35 + 0.95 ); // may be brighter than white: glow.ts
 }`;
 
 /** Switch the grade on. Call before the first picture. */

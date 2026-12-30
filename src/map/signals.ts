@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { whenHdr } from '../world/hdr';
 import type { MapData } from './types';
 import { groundY } from './terrain';
 import { roadProfile, SLAB } from './roads';
@@ -127,6 +128,7 @@ export class JunctionScenery {
     }
     const poleMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    whenHdr((on) => lampMat.color.setScalar(on ? 4.5 : 1));
     const lampGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10).rotateX(Math.PI / 2);
     for (const c of chunks.values()) {
       const merged = mergeGeometries(c.poles);

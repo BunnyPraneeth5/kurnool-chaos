@@ -6,6 +6,7 @@ import type { QualitySettings } from '../world/quality';
 import { SolidMeshBuilder } from './meshBuilder';
 import { groundY } from './terrain';
 import { ASPHALT } from './roads';
+import { lampBoost } from '../world/hdr';
 import { glowPoints, setGlow } from '../world/soft';
 import { bordersOf, BOOTH as BOOTH_SIZE, dividerHeight, type BreakItem, type BreakKind, type Median } from './borders';
 
@@ -67,6 +68,9 @@ export class BorderMeshes {
   });
   private pools: THREE.InstancedMesh | null = null;
   private halos: THREE.Points | null = null;
+  private bright = 1;
+  /** Where every street lamp shines from. */
+  readonly bulbs: { x: number; y: number; z: number }[] = [];
   private glow = -1;
 
   constructor(
@@ -151,7 +155,7 @@ export class BorderMeshes {
       box(mb, l.x, l.z, l.h, 0.2, 0.2, y, y + 9, POLE);
       box(mb, l.x, l.z, l.h + Math.PI / 2, 3.6, 0.12, y + 8.8, y + 9, POLE);
     }
-    this.buildLamps(b.lights);
+    this.buildLamps(b.lights, quality.level === 'high');
     /* Flyover and bridge centre barriers. */
     for (const br of b.barriers) {
       for (let i = 1; i < br.pts.length; i++) {
@@ -444,21 +448,23 @@ export class BorderMeshes {
   /** Day and night: 0 = lamps off (day) .. 1 = full night glow. */
   setLamps(k: number): void {
     const g = Math.round(k * 100) / 100;
-    if (g === this.glow) return;
+    const bright = 1 + (lampBoost(4) - 1) * g;
+    if (g === this.glow && bright === this.bright) return;
     this.glow = g;
-    this.lampMat.color.setHex(LAMP_DAY).lerp(LAMP_NIGHT, g);
+    this.bright = bright;
+    this.lampMat.color.setHex(LAMP_DAY).lerp(LAMP_NIGHT, g).multiplyScalar(bright);
     this.poolMat.opacity = POOL_OPACITY * g;
     if (this.pools) this.pools.visible = g > 0.02;
     if (this.halos) setGlow(this.halos, g * 0.8);
   }
 
   /** Lamp heads, two per pole, in one instanced mesh; the pools under them in another. */
-  private buildLamps(lights: readonly { x: number; z: number; y: number; h: number }[]): void {
+  private buildLamps(lights: readonly { x: number; z: number; y: number; h: number }[], fine: boolean): void {
     if (!lights.length) return;
     const head = new THREE.BoxGeometry(0.3, 0.25, 0.6);
     const heads = new THREE.InstancedMesh(head, this.lampMat, lights.length * 2);
     heads.name = 'street lamps';
-    const pool = new THREE.CircleGeometry(POOL_R, 18).rotateX(-Math.PI / 2);
+    const pool = new THREE.RingGeometry(0, POOL_R, 18, fine ? 3 : 1).rotateX(-Math.PI / 2);
     // Bright in the middle, nothing at the rim: a soft pool with no texture.
     const pos = pool.attributes.position;
     const cols: number[] = [];
@@ -473,7 +479,8 @@ export class BorderMeshes {
     pools.renderOrder = 1;
     pools.visible = false;
     const m = this.m, q = this.q, v = this.v, one = this.s.set(1, 1, 1);
-    const bulbs: { x: number; y: number; z: number }[] = [];
+    const bulbs = this.bulbs;
+    const lie = new THREE.Quaternion(), slope = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     lights.forEach((l, i) => {
       const y = groundY(l.x, l.z) + l.y;
       q.setFromEuler(this.e.set(0, l.h, 0));
@@ -482,7 +489,12 @@ export class BorderMeshes {
         bulbs.push({ x: l.x - uz * s, y: y + 8.6, z: l.z + ux * s });
         heads.setMatrixAt(i * 2 + k, m.compose(v.set(l.x - uz * s, y + 8.725, l.z + ux * s), q, one));
       });
-      pools.setMatrixAt(i, m.compose(v.set(l.x, y + 0.24, l.z), q, one));
+      // Lies on the ground: a level pool sank into any road with a slope, with a hard edge.
+      const D = POOL_R * 0.7;
+      const rx = (groundY(l.x + D, l.z) - groundY(l.x - D, l.z)) / (2 * D), rz = (groundY(l.x, l.z + D) - groundY(l.x, l.z - D)) / (2 * D);
+      lie.setFromUnitVectors(up, slope.set(-rx, 1, -rz).normalize());
+      const mid = (groundY(l.x + D, l.z) + groundY(l.x - D, l.z) + groundY(l.x, l.z + D) + groundY(l.x, l.z - D)) / 4 + l.y;
+      pools.setMatrixAt(i, m.compose(v.set(l.x, Math.max(y, mid) + 0.26, l.z), lie, one));
     });
     heads.computeBoundingSphere();
     pools.computeBoundingSphere();

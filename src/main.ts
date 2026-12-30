@@ -21,6 +21,9 @@ import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
 import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
+import { canGlow, GlowPainter, keepDistance } from './world/glow';
+import { setHdr } from './world/hdr';
+import { Headlights } from './vehicles/headlights';
 import { useGrade } from './world/grade';
 import { detectQuality } from './world/quality';
 import { FogCull } from './world/fogCull';
@@ -86,9 +89,14 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   }
   if (linkCode && !netConfigOrError()) return;
 
+  // High graphics: lamps brighter than white, with a glow (glow.ts). Phones draw straight to the screen.
+  const quality = detectQuality();
+  const glows = quality.level === 'high' && canGlow();
+  if (quality.level === 'high' && !glows) console.warn('This graphics chip has no bright-light buffers: lamps are drawn without glow.');
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
+    // The glow's own buffer has smooth edges already; doing it twice is slow.
+    renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: !glows, powerPreference: 'high-performance' });
   } catch {
     showError('3D graphics not available', 'This browser or device could not start WebGL. Try Chrome, or turn on hardware acceleration.');
     return;
@@ -101,13 +109,23 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     holdPlayer(); // nobody drives blind
   });
   useGrade(renderer);
-  const quality = detectQuality();
+  // The glow's buffer costs most on ordinary 1.5x laptop screens; 1.25 looks the same there and pays for it.
+  if (glows && quality.pixelRatio > 1.25 && quality.pixelRatio <= 1.5) quality.pixelRatio = 1.25;
   renderer.setPixelRatio(quality.pixelRatio);
+  if (glows) keepDistance(renderer);
+  const painter = glows ? new GlowPainter(renderer) : null;
+  setHdr(glows);
+  const headlights = new Headlights();
 
   const scene = new THREE.Scene();
   scene.matrixAutoUpdate = false; // it never moves; see fogCull.ts
   const camera = new THREE.PerspectiveCamera(58, 1, 0.5, 1300);
   const sky = createSky(scene, renderer, quality.fogFar);
+  scene.add(headlights.group);
+  const paint = (): void => {
+    if (painter) painter.render(scene, camera, sky.look.lamps, headlights);
+    else renderer.render(scene, camera);
+  };
 
   const resize = (): void => {
     const w = window.innerWidth || 800;
@@ -211,7 +229,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         sky.update(camera);
         cityCull.update(camera);
         palace?.update(camera);
-        renderer.render(scene, camera);
+        paint();
         if (first) {
           first = false;
           hideFlatMap();
@@ -294,6 +312,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const borderMeshes = new BorderMeshes(map, game.world, quality);
   scene.add(borderMeshes.group);
   const borderCull = new FogCull([borderMeshes.group]);
+  headlights.setStreetLamps(borderMeshes.bulbs);
   sky.onLook((l) => borderMeshes.setLamps(l.lamps)); // street lamps glow at night
   sky.onLook((l) => setDriveLight(1 - l.lamps * 0.88)); // dust and smoke are dimmer at night
   sky.onLook((l) => setVehicleLamps(l.lamps)); // and so do vehicle head and tail lights
@@ -383,7 +402,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     cityCull.update(camera);
     palace?.update(camera);
     borderCull.update(camera);
-    renderer.render(scene, camera);
+    headlights.update(camera, !!painter?.glow, (x, z, near) => game.world.heightAt(x, z, near));
+    paint();
   };
   await fly.dive(toPos, toQuat, () => {
     buildings?.updateSamples(game.car ?? game.player);
@@ -400,7 +420,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       afterUpdate();
       events.update(dt);
     };
-    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky, __cull: [cityCull, borderCull] });
+    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky, __headlights: headlights, __paint: paint, __cull: [cityCull, borderCull] });
   }
 
   const fps = createFpsMeter(quality.level);
@@ -412,10 +432,13 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let fewer = false;
   const startedAt = performance.now();
   const stepDown = (): void => {
-    const step = nextStep({ pixelRatio: renderer.getPixelRatio(), fewer });
+    const step = nextStep({ pixelRatio: renderer.getPixelRatio(), glow: !!painter?.glow, fewer });
     if (!step) return;
     if (step === 'ratio1') renderer.setPixelRatio(1);
-    else if (step === 'ratio075') renderer.setPixelRatio(0.75);
+    else if (step === 'noGlow') {
+      painter!.glow = false;
+      setHdr(false);
+    } else if (step === 'ratio075') renderer.setPixelRatio(0.75);
     else {
       fewer = true;
       game.life.traffic.count = Math.ceil(game.life.traffic.count / 2);

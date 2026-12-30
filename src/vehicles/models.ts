@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { hdrUniform } from '../world/hdr';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
 import { seatedAvatar } from '../player/playerModels';
-import { softBox, softRound } from '../world/soft';
+import { softBox } from '../world/soft';
 import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageBeacon, garageMaterial, type GarageId } from '../assets/garageVehicles';
 
 type SeatedPose = Parameters<typeof seatedAvatar>[1];
@@ -111,6 +112,11 @@ const lampGlow = { value: 0 };
 export function setVehicleLamps(k: number): void {
   lampGlow.value = k;
 }
+export function lampBrightness(): number {
+  return lampGlow.value;
+}
+/** Lamps that are off still catch a little light, so a parked vehicle is easy to find. */
+const LIGHTS_OFF = 0.12;
 
 // Dents: the same bend as the old light bodies had, worked out per vertex on the chip: corners at
 // the same spot move together, wheels stay on the road.
@@ -143,13 +149,16 @@ vColor.rgb *= mix(vec3(1.0), uPaint, step(0.5, part) * step(part, 1.5));
 vLamp = part > 1.5 ? part - 1.0 : 0.0;`;
 const BODY_FRAGMENT = `
 uniform float uLamps;
+uniform float uOn;
+uniform float uHdr;
 uniform vec2 uBrake;
 varying float vLamp;`;
 // Tail lamps also glow bright red when braking (uBrake.x) and dim white when reversing (uBrake.y), day or night.
+// With uHdr they are far brighter than white, so they glow (world/glow.ts).
 const GLOW = `
 if (vLamp > 0.5) {
-  totalEmissiveRadiance += diffuseColor.rgb * uLamps * (vLamp < 1.5 ? 1.6 : 1.2);
-  if (vLamp > 1.5) totalEmissiveRadiance += vec3(2.4, 0.1, 0.07) * uBrake.x + vec3(0.9) * uBrake.y;
+  totalEmissiveRadiance += diffuseColor.rgb * uLamps * uOn * (vLamp < 1.5 ? mix(1.6, 9.0, uHdr) : mix(1.2, 2.2, uHdr));
+  if (vLamp > 1.5) totalEmissiveRadiance += (vec3(2.4, 0.1, 0.07) * uBrake.x + vec3(0.9) * uBrake.y) * (1.0 + 2.0 * uHdr);
 }`;
 
 /** One vehicle's own material: shares the shader with every other vehicle, holds its paint and damage. */
@@ -160,10 +169,12 @@ function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
   const uDentSide = { value: new THREE.Vector4() };
   const uHalf = { value: new THREE.Vector2(2, 1) };
   const uBrake = { value: new THREE.Vector2() };
+  const uOn = { value: 1 };
   mat.userData.uDent = uDent;
   mat.userData.uDentSide = uDentSide;
   mat.userData.uHalf = uHalf;
   mat.userData.uBrake = uBrake;
+  mat.userData.uOn = uOn;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaint = uPaint;
     shader.uniforms.uDent = uDent;
@@ -171,6 +182,8 @@ function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
     shader.uniforms.uHalf = uHalf;
     shader.uniforms.uBrake = uBrake;
     shader.uniforms.uLamps = lampGlow;
+    shader.uniforms.uOn = uOn;
+    shader.uniforms.uHdr = hdrUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${BODY_VERTEX}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${DENT}`)
@@ -280,7 +293,7 @@ export const DENT_FRONT = 1, DENT_BACK = 2, DENT_LEFT = 4, DENT_RIGHT = 8;
 const halfCache = new WeakMap<THREE.BufferGeometry, { len: number; wid: number }>();
 
 /** Half the body's length and width in model space (cached per model). */
-function bodyHalf(geo: THREE.BufferGeometry): { len: number; wid: number } {
+export function bodyHalf(geo: THREE.BufferGeometry): { len: number; wid: number } {
   let h = halfCache.get(geo);
   if (!h) {
     if (!geo.boundingBox) geo.computeBoundingBox();
@@ -325,198 +338,28 @@ export function addDent(mesh: THREE.Object3D, sideMask: number): void {
   if (sideMask) setDentMask(mesh, dentMask(mesh) | sideMask);
 }
 
-// ---- Headlight beams at night -----------------------------------------------------------------
-// One InstancedMesh (one draw call) of a soft additive patch on the road in front of the nearest
-// lit vehicles; no real lights, no shadows. Drawn only when the game asks (high quality).
+// ---- Every vehicle on the map, for its lights and shade -----------------------------------------
 
-export const BEAM_MAX = 24;
-const BEAM_RANGE = 70; // m from the camera
-const BEAM_MIN_LAMPS = 0.04;
 const live: WeakRef<THREE.Mesh>[] = [];
-const noBeam = new Set<VehicleType>(['bicycle', 'bullockCart']);
-const lampSpot = new WeakMap<THREE.BufferGeometry, { z: number; y: number }>();
 
-/** Where the headlights are on a model: the nose z of the part-2 vertices (else the body's front). */
-function headlightSpot(geo: THREE.BufferGeometry): { z: number; y: number } {
-  let s = lampSpot.get(geo);
-  if (s) return s;
-  const part = geo.attributes.part, pos = geo.attributes.position;
-  let z = -Infinity, y = 0, n = 0;
-  for (let i = 0; i < part.count; i++) {
-    if (Math.round(part.getX(i)) !== 2) continue;
-    if (pos.getZ(i) > z + 0.01) { z = pos.getZ(i); y = pos.getY(i); n = 1; } else if (pos.getZ(i) > z - 0.01) { y += pos.getY(i); n++; }
+/** Every vehicle body made so far that is still in use (also those not in the scene now). */
+export function eachBody(cb: (mesh: THREE.Mesh) => void): void {
+  let w = 0; // refs kept (dead ones drop out)
+  for (let i = 0; i < live.length; i++) {
+    const m = live[i].deref();
+    if (!m) continue;
+    live[w++] = live[i];
+    cb(m);
   }
-  if (n === 0) { geo.computeBoundingBox(); z = geo.boundingBox!.max.z; y = 0.6; } else y /= n;
-  lampSpot.set(geo, (s = { z, y }));
-  return s;
+  live.length = w;
 }
 
-export interface BeamPool {
-  readonly mesh: THREE.InstancedMesh;
-  /** A glow round the head and tail lamps of the same vehicles. */
-  readonly glows: THREE.Points;
-  /** Place beams for the nearest lit vehicles; returns how many are drawn. */
-  update(camera: THREE.Camera, lamps: number): number;
-}
-
-function beamTexture(): THREE.DataTexture {
-  const W = 32, H = 64;
-  const data = new Uint8Array(W * H * 4);
-  for (let j = 0; j < H; j++) {
-    const v = (j + 0.5) / H; // 0 at the lamps, 1 at the far end
-    const half = 0.28 + 0.72 * v; // the patch opens up as it goes
-    for (let i = 0; i < W; i++) {
-      const u = ((i + 0.5) / W - 0.5) * 2;
-      const edge = 1 - Math.min(1, Math.abs(u) / half);
-      const e = edge * edge * (3 - 2 * edge);
-      const fade = (1 - v) ** 1.6 * Math.min(1, v * 8 + 0.4);
-      const g = Math.round(255 * 0.55 * e * fade); // soft: a dusk-lit game, not floodlights
-      const k = (j * W + i) * 4;
-      data[k] = data[k + 1] = data[k + 2] = g;
-      data[k + 3] = 255;
-    }
-  }
-  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
-  tex.minFilter = tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/** Build the beam pool (once; it is one mesh with a fixed number of instances). */
-export function createBeamPool(): BeamPool {
-  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); // from the lamps, along +z
-  const mat = new THREE.MeshBasicMaterial({
-    map: beamTexture(),
-    color: 0xffffff,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3,
-  });
-  const mesh = new THREE.InstancedMesh(geo, mat, BEAM_MAX);
-  mesh.name = 'headlight beams';
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.setColorAt(0, new THREE.Color(1, 1, 1));
-  mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 2;
-  mesh.count = 0;
-  mesh.visible = false;
-
-  // Two lamps in front and two behind per vehicle (a bike has one of each).
-  const glowGeo = new THREE.BufferGeometry();
-  const glowPos = new THREE.BufferAttribute(new Float32Array(BEAM_MAX * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const glowCol = new THREE.BufferAttribute(new Float32Array(BEAM_MAX * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  glowGeo.setAttribute('position', glowPos);
-  glowGeo.setAttribute('color', glowCol);
-  const glows = new THREE.Points(glowGeo, new THREE.PointsMaterial({
-    map: softRound(), size: 1.5, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-  }));
-  glows.name = 'vehicle lamp glow';
-  glows.frustumCulled = false;
-  glows.visible = false;
-  glows.renderOrder = 3;
-
-  const bestD = new Float32Array(BEAM_MAX);
-  const best: (THREE.Mesh | null)[] = new Array(BEAM_MAX).fill(null);
-  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-  const quat = new THREE.Quaternion();
-  const pos = new THREE.Vector3();
-  const scale = new THREE.Vector3();
-  const mtx = new THREE.Matrix4();
-  const tint = new THREE.Color();
-  const cam = new THREE.Vector3();
-
-  const update = (camera: THREE.Camera, lamps: number): number => {
-    if (lamps < BEAM_MIN_LAMPS) {
-      mesh.visible = glows.visible = false;
-      mesh.count = 0;
-      return 0;
-    }
-    camera.getWorldPosition(cam);
-    let n = 0;
-    let w = 0; // refs kept (dead ones drop out)
-    for (let i = 0; i < live.length; i++) {
-      const m = live[i].deref();
-      if (!m) continue;
-      live[w++] = live[i];
-      if (!m.parent || !m.visible || m.userData.blown || noBeam.has(m.userData.vehicle as VehicleType)) continue;
-      const dx = m.position.x - cam.x, dz = m.position.z - cam.z;
-      const d = dx * dx + dz * dz;
-      if (d > BEAM_RANGE * BEAM_RANGE) continue;
-      // Keep the nearest BEAM_MAX, sorted by distance, without allocating.
-      let at = n < BEAM_MAX ? n : BEAM_MAX - 1;
-      if (n >= BEAM_MAX && d >= bestD[at]) continue;
-      while (at > 0 && bestD[at - 1] > d) {
-        bestD[at] = bestD[at - 1];
-        best[at] = best[at - 1];
-        at--;
-      }
-      bestD[at] = d;
-      best[at] = m;
-      if (n < BEAM_MAX) n++;
-    }
-    live.length = w;
-    let g = 0;
-    for (let i = 0; i < n; i++) {
-      const m = best[i]!;
-      const type = m.userData.vehicle as VehicleType;
-      const spot = headlightSpot(m.geometry);
-      const half = bodyHalf(m.geometry);
-      euler.set(m.rotation.x, m.rotation.y, 0, 'YXZ');
-      quat.setFromEuler(euler);
-      const nose = spot.z - 0.1;
-      pos.set(0, 0.03, nose).applyQuaternion(quat).add(m.position); // on the road under the nose, tilting with the slope
-      scale.set(half.wid * 2 + 1.6, 1, Math.min(14, 5 + VEHICLES[type].len * 0.7));
-      mtx.compose(pos, quat, scale);
-      mesh.setMatrixAt(i, mtx);
-      const fade = 1 - Math.min(1, Math.max(0, (Math.sqrt(bestD[i]) - 45) / 25));
-      tint.setRGB(1, 0.92, 0.7).multiplyScalar(lamps * fade);
-      mesh.setColorAt(i, tint);
-      const across = half.wid < 0.55 ? 0 : half.wid * 0.68;
-      const k = lamps * fade;
-      for (const front of [1, 0]) {
-        for (let side = -1; side <= 1; side += 2) {
-          if (!across && side > 0) continue;
-          pos.set(side * across, spot.y, front ? spot.z + 0.12 : -half.len - 0.12).applyQuaternion(quat).add(m.position);
-          glowPos.setXYZ(g, pos.x, pos.y, pos.z);
-          if (front) glowCol.setXYZ(g, 0.9 * k, 0.78 * k, 0.5 * k);
-          else glowCol.setXYZ(g, 0.55 * k, 0.05 * k, 0.03 * k);
-          g++;
-        }
-      }
-    }
-    glowGeo.setDrawRange(0, g);
-    glows.visible = g > 0;
-    glowPos.needsUpdate = glowCol.needsUpdate = true;
-    mesh.count = n;
-    mesh.visible = n > 0;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor!.needsUpdate = true;
-    return n;
-  };
-  return { mesh, glows, update };
-}
-
-let beams: BeamPool | undefined;
-
-/**
- * Call once per frame. With `enabled` (high quality) the beams of the nearest lit vehicles are drawn
- * (two draw calls in all, none by day); otherwise nothing is built or drawn.
- */
-export function updateHeadlightBeams(scene: THREE.Scene, camera: THREE.Camera, enabled: boolean): void {
-  if (!enabled) {
-    if (beams) beams.mesh.visible = beams.glows.visible = false;
-    return;
-  }
-  if (!beams) {
-    beams = createBeamPool();
-    scene.add(beams.mesh, beams.glows);
-  }
-  beams.update(camera, lampGlow.value);
+/** Headlights and tail lights on or off: a parked vehicle has them off. (Its beams: headlights.ts.) */
+export function setLightsOn(mesh: THREE.Object3D, on: boolean): void {
+  if (!!mesh.userData.lightsOff === !on) return;
+  mesh.userData.lightsOff = !on;
+  const u = ((mesh as THREE.Mesh).material as THREE.Material | undefined)?.userData.uOn as { value: number } | undefined;
+  if (u) u.value = on ? 1 : LIGHTS_OFF;
 }
 
 // ---- Soft shade under every vehicle -----------------------------------------------------------

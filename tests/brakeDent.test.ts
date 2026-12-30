@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  BEAM_MAX, DENT_BACK, DENT_FRONT, DENT_LEFT, DENT_RIGHT, addDent, brakingFromSpeed, buildVehicleMesh, createBeamPool,
-  dentMask, hitSide, reversingFromSpeed, setBrakeLight, setDamageLook, setDentMask, setVehicleLamps,
+  DENT_BACK, DENT_FRONT, DENT_LEFT, DENT_RIGHT, addDent, brakingFromSpeed, buildVehicleMesh, dentMask,
+  hitSide, reversingFromSpeed, setBrakeLight, setDamageLook, setDentMask,
 } from '../src/vehicles/models';
 import { vehicleColour, type VehicleType } from '../src/vehicles/params';
 
@@ -86,45 +86,5 @@ describe('dents by side', () => {
     const a = body('car', 0), b = body('car', 1);
     addDent(a, DENT_RIGHT);
     expect(dentMask(b)).toBe(0);
-  });
-});
-
-describe('headlight beams', () => {
-  const camera = new THREE.PerspectiveCamera();
-
-  it('are one mesh with a fixed number of instances', () => {
-    const pool = createBeamPool();
-    expect(pool.mesh.count).toBe(0);
-    expect(pool.mesh.instanceMatrix.count).toBe(BEAM_MAX);
-    const scene = new THREE.Scene();
-    for (let i = 0; i < BEAM_MAX + 10; i++) {
-      const m = body('car', i);
-      m.position.set(i * 3, 0, 5);
-      scene.add(m);
-    }
-    expect(pool.update(camera, 0)).toBe(0); // day: nothing drawn
-    expect(pool.mesh.visible).toBe(false);
-    expect(pool.update(camera, 1)).toBe(BEAM_MAX);
-    expect(pool.mesh.count).toBe(BEAM_MAX);
-    expect(pool.mesh.visible).toBe(true);
-    expect(pool.mesh.instanceMatrix.count).toBe(BEAM_MAX);
-    expect(pool.update(camera, 1)).toBe(BEAM_MAX); // no growth over frames
-    setVehicleLamps(0);
-  });
-
-  it('skip vehicles that were removed, far away or burnt out', () => {
-    const pool = createBeamPool();
-    const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera();
-    cam.position.set(50000, 0, 0); // away from the vehicles other tests made
-    cam.updateMatrixWorld();
-    const near = body(), far = body(), burnt = body(), off = body();
-    near.position.set(50005, 0, 0);
-    far.position.set(50500, 0, 0);
-    burnt.position.set(50006, 0, 0);
-    burnt.userData.blown = true;
-    off.position.set(50007, 0, 0); // never added to the scene
-    scene.add(near, far, burnt);
-    expect(pool.update(cam, 1)).toBe(1);
   });
 });

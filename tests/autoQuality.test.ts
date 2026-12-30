@@ -4,11 +4,12 @@ import { SlowWatch, nextStep, SLOW_S } from '../src/world/autoQuality';
 // Task M.13: the automatic slow-down.
 
 describe('automatic slow-down', () => {
-  it('steps down: resolution 1x, then 0.75x, then fewer cars and people, then nothing', () => {
-    expect(nextStep({ pixelRatio: 2, fewer: false })).toBe('ratio1');
-    expect(nextStep({ pixelRatio: 1, fewer: false })).toBe('ratio075');
-    expect(nextStep({ pixelRatio: 0.75, fewer: false })).toBe('fewer');
-    expect(nextStep({ pixelRatio: 0.75, fewer: true })).toBeNull();
+  it('steps down: resolution 1x, no glow, then 0.75x, then fewer cars and people, then nothing', () => {
+    expect(nextStep({ pixelRatio: 2, glow: true, fewer: false })).toBe('ratio1');
+    expect(nextStep({ pixelRatio: 1, glow: true, fewer: false })).toBe('noGlow');
+    expect(nextStep({ pixelRatio: 1, glow: false, fewer: false })).toBe('ratio075');
+    expect(nextStep({ pixelRatio: 0.75, glow: false, fewer: false })).toBe('fewer');
+    expect(nextStep({ pixelRatio: 0.75, glow: false, fewer: true })).toBeNull();
   });
 
   const run = (w: SlowWatch, fps: number, seconds: number, counts = true): number => {

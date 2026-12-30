@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
+import { whenHdr } from '../world/hdr';
 import { groundY } from '../map/terrain';
 import { garageBeacon } from '../assets/garageVehicles';
 import { AMBULANCE_BAR, bodyScale, setPoliceBody } from '../vehicles/models';
@@ -106,6 +107,10 @@ const ambuB = beaconTex([100, 16, 16], [255, 255, 255]);
 const ambuOff = beaconTex([150, 30, 30], [120, 120, 126]);
 const ambuOnMat = new THREE.MeshBasicMaterial({ map: ambuA });
 const ambuOffMat = new THREE.MeshBasicMaterial({ map: ambuOff });
+// Flashing lights and signs glow with high graphics.
+whenHdr((on) => {
+  for (const m of [red, blue, beaconMat, ambuOnMat]) m.color.set(m === red ? 0xff2a2a : m === blue ? 0x2a5cff : 0xffffff).multiplyScalar(on ? 5 : 1);
+});
 /** Milliseconds per flash phase of the ambulance lights. */
 export const AMBULANCE_FLASH_MS = 300;
 

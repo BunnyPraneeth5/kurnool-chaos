@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapData, Pt } from './types';
 import { FlatMeshBuilder, SolidMeshBuilder } from './meshBuilder';
 import type { QualitySettings } from '../world/quality';
+import { lampBoost } from '../world/hdr';
 import { glowPoints, setGlow } from '../world/soft';
 import type { Mat, Part } from './villaKit';
 import { bake, shape } from './villasMesh';
@@ -36,7 +37,7 @@ export class PalaceMeshes extends THREE.Group {
   setGlow(windows: number, lamps: number): void {
     this.glass.emissiveIntensity = windows * 0.8;
     this.water.emissiveIntensity = lamps * 0.75;
-    this.lamp.color.copy(LAMP_DAY).lerp(LAMP_NIGHT, lamps);
+    this.lamp.color.copy(LAMP_DAY).lerp(LAMP_NIGHT, lamps).multiplyScalar(1 + (lampBoost(4) - 1) * lamps);
     this.rooms.color.copy(ROOM_DAY).lerp(ROOM_NIGHT, lamps);
     this.pool.opacity = POOL_OPACITY * lamps;
     if (this.pools) this.pools.visible = lamps > 0.02;

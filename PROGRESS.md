@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Night lights: beams, glow, better headlights (A.16, laptop only, branch `bunny/lights`)
+
+- Radio (Bunny): it now also talks in police chases, races and room games; music goes down under it. Silent only in the boss fight and while knocked out.
+- High graphics: lamps are brighter than white and glow (`src/world/glow.ts`); headlights and the nearest street lamps have beams you can see in the air, and headlights light the road, walls, people and vehicles they fall on (`src/vehicles/headlights.ts`). Phones: a warm lit patch on the road and a simpler beam for the nearest 6 vehicles, no glow.
+- Parked vehicles have their lights off. The light under street lamps lies on the slope of the road (it was cut off with hard edges). Signals, sirens, the sun and explosions are brighter too.
+- Cost on Bunny's laptop, busy junction at night: about 25 ms per picture, was 21; in the test window 14 to 22 frames a second against 16 to 30 before, and these numbers swing a lot. To pay for it High draws at 1.25x on 1.5x screens (was 1.5x). A slow device drops the glow by itself. Phone version: no measurable cost, measured on the laptop.
+- Checked in the game: night, dusk, day (looks as before), car, auto, bike, oncoming car, police chase with the radio talking, phone size, the slow-down steps. Build, typecheck and all 529 tests pass.
+- Not checked: a real phone, two players, explosions and siren lamps close up, the radio in a race or a room game.
+- Next: Bunny looks at it; live only after a yes. Then race ghosts (A.14).
+
 ## 2026-12-30 — Kaburulu FM, the news radio in vehicles (A.13, live)
 
 - Bunny made the 25 voice clips. They are in `public/radio/` at the same loudness, 1 MB together, about 40 KB each, downloaded only when said.
