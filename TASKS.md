@@ -33,7 +33,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [ ] **A.10 Buildings, area by area.**
 - [ ] **A.11 God mode** (needs Bunny's choice).
 - [x] **A.12 Route line on the map:** tap a place, press Go, see the way. Done and live 2026-12-30.
-- [x] **A.15 Music for the big moments:** Bunny's four Gemini tracks on the start screen, in races, at Sultan Mahal, and in SUV and 3-star police chases. Done 2026-12-30 on branch `bunny/music`, laptop only; live after Bunny's yes.
+- [x] **A.15 Music for the big moments:** Bunny's four Gemini tracks on the start screen, in races, at Sultan Mahal, and in SUV and 3-star police chases. Done and live 2026-12-30.
 - [ ] **A.13 Vehicle radio:** free music only, credited; Bunny hears it first. After A.7a.
 - [ ] **A.14 Race ghosts:** race a recording of a best run. After A.7a.
 

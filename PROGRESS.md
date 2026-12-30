@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Bunny's music is live
+
+- Merged `bunny/music` into `main` after Bunny's go-ahead; the live game file and all four tracks are the same as the tested ones.
+- Checked on the live site: the start music plays from the first tap and stops in free roam; the other three tracks load and play. No errors. The race, palace and chase moments were only played on the laptop version of the same code.
+- Still open: a real phone, two players, Bunny's word on loudness.
+- Next: A.13 vehicle radio. Its music is not chosen; Bunny hears it first.
+
 ## 2026-12-30 — Bunny's music in the game (A.15, laptop only, branch `bunny/music`)
 
 - Bunny made four tracks with Google Gemini. They do not suit a radio (Bunny), so they play at the big moments: Kurnool Dappu Charge on the start screen (from the first tap), Red Earth Adrenaline in races and the Station race, Concrete Venom in the fight at Sultan Mahal, Ritual of the High Road in his SUV chase and police chases from 3 stars. Free roam has no music.
