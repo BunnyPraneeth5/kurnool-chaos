@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | A circle garden must lie inside its own hole and off every road; round ones under 3 m radius become road | Seven of 20 were laid over roads; tiny beds in a wide junction are only in the way |
 | 2026-12-29 | Each bike gets one of four engines at random, and it is not sent to friends | Bunny: use all the bike sounds at random. Sending it would add to every room message for little |
 | 2026-12-29 | Main road dividers never exceed 1.3 m (built 1.2), connecting roads 0.6; asphalt takes the spare room | Bunny: 1.3 m is more than enough |
 | 2026-12-29 | Signals only where roads really cross: 15 junctions | Nine of the old 24 stood where nothing crosses, such as along a highway |

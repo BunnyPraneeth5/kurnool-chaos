@@ -12,6 +12,7 @@ const CELL = 0.8; // m, grid for the outline
 const ARM = 12; // m of each arm beyond the junction's own half width
 const WALK_REACH = 8; // m: a footpath goes this far round the corner into a road that has none
 const MIN_ISLAND = 9, MAX_ISLAND = 1100; // m², the garden in the middle of a circle
+const MIN_ROUND = 3; // m, the smallest round garden in a ragged hole
 const ISLAND_GAP = 0.45; // m from its kerb to the road
 const TILE = 16;
 
@@ -23,6 +24,15 @@ function segDist(px, pz, s) {
   const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
   const t = l2 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / l2)) : 0;
   return Math.sqrt((px - s.ax - t * dx) ** 2 + (pz - s.az - t * dz) ** 2);
+}
+
+function inRing(x, z, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[j];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+  }
+  return inside;
 }
 
 /** Buckets of segments, each filed in every tile within `reach` of it. */
@@ -211,11 +221,16 @@ export function streetCorners({ roads, nodes, edges }, keepOut) {
       const [x0, x1, z0, z1] = [0, 1].flatMap((k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))]);
       const rim = (x, z) => Math.min(...pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return segDist(x, z, { ax: p[0], az: p[1], bx: q[0], bz: q[1] }); }));
       for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) {
-        if (edge(x, z) <= ISLAND_GAP) continue;
-        const r = rim(x, z);
+        // Inside this hole, not in open ground across the road from it.
+        if (edge(x, z) <= ISLAND_GAP || !inRing(x, z, pts)) continue;
+        const r = Math.min(rim(x, z), edge(x, z) - ISLAND_GAP);
         if (r > best[2]) best = [x, z, r];
       }
-      if (best[2] < 1.8) continue; // too small: it becomes road
+      if (best[2] < 1.8) continue; // a sliver between two ways: the divider covers it
+      if (best[2] < MIN_ROUND) {
+        fills.push(grow(simplifyRing(pts, 0.08), 0.7)); // a tiny bed in a wide junction is only in the way: road
+        continue;
+      }
       garden = Array.from({ length: 20 }, (_, k) => [best[0] + Math.sin((k * Math.PI) / 10) * best[2], best[1] + Math.cos((k * Math.PI) / 10) * best[2]]);
     }
     islands.push(simplifyRing(garden, 0.03).map(([x, z]) => [r2(x), r2(z)]));

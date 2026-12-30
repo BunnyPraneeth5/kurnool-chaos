@@ -4,6 +4,7 @@ import { bordersOf } from '../src/map/borders';
 import { junctionsOf } from '../src/ai/junctions';
 import { RoadIndex } from '../src/map/roadIndex';
 import type { Pt } from '../src/map/types';
+import { pointInRing } from '../src/util/rng';
 
 // Bunny (2026-12-29): no footpath built twice, slim dividers on main roads, and junctions that are
 // laid out properly: corners, zebras from kerb to kerb, signals on the footpath.
@@ -35,6 +36,30 @@ describe('streets of the real map', () => {
     expect(all).toBeGreaterThan(5000);
     expect(doubled / all).toBeLessThan(0.002);
     expect(inRoad / all).toBeLessThan(0.002);
+  }, 60000);
+
+  it('keeps the gardens in the middle of circles off every road', async () => {
+    const map = await loadRealMapWithTerrain();
+    const ground = map.roads.filter((r) => !r.bridge);
+    const bad = new Set<string>();
+    for (const is of bordersOf(map).islands) {
+      if (is.splitter) continue;
+      const c = [0, 1].map((k) => is.ring.reduce((s, p) => s + p[k], 0) / is.ring.length);
+      const reach = Math.max(...is.ring.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1])));
+      for (const r of ground) for (let i = 1; i < r.pts.length; i++) {
+        const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+        if (Math.min(ax, bx) > c[0] + reach + 9 || Math.max(ax, bx) < c[0] - reach - 9) continue;
+        if (Math.min(az, bz) > c[1] + reach + 9 || Math.max(az, bz) < c[1] - reach - 9) continue;
+        const n = Math.ceil(Math.hypot(bx - ax, bz - az));
+        for (let k = 0; k <= n; k++) {
+          const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
+          // The road's edge may touch the kerb; a lane may not run into the garden.
+          const into = pointInRing(x, z, is.ring) || is.ring.some((p) => Math.hypot(p[0] - x, p[1] - z) < r.width / 2 - 0.3);
+          if (into) bad.add(`${Math.round(c[0])},${Math.round(c[1])} on road ${r.id}`);
+        }
+      }
+    }
+    expect([...bad]).toEqual([]);
   }, 60000);
 
   it('keeps every main road and connecting road divider within 1.3 m', async () => {
