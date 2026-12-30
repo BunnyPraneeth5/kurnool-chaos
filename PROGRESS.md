@@ -2,6 +2,17 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Route line on the map (A.12, laptop only, branch `bunny/route-line`)
+
+- City map: tap a place's name (or any spot) and a card shows its name and the distance by road, with the way in grey. Go (or Enter) turns it blue and goes back to the game; the way shows on both maps. Stop and Clear end it.
+- The part you passed disappears, the minimap shows the metres left by road, and leaving the line by 40 m finds a new way. On arrival it says "Vachesam!" and clears.
+- The way to the palace, villas and medical college ends at their gate. Walking takes the shortest way; vehicles prefer bigger roads and avoid going against one-way roads.
+- During a race the race's own line shows instead.
+- Fixed on the way: on a straight stretch longer than 120 m the line could get stuck at its end (a test found it).
+- Checked: build, typecheck, all 502 tests (9 new: every named place can be reached); in the game: a scripted driver followed the line from the fort to Sultan Mahal (960 m), re-finding and arriving on foot by moving the player, laptop and sideways phone size. No errors.
+- Not checked: a real phone, a person driving with it, inside a room with friends.
+- Next: live after Bunny's yes, then A.13 radio (Bunny hears the music first).
+
 ## 2026-12-30 — The boss's palace is live
 
 - Merged `bunny/boss-palace` (parts 1 to 3) into `main` after Bunny's go-ahead; the live site serves the same build and the same map file.

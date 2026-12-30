@@ -45,7 +45,7 @@ Free roam comes first: nothing is locked, there is no first mission, and you can
 - Order: boss's palace first, then the villa, missions, billboards, real places, new building designs (not discussed yet).
 
 ## After the boss's palace (Bunny, 2026-12-30, ideas from HYD Overdrive, another city's racing game)
-1. **Route line on the map:** tap a place, press Go, and the way shows on both maps. The race already draws such a line.
+1. **Route line on the map:** tap a place, press Go, and the way shows on both maps. The race already draws such a line. Built 2026-12-30 (A.12).
 2. **Vehicle radio:** a few stations. Free music we may use, author and licence named on the About page; Bunny hears it first.
 3. **Race ghosts:** race against a recording of a best run. Your own best run is kept on the phone; sharing ghosts with friends would need storage online and is not decided.
 

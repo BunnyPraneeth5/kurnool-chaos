@@ -4,6 +4,8 @@ import type { MapData, Pt } from '../map/types';
 // the small map in the race setup (Bunny, 2026-12-29).
 
 const ROUTE = '#38b6ff';
+/** a way that is not chosen (yet) */
+export const ROUTE_GREY = '#b9b3a3';
 const CASING = '#0b1a26';
 
 type G = CanvasRenderingContext2D;
@@ -24,6 +26,20 @@ export function strokeRoute(g: G, pts: readonly Pt[], to: (x: number, z: number)
   g.strokeStyle = colour;
   g.lineWidth = width;
   g.stroke();
+}
+
+/** Off the road: a dashed line in the same colour. */
+export function strokeOffRoad(g: G, a: readonly [number, number], b: readonly [number, number], width: number, colour = ROUTE): void {
+  g.save();
+  g.setLineDash([width * 0.2, width * 2]);
+  g.lineCap = 'round';
+  g.strokeStyle = colour;
+  g.lineWidth = width;
+  g.beginPath();
+  g.moveTo(...a);
+  g.lineTo(...b);
+  g.stroke();
+  g.restore();
 }
 
 /** What is left of a race's line after the last checkpoint passed. */
@@ -64,7 +80,7 @@ export function routeMap(map: MapData, city: HTMLCanvasElement, view: RouteMapVi
   g.drawImage(city, ox, oz, (b.maxX - b.minX) * k, (b.maxZ - b.minZ) * k);
   g.fillStyle = 'rgb(16 16 16 / 0.2)';
   g.fillRect(0, 0, W, H);
-  for (const l of view.lines) if (!l.chosen) strokeRoute(g, l.pts, to, 7, '#b9b3a3');
+  for (const l of view.lines) if (!l.chosen) strokeRoute(g, l.pts, to, 7, ROUTE_GREY);
   for (const l of view.lines) if (l.chosen) strokeRoute(g, l.pts, to, 12);
   g.font = "800 30px 'Baloo 2', system-ui, sans-serif";
   g.textBaseline = 'middle';

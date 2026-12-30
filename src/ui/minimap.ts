@@ -4,7 +4,9 @@ import { FullMap, drawPin } from './fullmap';
 import { CIRCLE, DEPTH, HALF, villaAt } from '../map/villas';
 import { A0, A3, B0, B3, HALF_A, HALF_B, palaceAt } from '../map/palace';
 import { buildPlaces, type Place } from './places';
-import { routeLeft, strokeRoute } from './routeMap';
+import { routeLeft, strokeOffRoad, strokeRoute } from './routeMap';
+import { WayFinder, distText } from './wayTo';
+import type { RoadGraph } from '../ai/graph';
 import type { RouteLine } from '../modes/types';
 
 // Minimap (TASKS 5.4), ported from the demo: the real roads, water and landmarks drawn once
@@ -55,6 +57,7 @@ export class Minimap {
   constructor(
     private readonly map: MapData,
     private readonly camera: THREE.Camera,
+    graph: RoadGraph,
   ) {
     const g = this.canvas.getContext('2d');
     if (!g) throw new Error('2D canvas not available for the minimap');
@@ -62,7 +65,7 @@ export class Minimap {
     this.canvas.width = this.canvas.height = SIZE * this.dpr;
     this.city = this.drawCity();
     this.places = buildPlaces(map);
-    this.full = new FullMap(map, this.city, this.places);
+    this.full = new FullMap(map, this.city, this.places, new WayFinder(graph));
     const box = el('mapbox');
     box.hidden = false;
     this.caption.id = 'wpdist';
@@ -158,15 +161,13 @@ export class Minimap {
     return c;
   }
 
-  draw(x: number, z: number, cops: readonly { x: number; z: number }[]): void {
+  draw(x: number, z: number, cops: readonly { x: number; z: number }[], foot: boolean): void {
     this.camera.getWorldDirection(this.fwd);
     const yaw = Math.atan2(this.fwd.x, this.fwd.z); // forward = (sin, cos)
-    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.chase ?? this.target, route: this.route });
+    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.chase ?? this.target, route: this.route, foot });
     const wp = this.full.waypoint;
-    if (wp && Math.hypot(wp.x - x, wp.z - z) < 25) {
-      this.full.waypoint = null; // arrived
-    }
-    const capText = this.full.waypoint ? distText(Math.hypot(this.full.waypoint.x - x, this.full.waypoint.z - z)) : '';
+    const way = this.full.guide;
+    const capText = wp ? distText(way ? way.left : Math.hypot(wp.x - x, wp.z - z)) : '';
     if (this.caption.textContent !== capText) {
       this.caption.textContent = capText;
       this.caption.hidden = !capText;
@@ -207,6 +208,12 @@ export class Minimap {
       g.fill();
     };
     if (this.route) strokeRoute(g, routeLeft(this.route), (wx, wz) => [toX(wx), toZ(wz)], 4 * this.dpr);
+    else if (way && wp) {
+      const line = way.rest, end = line[line.length - 1];
+      strokeOffRoad(g, [toX(x), toZ(z)], [toX(line[0][0]), toZ(line[0][1])], 3 * this.dpr);
+      strokeOffRoad(g, [toX(end[0]), toZ(end[1])], [toX(wp.x), toZ(wp.z)], 3 * this.dpr);
+      strokeRoute(g, line, (wx, wz) => [toX(wx), toZ(wz)], 4 * this.dpr);
+    }
     // Landmarks: a small square and a short name, upright.
     g.font = `600 ${9 * this.dpr}px system-ui, sans-serif`;
     g.textAlign = 'center';
@@ -301,8 +308,4 @@ export class Minimap {
     g.stroke();
     g.restore();
   }
-}
-
-function distText(m: number): string {
-  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`;
 }

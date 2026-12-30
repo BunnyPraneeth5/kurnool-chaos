@@ -1,6 +1,7 @@
 import type { MapData } from '../map/types';
 import { DEPTH, VILLAS_NAME, villaAt } from '../map/villas';
-import { PALACE_NAME } from '../map/palace';
+import { DRIVE_END, PALACE_NAME, palaceAt } from '../map/palace';
+import { collegeApproach } from '../map/landmarkModels';
 import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 
 // Named places for the full map's labels and the "you are entering" popup (Bunny 2026-12-05).
@@ -20,6 +21,8 @@ export interface Place {
   prio: number;
   /** metres: inside this you are "at" the place (0 = never announced) */
   r: number;
+  /** where the way there ends, if not in the middle of it */
+  gate?: { x: number; z: number };
 }
 
 /** Shorter names for labels ("Kurnool Railway Station" is plain "Railway Station" in Kurnool). */
@@ -49,17 +52,22 @@ export function buildPlaces(map: MapData): Place[] {
   const out: Place[] = [];
   for (const l of map.landmarks) {
     if (l.type === 'river') continue;
-    out.push({ id: l.id, en: shortName(l.nameEn), te: l.nameTe || undefined, kind: 'landmark', x: l.x, z: l.z, prio: 1, r: RADIUS[l.type] ?? 300 });
+    const gate = l.id === 'kmc' ? collegeApproach(map) : null;
+    out.push({ ...(gate && { gate: { x: gate.x, z: gate.z } }), id: l.id, en: shortName(l.nameEn), te: l.nameTe || undefined, kind: 'landmark', x: l.x, z: l.z, prio: 1, r: RADIUS[l.type] ?? 300 });
   }
   const [hx, hz] = lobbyPin(map);
   out.push({ id: 'gattu', en: LOBBY_NAME_EN, te: LOBBY_NAME_TE, kind: 'hill', x: hx, z: hz, prio: 1, r: 350 });
 
   if (map.villas) {
     const [x, z] = villaAt(map, DEPTH / 2, 0);
-    out.push({ id: 'villas', en: VILLAS_NAME, kind: 'landmark', x, z, prio: 1, r: 130 });
+    const [gx, gz] = villaAt(map, 6, 0);
+    out.push({ id: 'villas', en: VILLAS_NAME, kind: 'landmark', x, z, prio: 1, r: 130, gate: { x: gx, z: gz } });
   }
 
-  if (map.palace) out.push({ id: 'palace', en: PALACE_NAME, kind: 'landmark', x: map.palace.x, z: map.palace.z, prio: 1, r: 60 });
+  if (map.palace) {
+    const [gx, gz] = palaceAt(map, 0, DRIVE_END);
+    out.push({ id: 'palace', en: PALACE_NAME, kind: 'landmark', x: map.palace.x, z: map.palace.z, prio: 1, r: 60, gate: { x: gx, z: gz } });
+  }
 
   // Rivers and canals: one label per name, on the longest stretch (spellings of the canal merged).
   const longest = new Map<string, { pts: [number, number][]; len: number }>();

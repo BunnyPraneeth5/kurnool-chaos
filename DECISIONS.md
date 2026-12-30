@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | The way on the map prefers bigger roads but never goes far round, and counts a metre against a one-way road as three; on foot it is the shortest | A race may take a long main road; somebody going to a place wants to get there |
+| 2026-12-30 | Go closes the map; a new way is found only after you are 40 m off the line and moved another 40 m | You want to drive, not look at the map; and phones do not search on every frame |
 | 2026-12-30 | Ramming stops Sultan Bhai's SUV (about 8 to 11 good hits); it is armoured against weapons, and your own vehicle takes only a small part of the crash. Leaning on it does nothing | In the first try your car was wrecked long before his, and holding him against the ramp won in 7 seconds |
 | 2026-12-30 | He drives slower when you are far behind; he is gone after 10 seconds with nobody within 260 m, and back at the palace 45 seconds later | You can lose him, but a wrong turn does not end it |
 | 2026-12-30 | 12 guards, at most 6 fight at once and only 2 while Sultan Bhai himself fights; nobody hits someone who rolls or lies on the floor | With more, a player rushing his room was knocked out in seconds |

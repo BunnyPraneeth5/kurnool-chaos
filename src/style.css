@@ -3922,12 +3922,6 @@ body:not(.touch) #place.show {
 #fullmap .fm-tools .fm-btn span {
   font-size: 16px;
 }
-#fullmap .fm-clear {
-  display: none;
-}
-#fullmap.haswp .fm-clear {
-  display: grid;
-}
 #fullmap .fm-foot {
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
@@ -3939,8 +3933,7 @@ body:not(.touch) #place.show {
   gap: 8px;
   pointer-events: none;
 }
-#fullmap .fm-help,
-#fullmap .fm-status {
+#fullmap .fm-help {
   margin: 0;
   padding: 8px 12px;
   border-radius: 10px;
@@ -3949,13 +3942,59 @@ body:not(.touch) #place.show {
 #fullmap .fm-help {
   color: var(--muted);
 }
-#fullmap .fm-status {
+#fullmap.haspin .fm-help {
+  display: none;
+}
+/* The pin: its name, how far, Go. */
+#fullmap .fm-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 8px 8px 16px;
   border: 1px solid rgb(79 168 232 / 0.55);
-  background: rgb(16 40 60 / 0.9);
+  border-radius: 14px;
+  background: rgb(16 40 60 / 0.95);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
+  pointer-events: auto;
+}
+#fullmap .fm-card[hidden],
+#fullmap .fm-go[hidden] {
+  display: none;
+}
+#fullmap .fm-card p {
+  display: grid;
+  min-width: 0;
+  margin: 0 6px 0 0;
+  font: 600 13px / 1.35 var(--font-ui);
   color: #d4ebfb;
 }
-#fullmap .fm-status:empty {
-  display: none;
+#fullmap .fm-card b {
+  overflow: hidden;
+  font: 800 17px / 1.25 var(--font-display);
+  color: var(--cream);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#fullmap .fm-card .fm-btn {
+  flex: none;
+}
+#fullmap .fm-card .fm-btn span {
+  font-size: 16px;
+}
+#fullmap .fm-card .fm-go {
+  min-width: 78px;
+  border-color: transparent;
+  background: var(--yellow);
+  color: #1d1800;
+}
+#fullmap .fm-card .fm-go span {
+  font-size: 20px;
+}
+#fullmap .fm-card .fm-go.on {
+  background: var(--red);
+  color: #fff;
 }
 #fullmap .fm-credit {
   position: absolute;
