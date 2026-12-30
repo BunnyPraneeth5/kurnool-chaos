@@ -236,6 +236,7 @@ export function startRoomSession(
   };
   const race = raceMode(map, game.life.graph);
   const rounds: RoundController = new RoundController(r, game, ctx, { race, hunt: huntMode, chor: chorPoliceMode }, homeSpot);
+  game.roomRace = () => (isRace(rounds.state.mode) ? race.places(rounds.state, ctx) : []);
   rounds.onArea = (area, rev) => {
     const sp = areaStart(map, game.roads, area, r.self.slot, rev);
     game.toFoot(sp.x, sp.z, sp.heading);

@@ -67,6 +67,15 @@ export class Missions {
     return this.quest?.id === 'race';
   }
 
+  /** Live places in the race against Seenu, for the score boards (empty: no race). */
+  places(you: string): readonly (readonly [string, string])[] {
+    const d = this.quest instanceof RaceQuest ? this.quest.togo : null;
+    if (!d) return [];
+    const line = (n: string, m: number): readonly [string, string] => [n, m === Infinity ? 'Out' : `${Math.round(m)} m left`];
+    const rows = [line(you, d.mine), line(RIVAL_NAME, d.his)];
+    return d.mine <= d.his ? rows : rows.reverse();
+  }
+
   /** Their vehicles in the world. */
   get cars(): readonly Agent[] {
     const list = this.quest?.id === 'thief' ? [...this.quest.cars] : [];

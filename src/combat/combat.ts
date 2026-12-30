@@ -180,6 +180,10 @@ export class Combat {
   readonly street: StreetGang;
   /** The boss is beaten on this phone: his men leave the streets. */
   private won = hasWon(OLD_CITY);
+  /** Sultan Bhai was beaten on this phone (the Old City's boards). */
+  get oldCityWon(): boolean {
+    return this.won;
+  }
   /** F.6: grease puddles and karam clouds. */
   readonly hazards: Hazards;
   /** F.6: ragi sangati healing and the natukodi pulusu boost. */

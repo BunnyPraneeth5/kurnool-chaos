@@ -202,7 +202,7 @@ export class Game {
   private readonly free: FreeCamera;
   private readonly hint = document.getElementById('hint');
   private nearCar: Vehicle | TrafficCar | GhostCar | null = null;
-  private readonly shirt: number;
+  readonly shirt: number;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onFootBody: Bumper;
   /** Low quality (phones). */
@@ -687,6 +687,8 @@ export class Game {
 
   /** In a race now, for the music: a room's round or the Station race event. */
   readonly racing = { round: false, event: false };
+  /** Live places of the room's race, best first: name and how far (set by the room session). */
+  roomRace: () => readonly (readonly [string, string])[] = () => [];
   private readonly rajvihar: { x: number; z: number } | undefined;
   /** Where in the day it is, 0..1 (set by main.ts, from the sky). */
   dayPhase: () => number = () => 0.25;
