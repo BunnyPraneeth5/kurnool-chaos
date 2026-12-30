@@ -16,7 +16,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [ ] **A.3 Marking page** (`/mark.html`): road types, widths, dividers, missing roads, wrong places. Same branch.
   - **Bunny check:** mark the roads you know and send the file.
 - [x] **A.4 Looks and feel:** colours and light, soft shade, lamp glow, skid marks, dust, sparks, wider view at speed. No spray: vehicles cannot reach water. Bunny checks it on a phone.
-- [ ] **A.5 Vehicle sounds.** Done: gears, revs, engines of nearby vehicles; new recordings Bunny chose, bikes at random, tyres, air brakes (live 2026-12-30). Left: Bunny listens on a phone and laptop; horns and sirens for each vehicle (Bunny chooses on `docs/design/horns.html`).
+- [ ] **A.5 Vehicle sounds.** Done: gears, revs, engines of nearby vehicles; new recordings Bunny chose, bikes at random, tyres, air brakes (live 2026-12-30). Left: Bunny listens on a phone and laptop; horns and sirens for each vehicle (Bunny tries them on `docs/design/horns-trial.html`).
 - [x] **A.6 Real roads, dividers and roadside** from Bunny's marks. Merged into `main` 2026-12-29: marks, 3-lane highways, three dividers, footpaths, lane lines, laid-out junctions with new signals and zebras. Left: Bunny's phone check.
 - [ ] **A.7 Old City area:** boss house, gang, missions, billboards.
 - [ ] **A.8 The other areas; area fight in rooms.**

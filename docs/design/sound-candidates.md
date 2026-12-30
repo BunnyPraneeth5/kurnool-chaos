@@ -25,9 +25,9 @@ Found 2026-12-29. Every one says Creative Commons 0 on its own page (checked). B
 
 Not usable (not CC0): 407437, 115199, 614698, 509182, and the Bajaj auto pack by kalhan (261055 is Attribution). No CC0 recording of an Indian bus was found: a phone recording by Bunny or a friend would be best (20 s standing, 20 s driving).
 
-## Horns and sirens (found 2026-12-30, not chosen, not downloaded)
+## Horns and sirens (found 2026-12-30)
 
-Licence read on each sound's own page. BY means the author and licence must be named in the game's credits. Bunny listens on `docs/design/horns.html`.
+Licence read on each sound's own page. BY means the author and licence must be named in the game's credits. Bunny listened on `docs/design/horns.html` and chose ten: 153049, 403980, 403981, 383629, 701038, 561409, 673973, 52906, 58018, 469412. They are on the trial page `docs/design/horns-trial.html`, not in the game yet.
 
 | For | Title | Author | Page | Licence |
 |---|---|---|---|---|
