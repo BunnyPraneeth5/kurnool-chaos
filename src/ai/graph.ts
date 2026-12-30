@@ -122,8 +122,8 @@ export class RoadGraph {
     return best;
   }
 
-  /** Closest point on any edge within `max` metres. */
-  nearest(x: number, z: number, max = 120): EdgePoint | null {
+  /** Closest point within `max` metres on any edge (that is `ok`). */
+  nearest(x: number, z: number, max = 120, ok: (edge: number) => boolean = () => true): EdgePoint | null {
     let best = null as EdgePoint | null;
     const ci = Math.floor(x / CELL);
     const cj = Math.floor(z / CELL);
@@ -136,6 +136,7 @@ export class RoadGraph {
           for (const e of this.cells.get(key(i, j)) ?? []) {
             if (seen.has(e)) continue;
             seen.add(e);
+            if (!ok(e)) continue;
             const pts = this.shapes[e];
             let along = 0;
             for (let k = 1; k < pts.length; k++) {

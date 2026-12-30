@@ -168,6 +168,7 @@ Real numbers in `src/vehicles/params.ts` (also turn rate, roll, weight, camera).
 - Looks: `src/map/shade.ts` (shade under fixed things, one mesh per 500 m chunk), `createShadePool` in `src/vehicles/models.ts` (one draw call for all vehicles), `src/world/grade.ts` (colour grade through three's tone mapping hook; the sky opts out), `src/world/soft.ts` (glow sprites), `src/vehicles/driveFx.ts` (skid marks, dust, smoke, sparks: two draw calls, fixed pools).
 - Chaos points (H.10, `src/modes/chaosPoints.ts`): local; see DECISIONS for values.
 - HUD (`src/ui/minimap.ts`, `hud.ts`): minimap top right (roads, water, parks and landmarks drawn once at 6 m per pixel; turns with the camera; cops, friends, game target; tap for the whole city), heat stars beside it.
+- The way to a pin (`src/ui/wayTo.ts`, task A.12): `WayFinder` searches the traffic's road graph from the player to the pin, `WayGuide` follows it (what is left, a new way when you leave it, arrival). `FullMap` owns both and `Minimap.draw` updates them each frame. Local only, nothing is sent to friends. A race's line wins over it. A place's `gate` (`places.ts`) is where the way ends.
 - Police vehicles say "POLICE" only. No real department logos.
 
 ## Moves and fighting (Phase M, tasks M.6 to M.12)

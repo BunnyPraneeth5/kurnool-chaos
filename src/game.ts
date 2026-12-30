@@ -40,6 +40,7 @@ import type { Pose } from './net/interp';
 import { Life } from './ai/life';
 import type { TrafficCar } from './ai/traffic';
 import { Minimap } from './ui/minimap';
+import { distText } from './ui/wayTo';
 import { PlaceTracker } from './ui/places';
 import { nearestStation } from './map/police';
 import { settings, STEER_SCALE } from './ui/settings';
@@ -314,7 +315,11 @@ export class Game {
     this.econ.wallet.onChange = (m) => this.hud.money(m);
     this.hud.money(this.econ.wallet.money);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
-    this.minimap = new Minimap(map, camera);
+    this.minimap = new Minimap(map, camera, this.life.graph);
+    this.minimap.full.onWay = (what, name, m) => {
+      if (what === 'go') this.hud.toast(`Padha! ${distText(m)}${name ? ` to ${name}` : ' to the pin'}`);
+      else this.hud.toast(`Vachesam! ${name || 'You are there'}`);
+    };
     this.places = new PlaceTracker(this.minimap.places);
     this.combat = new Combat(this, scene, !!opts.low);
     this.combat.onHurt = (ang, splash) => this.hud.hurt(ang === null ? null : ang - this.aimYaw(), splash);
@@ -813,7 +818,7 @@ export class Game {
     // Always fed: the full city map (M) works with the minimap switched off too.
     this.minimap.setVisible(settings().minimap);
     const friendCops = this.extraCops();
-    this.minimap.draw(me.x, me.z, friendCops.length ? [...this.life.cops.cops, ...friendCops] : this.life.cops.cops);
+    this.minimap.draw(me.x, me.z, friendCops.length ? [...this.life.cops.cops, ...friendCops] : this.life.cops.cops, !this.car);
   }
 
   /**

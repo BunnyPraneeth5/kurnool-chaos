@@ -50,7 +50,7 @@ const SECTIONS: Section[] = [
         'A friend who drives into you on foot hurts you: more with speed and weight.',
         'Drift: hold the handbrake with the gas on and steer. Let go and the tyres grip again.',
         'Stuck? Unstuck puts you back on the nearest road.',
-        'The minimap turns with your view (top right on phones, bottom left on laptops). Tap it or press M for the full city map with place names; tap the map to set a waypoint, and the minimap points to it.',
+        'The minimap turns with your view (top right on phones, bottom left on laptops). Tap it or press M for the full city map with place names; tap a place there and press Go, and the way along the roads shows on both maps until you arrive.',
       ]),
     ],
   },
@@ -86,7 +86,7 @@ const SECTIONS: Section[] = [
         [k('map'), 'Map view (fly over the city), again to go back'],
         ['Mouse drag', 'Look around (swings back behind you while driving)'],
         ['T / Enter', 'Kaburulu (Chat), in a room'],
-        ['M', 'Full city map (tap to set a waypoint)'],
+        ['M', 'Full city map (tap a place, then Go, for the way there)'],
         ['P / Esc', 'SeemaFonu phone (map, chat, settings, guide). You can keep moving while it is out'],
         ['G', 'This guide'],
       ];

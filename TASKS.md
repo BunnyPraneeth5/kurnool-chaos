@@ -32,7 +32,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [ ] **A.9 Playable start.**
 - [ ] **A.10 Buildings, area by area.**
 - [ ] **A.11 God mode** (needs Bunny's choice).
-- [ ] **A.12 Route line on the map:** tap a place, press Go, see the way. After A.7a.
+- [x] **A.12 Route line on the map:** tap a place, press Go, see the way. Done 2026-12-30 on branch `bunny/route-line`, laptop only; live after Bunny's yes.
 - [ ] **A.13 Vehicle radio:** free music only, credited; Bunny hears it first. After A.7a.
 - [ ] **A.14 Race ghosts:** race a recording of a best run. After A.7a.
 
