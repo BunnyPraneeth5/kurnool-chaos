@@ -2,7 +2,25 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Real places and two parking lots (A.7e), start here
+## 2026-12-31 — Live route, road arrows, Kurnool names, start here
+
+On branch `bunny/live-route`, which also holds the real places below. **Not live**: it waits for Bunny's yes.
+
+**Route** (Bunny: "it was not live, and not in the minimap"): picking a place starts the way at once, on the city map or in the phone's Places list. The blue line shows on both maps, what you passed disappears, the distance counts down, and there is a new way when you get in or out of a vehicle. The card has only Stop; the Go button is gone.
+
+**It follows the way you turn** (Bunny: "if I change the direction, it should show me according to that direction"): take another road or turn round, and within about 20 m or 0.6 s the line and the arrows lead on the way you face. It sends you back only when going on is more than about 500 m longer (60 m on foot), a dead end, or against a one-way road.
+
+**Arrows on the road** (`src/world/wayArrows.ts`): blue arrows every 9 m on the left lane, up to 95 m ahead. In a race or mission that way shows instead and there are no arrows. Not in photos. One extra draw call, about 0.002 ms a frame on the laptop.
+
+**Names** (`docs/MAP-SPEC.md`): 25 government and official places are now Kurnool plus what they are: police stations, government hospital, medical college, court, collectorate, museums, public parks. Private shops, hospitals and colleges keep invented names. The maps no longer cut "Kurnool" off a name.
+
+**Checked** in the game at phone size: picking, Stop, arriving, getting out, the bridge, night, the long signs. A test drives three routes and checks every arrow is on its road and not on a divider.
+
+**Not checked:** a real phone, the route in a room, real driving with the thumbs (turns were tried by script).
+
+**Next:** Bunny's yes to go live, a better sky with sun and moon (asked by Bunny), road textures (Bunny decides), then A.7f new building designs, talk first.
+
+## 2026-12-31 — Real places and two parking lots (A.7e)
 
 Finished on branch `bunny/real-places`, **not live**: it waits for Bunny's yes. Build, typecheck and all 571 tests pass.
 
@@ -17,10 +35,6 @@ Finished on branch `bunny/real-places`, **not live**: it waits for Bunny's yes. 
 **Checked** in the game by day on the laptop, and the park, the wheel and one lot at night in phone size; all eight vehicles drive out to the road. In a room with two tabs, one took a lot lorry: the friend saw it drive and its bay empty.
 
 **Not checked:** a real phone, frame cost before and after. Names are Kurnool plus what the place is (Bunny). What stands inside is made up; the training centre's border is a guess.
-
-**Route line, asked by Bunny (not built):** "it was not live, and not in the minimap". Seen in the game: until you press Go the way is grey, found once and only on the city map; close the map without Go and the minimap has only the pin. After Go it is live on both. Proposed: picking a place starts the way at once, from the Places list in the phone too.
-
-**Next:** Bunny's yes to go live, the route line change, then A.7f new building designs, talk first.
 
 ## 2026-12-31 — Camera no longer shakes indoors
 

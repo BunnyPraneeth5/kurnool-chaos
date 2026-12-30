@@ -147,7 +147,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
 
   // The menu exists from the start screen on (Guide, About); the game adds the rest.
   let mapForGuide: MapData | null = null;
-  let showPlace: ((x: number, z: number) => void) | null = null;
+  let showPlace: ((name: string, x: number, z: number) => void) | null = null;
   const menu = new Menu();
   menu.add(guidePage({ map: () => mapForGuide, renderer, get showPlace() { return showPlace; } }));
   menu.add(aboutPage());
@@ -369,9 +369,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   menu.add(gallery.page);
   photo.onSaved = gallery.reload;
   menu.addAction({ id: 'camera', title: 'Camera', icon: 'camera', run: () => photo.open() });
-  showPlace = (x, z) => {
+  showPlace = (name, x, z) => {
     menu.close();
-    game.viewPlace(x, z);
+    game.minimap.full.goTo(name, x, z);
   };
   if (room) {
     const code = room.code;
@@ -401,7 +401,10 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     game.phoneOut = open;
   };
   fullMap.onToggle = hold;
-  photo.onToggle = hold;
+  photo.onToggle = (on) => {
+    game.wayArrows.hidden = on;
+    hold();
+  };
   watchLandscape((up) => {
     upright = up;
     hold();

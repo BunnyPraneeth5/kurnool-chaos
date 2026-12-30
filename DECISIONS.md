@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Picking a place starts the way at once; Go is gone, only Stop is left | Bunny: it should be live when a player selects a location |
+| 2026-12-31 | The way goes on the way you face unless that is more than 500 m longer (60 m on foot) | Bunny wants it to follow the direction. 300 m still sent you back half the time, 800 m doubled short trips |
+| 2026-12-31 | Arrows on the road only for the way to a place you picked, not in races and missions | A race's own line and checkpoints already lead there. Claude's choice |
+| 2026-12-31 | Government and official places are called Kurnool plus what they are, on maps and signs. Private shops, hospitals and colleges keep invented names | Bunny's choice; no private business is named |
 | 2026-12-31 | Parking lots only at the Exhibition Grounds and the north-west plot (x 2805, z -3320); the north-east plot (x 3437, z -3188) stays as it is | Bunny's choice |
 | 2026-12-31 | The police training centre is built beside the District Court, not in place of it. Its border is a guess | The big building on that land is already the court in our map, from a public map pin |
 | 2026-12-31 | The real places are called Kurnool plus what they are (Kurnool Police Training Centre, Kurnool Degree College), not invented names. What stands inside is still made up | Bunny's choice; no college's or park's own name is used |

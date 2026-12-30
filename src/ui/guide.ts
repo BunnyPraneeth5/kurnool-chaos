@@ -23,8 +23,8 @@ export interface GuideDeps {
   map: () => MapData | null;
   /** Used to draw the vehicle pictures. */
   renderer: THREE.WebGLRenderer;
-  /** In the game: close the menu and show this spot in map view. Null on the start screen. */
-  showPlace: ((x: number, z: number) => void) | null;
+  /** In the game: close the menu, start the way there and show it on the city map. Null on the start screen. */
+  showPlace: ((name: string, x: number, z: number) => void) | null;
 }
 
 type Section = { id: string; title: string; build: (d: GuideDeps) => HTMLElement[] };
@@ -52,7 +52,7 @@ const SECTIONS: Section[] = [
         'A friend who drives into you on foot hurts you: more with speed and weight.',
         'Drift: hold the handbrake with the gas on and steer. Let go and the tyres grip again.',
         'Stuck? Unstuck puts you back on the nearest road.',
-        'The minimap turns with your view (top right on phones, bottom left on laptops). Tap it or press M for the full city map with place names; tap a place there and press Go, and the way along the roads shows on both maps until you arrive.',
+        'The minimap turns with your view (top right on phones, bottom left on laptops). Tap it or press M for the full city map with place names; tap a place there and the way starts: a blue line on both maps and blue arrows on the road, until you arrive. Turn another way and they change with you. Stop on the city map ends it.',
       ]),
     ],
   },
@@ -88,7 +88,7 @@ const SECTIONS: Section[] = [
         [k('map'), 'Map view (fly over the city), again to go back'],
         ['Mouse drag', 'Look around (swings back behind you while driving)'],
         ['T / Enter', 'Kaburulu (Chat), in a room'],
-        ['M', 'Full city map (tap a place, then Go, for the way there)'],
+        ['M', 'Full city map (tap a place for the way there)'],
         ['P / Esc', 'SeemaFonu phone (map, chat, settings, guide). You can keep moving while it is out'],
         ['G', 'This guide'],
       ];
@@ -167,7 +167,7 @@ const SECTIONS: Section[] = [
     title: 'Places',
     build: (d) => {
       const map = d.map();
-      const out: HTMLElement[] = [h('h2', '', 'Places'), P('Explore Kurnool’s landmarks, parks and public services.' + (d.showPlace ? ' Tap a place to see it on the map.' : ''))];
+      const out: HTMLElement[] = [h('h2', '', 'Places'), P('Explore Kurnool’s landmarks, parks and public services.' + (d.showPlace ? ' Tap a place and the way there starts.' : ''))];
       if (!map) {
         out.push(P('Places appear once the map has loaded.'));
         return out;
@@ -177,7 +177,7 @@ const SECTIONS: Section[] = [
         const b = h(d.showPlace ? 'button' : 'div', 'place');
         if (b instanceof HTMLButtonElement) {
           b.type = 'button';
-          b.addEventListener('click', () => d.showPlace?.(x, z));
+          b.addEventListener('click', () => d.showPlace?.(en, x, z));
         }
         b.append(h('b', '', en));
         if (note) b.append(h('small', '', note));

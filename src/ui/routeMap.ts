@@ -5,7 +5,7 @@ import type { MapData, Pt } from '../map/types';
 
 const ROUTE = '#38b6ff';
 /** a way that is not chosen (yet) */
-export const ROUTE_GREY = '#b9b3a3';
+const ROUTE_GREY = '#b9b3a3';
 const CASING = '#0b1a26';
 
 type G = CanvasRenderingContext2D;

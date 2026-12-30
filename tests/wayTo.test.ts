@@ -78,6 +78,83 @@ describe('finding the way', () => {
   });
 });
 
+describe('it follows the way you turn', () => {
+  const yawOf = (g: WayGuide, s = 8): number => Math.atan2(g.pointAt(s).x - g.pointAt(0).x, g.pointAt(s).z - g.pointAt(0).z);
+  const start = (a: string, b: string, foot = false): { g: WayGuide; p: { x: number; z: number } } => {
+    const from = spot(a), to = spot(b), way = finder.find(from, to, foot)!, g = new WayGuide(finder, to, way, from, foot);
+    // On the road, a little way along.
+    for (const q of walk(way.line, 5).slice(0, 60)) g.update(q, foot, undefined, 0);
+    const { x, z } = g.pointAt(0);
+    return { g, p: { x, z } };
+  };
+  /** Whether the way goes on the way you face, not back. */
+  const ahead = (g: WayGuide, yaw: number): boolean => Math.cos(yawOf(g) - yaw) > 0;
+
+  it('turn round in a vehicle and there is a new way, once, not for a short look back', () => {
+    for (const [a, b] of [['fort', 'station'], ['station', 'villas'], ['fort', 'busstand'], ['busstand', 'kmc']]) {
+      const { g, p } = start(a, b), back = yawOf(g) + Math.PI, before = g.turn;
+      for (let t = 0; t <= 500; t += 100) g.update(p, false, back, t);
+      expect(g.turn, `${a} to ${b}: a short look back changes nothing`).toBe(before);
+      for (let t = 600; t <= 3000; t += 100) g.update(p, false, back, t);
+      expect(g.turn, `${a} to ${b}: looked for once`).toBe(before + 1);
+      expect(g.rest[g.rest.length - 1]).toEqual(finder.find(p, spot(b), false)!.line.at(-1));
+    }
+  });
+
+  it('on two-way roads that new way mostly goes on the way you face', () => {
+    let tried = 0, on = 0;
+    for (const [a, b] of [['fort', 'station'], ['station', 'villas'], ['fort', 'busstand'], ['busstand', 'kmc'], ['kmc', 'fort']]) {
+      const way = finder.find(spot(a), spot(b), false)!;
+      for (const p of walk(way.line, 20).filter((_, i) => i % 6 === 3)) {
+        const e = graph.nearest(p.x, p.z, 5)!;
+        if (map.roads[map.graph.edges[e.edge].road].oneway || straight(p, spot(b)) < 400) continue;
+        const g = new WayGuide(finder, spot(b), finder.find(p, spot(b), false)!, p), back = yawOf(g) + Math.PI;
+        for (let t = 0; t <= 1000; t += 100) g.update(p, false, back, t);
+        tried++;
+        if (ahead(g, back)) on++;
+      }
+    }
+    expect(tried).toBeGreaterThan(20);
+    expect(on / tried, `${on} of ${tried}`).toBeGreaterThan(0.6); // else it is a dead end or a long way round
+  });
+
+  it('take another turn and there is a new way within 45 metres, not back to the corner', () => {
+    let tried = 0, on = 0;
+    const { g: first } = start('fort', 'station');
+    const line = first.rest.map(([x, z]): Pt => [x, z]);
+    for (let n = 0; n < map.graph.nodes.length; n++) {
+      const [nx, nz] = map.graph.nodes[n], i = line.findIndex(([x, z]) => Math.hypot(x - nx, z - nz) < 0.5);
+      if (i < 1 || i > line.length - 3) continue;
+      for (const arc of graph.out[n]) {
+        const pts = graph.points(arc), len = lengthOf(pts);
+        if (!arc.legal || len < 60 || walk(pts, 5).slice(8).some((q) => line.some(([x, z]) => Math.hypot(x - q.x, z - q.z) < 25))) continue;
+        const g = new WayGuide(finder, spot('station'), { line, length: lengthOf(line), off: 0 }, { x: line[0][0], z: line[0][1] });
+        for (const q of walk(line.slice(0, i + 1), 5)) g.update(q, false, undefined, 0);
+        const turn = g.turn;
+        let last = { x: nx, z: nz }, d = 0, yaw = 0;
+        for (const q of walk(pts, 5)) {
+          yaw = Math.atan2(q.x - last.x, q.z - last.z);
+          d += straight(last, q);
+          if (d > 45) break;
+          g.update(q, false, yaw, d * 100); // 10 m/s
+          last = q;
+        }
+        tried++;
+        expect(g.turn, `off at ${nx}, ${nz}`).toBeGreaterThan(turn);
+        if (ahead(g, yaw)) on++;
+      }
+    }
+    expect(tried).toBeGreaterThan(5);
+    expect(on / tried).toBeGreaterThan(0.6); // the rest are dead ends, or going back is much shorter
+  });
+
+  it('is quick to find', () => {
+    const t = performance.now();
+    for (let i = 0; i < 20; i++) finder.find(spot('gattu'), spot('villas'), false, i);
+    console.log(`one way across the city: ${((performance.now() - t) / 20).toFixed(1)} ms`);
+  });
+});
+
 describe('following it', () => {
   const guide = (a: string, b: string): { way: Way; g: WayGuide; from: { x: number; z: number }; to: { x: number; z: number } } => {
     const from = spot(a), to = spot(b), way = finder.find(from, to, false)!;
@@ -130,7 +207,7 @@ describe('following it', () => {
     const p = away[away.length - 1];
     expect(g.aside).toBeLessThan(45);
     expect(asked).toBeGreaterThan(0);
-    expect(asked).toBeLessThan(26);
+    expect(asked).toBeLessThan(52);
     expect(g.left).toBeCloseTo(finder.find(p, to, false)!.length, -2);
     // Standing far from any road asks once, not all the time.
     const field = { x: map.playArea.minX + 5, z: map.playArea.minZ + 5 };
