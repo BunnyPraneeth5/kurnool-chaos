@@ -5,7 +5,7 @@ import { LINES, LINE_IDS, Newsroom, TIMES, type City, type LineId } from '../src
 import { wonRace } from '../src/modes/streetRace';
 import type { RoundState } from '../src/modes/types';
 
-const driving: City = { inside: true, busy: false, speed: 10, event: null, phase: 0.3, rajviharM: 2000 };
+const driving: City = { inside: true, busy: false, chased: false, speed: 10, event: null, phase: 0.3, rajviharM: 2000 };
 const DT = 0.1;
 
 /** Run for `seconds` and list what was said, with when. */
@@ -57,6 +57,14 @@ describe('when the radio talks', () => {
     const said = run(n, 20);
     expect(said[0].id).toBe('escaped');
     expect(said[0].at).toBeGreaterThanOrEqual(TIMES.hush - 0.2);
+  });
+
+  it('talks on while the police chase you, but does not call that calm driving', () => {
+    const n = opened();
+    n.note('red-light');
+    const said = ids(run(n, 400, { chased: true }));
+    expect(said).toContain('red-light');
+    expect(said).not.toContain('calm');
   });
 
   it('keeps news from on foot until you drive, but not for ever', () => {

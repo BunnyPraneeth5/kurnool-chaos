@@ -86,8 +86,10 @@ const RAJVIHAR_M = 700;
 export interface City {
   /** you sit in a vehicle with a radio */
   inside: boolean;
-  /** a fight, race, chase or game round: the radio is silent */
+  /** a boss fight or a knock-out: the radio is silent */
   busy: boolean;
+  /** the police are after you: the radio talks on, but this is no calm driving */
+  chased: boolean;
   /** how fast you drive, m/s (0 as a rider) */
   speed: number;
   /** the city event running now, and its number */
@@ -158,7 +160,8 @@ export class Newsroom {
       this.event = c.event.n;
       this.eventAt = this.t;
     }
-    if (c.inside && !c.busy && Math.abs(c.speed) > 5 && (this.calmT += dt) >= TIMES.calm) {
+    if (c.chased) this.calmT = 0;
+    else if (c.inside && !c.busy && Math.abs(c.speed) > 5 && (this.calmT += dt) >= TIMES.calm) {
       this.calmT = 0;
       this.note('calm');
     }

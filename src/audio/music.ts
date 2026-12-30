@@ -77,6 +77,8 @@ export class Music {
   private readonly picker = new Picker();
   private el: HTMLAudioElement | null = null;
   private gain: GainNode | null = null;
+  private talk: GainNode | null = null;
+  private ducked = 1;
   private ctx: AudioContext | null = null;
   private loaded: TrackName | null = null;
   private failed: TrackName | null = null;
@@ -91,7 +93,8 @@ export class Music {
     el.addEventListener('error', () => this.report());
     this.gain = ctx.createGain();
     this.gain.gain.value = 0;
-    ctx.createMediaElementSource(el).connect(this.gain).connect(out);
+    this.talk = ctx.createGain();
+    ctx.createMediaElementSource(el).connect(this.gain).connect(this.talk).connect(out);
     onSettings(() => this.apply());
     document.addEventListener('visibilitychange', () => this.apply());
     this.apply();
@@ -101,6 +104,13 @@ export class Music {
   moment(m: Moment, dt: number): void {
     const before = this.picker.now;
     if (this.picker.step(trackFor(m), dt) !== before) this.apply();
+  }
+
+  /** While the radio talks the music goes down to this share, and back up after. */
+  duck(k: number): void {
+    if (k === this.ducked || !this.talk || !this.ctx) return;
+    this.ducked = k;
+    this.talk.gain.setTargetAtTime(k, this.ctx.currentTime, 0.15);
   }
 
   /** A tap or key press: carry on if the browser had stopped the music. */

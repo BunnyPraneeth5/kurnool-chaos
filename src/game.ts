@@ -700,12 +700,15 @@ export class Game {
     const ev = this.events.running, raj = this.rajvihar;
     sound.radio.update({
       inside: !!type && !!engineOf(type, 0), // no radio on a bicycle or a bullock cart
-      busy: this.racing.round || this.racing.event || this.freeRound.quiet() || this.combat.down || !!this.combat.gangMoment || this.life.cops.heat > 0,
+      // Bunny, 2026-12-30: it talks on in police chases, races and games in a room.
+      busy: this.combat.down || !!this.combat.gangMoment,
+      chased: this.life.cops.heat > 0,
       speed: c?.speed ?? 0,
       event: ev,
       phase: this.dayPhase(),
       rajviharM: raj ? Math.hypot(raj.x - me.x, raj.z - me.z) : 0,
     }, dt);
+    sound.music.duck(sound.radio.under);
     document.body.classList.toggle('driving', !!c);
   }
 
