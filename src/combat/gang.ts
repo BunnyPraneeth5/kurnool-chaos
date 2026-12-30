@@ -1,19 +1,25 @@
 import type * as THREE from 'three';
 import type { CollisionWorld } from '../map/collision';
 import type { MapData } from '../map/types';
-import { F0, F1, palacePlanAt, yardY } from '../map/palace';
+import type { RoadGraph } from '../ai/graph';
+import type { Bumper } from '../vehicles/hull';
+import { hullDistance } from '../vehicles/hull';
+import { F0, F1, palaceAt, palacePlanAt, yardY } from '../map/palace';
 import { PalaceNav, type Level, type NavName } from '../map/palaceNav';
 import { OnFootPlayer } from '../player/onFoot';
 import { NO_ACTS } from '../net/acts';
 import { Track } from '../net/track';
 import type { WireGang } from '../net/worldWire';
 import { dressBoss } from './bossLook';
+import { Getaway, LANDING, SUV_SPOT } from './getaway';
 
 // The boss's guards and his fight (task A.7a part 2): twelve guards and Sultan Bhai inside his
 // palace. They stand and patrol until they see or hear you: the front gate is loud, the back gate
 // is quiet, and crouching keeps you out of sight. A few fight at a time, the rest hold their places.
 // In a room one phone runs them all (the first one there) and the others watch the same twelve;
 // when that phone goes, a friend at the palace carries on from what it last saw (ARCHITECTURE).
+// Beaten in his rooms the boss is not finished (part 3): he gets up, jumps off the balcony, drives off
+// in his SUV (getaway.ts) and has to be stopped on the road.
 
 export const BOSS_NAME = 'Sultan Bhai';
 export const BOSS = 12;
@@ -45,6 +51,19 @@ const BOSS_HEAL_AFTER = 20, BOSS_HEAL = 10;
 /** Only a hit this hard throws the boss over. */
 const BOSS_HEAVY = 10;
 const FRIEND_QUIET_MS = 3000;
+/** Beaten inside: he lies this long, then runs this fast, and the jump off the balcony takes this long. */
+const FLEE_LIES_S = 0.4, FLEE_RUN = 8, LEAP_S = 1.05, LEAP_UP = 3.6;
+/** If something keeps him from his SUV longer than this, he is in it anyway. */
+const FLEE_MOST_S = 16;
+/** Someone this close to his SUV is chasing it; with nobody there for this long, he is gone. */
+export const CHASE_M = 260;
+export const LOST_S = 10;
+const LOSING_S = 3, WAY_OFF_M = 450;
+/** After he got away the palace stays empty this long; after a win the wreck stays this long, or until you leave. */
+export const AWAY_S = 45;
+const WRECK_S = 90, WRECK_M = 150;
+/** His SUV can be damaged before he gets in, down to this. */
+const SPOILED_HP = 60;
 const SHIRT = 0x6b2026, BOSS_SHIRT = 0xefe4cb;
 
 type Mood = 'post' | 'look' | 'fight' | 'gone';
@@ -69,6 +88,7 @@ const POSTS: readonly { way: readonly NavName[]; at?: readonly [number, number];
 
 /** What the boss shouts: when he sees you, when he calls guards, and near the end. */
 const LINES = ['Naa intike vachava? Nee pani ayipoyindi ra!', 'Rey, randi ra! Veedini pattukondi!', 'Inka chalu! Ippudu nenu chupista!'];
+const FLEE_LINE = 'Nannu pattukovadam nee valla kaadu ra!';
 
 /** Somebody they can see and fight. */
 export interface Foe {
@@ -92,6 +112,11 @@ export type GangEvent =
   /** they noticed somebody for the first time */
   | { k: 'seen' }
   | { k: 'say'; text: string }
+  /** he runs for his SUV; he drives off; he is almost out of reach; he got away */
+  | { k: 'flee' | 'drive' | 'losing' | 'escaped' }
+  /** his SUV knocked these aside */
+  | { k: 'crash'; into: Bumper[] }
+  /** his SUV is stopped: he is beaten for good */
   | { k: 'beaten' };
 
 export class Guard {
@@ -147,8 +172,11 @@ export class Guard {
 
   /** On his feet and here: can be seen, hit and fought. */
   get up(): boolean {
-    return !this.down && this.mood !== 'gone';
+    return !this.down && this.mood !== 'gone' && !this.fleeing;
   }
+
+  /** The boss, beaten in his rooms and on his way to the SUV: nothing stops him on foot. */
+  fleeing = false;
 }
 
 export class Gang {
@@ -173,6 +201,20 @@ export class Gang {
   private bossStage = 1;
   private bossStyleT = 0;
   private bossRush = false;
+  /** his SUV, while this phone runs them (a friend's phone sends it like any vehicle) */
+  suv: Getaway | null = null;
+  /** its network id, on every phone */
+  suvId = -1;
+  /** he is on the road in it, or was stopped there */
+  chase = false;
+  private flee: 'lies' | 'runs' | 'leaps' | 'car' | null = null;
+  private fleeT = 0;
+  private leapFrom = { x: 0, y: 0, z: 0 };
+  private lostT = 0;
+  private emptyUntil = -Infinity;
+  /** friends' phones: where his SUV was in their last message */
+  private seen = { x: 0, y: 0, z: 0, a: 0, v: 0, hp: 100 };
+  private readonly news: GangEvent[] = [];
   private readonly mid: { x: number; z: number };
   private readonly known = new Map<string, { x: number; y: number; z: number; at: number }>();
 
@@ -180,7 +222,10 @@ export class Gang {
     private readonly scene: THREE.Scene,
     private readonly world: CollisionWorld,
     private readonly map: MapData,
+    private readonly graph: RoadGraph,
     private readonly random: () => number = Math.random,
+    /** a network id for his SUV */
+    private readonly newId: () => number = () => -1,
   ) {
     if (!map.palace) throw new Error('This map has no palace');
     this.mid = map.palace;
@@ -202,9 +247,32 @@ export class Gang {
     return this.alarm;
   }
 
-  /** Distance from the middle of the palace. */
+  /** Where it is happening: the palace, or his SUV once he is on the road. */
+  private get focus(): { x: number; z: number } {
+    return !this.chase ? this.mid : this.suv ? this.suv.car : this.seen;
+  }
+
+  /** Distance from there. */
   away(x: number, z: number): number {
-    return Math.hypot(x - this.mid.x, z - this.mid.z);
+    const f = this.focus;
+    return Math.hypot(x - f.x, z - f.z);
+  }
+
+  /** The same, going by a friend's message (we may not know yet that he drove off). */
+  awayIn(w: WireGang | undefined, x: number, z: number): number {
+    if (!w) return this.away(x, z);
+    const f = (w.drive && w.rows.find((r) => r.id === BOSS)) || this.mid;
+    return Math.hypot(x - f.x, z - f.z);
+  }
+
+  /** Someone this close is in it. */
+  get reach(): number {
+    return this.chase ? CHASE_M : NEAR_M;
+  }
+
+  /** On the road and not stopped yet: his SUV's health (0 to 1), else null. */
+  get suvHp(): number | null {
+    return this.mode === 'off' || !this.chase || this.beaten ? null : (this.suv ? this.suv.car.hp : this.seen.hp) / 100;
   }
 
   // --- who runs them ------------------------------------------------------------------------
@@ -213,25 +281,51 @@ export class Gang {
    * One frame of deciding: `d` is how far our player is from the palace, `friendNear` that a friend
    * is close enough to be running them already (then we wait a moment for their message).
    */
-  decide(dt: number, d: number, friendNear: boolean, nowMs: number): void {
+  decide(dt: number, d: number, friendNear: boolean, nowMs: number): GangEvent[] {
+    this.choose(dt, d, friendNear, nowMs);
+    return this.news.splice(0);
+  }
+
+  private choose(dt: number, d: number, friendNear: boolean, nowMs: number): void {
     this.now += dt;
     if (this.mode !== 'off') this.age += dt;
     if (this.mode === 'watch') {
       if (nowMs - this.heard < FRIEND_QUIET_MS) return;
-      this.letGo(d < FAR_M);
+      this.letGo(d < (this.chase ? CHASE_M + 60 : FAR_M));
       return;
     }
     if (this.mode === 'run') {
-      if (d > FAR_M) this.letGo(false);
+      if (this.chase) this.chased(dt, d, friendNear);
+      else if (d > FAR_M) this.letGo(false);
       return;
     }
-    if (d > NEAR_M) {
+    // He just got away: the palace is empty for a while, and he does not appear before your eyes.
+    if (d > NEAR_M || this.now < this.emptyUntil || (this.emptyUntil > 0 && d < 40)) {
       this.waitT = 0;
       return;
     }
     this.waitT += dt;
     if (friendNear && this.waitT < 1.5) return;
     this.start();
+  }
+
+  /** He is on the road, or was stopped there: is anybody still with him? */
+  private chased(dt: number, d: number, friendNear: boolean): void {
+    if (this.beaten) {
+      if (d > WRECK_M || this.now - this.wonAt > WRECK_S) this.letGo(false);
+      return;
+    }
+    if (d > CHASE_M + 60 && friendNear) {
+      this.letGo(false); // a friend is on him, we are not: their phone drives him from here
+      return;
+    }
+    const was = this.lostT;
+    this.lostT = d < CHASE_M || friendNear ? 0 : this.lostT + dt;
+    if (was < LOSING_S && this.lostT >= LOSING_S) this.news.push({ k: 'losing' });
+    if (this.lostT < LOST_S && (d < WAY_OFF_M || friendNear)) return;
+    this.news.push({ k: 'escaped' });
+    this.emptyUntil = this.now + AWAY_S;
+    this.letGo(false);
   }
 
   private show(on: boolean): void {
@@ -245,6 +339,8 @@ export class Gang {
   private start(): void {
     this.mode = 'run';
     this.age = 0;
+    this.emptyUntil = -Infinity;
+    this.suvId = this.newId();
     const fresh = this.beaten && this.now - this.wonAt > WON_S;
     if (fresh) this.beaten = false;
     for (const g of this.list) {
@@ -257,8 +353,20 @@ export class Gang {
       this.toPost(g);
     }
     this.calm();
+    if (!this.beaten) this.bringSuv(null);
     this.show(true);
     this.draw();
+  }
+
+  private bringSuv(at: { x: number; y: number; z: number; a: number; v: number; hp: number } | null): void {
+    this.dropSuv();
+    this.suv = new Getaway(this.graph, this.world, this.map, this.suvId, this.random, at);
+    this.scene.add(this.suv.car.mesh);
+  }
+
+  private dropSuv(): void {
+    if (this.suv) this.scene.remove(this.suv.car.mesh);
+    this.suv = null;
   }
 
   /** Stop running or watching; `keep` leaves them standing for this phone to run from here on. */
@@ -266,14 +374,25 @@ export class Gang {
     this.from = '';
     if (keep) {
       this.mode = 'run';
+      this.lostT = 0;
       for (const g of this.list) {
         g.track.clear();
         g.sent = 0;
         g.to = -1;
         g.planT = 0;
       }
+      // Stopped already: the wreck went with that phone. Else it is ours to drive, or stands in the yard.
+      if (!this.beaten) this.bringSuv(this.chase ? this.seen : null);
+      if (this.boss.fleeing) {
+        this.flee = this.boss.fig.y > yardY(this.map) + F1 - 1 ? 'runs' : 'car';
+        this.fleeT = 0;
+      }
       return;
     }
+    if (this.chase && !this.beaten && this.emptyUntil < this.now) this.emptyUntil = this.now + AWAY_S;
+    this.chase = this.boss.fleeing = false;
+    this.flee = null;
+    this.dropSuv();
     this.mode = 'off';
     this.waitT = 0;
     this.show(false);
@@ -290,6 +409,9 @@ export class Gang {
     this.bossStage = 1;
     this.bossRush = false;
     this.bossSeenT = 99;
+    this.chase = this.boss.fleeing = false;
+    this.flee = null;
+    this.lostT = 0;
   }
 
   private standUp(g: Guard): void {
@@ -331,12 +453,18 @@ export class Gang {
   /** What friends need to see them; null when we do not run them. */
   wire(): WireGang | null {
     if (this.mode !== 'run') return null;
+    const suv = this.chase && !this.beaten ? this.suv?.car : null;
     return {
       alarm: this.alarm,
       beaten: this.beaten,
+      flee: this.boss.fleeing,
+      drive: this.chase,
+      suv: this.suv ? this.suvId : -1,
       age: this.age,
       rows: this.list.map((g) => {
         const f = g.fig, acts = f.acts();
+        // On the road his row is where the SUV is and how much it can still take.
+        if (g.boss && suv) return { id: g.id, x: suv.x, z: suv.z, y: suv.y, a: suv.a, v: suv.speed, hp: suv.hp, down: false, fire: false, swing: false, fight: true, gone: true, gun: true };
         return { id: g.id, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, hp: g.hp, down: g.down, fire: acts.fire, swing: acts.swing, fight: g.mood === 'fight', gone: g.mood === 'gone', gun: acts.weapon !== 'lathi' };
       }),
     };
@@ -370,10 +498,19 @@ export class Gang {
     if (w.alarm && !this.alarm && !first) out.push({ k: 'seen' });
     this.alarm = w.alarm;
     const fought = this.boss.mood === 'fight';
+    if (this.suvId !== w.suv && this.suv) this.dropSuv();
+    if (this.suv) this.dropSuv(); // theirs is drawn like any friend's vehicle
+    this.suvId = w.suv;
+    if (w.flee && !this.boss.fleeing && !first) out.push({ k: 'say', text: `${BOSS_NAME}: ${FLEE_LINE}` }, { k: 'flee' });
+    if (w.drive && !this.chase && !w.beaten) out.push({ k: 'drive' });
+    this.boss.fleeing = w.flee;
+    this.flee = null;
+    this.chase = w.drive;
     for (const r of w.rows) {
       const g = this.list[r.id];
       if (!g) continue;
-      if (first) g.track.clear();
+      if (g.boss && w.drive) this.seen = { x: r.x, y: r.y, z: r.z, a: r.a, v: r.v, hp: r.hp };
+      if (first || (g.boss && w.beaten && !this.beaten)) g.track.clear(); // (he falls out of the SUV where it stopped)
       g.track.push({ t, x: r.x, z: r.z, y: r.y, h: r.a, v: r.v });
       if (r.hp !== g.hp) g.sent = 0; // their phone has counted our hits so far
       g.hp = r.hp;
@@ -394,7 +531,7 @@ export class Gang {
       g.flash = act;
     }
     const b = this.boss, stage = stageOf(b.hp);
-    if (!first && b.up && b.mood === 'fight' && (!fought || stage > this.bossStage)) out.push({ k: 'say', text: `${BOSS_NAME}: ${LINES[fought ? stage - 1 : 0]}` });
+    if (!first && !w.drive && b.up && b.mood === 'fight' && (!fought || stage > this.bossStage)) out.push({ k: 'say', text: `${BOSS_NAME}: ${LINES[fought ? stage - 1 : 0]}` });
     this.bossStage = stage;
     if (w.beaten && !this.beaten) {
       this.wonAt = this.now;
@@ -436,12 +573,14 @@ export class Gang {
   // --- the fight ----------------------------------------------------------------------------
 
   /** One frame of running them. */
-  update(dt: number, foes: readonly Foe[]): GangEvent[] {
+  update(dt: number, foes: readonly Foe[], solids: readonly Bumper[] = []): GangEvent[] {
     const out: GangEvent[] = [];
     if (this.mode !== 'run') return out;
     this.shotCd = Math.max(0, this.shotCd - dt);
-    if (!this.beaten) {
-      for (const f of foes) if (f.loud && this.away(f.x, f.z) < 60) this.noise(f.x, f.y, f.z, f.driving ? 16 : 7);
+    this.drive(dt, foes, solids, out);
+    const over = this.beaten || this.chase;
+    if (!over) {
+      for (const f of foes) if (f.loud && Math.hypot(f.x - this.mid.x, f.z - this.mid.z) < 60) this.noise(f.x, f.y, f.z, f.driving ? 16 : 7);
       this.pickFighters(dt, foes);
     }
     for (const g of this.list) {
@@ -453,14 +592,19 @@ export class Gang {
         continue;
       }
       g.cd = Math.max(0, g.cd - dt);
-      if (!this.beaten) this.look(g, dt, foes, out);
-      if (this.beaten) this.leave(g, dt);
+      if (g.fleeing) {
+        this.run(g, dt, out);
+        continue;
+      }
+      if (!over) this.look(g, dt, foes, out);
+      if (over) this.leave(g, dt);
       else if (g.boss) this.bossTurn(g, dt, foes, out);
       else if (g.mood === 'fight') this.fight(g, dt, foes, out);
       else if (g.mood === 'look') this.search(g, dt);
       else this.stroll(g, dt);
     }
     this.apart(dt);
+    out.push(...this.news.splice(0));
     if (this.alarm && !this.list.some((g) => g.up && g.mood !== 'post')) this.alarm = false;
     this.draw();
     return out;
@@ -479,7 +623,7 @@ export class Gang {
       const t = foes.find((f) => f.id === g.foe);
       return t ? Math.hypot(t.x - g.fig.x, t.z - g.fig.z) + Math.abs(t.y - g.fig.y) * 3 : 999;
     };
-    const most = this.bossFight ? MAX_WITH_BOSS : MAX_FIGHT;
+    const most = this.bossFight || this.boss.fleeing ? MAX_WITH_BOSS : MAX_FIGHT;
     this.list
       .filter((g) => !g.boss && g.up && g.mood === 'fight')
       .sort((p, q) => far(p) - far(q))
@@ -709,7 +853,97 @@ export class Gang {
     });
   }
 
-  /** The boss is beaten: they run out of the gate and are gone. */
+  /** Beaten in his rooms: up again, to the balcony, down into the yard and into his SUV. */
+  private run(g: Guard, dt: number, out: GangEvent[]): void {
+    const f = g.fig;
+    this.fleeT += dt;
+    if (this.flee === 'lies') {
+      this.stand(g, dt, { x: f.x + Math.sin(f.a), z: f.z + Math.cos(f.a) });
+      if (this.fleeT < FLEE_LIES_S) return;
+      out.push({ k: 'say', text: `${BOSS_NAME}: ${FLEE_LINE}` }, { k: 'flee' });
+      // Thrown over the railing he is down in the yard already.
+      this.flee = f.y > yardY(this.map) + F1 - 1 ? 'runs' : 'car';
+    }
+    if (this.flee === 'leaps') {
+      const t = Math.min(1, this.fleeT / LEAP_S), p = this.leapFrom, [x, z] = palaceAt(this.map, LANDING[0], LANDING[1]);
+      f.x = p.x + (x - p.x) * t;
+      f.z = p.z + (z - p.z) * t;
+      f.y = p.y + (yardY(this.map) - p.y) * t + LEAP_UP * 4 * t * (1 - t);
+      f.a = Math.atan2(x - p.x, z - p.z);
+      f.speed = FLEE_RUN;
+      f.air = t < 1;
+      f.vy = 0;
+      f.animate(dt, FLEE_RUN);
+      f.sync();
+      if (t < 1) return;
+      this.flee = 'car';
+      this.fleeT = LEAP_S;
+      return;
+    }
+    if (this.flee === 'runs') {
+      const p = this.nav.at('balcony');
+      if (this.goTo(g, p.x, p.y, p.z, FLEE_RUN, dt, 0.7)) {
+        this.flee = 'leaps';
+        this.fleeT = 0;
+        this.leapFrom = { x: f.x, y: f.y, z: f.z };
+        return;
+      }
+    } else {
+      const [x, z] = palaceAt(this.map, SUV_SPOT.a - 1.6, SUV_SPOT.b);
+      if (this.goTo(g, x, yardY(this.map), z, FLEE_RUN, dt, 0.7)) this.fleeT = Infinity;
+    }
+    if (this.fleeT < FLEE_MOST_S) return;
+    g.fleeing = false;
+    g.mood = 'gone';
+    this.flee = null;
+    this.chase = true;
+    this.lostT = 0;
+    this.alarm = false;
+    this.suv!.go();
+    out.push({ k: 'drive' });
+  }
+
+  /** His SUV: standing in the yard, on the road, or stopped. */
+  private drive(dt: number, foes: readonly Foe[], solids: readonly Bumper[], out: GangEvent[]): void {
+    if (!this.suv) return;
+    const c = this.suv.car;
+    let near: Foe | null = null;
+    for (const f of foes) if (!near || Math.hypot(f.x - c.x, f.z - c.z) < Math.hypot(near.x - c.x, near.z - c.z)) near = f;
+    const into = this.suv.update(dt, near, solids);
+    if (into.length) out.push({ k: 'crash', into });
+  }
+
+  /**
+   * Damage to his SUV; true when that stops it. In the yard, before he is in it, it can be spoiled but
+   * not finished.
+   */
+  hitSuv(n: number): boolean {
+    const c = this.suv?.car;
+    if (!c || c.wreck > 0 || n <= 0) return false;
+    c.hp = Math.max(this.chase ? 0 : SPOILED_HP, c.hp - n);
+    if (this.chase) this.suv!.rammed(n);
+    if (c.hp > 0) return false;
+    c.wreck = 0.001;
+    this.beaten = true;
+    this.wonAt = this.now;
+    this.alarm = false;
+    // He falls out on the driver's side and stays down.
+    const g = this.boss, f = g.fig, r = this.world.collide(c.x - Math.cos(c.a) * 2, c.z + Math.sin(c.a) * 2, 0.5, c.y + 0.3);
+    f.x = r.x;
+    f.z = r.z;
+    f.y = this.world.heightAt(r.x, r.z, c.y + 0.5, true);
+    f.a = c.a;
+    f.air = false;
+    f.knock(-Math.cos(c.a) + Math.sin(c.a), Math.sin(c.a) + Math.cos(c.a), 6);
+    g.mood = 'post';
+    g.hp = 0;
+    g.downAt = this.now;
+    f.setDown(true);
+    this.news.push({ k: 'beaten' });
+    return true;
+  }
+
+  /** The boss is beaten or drove off: they run out of the gate and are gone. */
   private leave(g: Guard, dt: number): void {
     const p = this.nav.at('ramp');
     if (this.goTo(g, p.x, p.y, p.z, RUN, dt, 3)) g.mood = 'gone';
@@ -731,14 +965,16 @@ export class Gang {
     g.hp = Math.max(0, g.hp - damage);
     const out = g.hp <= 0;
     if (from && (out || force >= (g.boss ? BOSS_HEAVY : 5))) f.knock(f.x - from.x, f.z - from.z, Math.max(force, 5));
+    if (out && g.boss) {
+      g.fleeing = true;
+      g.mood = 'fight';
+      this.flee = 'lies';
+      this.fleeT = 0;
+      return true;
+    }
     if (out) {
       g.downAt = this.now;
       f.setDown(true);
-      if (g.boss) {
-        this.beaten = true;
-        this.wonAt = this.now;
-        this.alarm = false;
-      }
       return true;
     }
     // He knows where that came from.
@@ -845,6 +1081,15 @@ export class Gang {
 
   /** Two guards never stand in each other. */
   private apart(dt: number): void {
+    const c = this.suv?.car;
+    if (c && !this.chase) for (const g of this.list) {
+      const f = g.fig;
+      if (!g.up || f.tumbling || Math.abs(f.x - c.x) > 5 || Math.abs(f.z - c.z) > 5 || f.y > c.y + 1.5) continue;
+      const h = hullDistance(c, f.x, f.z), d = Math.hypot(f.x - h.cx, f.z - h.cz);
+      if (h.d >= 0.45 || d < 0.01) continue;
+      f.x += ((f.x - h.cx) / d) * (0.45 - h.d);
+      f.z += ((f.z - h.cz) / d) * (0.45 - h.d);
+    }
     for (let i = 0; i < this.list.length; i++) for (let j = i + 1; j < this.list.length; j++) {
       const p = this.list[i], q = this.list[j];
       if (!p.up || !q.up || p.fig.tumbling || q.fig.tumbling || Math.abs(p.fig.y - q.fig.y) > 1.5) continue;

@@ -395,6 +395,9 @@ export class SharedWorld {
     for (const c of this.game.life.traffic.cars) if (seen(c.nid, c.x, c.z)) cars.push(wireCar(c, false, false));
     // Our cops, roadblocks and officers (task S.5): friends near the chase see it.
     for (const c of this.game.life.cops.cops) if (c.nid >= 0 && seen(c.nid, c.x, c.z)) cars.push(wireCar(c, true, c.block));
+    // The boss's SUV travels like any vehicle (task A.7a).
+    const suv = this.game.combat.bossCar;
+    if (suv && suv.nid >= 0 && !document.hidden && seen(suv.nid, suv.x, suv.z)) cars.push(wireCar(suv, false, false));
     if (cars.length) out.cars = cars;
     const offs: WireOfficer[] = [];
     for (const o of this.game.combat.officers.list) {
@@ -480,7 +483,7 @@ export class SharedWorld {
         if (!this.yieldTo(c.id, from)) continue;
         letGo.set(c.id, { x: mine.x, z: mine.z });
         this.game.life.traffic.remove(mine);
-      } else if (this.game.life.cops.cops.some((q) => q.nid === c.id)) continue;
+      } else if (this.game.life.cops.cops.some((q) => q.nid === c.id) || this.game.combat.bossCar?.nid === c.id) continue;
       if (toMe.has(c.id) && !c.cop) {
         // Offered to us: run it here from now on (same id, so friends see no change). It
         // starts from their latest state and slides there from where we drew it.
@@ -634,7 +637,8 @@ export class SharedWorld {
     }
     this.carBumpers.length = 0;
     for (const [id, g] of this.cars) {
-      if (nowMs - g.seen > GHOST_STALE_MS) {
+      // Gone quiet, or the boss's SUV that this phone took over.
+      if (nowMs - g.seen > GHOST_STALE_MS || id === this.game.combat.bossCar?.nid) {
         this.dropCar(id);
         continue;
       }
@@ -714,7 +718,7 @@ export class SharedWorld {
     // Things whose phone left or went quiet: the nearest player left takes them.
     const gone = (from: string): boolean => this.hooks.joinedAt(from) === null || nowMs - (this.lastFrom.get(from) ?? -Infinity) > ORPHAN_MS;
     for (const [id, g] of this.cars) {
-      if (g.info.cop || !gone(g.from)) continue;
+      if (g.info.cop || this.game.combat.isBossSuv(g) || !gone(g.from)) continue;
       const left = members.filter((m) => m.id !== g.from);
       if (!shouldAdopt(left, this.myId, g.x, g.z, g.from, null)) continue;
       const info = { ...g.info, x: g.x, z: g.z, y: g.y, h: g.a, v: g.speed };
@@ -803,7 +807,8 @@ export class SharedWorld {
       return;
     }
     if (r.k === 'shove' || r.k === 'damage' || r.k === 'fling') {
-      const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id);
+      const boss = this.game.combat.bossCar;
+      const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id) ?? (boss?.nid === r.id ? boss : undefined);
       if (!a) return;
       if (r.k === 'shove') a.shove(r.dx, r.dz);
       else if (r.k === 'fling') a.fling(r.vx, r.vz);

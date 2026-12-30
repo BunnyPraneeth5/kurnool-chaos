@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadRealMapWithTerrain } from './realMap';
 import { CollisionWorld } from '../src/map/collision';
+import { RoadGraph } from '../src/ai/graph';
 import { NAV_LINES, PalaceNav } from '../src/map/palaceNav';
 import type { MapData } from '../src/map/types';
 import { BACK_GATE, F0, F1, palaceAt, palacePlanAt, yardY } from '../src/map/palace';
@@ -8,11 +9,12 @@ import { BOSS, BOSS_HP, GUARD_BACK_S, GUARD_HP, Gang, MAX_WITH_BOSS, WON_S, type
 import { packWorld, parseWorld, type WireGang } from '../src/net/worldWire';
 
 // The boss's guards (task A.7a part 2) on the real map.
-let map: MapData, world: CollisionWorld, nav: PalaceNav;
+let map: MapData, world: CollisionWorld, nav: PalaceNav, graph: RoadGraph;
 beforeAll(async () => {
   map = await loadRealMapWithTerrain();
   world = new CollisionWorld(map);
   nav = new PalaceNav(map);
+  graph = new RoadGraph(map);
 }, 60000);
 
 describe('ways through the palace', () => {
@@ -50,7 +52,7 @@ let seed = 1;
 const dice = (): number => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const newGang = (): Gang => {
   seed = 7;
-  return new Gang(scene, world, map, dice);
+  return new Gang(scene, world, map, graph, dice);
 };
 /** Somebody at a point of the plan (a, b) on a floor. */
 const foeAt = (a: number, b: number, up = 0, over: Partial<Foe> = {}): Foe => {
@@ -217,7 +219,7 @@ describe('Sultan Bhai', () => {
     expect(g.level(g.boss.fig.y)).toBe(2);
   }, 60000);
 
-  it('fights in three stages, gets one guard back when all are down, and loses at zero health', () => {
+  it('fights in three stages, gets one guard back when all are down, and runs at zero health', () => {
     const g = newGang();
     const me = foeAt(6.9, 1.5, F1);
     run(g, 0.1, [foeAt(0, 100)]);
@@ -233,21 +235,27 @@ describe('Sultan Bhai', () => {
       cd = 1;
       g.hit(BOSS, 18, me, 3);
     });
-    expect(ev.filter((e) => e.k === 'say').length).toBe(3);
+    expect(ev.filter((e) => e.k === 'say').length).toBe(4); // the last one as he runs for his SUV
     expect(back).toBe(1);
     expect([...seen].sort()).toEqual(['lathi', 'shotgun']);
     expect(ev.some((e) => e.k === 'shot' && e.boss)).toBe(true);
     expect(ev.some((e) => e.k === 'swing' && e.damage === 10)).toBe(true);
-    expect(g.beaten).toBe(true);
+    expect(ev.some((e) => e.k === 'flee')).toBe(true);
+    expect(g.beaten).toBe(false);
     expect(g.bossFight).toBe(false);
   }, 60000);
 
-  it('when he is beaten the guards run out of the gate, and the palace is full again later', () => {
+  it('when he drives off the guards run out of the gate, and the palace is full again later', () => {
     const g = newGang();
     const me = foeAt(6.9, 1.5, F1);
     run(g, 0.1, [me]);
     g.hit(BOSS, 9999, me, 0);
-    run(g, 60, [me]);
+    run(g, 10, [me]);
+    expect(g.chase).toBe(true);
+    g.hitSuv(999);
+    expect(g.beaten).toBe(true);
+    // Whoever is with the wreck keeps the gang going till they have run off.
+    for (let t = 0; t < 40; t += DT) g.update(DT, []);
     expect(g.list.filter((q) => !q.boss && q.mood !== 'gone').map((q) => q.id)).toEqual([]);
     const away = (s: number): void => {
       g.decide(DT, 500, false, 0);

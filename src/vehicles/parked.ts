@@ -3,6 +3,7 @@ import { busParking } from '../map/busShelter';
 import type { CollisionWorld } from '../map/collision';
 import type { RoadIndex } from '../map/roadIndex';
 import { Vehicle } from './vehicle';
+import { palaceParking } from '../map/palace';
 import { villaDrives } from '../map/villas';
 import { spawnStandAutos } from './standAutos';
 import { VEHICLES, vehicleColour, type VehicleType } from './params';
@@ -96,5 +97,13 @@ export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: Colli
     v.sync();
     out.push(v);
   });
+  // And two in the boss's yard (A.7a).
+  for (const { type, x, z, a } of palaceParking(map)) {
+    const v = new Vehicle(type, vehicleColour(type, type === 'car' ? 4 : 1), x, z, a);
+    v.pushOut(world);
+    v.settle(world);
+    v.sync();
+    out.push(v);
+  }
   return out;
 }

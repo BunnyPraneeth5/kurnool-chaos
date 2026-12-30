@@ -38,3 +38,22 @@ export function dressBoss(fig: OnFootPlayer): void {
   fig.wear(new THREE.Mesh(outfit(), playerMaterial));
   fig.figure.scale.setScalar(1.12);
 }
+
+let cachedFlags: THREE.BufferGeometry | undefined;
+
+/** His SUV: gold bars front and back, a gold stripe and two maroon flags on the bonnet. One extra mesh. */
+export function dressSuv(mesh: THREE.Object3D): void {
+  if (!cachedFlags) {
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: number): THREE.BufferGeometry => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
+    const parts = [box(1.7, 0.12, 0.1, 0, 0.62, 2.22, GOLD), box(1.7, 0.12, 0.1, 0, 0.62, -2.22, GOLD)];
+    for (const s of [-1, 1]) {
+      parts.push(box(0.04, 0.04, 3.2, s * 0.99, 0.95, -0.1, GOLD));
+      parts.push(box(0.035, 0.75, 0.035, s * 0.82, 1.42, 1.75, GOLD), box(0.02, 0.26, 0.42, s * 0.82, 1.64, 1.53, SHAWL));
+    }
+    const g = mergeGeometries(parts);
+    for (const p of parts) p.dispose();
+    if (!g) throw new Error('Could not merge the boss\'s SUV flags');
+    cachedFlags = g;
+  }
+  mesh.add(new THREE.Mesh(cachedFlags, playerMaterial));
+}

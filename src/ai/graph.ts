@@ -65,11 +65,12 @@ export class RoadGraph {
 
   /**
    * The left-hand lane along an arc (India drives on the left), with `trim` metres cut
-   * from each end so vehicles curve through junctions.
+   * from each end so vehicles curve through junctions. `share`: how far left, as a part of the
+   * road's width (normally a quarter; less on a one-way road).
    */
-  lane(arc: Arc, trim = 5): Pt[] {
+  lane(arc: Arc, trim = 5, share?: number): Pt[] {
     const road = this.map.roads[arc.road];
-    const off = road.width * (road.oneway ? 0.15 : 0.25);
+    const off = road.width * (share ?? (road.oneway ? 0.15 : 0.25));
     const pts = trimEnds(this.points(arc), Math.min(trim, arc.len * 0.3));
     return pts.map((p, i) => {
       const a = pts[Math.max(0, i - 1)];

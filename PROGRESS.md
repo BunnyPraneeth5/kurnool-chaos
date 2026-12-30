@@ -2,6 +2,18 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — The boss's palace, part 3: his escape and the chase (laptop only, branch `bunny/boss-palace`)
+
+- Beaten in his room, Sultan Bhai gets up, jumps off the balcony, gets into his black SUV with gold bars and flags, and drives out of the gate. The guards leave.
+- A bike stands in the yard and a car outside the gate, for anybody. The bar at the top shows his SUV's health and how far it is; a yellow ring on the map shows where.
+- Ram it until it stops. It pushes parked vehicles aside, slows down when damaged, and runs over people on foot. Stopped, he falls out: that is the win (1,000 Kasulu, later 200) for everyone within 260 m.
+- Lose him for 10 seconds and he gets away, with a warning first; the palace fills again 45 seconds later.
+- Rooms: friends see and ram the same SUV, and one of them carries on if the first phone leaves (two copies of the gang in tests, not two real phones).
+- Fixed on the way: he went through the balcony railing; rams from behind did not count; your car was wrecked long before his; holding him against the ramp won in 7 seconds.
+- Checked: build, typecheck, all 493 tests; in the game by day, dusk and night, laptop and phone size, with a scripted driver: the car won in 26 s of driving with 62 health left, the bike in 28 s with 16 left; another bike run hit an oncoming biker, was wrecked, and he got away. No errors.
+- Not checked: a person driving it, a real phone, phone fps, two real players, the run from the gate to the win in one go.
+- Next: Bunny plays it. Then live after a yes.
+
 ## 2026-12-30 — The boss's palace, part 2: guards and Sultan Bhai (laptop only, branch `bunny/boss-palace`)
 
 - 12 guards: two at the gate, patrols in the yard, back lane and courtyard, the rest inside. Pistols (5 damage) and sticks (8). They see you in front of them up to 24 m (7 m if you crouch), not through walls or floors, shout to others within 20 m, hear shots, walk the stairs, and go back to their posts when they lose you. You can take a pistol from one you put down.

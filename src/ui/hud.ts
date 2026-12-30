@@ -54,7 +54,7 @@ export class Hud {
   private readonly bossEl = document.createElement('div');
   private readonly bossFill = document.createElement('i');
   private readonly bossName = document.createElement('span');
-  private lastBoss = -1;
+  private lastBoss = '';
 
   constructor() {
     this.bar.id = 'hpbar';
@@ -136,16 +136,16 @@ export class Hud {
     this.bar.setAttribute('aria-label', this.barLabel.textContent);
   }
 
-  /** The boss you are fighting: his name and health (0 to 1), or null to put the bar away. */
-  boss(name: string, hp: number | null): void {
-    this.bossEl.hidden = hp === null;
-    if (hp === null) return;
-    const pc = Math.ceil(hp * 100);
-    if (pc === this.lastBoss) return;
-    this.lastBoss = pc;
+  /** The boss you are fighting (or his SUV): name and health (0 to 1), or null to put the bar away. */
+  boss(b: { name: string; hp: number } | null): void {
+    this.bossEl.hidden = b === null;
+    if (!b) return;
+    const pc = Math.ceil(b.hp * 100), now = `${b.name}, health ${pc} of 100`;
+    if (now === this.lastBoss) return;
+    this.lastBoss = now;
     this.bossFill.style.width = `${pc}%`;
-    this.bossEl.setAttribute('aria-label', `${name}, health ${pc} of 100`);
-    this.bossName.textContent = name;
+    this.bossEl.setAttribute('aria-label', now);
+    this.bossName.textContent = b.name;
   }
 
   /** Hit: a red arrow towards where it came from (radians, 0 = ahead), or a splash over the screen. */

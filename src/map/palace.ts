@@ -59,6 +59,19 @@ export function palaceAt(map: MapData, a: number, b: number): Pt {
   return [p.x + a * c + b * s, p.z - a * s + b * c];
 }
 
+/**
+ * Vehicles his people keep here, for anybody to take (the chase needs one): a motorbike on the drive
+ * in the yard and a car outside, beside the ramp. `a`, `b` as above, `turn` from facing out of the gate.
+ */
+export function palaceParking(map: MapData): { type: 'bike' | 'car'; x: number; z: number; a: number }[] {
+  if (!map.palace) return [];
+  const at = (type: 'bike' | 'car', a: number, b: number, turn: number): { type: 'bike' | 'car'; x: number; z: number; a: number } => {
+    const [x, z] = palaceAt(map, a, b);
+    return { type, x, z, a: map.palace!.heading + turn };
+  };
+  return [at('bike', -2.1, 14.8, 0), at('car', -7.4, 30, 0)];
+}
+
 /** World to plan. */
 export function palacePlanAt(map: MapData, x: number, z: number): Pt {
   const p = spot(map), s = Math.sin(p.heading), c = Math.cos(p.heading), dx = x - p.x, dz = z - p.z;

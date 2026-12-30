@@ -22,7 +22,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - [ ] A.7a Boss's palace, played by Bunny part by part, live only after a yes:
     - [x] Part 1: the palace itself, inside and outside (`bunny/boss-palace`).
     - [x] Part 2: guards and the boss fight inside (`bunny/boss-palace`; waiting for Bunny to play it).
-    - [ ] Part 3: his SUV escape and the chase.
+    - [x] Part 3: his SUV escape and the chase (`bunny/boss-palace`; waiting for Bunny to play it).
   - [ ] A.7b One villa you can enter: home and garage, money saved.
   - [ ] A.7c Gang in the streets and four optional missions; the SP phones about the thief.
   - [ ] A.7d Billboards: the boss, then the player.

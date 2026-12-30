@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import type { Game } from '../game';
 import { Vehicle } from '../vehicles/vehicle';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
-import { hullDistance, type Bumper } from '../vehicles/hull';
+import { hullDistance, overlap, type Bumper } from '../vehicles/hull';
 import { runOverDamage } from '../vehicles/ram';
 import { addDent, hitSide, setDamageLook } from '../vehicles/models';
 import type { TrafficCar } from '../ai/traffic';
@@ -19,7 +19,8 @@ import { CHAOS } from '../modes/chaosPoints';
 import { Effects } from './effects';
 import { Health, MAX_HP, SAFE_S, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
-import { BOSS, BOSS_HP, BOSS_NAME, Gang, NEAR_M, type Foe, type GangEvent, type Guard } from './gang';
+import { BOSS_HP, BOSS_NAME, CHASE_M, Gang, type Foe, type GangEvent, type Guard } from './gang';
+import { dressSuv } from './bossLook';
 import { saveWin } from '../modes/wins';
 import { price } from '../economy/wallet';
 import type { WireGang } from '../net/worldWire';
@@ -61,6 +62,14 @@ const BLAST_HEARD_M = 70;
 const OLD_CITY = 'old-city';
 /** Friends' guards are drawn from this far. */
 const GANG_VIEW_M = 260;
+/** You see his SUV on the map and its health this far away. */
+const WATCH_SUV_M = CHASE_M + 60;
+/** The boss's SUV is armoured: weapons do this part of their damage to it. Ramming does more. */
+const SUV_ARMOUR = 0.25;
+/** A ram counts from this closing speed (m/s), at most this much, and once in this time. */
+const RAM_MIN = 2, RAM_MOST = 26, RAM_EVERY_S = 0.7;
+/** How much of the crash our own vehicle takes when it rams him. */
+const RAM_BACK = 0.12;
 /** Hold a throw this long before the arc and landing circle show (a tap just throws). */
 const PREVIEW_AFTER_S = 0.15;
 /** Lock-on: targets this close to the crosshair on screen (fraction of the screen height). */
@@ -126,6 +135,8 @@ interface Target {
   ghostOfficer?: GhostOfficer;
   /** one of the Old City boss's people (task A.7a), run here or by a friend's phone */
   guard?: Guard;
+  /** his SUV (an `agent` here or a `ghost`) */
+  suv?: boolean;
   extra?: ExtraTarget;
 }
 
@@ -211,7 +222,7 @@ export class Combat {
   ) {
     this.effects = new Effects(scene, low);
     this.officers = new Officers(scene, game.world, () => game.life.newId());
-    this.gang = game.map.palace ? new Gang(scene, game.world, game.map) : null;
+    this.gang = game.map.palace ? new Gang(scene, game.world, game.map, game.life.graph, Math.random, () => game.life.newId()) : null;
     this.pickups = new Pickups(game.map, game.world, scene, low ? 6 : 12);
     this.hazards = new Hazards(scene);
     // The pick-up ambulance pool is built here, at game build time (loading), never mid-game.
@@ -463,7 +474,9 @@ export class Combat {
     for (const c of g.life.traffic.cars) if (near(c.x, c.z) && !c.blown) out.push({ kind: 'traffic', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, agent: c });
     for (const c of g.life.cops.cops) if (near(c.x, c.z) && !c.blown) out.push({ kind: 'cop', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, agent: c });
     for (const v of g.vehicles) if (v !== g.car && v.mesh.visible && near(v.x, v.z) && !v.blown) out.push({ kind: 'parked', x: v.x, y: v.y + 1, z: v.z, r: v.t.w / 2 + 0.3, vehicle: v });
-    for (const c of this.ghosts()) if (near(c.x, c.z) && !c.info.blown) out.push({ kind: 'ghost', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, ghost: c });
+    for (const c of this.ghosts()) if (near(c.x, c.z) && !c.info.blown) out.push({ kind: 'ghost', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, ghost: c, suv: this.isBossSuv(c) });
+    const suv = this.bossCar;
+    if (suv && near(suv.x, suv.z) && !suv.blown) out.push({ kind: 'cop', x: suv.x, y: suv.y + 1, z: suv.z, r: VEHICLES[suv.type].w / 2 + 0.3, agent: suv, suv: true });
     for (const e of g.econ.targets()) if (near(e.x, e.z)) out.push({ kind: 'extra', x: e.x, y: e.y, z: e.z, r: 0.6, extra: e });
     return out;
   }
@@ -524,7 +537,7 @@ export class Combat {
       }
       // The same on a friend's traffic vehicle (Phase S): their phone lets it go.
       const gh = t.ghost;
-      if (t.kind === 'ghost' && gh && w.id === 'fists' && !gh.info.cop && !gh.info.wreck && !gh.info.blown && Math.abs(gh.speed) < CARJACK_SPEED) {
+      if (t.kind === 'ghost' && gh && !t.suv && w.id === 'fists' && !gh.info.cop && !gh.info.wreck && !gh.info.blown && Math.abs(gh.speed) < CARJACK_SPEED) {
         g.carjackGhost(gh);
         return;
       }
@@ -976,7 +989,7 @@ export class Combat {
       this.hit(t, damage * k, fake, { x, z }, cause === 'cracker' ? w.id : 'blast');
     }
     // Traffic swerves away (friends' too when only this screen has the blast: the shove is sent to them).
-    for (const c of everywhere ? g.life.traffic.cars : [...g.life.traffic.cars, ...this.ghosts()]) {
+    for (const c of everywhere ? [...g.life.traffic.cars, ...(this.bossCar ? [this.bossCar] : [])] : [...g.life.traffic.cars, ...this.ghosts()]) {
       const d = Math.hypot(c.x - x, c.z - z);
       if (d < 14 && d > 0.1) c.shove(((c.x - x) / d) * 2.5, ((c.z - z) / d) * 2.5);
     }
@@ -1038,7 +1051,7 @@ export class Combat {
       case 'traffic':
       case 'cop':
         this.damageAgent(t.agent!, w.carDamage, t.kind === 'cop', true, from);
-        g.life.crime(t.kind === 'cop' ? 2 : 1, from);
+        if (!t.suv) g.life.crime(t.kind === 'cop' ? 2 : 1, from);
         break;
       case 'parked':
         this.damageVehicle(t, w.carDamage, true, from);
@@ -1047,7 +1060,7 @@ export class Combat {
         // A friend's phone runs it: they apply the damage; the police notice us here.
         const c = t.ghost!;
         if (w.carDamage > 0) this.damageGhost(c, w.carDamage);
-        g.life.crime(c.info.cop ? 2 : 1, from);
+        if (!t.suv) g.life.crime(c.info.cop ? 2 : 1, from);
         break;
       }
     }
@@ -1068,6 +1081,13 @@ export class Combat {
    */
   damageAgent(a: Agent, n: number, cop: boolean, ours = true, from: { x: number; z: number } | null = null): void {
     if (n <= 0 || a.blown) return;
+    if (a === this.bossCar && a.wreck <= 0) {
+      if (from) addDent(a.mesh, hitSide(a.mesh, from.x, from.z));
+      this.gang!.hitSuv(n * SUV_ARMOUR);
+      setDamageLook(a.mesh, a.hp);
+      if (ours) this.game.chaos.add(CHAOS.hit, `Hit ${BOSS_NAME}`);
+      return;
+    }
     if (a.wreck > 0) {
       // Already wrecked: one more hit and it blows up.
       a.blown = true;
@@ -1088,7 +1108,11 @@ export class Combat {
 
   /** Damage a friend's traffic or cop: their phone applies it. */
   damageGhost(c: GhostCar, n: number): void {
-    this.report({ k: 'damage', id: c.nid, n });
+    this.report({ k: 'damage', id: c.nid, n: Math.min(100, n) });
+    if (this.isBossSuv(c)) {
+      this.game.chaos.add(CHAOS.hit, `Hit ${BOSS_NAME}`);
+      return;
+    }
     // Points for the wreck here, as for our own traffic (its phone gives none).
     c.dmgSent += n;
     if (!c.info.wreck && !c.info.blown && !c.wreckedByUs && c.info.hp - c.dmgSent <= 0) {
@@ -1127,7 +1151,8 @@ export class Combat {
   /** Our own vehicle crashed: damage by how hard. */
   crash(v: Vehicle): void {
     if (v.impact <= 0) return;
-    const n = crashDamage(v.impact, v.t.mass);
+    // Ramming the boss's SUV is the way to stop him: your own vehicle takes much less from it.
+    const n = crashDamage(v.impact, v.t.mass) * (v.bumped && this.isBossSuv(v.bumped) ? RAM_BACK : 1);
     if (n > 0.5) this.damageVehicle({ kind: 'parked', x: v.x, y: v.y, z: v.z, r: 1, vehicle: v }, n, false);
   }
 
@@ -1150,10 +1175,11 @@ export class Combat {
       if (v.wreck > 0) v.wreck += step;
       if (v.mesh.visible) puff(v);
     }
-    for (const c of g.life.traffic.cars) puff(c);
-    for (const c of g.life.cops.cops) puff(c);
+    const run: Agent[] = [...g.life.traffic.cars, ...g.life.cops.cops];
+    if (this.bossCar) run.push(this.bossCar);
+    for (const c of run) puff(c);
     // Burning wrecks blow up by themselves after a while.
-    for (const c of [...g.life.traffic.cars, ...g.life.cops.cops]) if (c.wreck > 8 && !c.blown) this.damageAgent(c, 1, false);
+    for (const c of run) if (c.wreck > 8 && !c.blown) this.damageAgent(c, 1, false);
     // Burnt-out traffic is cleared once you are far away (cops tidy their own).
     for (const c of [...g.life.traffic.cars]) if (c.blown && c.wreck > 25 && Math.hypot(c.x - me.x, c.z - me.z) > 120) g.life.traffic.remove(c);
     for (const v of g.vehicles) {
@@ -1214,9 +1240,12 @@ export class Combat {
     const g = this.game, gang = this.gang;
     if (!gang) return;
     const me = g.car ?? g.player, away = gang.away(me.x, me.z);
-    gang.decide(dt, away, this.friends().some((f) => gang.away(f.x, f.z) < NEAR_M), performance.now());
+    this.gangEvents(gang.decide(dt, away, this.friends().some((f) => gang.away(f.x, f.z) < gang.reach), performance.now()));
+    const on = gang.suvHp !== null && away < WATCH_SUV_M;
+    g.minimap.chase = on ? this.bossSuv : null;
     if (gang.mode === 'off') return;
-    this.gangEvents(gang.update(dt, this.foes()));
+    this.gangEvents(gang.update(dt, this.foes(), gang.suvHp === null ? [] : this.inHisWay()));
+    this.updateSuv(dt);
     // Our vehicle into one of them.
     const c = g.car;
     if (c && Math.abs(c.speed) >= 5) {
@@ -1246,6 +1275,74 @@ export class Combat {
     }
   }
 
+  /** His SUV when this phone runs it. */
+  get bossCar(): Agent | null {
+    return this.gang?.suv?.car ?? null;
+  }
+
+  /** The same, or a friend's copy of it. */
+  get bossSuv(): Agent | GhostCar | null {
+    return this.bossCar ?? this.ghosts().find((c) => this.isBossSuv(c)) ?? null;
+  }
+
+  isBossSuv(b: object): boolean {
+    const gang = this.gang;
+    if (!gang || gang.mode === 'off') return false;
+    return b === this.bossCar || (gang.suvId >= 0 && !gang.suv && (b as { nid?: number }).nid === gang.suvId);
+  }
+
+  private inHisWay(): Bumper[] {
+    const g = this.game;
+    return [...g.life.solid(), ...this.ghosts(), ...g.vehicles.filter((v) => v !== g.car && v.mesh.visible)];
+  }
+
+  private ramCd = 0;
+  /** last frame's speeds: a hit has already slowed us when we look at it */
+  private ramV = { x: 0, z: 0 };
+  private readonly dressed = new WeakSet<object>();
+
+  /** Our vehicle into his SUV, or his SUV into us on foot; and a friend's copy gets its flags. */
+  private updateSuv(dt: number): void {
+    const g = this.game, b = this.bossSuv, c = g.car, p = g.player;
+    this.ramCd = Math.max(0, this.ramCd - dt);
+    if (!b) return;
+    if (b !== this.bossCar && b.mesh && !this.dressed.has(b.mesh)) {
+      this.dressed.add(b.mesh);
+      dressSuv(b.mesh);
+    }
+    const bx = Math.sin(b.a) * b.speed, bz = Math.cos(b.a) * b.speed;
+    if (!c) {
+      if (b.speed < 5 || this.down || g.ride || p.tumbling || this.health.safe > 0 || Math.abs(p.y - b.y) > 1.2 || hullDistance(b, p.x, p.z).d > 0.55) return;
+      if ((p.x - b.x) * bx + (p.z - b.z) * bz < 0) return;
+      sound.thud(0.8);
+      this.blame(GANG);
+      this.hurt(runOverDamage(b.speed, VEHICLES.suv.mass) * 0.6, { x: p.x - bx * 0.2, z: p.z - bz * 0.2 }, null, Math.min(11, 3 + b.speed * 0.35));
+      return;
+    }
+    const was = this.ramV;
+    this.ramV = { x: Math.sin(c.va) * c.speed - bx, z: Math.cos(c.va) * c.speed - bz };
+    if (this.gang!.suvHp === null || this.ramCd > 0 || c.wreck > 0 || Math.hypot(b.x - c.x, b.z - c.z) > 12) return;
+    // A hard one has thrown us back by now, so the crash itself says so (`bumped`); a light one still touches.
+    let gap = Infinity, dx = 0, dz = 0;
+    for (const o of c.t.circles) {
+      const px = c.x + Math.sin(c.a) * o, pz = c.z + Math.cos(c.a) * o, h = hullDistance(b, px, pz);
+      if (h.d >= gap) continue;
+      gap = h.d;
+      dx = h.cx - px;
+      dz = h.cz - pz;
+    }
+    if (gap - c.t.radius > 0.3 && c.bumped !== b) return;
+    const l = Math.hypot(dx, dz) || 1, closing = (was.x * dx + was.z * dz) / l;
+    if (closing < RAM_MIN) return;
+    this.ramCd = RAM_EVERY_S;
+    // Weapons go through the armour, a ram is worth what it is: sent the same way, so made up for here.
+    const n = Math.min(RAM_MOST, 5 + closing * 1.4 * Math.sqrt(c.t.mass)) / SUV_ARMOUR;
+    sound.thud(Math.min(1.5, closing / 8));
+    g.shake(Math.min(0.5, closing / 25));
+    if (b === this.bossCar) this.damageAgent(b, n, false, true, c);
+    else this.damageGhost(b as GhostCar, n);
+  }
+
   /** What they did: shots and sticks that reach us, shouts, and the end of the boss. */
   private gangEvents(list: readonly GangEvent[]): void {
     const g = this.game, gang = this.gang!, p = g.player, me = this.meFoe();
@@ -1254,7 +1351,15 @@ export class Combat {
       else if (e.k === 'say') {
         if (gang.away(p.x, p.z) < 45) g.toast(e.text, 'bad');
       } else if (e.k === 'beaten') this.bossBeaten();
-      else {
+      else if (e.k === 'flee') {
+        if (gang.away(p.x, p.z) < 60) g.toast(`${BOSS_NAME} is running to his SUV. Get a vehicle!`, 'bad');
+      } else if (e.k === 'drive') {
+        if (!this.down && gang.away(p.x, p.z) < WATCH_SUV_M) g.toast(`Pattuko ra! Stop ${BOSS_NAME}'s SUV`, 'bad');
+      } else if (e.k === 'losing') g.toast(`${BOSS_NAME} is getting away!`, 'bad');
+      else if (e.k === 'escaped') g.toast(`Thappinchukunnadu! ${BOSS_NAME} got away. He will be back at his palace`, 'bad');
+      else if (e.k === 'crash') {
+        for (const o of e.into) this.knockedByHim(o);
+      } else if (e.k === 'shot' || e.k === 'swing') {
         const lands = e.foe === '' ? e.k === 'swing' || e.hit : e.foe === '?' && !!me && gang.landsOnUs(e, me);
         if (e.k === 'shot') {
           const at = e.foe === '' || lands ? me : this.friends().find((f) => f.id === e.foe) ?? null;
@@ -1271,11 +1376,31 @@ export class Combat {
     }
   }
 
+  /** His SUV went through something: a parked vehicle is pushed off the road and dented; it costs him too. */
+  private knockedByHim(o: Bumper): void {
+    const g = this.game, b = this.bossCar, me = g.car ?? g.player;
+    if (!b) return;
+    if (Math.hypot(b.x - me.x, b.z - me.z) < 60) sound.thud(0.7);
+    if (g.life.isTraffic(o)) addDent(o.mesh, hitSide(o.mesh, b.x, b.z));
+    if (!(o instanceof Vehicle)) return;
+    const push = overlap(o, b);
+    if (push) {
+      o.x += push.x * 1.3;
+      o.z += push.z * 1.3;
+      o.pushOut(g.world);
+      o.settle(g.world);
+      o.sync();
+    }
+    addDent(o.mesh, hitSide(o.mesh, b.x, b.z));
+    // A vehicle left across the road for him is a ram too.
+    this.damageAgent(b, Math.min(RAM_MOST, 4 + b.speed * 0.5 * Math.sqrt(o.t.mass)) / SUV_ARMOUR, false, false, o);
+  }
+
   /** The gang's part of a friend's message. */
   gangFrom(from: string, w: WireGang | undefined, t: number, recvMs: number, theirs: boolean): void {
     if (!this.gang) return;
     const me = this.game.netState();
-    this.gangEvents(this.gang.receive(from, w, t, recvMs, theirs, this.gang.away(me.x, me.z) < GANG_VIEW_M));
+    this.gangEvents(this.gang.receive(from, w, t, recvMs, theirs, this.gang.awayIn(w, me.x, me.z) < (w?.drive ? WATCH_SUV_M : GANG_VIEW_M)));
   }
 
   /** We hit one of them: points and money are ours; if a friend's phone runs him, it is told. */
@@ -1287,25 +1412,29 @@ export class Combat {
     if (watching) this.report({ k: 'guard', id: o.id, n: Math.min(100, damage), x: from.x, z: from.z, f: Math.min(20, force) });
     if (o.boss) g.chaos.add(CHAOS.hit, `Hit ${BOSS_NAME}`);
     else g.chaos.add(CHAOS.hit, out ? 'Guard down' : 'Hit a guard', out ? EARN.guard : 0);
-    if (out && o.boss && !watching) this.bossBeaten();
   }
 
   /** A friend hit one we run. */
   gangHitByFriend(id: number, damage: number, from: { x: number; z: number }, force: number): void {
-    if (this.gang?.hit(id, damage, from, force) && id === BOSS) this.bossBeaten();
+    this.gang?.hit(id, damage, from, force);
   }
 
-  /** The boss's health for his bar, 0 to 1, or null when we are not in his fight. */
-  bossBar(): number | null {
+  /** The bar on top: the boss's name and health (0 to 1) in his fight, or his SUV's and how far it is. */
+  bossBar(): { name: string; hp: number } | null {
     const gang = this.gang, me = this.game.car ?? this.game.player;
+    const suv = gang?.suvHp ?? null;
+    if (gang && suv !== null) {
+      const d = gang.away(me.x, me.z);
+      return this.down || d > WATCH_SUV_M ? null : { name: `${BOSS_NAME}'s SUV · ${Math.round(d / 10) * 10} m`, hp: suv };
+    }
     if (!gang?.bossFight || this.down || gang.away(me.x, me.z) > 45) return null;
-    return Math.max(0, gang.boss.hp - gang.boss.sent) / BOSS_HP;
+    return { name: BOSS_NAME, hp: Math.max(0, gang.boss.hp - gang.boss.sent) / BOSS_HP };
   }
 
-  /** He is down: everyone at the palace gets the win, the first time worth more. Kept on this phone. */
+  /** His SUV is stopped: everyone in the chase gets the win, the first time worth more. Kept on this phone. */
   private bossBeaten(): void {
     const g = this.game, me = g.car ?? g.player;
-    if (this.down || this.gang!.away(me.x, me.z) > 60) return;
+    if (this.down || this.gang!.away(me.x, me.z) > CHASE_M) return;
     const { first, saved } = saveWin(OLD_CITY);
     const n = first ? EARN.boss : EARN.bossAgain;
     g.chaos.add(CHAOS.wreck * 4, `${BOSS_NAME} beaten`, n);

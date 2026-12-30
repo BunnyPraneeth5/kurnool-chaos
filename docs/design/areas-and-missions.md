@@ -27,7 +27,7 @@ Free roam comes first: nothing is locked, there is no first mission, and you can
 
 **Agreed**
 - Boss house: an **old palace** (stone arches, carved pillars, big wooden gate, courtyard, boss balcony) on open riverside land at x 3655, z -2994, about 640 m from the fort. About 60 x 70 m is free there.
-- Ending: you beat him inside, he runs in his SUV, you stop him on the road.
+- Ending: you beat him inside, he runs in his SUV, you stop him on the road. Built on `bunny/boss-palace` (2026-12-30), waiting for Bunny to play it.
 - Billboards: the boss at first, the player's name after the win.
 - Your villa opens as **home and garage**: bed, weapon cupboard, garage, money saved. No parties yet.
 - Catch the thief starts with a **phone call from the SP** on SeemaFonu.

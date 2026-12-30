@@ -79,7 +79,14 @@ export interface WireGuard {
 /** The whole gang, from the one phone that runs it. */
 export interface WireGang {
   alarm: boolean;
+  /** his SUV is stopped */
   beaten: boolean;
+  /** the boss is on his way to his SUV */
+  flee: boolean;
+  /** he is on the road in it (or was stopped there); until he is stopped, his row is the SUV's place and health */
+  drive: boolean;
+  /** the SUV's network id (it travels with the vehicles), -1 for none */
+  suv: number;
   /** seconds it has been going: if two phones run it, the longer one carries on */
   age: number;
   rows: WireGuard[];
@@ -148,7 +155,7 @@ export interface WorldWire {
   wc?: number[][];
   wp?: number[][];
   wo?: number[][];
-  /** the gang: [alarm 1 | beaten 2, age], and its people */
+  /** the gang: [alarm 1 | beaten 2 | flee 4 | drive 8, age, the SUV's id], and its people */
   gs?: number[];
   wg?: number[][];
   ht?: number;
@@ -175,7 +182,7 @@ export function packWorld(f: WorldFields): WorldWire {
     out.wo = f.offs.slice(0, MAX_OFFICERS).map((o) => [o.id, dm(o.x), dm(o.z), dm(o.y), cr(o.a), dm(o.v), (o.down ? 1 : 0) | (o.fire ? 2 : 0)]);
   }
   if (f.gang) {
-    out.gs = [(f.gang.alarm ? 1 : 0) | (f.gang.beaten ? 2 : 0), Math.min(1e6, Math.round(f.gang.age))];
+    out.gs = [(f.gang.alarm ? 1 : 0) | (f.gang.beaten ? 2 : 0) | (f.gang.flee ? 4 : 0) | (f.gang.drive ? 8 : 0), Math.min(1e6, Math.round(f.gang.age)), f.gang.suv];
     out.wg = f.gang.rows.slice(0, MAX_GANG).map((g) => [
       g.id, dm(g.x), dm(g.z), dm(g.y), cr(g.a), dm(g.v), Math.max(0, Math.ceil(g.hp)),
       (g.down ? 1 : 0) | (g.fire ? 2 : 0) | (g.swing ? 4 : 0) | (g.fight ? 8 : 0) | (g.gone ? 16 : 0) | (g.gun ? 32 : 0),
@@ -237,8 +244,8 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
     offs.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, v: v / 10, down: !!(fl & 1), fire: !!(fl & 2) });
   }
   if (offs.length) f.offs = offs;
-  if (Array.isArray(o.gs) && isInt(o.gs[0]) && isInt(o.gs[1]) && o.gs[1] >= 0 && o.gs[1] <= 1e6) {
-    const gang: WireGang = { alarm: !!(o.gs[0] & 1), beaten: !!(o.gs[0] & 2), age: o.gs[1], rows: [] };
+  if (Array.isArray(o.gs) && isInt(o.gs[0]) && isInt(o.gs[1]) && o.gs[1] >= 0 && o.gs[1] <= 1e6 && (o.gs[2] === -1 || okId(o.gs[2]))) {
+    const gang: WireGang = { alarm: !!(o.gs[0] & 1), beaten: !!(o.gs[0] & 2), flee: !!(o.gs[0] & 4), drive: !!(o.gs[0] & 8), suv: o.gs[2], age: o.gs[1], rows: [] };
     for (const r of rows(o.wg, 8, MAX_GANG)) {
       const [id, x, z, y, a, v, hp, fl] = r;
       if (id < 0 || id >= MAX_GANG || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4 || Math.abs(v) > 500 || hp < 0 || hp > 1000) continue;
