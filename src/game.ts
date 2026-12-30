@@ -45,6 +45,7 @@ import { PlaceTracker } from './ui/places';
 import { nearestStation } from './map/police';
 import { settings, STEER_SCALE } from './ui/settings';
 import { stats } from './ui/stats';
+import { engineOf } from './audio/clips';
 import { sound } from './audio/sound';
 import { ChaosPoints, CHAOS } from './modes/chaosPoints';
 import type { ModeId } from './modes/types';
@@ -219,6 +220,7 @@ export class Game {
     shirt: number | undefined,
     opts: { traffic: number; pedestrians: number; low?: boolean },
   ) {
+    this.rajvihar = map.landmarks.find((l) => l.id === 'rajvihar');
     this.world = new CollisionWorld(map);
     this.roads = new RoadIndex(map);
     this.low = !!opts.low;
@@ -454,6 +456,7 @@ export class Game {
         this.chase.shake(crash);
         buzz(Math.round(Math.min(90, 25 + crash * 80)));
         stats.crashes++;
+        sound.radio.news.crash();
         sound.thud(crash * 2);
         const at = this.car.bumped, c = this.car;
         // Sparks where it hit: between the two vehicles, or at the end that was in front.
@@ -669,6 +672,9 @@ export class Game {
 
   /** In a race now, for the music: a room's round or the Station race event. */
   readonly racing = { round: false, event: false };
+  private readonly rajvihar: { x: number; z: number } | undefined;
+  /** Where in the day it is, 0..1 (set by main.ts, from the sky). */
+  dayPhase: () => number = () => 0.25;
 
   private updateSound(inp: MoveInput, still: boolean, dt: number): void {
     const cam = this.camera;
@@ -690,6 +696,16 @@ export class Game {
     for (const cop of this.extraCops()) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     sound.siren(near);
     sound.music.moment({ race: this.racing.round || this.racing.event, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
+    const type = c && c.wreck <= 0 && !c.blown ? c.type : this.ride?.type;
+    const ev = this.events.running, raj = this.rajvihar;
+    sound.radio.update({
+      inside: !!type && !!engineOf(type, 0), // no radio on a bicycle or a bullock cart
+      busy: this.racing.round || this.racing.event || this.freeRound.quiet() || this.combat.down || !!this.combat.gangMoment || this.life.cops.heat > 0,
+      speed: c?.speed ?? 0,
+      event: ev,
+      phase: this.dayPhase(),
+      rajviharM: raj ? Math.hypot(raj.x - me.x, raj.z - me.z) : 0,
+    }, dt);
     document.body.classList.toggle('driving', !!c);
   }
 
@@ -779,7 +795,10 @@ export class Game {
       this.chaos.add(CHAOS.escapePerStar, ev === 'lost' ? 'Cops lost' : 'Escaped a star');
       // F.9: a clean escape pays a bonus for the highest star of the chase.
       const peak = this.life.cops.lastPeak;
-      if (ev === 'lost' && peak > 0) this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`, EARN.escapePerStar * peak);
+      if (ev === 'lost' && peak > 0) {
+        this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`, EARN.escapePerStar * peak);
+        sound.radio.news.note('escaped');
+      }
     }
     this.chaos.heat(dt, this.life.cops.heat);
     this.crashPayT -= dt;
@@ -803,6 +822,7 @@ export class Game {
     }
     const red = this.life.ranRed;
     if (red) {
+      if (!this.sirenOn) sound.radio.news.redLight();
       if (red.seen && !this.sirenOn && this.life.crime(1, me)) this.hud.toast('Red light ra! The police saw you', 'bad');
       this.onRanRed?.(red.seen);
     } else if (ev === 'lost') this.hud.toast('Thappinchukunnav! Cops lost');
@@ -842,6 +862,7 @@ export class Game {
       this.hud.toast('Dorikipoyav! Busted', 'bad');
       return;
     }
+    sound.radio.news.note('caught');
     this.toFoot(st.x, st.z, st.a);
     this.combat.health.safe = SAFE_S;
     if (c && !this.shared.includes(c) && !this.econ.garage.includes(c)) {
@@ -1165,7 +1186,10 @@ export class Game {
     } else if (this.driftT > 0) {
       this.notDriftT += dt;
       if (this.notDriftT > 0.3) {
-        if (this.driftT > 0.6) this.chaos.add(this.driftT * CHAOS.driftPerS, 'Drift', stuntMoney(this.driftT / 4));
+        if (this.driftT > 0.6) {
+          this.chaos.add(this.driftT * CHAOS.driftPerS, 'Drift', stuntMoney(this.driftT / 4));
+          sound.radio.news.drift(this.driftT);
+        }
         this.driftT = 0;
       }
     }

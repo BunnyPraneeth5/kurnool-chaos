@@ -195,6 +195,12 @@ export function finishTime(s: RoundState, id: string): number | undefined {
   return typeof ms === 'number' && Number.isFinite(ms) ? ms : undefined;
 }
 
+/** You finished, and nobody was faster. */
+export function wonRace(s: RoundState, id: string): boolean {
+  const mine = finishTime(s, id);
+  return mine !== undefined && s.players.every((p) => (finishTime(s, p) ?? Infinity) >= mine);
+}
+
 export function raceClock(ms: number): string {
   const t = Math.floor(ms / 10);
   return Math.floor(t / 6000) + ':' + String(Math.floor(t / 100) % 60).padStart(2, '0') + '.' + String(t % 100).padStart(2, '0');

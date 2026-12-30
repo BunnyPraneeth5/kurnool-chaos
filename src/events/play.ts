@@ -335,6 +335,7 @@ export class EventPlay {
     if (this.quiet && e.kind !== 'festival') return;
     const t = TEXT[e.kind];
     const me = this.ev.self;
+    if (e.kind === 'race' && e.winner === me) sound.radio.news.note('race-won');
     let big: string;
     let small = t.title;
     if (e.kind === 'festival') {

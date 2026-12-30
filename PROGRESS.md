@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Kaburulu FM, the news radio in vehicles (A.13, branch `bunny/radio`, not live)
+
+- Bunny made the 25 voice clips. They are in `public/radio/` at the same loudness, 1 MB together, about 40 KB each, downloaded only when said.
+- `src/audio/radioNews.ts` picks the line: the running city event and what you did first, jokes in quiet times. `src/audio/radio.ts` plays it through a small-speaker sound with a short hiss, engines quieter meanwhile. `src/ui/radioWords.ts` shows the words (bottom on laptops, top on phones).
+- In every vehicle with an engine, also as a rider. Silent on foot, in fights, races, police chases and game rounds. Settings: Vehicle radio On or Off.
+- Checked in the game: every kind of trigger except a room race win (that rule has a test), sound over a car at full throttle, a missing file, sound off. Build, typecheck and all 524 tests pass.
+- Not checked: a real phone, two players, and how it sounds (Bunny listens).
+- Next: Bunny's verdict on voice, loudness and how often; then live.
+
 ## 2026-12-30 — Radio news lines to correct (A.13, branch `bunny/radio`)
 
 - Bunny: no songs on the radio, news instead. `docs/design/radio-lines.html` has 25 short lines, each with its meaning and when it plays, and Good, Change, Drop.
