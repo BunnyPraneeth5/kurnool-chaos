@@ -162,6 +162,14 @@ function soundList(): HTMLUListElement {
     link.rel = 'noopener';
     const item = h('li', '', `${[...use].join(', ')}: “${clip.source.title}” by ${clip.source.author}, `);
     item.append(link);
+    const by = clip.source.by;
+    if (by) {
+      const licence = h('a', '', `CC BY ${by}`);
+      licence.href = `https://creativecommons.org/licenses/by/${by}/`;
+      licence.target = '_blank';
+      licence.rel = 'noopener';
+      item.append(', ', licence);
+    }
     list.append(item);
   }
   return list;
@@ -182,7 +190,7 @@ export function aboutPage(): MenuPage {
         p('Telugu text: Noto Sans Telugu by the Noto Project Authors, SIL Open Font License 1.1. 3D: three.js (MIT). Realtime: Supabase.'),
         p('Source code: github.com/BunnyPraneeth5/kurnool-chaos'),
         h('h3', '', 'Sounds'),
-        p('Recordings from Freesound, all CC0 1.0 (public domain), cut short and made smaller for the game.'),
+        p('Recordings from Freesound, cut short, cleaned up and made smaller for the game. All are CC0 1.0 (public domain), except the ones marked CC BY.'),
         soundList(),
       ];
     },

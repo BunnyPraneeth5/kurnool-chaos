@@ -4,7 +4,7 @@ import type { CollisionWorld } from '../src/map/collision';
 import { VEHICLES, VEHICLE_TYPES, vehicleColour } from '../src/vehicles/params';
 import { Vehicle } from '../src/vehicles/vehicle';
 import { MIX } from '../src/ai/traffic';
-import { AMBU_HEAL_PER_S, AMBU_RATES, AMBU_SIREN_M, YIELD_BEHIND_M, ambuLevel, ambuNote, healInAmbulance, shouldYield, sirenActive } from '../src/vehicles/ambulance';
+import { AMBU_HEAL_PER_S, AMBU_SIREN_M, YIELD_BEHIND_M, ambuLevel, healInAmbulance, shouldYield, sirenActive } from '../src/vehicles/ambulance';
 import { ENGINES, HORNS } from '../src/audio/clips';
 import { buildVehicleMesh, AMBULANCE_BAR } from '../src/vehicles/models';
 import { setAmbulanceLights } from '../src/modes/visuals';
@@ -42,7 +42,7 @@ describe('the two new vehicle types', () => {
     expect(vehicleColour('ambulance', 0)).toBe(vehicleColour('ambulance', 5));
     for (const t of ['sports', 'ambulance'] as const) {
       expect(ENGINES[t]).not.toBeNull();
-      expect(HORNS[t].honk).toBeGreaterThan(0);
+      expect(HORNS[t][0].honk).toBeGreaterThan(0);
     }
     // The sports car has one more gear and changes quicker.
     expect(ENGINES.sports!.gears.length).toBeGreaterThan(ENGINES.car!.gears.length);
@@ -129,10 +129,7 @@ describe('siren and healing', () => {
     expect(healInAmbulance(100, 1)).toBe(100);
   });
 
-  it('the hi-lo siren switches between two speeds every half second, heard to 120 m', () => {
-    expect(AMBU_RATES[ambuNote(0.1)]).toBe(1.25);
-    expect(AMBU_RATES[ambuNote(0.6)]).toBe(1.5);
-    expect(ambuNote(1.1)).toBe(0);
+  it('its siren is heard to 120 m, louder closer by', () => {
     expect(ambuLevel(0)).toBe(1);
     expect(ambuLevel(AMBU_SIREN_M)).toBe(0);
     expect(ambuLevel(Infinity)).toBe(0);

@@ -27,7 +27,7 @@ Not usable (not CC0): 407437, 115199, 614698, 509182, and the Bajaj auto pack by
 
 ## Horns and sirens (found 2026-12-30)
 
-Licence read on each sound's own page. BY means the author and licence must be named in the game's credits. Bunny listened on `docs/design/horns.html` and chose ten: 153049, 403980, 403981, 383629, 701038, 561409, 673973, 52906, 58018, 469412. They are on the trial page `docs/design/horns-trial.html`, not in the game yet.
+Licence read on each sound's own page. BY means the author and licence must be named in the game's credits. Bunny listened on `docs/design/horns.html` and chose ten: 153049, 403980, 403981, 383629, 701038, 561409, 673973, 52906, 58018, 469412. Bunny approved them on `docs/design/horns-trial.html`; all ten are in the game.
 
 | For | Title | Author | Page | Licence |
 |---|---|---|---|---|

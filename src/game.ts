@@ -102,6 +102,7 @@ export class Game {
   private readonly sirenPool: Siren[] = [];
   /** distance to the nearest ambulance with its siren on, for the sound (Infinity = none) */
   private ambuNearM = Infinity;
+  private ambuNear: object | string = '';
   /** ambulances (ours) whose wreck toast was shown */
   private readonly ambuToasted = new WeakSet<object>();
   /** vehicle types whose first-time toast was shown this session */
@@ -269,7 +270,7 @@ export class Game {
     }
     this.life = new Life(map, scene, this.world, opts.traffic, opts.pedestrians);
     this.life.traffic.onFlag = () => this.hud.toast('Bus stopping for you');
-    this.life.traffic.onHonk = (c) => sound.honkAt(c.x, c.z, c.type);
+    this.life.traffic.onHonk = (c) => sound.honkAt(c);
     // Traffic stuck behind your vehicle or a parked one with no way round creeps up and shoves it,
     // denting the side it pushes (Bunny, 2026-12-15: no more driving through vehicles).
     this.life.traffic.onNudge = (c, blocker, push) => {
@@ -667,11 +668,11 @@ export class Game {
     sound.engine(c, c ? inp.thr : 0, dt);
     sound.tyres(c ? { type: c.type, speed: c.speed, throttle: inp.thr, hand: inp.hand, slip: this.driveFx.slipOf('me') } : null, dt);
     sound.others([...this.extraCars, ...this.life.solid()], dt);
-    sound.horn(!!c && !still && c.type !== 'ambulance' && this.held('horn'), c ? c.type : null);
+    sound.horn(!!c && !still && c.type !== 'ambulance' && this.held('horn'), c);
     // The pick-up siren (a knock-out) is as loud as an ambulance that far away: the nearer of the two.
     const pl = pickupSiren(c ?? this.player);
     const pickupM = pl > 0 ? AMBU_SIREN_M * (1 - pl ** (2 / 3)) : Infinity;
-    sound.ambulance(Math.min(this.ambuNearM, pickupM), this.sirenOn);
+    sound.ambulance(Math.min(this.ambuNearM, pickupM), this.sirenOn, this.sirenOn ? c! : pickupM < this.ambuNearM ? 'pickup' : this.ambuNear);
     const me = c ?? this.player;
     let near = Infinity;
     for (const cop of this.life.cops.cops) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
@@ -680,13 +681,14 @@ export class Game {
     document.body.classList.toggle('driving', !!c);
   }
 
-  private putSiren(x: number, z: number, a: number, speed: number): void {
+  private putSiren(x: number, z: number, a: number, speed: number, of: object | string): void {
     const n = this.sirenList.length;
     const s = this.sirenPool[n] ?? (this.sirenPool[n] = { x: 0, z: 0, a: 0, speed: 0 });
     s.x = x;
     s.z = z;
     s.a = a;
     s.speed = speed;
+    s.of = of;
     this.sirenList.push(s);
   }
 
@@ -697,13 +699,18 @@ export class Game {
   private updateAmbulances(dt: number, me: { x: number; z: number }): void {
     const c = this.car;
     this.sirenList.length = 0;
-    if (c && this.sirenOn) this.putSiren(c.x, c.z, c.a, c.speed);
-    for (const s of this.friendSirens) this.putSiren(s.x, s.z, s.a, s.speed);
-    for (const g of this.ghostTraffic()) if (g.type === 'ambulance' && !g.info.wreck && !g.info.blown) this.putSiren(g.x, g.z, g.a, g.speed);
+    if (c && this.sirenOn) this.putSiren(c.x, c.z, c.a, c.speed, c);
+    for (const s of this.friendSirens) this.putSiren(s.x, s.z, s.a, s.speed, s.of ?? s);
+    for (const g of this.ghostTraffic()) if (g.type === 'ambulance' && !g.info.wreck && !g.info.blown) this.putSiren(g.x, g.z, g.a, g.speed, g);
     this.life.traffic.sirens = this.sirenList;
     // Nearest siren for the sound: those above, and the ambulances in our own traffic.
     let near = Infinity;
-    for (const s of this.sirenList) near = Math.min(near, Math.hypot(s.x - me.x, s.z - me.z));
+    const nearer = (d: number, of: object | string): void => {
+      if (d >= near) return;
+      near = d;
+      this.ambuNear = of;
+    };
+    for (const s of this.sirenList) nearer(Math.hypot(s.x - me.x, s.z - me.z), s.of!);
     for (const t of this.life.traffic.cars) {
       if (t.type !== 'ambulance') continue;
       const d = Math.hypot(t.x - me.x, t.z - me.z);
@@ -715,7 +722,7 @@ export class Game {
         }
         continue;
       }
-      near = Math.min(near, d);
+      nearer(d, t);
     }
     this.ambuNearM = near;
     // Our ambulances: lights follow the siren (off once we leave or it is wrecked).

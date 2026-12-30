@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-ignore: the tests run in Node, but the project has no Node types
 import { readdirSync, statSync } from 'node:fs';
-import { BIKES, CLIP_NAMES, CUES, DRIVE, ENGINES, HORNS, clipInfo, fetchClip } from '../src/audio/clips';
+import { AMBU_SIRENS, BIKES, CLIP_NAMES, CUES, DRIVE, ENGINES, HORNS, ambuSirenOf, clipInfo, engineOf, fetchClip, hornOf, policeMix } from '../src/audio/clips';
 
 const DIR = 'public/sounds';
 
@@ -24,13 +24,40 @@ describe('sound files', () => {
   });
 
   it('gives engines, the siren and horns a part that repeats', () => {
-    const looped = [...[...Object.values(ENGINES), ...BIKES].flatMap((e) => [...(e?.layers ?? []), ...(e?.road ? [e.road] : [])]), ...Object.values(HORNS)].map((v) => v.clip);
-    for (const n of [...looped, 'siren' as const, 'tyre-skid' as const]) {
+    const horns = Object.values(HORNS).flat();
+    const looped = [...[...Object.values(ENGINES), ...BIKES].flatMap((e) => [...(e?.layers ?? []), ...(e?.road ? [e.road] : [])]), ...horns.filter((h) => !h.again)].map((v) => v.clip);
+    for (const n of [...looped, 'siren' as const, 'siren-fast' as const, ...AMBU_SIRENS, 'tyre-skid' as const]) {
       const [from, to] = clipInfo(n).loop!;
       expect(to).toBeGreaterThan(from);
     }
     // One-shots must not repeat.
-    for (const n of [...Object.values(CUES).map((c) => c.clip), ...Object.values(DRIVE).map((c) => c.clip), 'crash' as const]) expect(clipInfo(n).loop).toBeUndefined();
+    const bells = horns.flatMap((h) => [...(h.again ? [h.clip] : []), ...(h.tap ? [h.tap] : [])]);
+    expect(bells.length).toBe(5);
+    for (const n of [...bells, ...Object.values(CUES).map((c) => c.clip), ...Object.values(DRIVE).map((c) => c.clip), 'crash' as const]) expect(clipInfo(n).loop).toBeUndefined();
+  });
+});
+
+describe('horns and sirens (Bunny, 2026-12-30)', () => {
+  const all = Array.from({ length: 1000 }, (_, k) => k);
+
+  it('gives bikes, bicycles, carts and ambulances one of two at random, about half each', () => {
+    for (const type of ['bike', 'bicycle', 'bullockCart'] as const) {
+      const first = all.filter((k) => hornOf(type, k) === HORNS[type][0]).length;
+      expect(first).toBeGreaterThan(450);
+      expect(first).toBeLessThan(550);
+    }
+    expect(new Set(all.map(ambuSirenOf)).size).toBe(2);
+  });
+
+  it('lets every bike engine come with either horn', () => {
+    expect(new Set(all.map((k) => `${BIKES.indexOf(engineOf('bike', k)!)} ${hornOf('bike', k).clip}`)).size).toBe(BIKES.length * 2);
+  });
+
+  it('plays the slow police siren far off, the fast one close by, always as loud together', () => {
+    expect(policeMix(200)).toEqual({ slow: 1, fast: 0 });
+    expect(policeMix(20).fast).toBeCloseTo(1);
+    expect(policeMix(20).slow).toBeCloseTo(0);
+    for (const m of [0, 50, 65, 80, 150, Infinity]) expect(policeMix(m).slow ** 2 + policeMix(m).fast ** 2).toBeCloseTo(1);
   });
 });
 
