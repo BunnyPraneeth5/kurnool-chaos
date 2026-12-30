@@ -623,15 +623,15 @@ export class Combat {
       if (along < 0 || along > bt) continue;
       const side = Math.abs(dx * sz - dz * sx);
       if (side > t.r + 0.25) continue;
-      if (t.kind === 'guard' && Math.abs(from.y + Math.tan(pitch) * along - t.y) > 1.2) continue; // over or under him
+      if (Math.abs(from.y + Math.tan(pitch) * along - t.y) > (t.kind === 'guard' ? 1.2 : 3)) continue; // over or under them
       bt = along;
       best = t;
     }
-    // A wall before it?
-    const step = 1.5;
-    for (let d = step; d < bt; d += step) {
+    // A wall before it? Short steps: the palace's walls are thin.
+    const step = 0.5;
+    for (let d = 0; d < bt; d += step) {
       const x = from.x + sx * d, z = from.z + sz * d;
-      if (this.game.world.collide(x, z, 0.15, from.y + Math.tan(pitch) * d).hit) return { x, y: from.y + Math.tan(pitch) * d, z, target: null };
+      if (this.game.world.collide(x, z, 0.2, from.y + Math.tan(pitch) * d).hit) return { x, y: from.y + Math.tan(pitch) * d, z, target: null };
     }
     return { x: from.x + sx * bt, y: from.y + Math.tan(pitch) * bt, z: from.z + sz * bt, target: best };
   }

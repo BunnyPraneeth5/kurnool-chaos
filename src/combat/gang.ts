@@ -17,7 +17,7 @@ import { dressBoss } from './bossLook';
 
 export const BOSS_NAME = 'Sultan Bhai';
 export const BOSS = 12;
-export const BOSS_HP = 340;
+export const BOSS_HP = 300;
 export const GUARD_HP = 42;
 /** They are there while someone is this close to the middle of the palace; gone again past the second. */
 export const NEAR_M = 130;
@@ -40,7 +40,7 @@ export const MAX_WITH_BOSS = 2;
 const GUN_M = 26, GUN_STAND = 13, GUN_EVERY = 2.4, GUN_DAMAGE = 5, GUN_CHANCE = 0.45, SHOTS_APART = 0.45;
 const STICK_M = 1.9, STICK_EVERY = 1.4, STICK_DAMAGE = 8;
 const BOSS_RUN = 6.4, BOSS_SEE = 20, BOSS_GUN_EVERY = 2, BOSS_GUN_DAMAGE = 12, BOSS_CHANCE = 0.55;
-const BOSS_STICK_EVERY = 1.7, BOSS_STICK_DAMAGE = 12, BOSS_KNOCK = 6;
+const BOSS_STICK_EVERY = 2.1, BOSS_STICK_DAMAGE = 10, BOSS_KNOCK = 6;
 const BOSS_HEAL_AFTER = 20, BOSS_HEAL = 10;
 /** Only a hit this hard throws the boss over. */
 const BOSS_HEAVY = 10;
@@ -671,7 +671,8 @@ export class Gang {
       if (stage === 2) this.callTwo(g.foe);
     }
     this.bossStyleT += dt;
-    if (stage === 3 && this.bossStyleT > 6) {
+    // On the balcony with a wall between you he does not wait: he comes back in.
+    if (stage === 3 && this.bossStyleT > (this.bossRush || g.sees ? 6 : 2.5)) {
       this.bossStyleT = 0;
       this.bossRush = !this.bossRush;
     }
@@ -690,13 +691,15 @@ export class Gang {
     if (g.sees && g.cd <= 0 && !t.rolling) this.shoot(g, t, d < 6 ? BOSS_GUN_DAMAGE + 4 : BOSS_GUN_DAMAGE, stage === 3 ? BOSS_GUN_EVERY * 0.8 : BOSS_GUN_EVERY, out);
   }
 
-  /** Two guards run in from the landing: the ones you put down first, else whoever is farthest. */
+  /** The two nearest guards still standing run to him; if you put them all down, one gets up at the landing. */
   private callTwo(foe: string): void {
-    const land: NavName[] = ['landing', 'landingB'];
-    const pick = this.list.filter((g) => !g.boss).sort((p, q) => Number(q.down) - Number(p.down) || p.downAt - q.downAt || p.fig.y - q.fig.y).slice(0, 2);
-    pick.forEach((g, i) => {
+    const pick = this.list.filter((g) => !g.boss && g.up);
+    const b = this.boss.fig, far = (g: Guard): number => Math.hypot(g.fig.x - b.x, g.fig.z - b.z) + Math.abs(g.fig.y - b.y) * 4;
+    pick.sort((p, q) => far(p) - far(q)).splice(2);
+    if (!pick.length) pick.push(...this.list.filter((g) => !g.boss && g.down).sort((p, q) => p.downAt - q.downAt).slice(0, 1));
+    pick.forEach((g) => {
       if (g.down) {
-        const p = this.nav.at(land[i]);
+        const p = this.nav.at('landing');
         this.standUp(g);
         g.fig.x = p.x;
         g.fig.z = p.z;

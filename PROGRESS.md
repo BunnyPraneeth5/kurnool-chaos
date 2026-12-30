@@ -5,13 +5,13 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 ## 2026-12-30 — The boss's palace, part 2: guards and Sultan Bhai (laptop only, branch `bunny/boss-palace`)
 
 - 12 guards: two at the gate, patrols in the yard, back lane and courtyard, the rest inside. Pistols (5 damage) and sticks (8). They see you in front of them up to 24 m (7 m if you crouch), not through walls or floors, shout to others within 20 m, hear shots, walk the stairs, and go back to their posts when they lose you. You can take a pistol from one you put down.
-- Sultan Bhai fights in three stages: shotgun in his room; then he calls two guards and rushes with a stick; then he changes between the two and shoots from the balcony. 340 health, a bar at the top. He gets it back if you leave him for 20 s.
+- Sultan Bhai fights in three stages: shotgun in his room; then he calls the two nearest guards (one gets up again if you put them all down) and rushes with a stick; then he changes between the two and shoots from the balcony. 300 health, a bar at the top. He gets it back if you leave him for 20 s.
 - Win: 1,000 Kasulu the first time (200 later), saved on that phone; the guards run off and the palace is empty for 5 minutes. For now he just lies there: his SUV escape is part 3.
 - Going in: the front gate is loud, a car works too. By the back gate, crouched, 3 of 10 tries at different moments got to the front hall unseen; walking, none did.
 - Rooms: one phone runs the gang, friends see and fight the same men (see ARCHITECTURE).
-- Fixed on the way: guards saw through thin walls and floors; the boss's bar covered the ammo count on laptops and the place name on phones; a rush into his room knocked you out in seconds.
-- Checked: build, typecheck, all 477 tests; in the game: gate, his room, first two stages and the start of the third, car into the guards, by day, dusk and night, laptop and phone size. The win was tried by setting his health low first. No errors. Up to 199 draw calls at the gate.
-- Not checked: a full fight won by hand, a real phone, phone fps, two real players.
+- Fixed on the way: guards saw through thin walls and floors; the boss's bar covered the ammo count on laptops and the place name on phones; a rush into his room knocked you out in seconds; he hid on the balcony behind a wall. For all fighting: your bullets went through thin walls and could hit people on the street from upstairs; people knocked down could lie half rolled over with an arm in the air.
+- Checked: build, typecheck, all 479 tests; in the game: gate, his room, car into the guards, by day, dusk and night, laptop and phone size. A scripted player with the starting pistol beat him twice (66 and 19 health left) with nine guards already out of the way; rushing him past all twelve lost. No errors. Up to 199 draw calls at the gate.
+- Not checked: a person playing it from the gate to the win, a real phone, phone fps, two real players.
 - Next: Bunny plays it. Then part 3. Nothing goes live before a yes.
 
 ## 2026-12-30 — The boss's palace, part 1 (laptop only, branch `bunny/boss-palace`)

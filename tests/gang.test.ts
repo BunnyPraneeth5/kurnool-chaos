@@ -217,7 +217,7 @@ describe('Sultan Bhai', () => {
     expect(g.level(g.boss.fig.y)).toBe(2);
   }, 60000);
 
-  it('fights in three stages, calls two guards, and loses at zero health', () => {
+  it('fights in three stages, gets one guard back when all are down, and loses at zero health', () => {
     const g = newGang();
     const me = foeAt(6.9, 1.5, F1);
     run(g, 0.1, [foeAt(0, 100)]);
@@ -234,10 +234,10 @@ describe('Sultan Bhai', () => {
       g.hit(BOSS, 18, me, 3);
     });
     expect(ev.filter((e) => e.k === 'say').length).toBe(3);
-    expect(back).toBe(2);
+    expect(back).toBe(1);
     expect([...seen].sort()).toEqual(['lathi', 'shotgun']);
     expect(ev.some((e) => e.k === 'shot' && e.boss)).toBe(true);
-    expect(ev.some((e) => e.k === 'swing' && e.damage === 12)).toBe(true);
+    expect(ev.some((e) => e.k === 'swing' && e.damage === 10)).toBe(true);
     expect(g.beaten).toBe(true);
     expect(g.bossFight).toBe(false);
   }, 60000);
@@ -287,6 +287,21 @@ describe('Sultan Bhai', () => {
     const ev = run(g, 12, [foeAt(2.4, 2.9, F1, { rolling: true })]);
     expect(g.bossFight).toBe(true);
     expect(ev.some((e) => e.k === 'shot' || e.k === 'swing')).toBe(false);
+  }, 60000);
+
+  it('does not wait on the balcony when a wall is between you: he keeps coming back in', () => {
+    const g = newGang(), me = foeAt(7.08, 4.25, F1);
+    run(g, 0.1, [foeAt(0, 100)]);
+    for (const q of g.list) if (!q.boss) g.hit(q.id, 99, null, 0);
+    run(g, 3, [foeAt(2.4, 2.9, F1)]);
+    g.hit(BOSS, BOSS_HP * 0.8, me, 3);
+    let quiet = 0, longest = 0;
+    run(g, 40, [me], () => {
+      quiet += DT;
+      if (g.boss.sees) quiet = 0;
+      longest = Math.max(longest, quiet);
+    });
+    expect(longest).toBeLessThan(5);
   }, 60000);
 
   it('gets his health back when you leave him alone', () => {
