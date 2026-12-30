@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | The palace is one parts list that is both drawn and solid, like the villas; its yard is one level terrace with a ramp to the road | What you see is what stops you, and the ground drops 3 m towards the river |
+| 2026-12-30 | Your body is hidden while the camera is squeezed right behind it indoors | Otherwise your own head fills the picture when your back is to a wall |
 | 2026-12-30 | Route line, vehicle radio and race ghosts are planned after the boss's palace | Bunny picked them from HYD Overdrive's ideas |
 | 2026-12-30 | Missions are optional, in any order, and never lock or change the boss house | Bunny: "Let them roam"; go straight to the boss if you want |
 | 2026-12-30 | Match a spot with the real place before calling it empty | 29 of 129 "empty" plots by the fort lie on police, college, church, school and exhibition land |

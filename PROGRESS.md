@@ -2,6 +2,16 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — The boss's palace, part 1 (laptop only, branch `bunny/boss-palace`)
+
+- "Sultan Mahal" (working name) stands on spot A by the river road: ramp and open gate, yard, front hall, courtyard with a fountain, durbar hall with the throne, and upstairs the boss's room and balcony, a bedroom, a treasury, the guards' landing and a terrace. A small back gate and back door for going in quietly.
+- Nobody is in it yet. Part 2: guards and the fight. Part 3: his SUV and the chase.
+- Files: `src/map/palace.ts` (plan, walls, floors), `palaceFurniture.ts` (rooms), `palaceMesh.ts` (drawing); the map file only holds its place and heading. One roadside tree left the map.
+- Camera: in a room it comes close and stays under the ceiling, never behind a wall; with your back to a wall your own body is hidden for that moment.
+- The tests found a hairline gap at the top of the stairs that dropped you a floor: floors now overlap by 5 cm.
+- Checked: build, typecheck, all 456 tests; in the game by day, dusk and night: run in from the road, up the stairs, every kind of room seen, car driven up the ramp into the yard. No errors. Not checked: a real phone, phone fps, two players.
+- Next: Bunny plays it. Nothing goes live before a yes.
+
 ## 2026-12-30 — Old City talked through (plan only, no game change)
 
 - Agreed and proposed parts are in `docs/design/areas-and-missions.md` under "Old City"; tasks A.7a to A.7f and A.12 to A.14 in `TASKS.md`.
