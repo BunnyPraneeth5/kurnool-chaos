@@ -10,7 +10,6 @@ import { densify, groundY, lowestGround } from './terrain';
 import { atKurnoolStation, platformCentre, STATION_PLATFORM_HEIGHT } from './stationWalkway';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 import signs from './signNames.json';
-import { onRajWalk } from './rajStreet';
 
 // Street details (task K.3): black-and-yellow kerbs and dividers with street lights on
 // main roads, electric poles and wires, roadside neem trees, hoardings, temples, mosques
@@ -212,8 +211,6 @@ function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; 
   const spots = map.corners?.spots ?? [];
   const taken = new Set(spots.map(([x, z]) => `${x},${z}`));
   const kerbGrid = new PointGrid([...junctions(map, 5).filter((j) => !taken.has(`${j.x},${j.z}`)), ...spots.map(([x, z, r]) => ({ x, z, r }))]);
-  const raj = onRajWalk(map);
-  const byRaj = (line: Pt[]): boolean => line.some(([x, z]) => Math.abs(x - 1969) < 100 && Math.abs(z + 2177) < 100);
   const city = builtUp(map);
   const out: { pts: Pt[]; y: number; road: number; side: number }[] = [];
   map.roads.forEach((road, ri) => {
@@ -227,7 +224,7 @@ function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; 
       if (map.corners) meet(run, road.pts, open);
       for (const side of sides) {
         const line = offsetLine(densify(run, 16), side * (hw + KERB_W / 2));
-        for (const pts of byRaj(line) ? clipRuns(line, (x, z) => !raj(x, z)) : [line]) out.push({ pts, y, road: ri, side });
+        out.push({ pts: line, y, road: ri, side });
       }
     }
   });
@@ -248,10 +245,15 @@ function kerbLinesUncached(map: MapData): { pts: Pt[]; y: number; road: number; 
   }
   const ramp = new PointGrid(ramps);
   for (const line of map.corners?.kerbs ?? []) {
-    for (const run of clipRuns(line, (x, z) => city(x, z) && !raj(x, z) && !ramp.near(x, z))) out.push({ pts: offsetLine(run, KERB_W / 2), y: roadY('primary', false), road: -1, side: 1 });
+    for (const run of clipRuns(line, (x, z) => city(x, z) && !ramp.near(x, z))) out.push({ pts: offsetLine(run, KERB_W / 2), y: roadY('primary', false), road: -1, side: 1 });
   }
-  return out;
+  // A scrap of kerb that joins nothing at one of its ends is only in the way.
+  const ends = out.flatMap(({ pts }, i) => [{ at: pts[0], i }, { at: pts[pts.length - 1], i }]);
+  const joined = (p: Pt, i: number): boolean => ends.some((e) => e.i !== i && Math.hypot(e.at[0] - p[0], e.at[1] - p[1]) < 0.8);
+  return out.filter(({ pts, road }, i) => road !== -1 || length(pts) > 3 || (joined(pts[0], i) && joined(pts[pts.length - 1], i)));
 }
+
+const length = (pts: Pt[]): number => pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
 
 export const decode = (flat: number[], stride: number): number[][] => {
   const out: number[][] = [];

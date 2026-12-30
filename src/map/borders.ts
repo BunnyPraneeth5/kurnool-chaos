@@ -1,4 +1,4 @@
-import { hasRajStreet, rajPoint, rajWalks } from './rajStreet';
+import { hasRajStreet, rajPoint } from './rajStreet';
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
@@ -112,8 +112,9 @@ export interface Borders {
   lights: { x: number; z: number; y: number; h: number }[];
   /** flyover and bridge centre barriers, with deck heights */
   barriers: { pts: Pt[]; y: number[] }[];
-  footpaths: { l: Pt[]; r: Pt[]; y: number; crossing?: boolean; frontage?: boolean }[];
-  islands: { ring: Pt[]; y: number; garden?: boolean; splitter?: boolean }[];
+  footpaths: { l: Pt[]; r: Pt[]; y: number; crossing?: boolean }[];
+  /** `bed`: a green bed with only a thin edge, so it never looks like a second footpath */
+  islands: { ring: Pt[]; y: number; garden?: boolean; splitter?: boolean; bed?: boolean }[];
   bumps: { x: number; z: number; a: number; hw: number }[];
   stationWalls: Pt[][];
   compoundWalls: { a: Pt; b: Pt; h: number; fence: boolean }[];
@@ -291,6 +292,12 @@ class Context {
     return d;
   }
 }
+
+/** Raj Vihar: the beds behind the south-west and south-east corners. */
+const RAJ_BEDS: Pt[][] = [
+  [[-22.1, 20.8], [-10.8, 15.4], [-7, 15.5], [-3.6, 20], [-1.8, 25.9], [-5.2, 26.2], [-14.4, 23.8], [-21.6, 23.1]],
+  [[13.6, 8.9], [16.2, 5.4], [26.9, 1.3], [29.2, 1.5], [26.4, 10.6], [21.4, 18], [18.2, 19.5], [16.1, 15.4]],
+].map((bed) => bed.map(([x, z]): Pt => [1969 + x, -2177 + z]));
 
 /* ---------- building it ---------- */
 
@@ -483,21 +490,12 @@ function build(map: MapData): Borders {
     }
   }
   if (hasRajStreet(map)) {
-    for (const [index, walk] of rajWalks().entries()) {
-      const l = walk.map(pair => pair[1]), r = walk.map(pair => pair[0]);
-      out.footpaths.push({ l, r, y: 0.06, frontage: true });
-      out.kerbs.push(r);
-      const paving = [...l, ...r.slice().reverse()];
-      const [ax, az] = l[0], [bx, bz] = l[l.length - 1];
-      out.raised.push({ ax, az, bx, bz, hw: 0, h: 0.26, bump: false, ring: paving });
-      if (index > 0) {
-        // Low landscaped pockets on the backs of the two curved returns.
-        const pocket = index === 1 ? [...l] : [...l.slice(6, 24), rajPoint(17, 18)];
-        if (pocket.every(([x, z]) => !ctx.nearRoad(x, z, 0.1) && !ctx.inBuilding(x, z))) {
-          out.islands.push({ ring: pocket, y: 0.12, splitter: true });
-          out.raised.push({ ax, az, bx, bz, hw: 0, h: 0.32, bump: false, ring: pocket });
-        }
-      }
+    // Green beds in the two corners between the footpath and the free left turns.
+    for (const bed of RAJ_BEDS) {
+      if (!bed.every(([x, z]) => !ctx.nearRoad(x, z, 0.3) && !ctx.inBuilding(x, z) && !out.raised.some((r) => !r.ring && segDist(x, z, r.ax, r.az, r.bx, r.bz) < r.hw + 0.1))) continue;
+      const [x, z] = bed[0];
+      out.islands.push({ ring: bed, y: 0.12, splitter: true, bed: true });
+      out.raised.push({ ax: x, az: z, bx: x, bz: z, hw: 0, h: 0.32, bump: false, ring: bed });
     }
     for (const u of [-24, 21]) {
       const [x, z] = rajPoint(u, -11.7);
@@ -550,6 +548,7 @@ function build(map: MapData): Borders {
       x += p[0] / ring.length;
       z += p[1] / ring.length;
     }
+    if (hasRajStreet(map) && Math.hypot(x - rajPoint(0, 0)[0], z - rajPoint(0, 0)[1]) < 4) continue; // the police island stands there (landmarkModels.ts)
     if (out.islands.some((is) => pointInRing(x, z, is.ring)) || ctx.nearRoad(x, z, 0.5) || ctx.inBuilding(x, z)) continue;
     out.islands.push({ ring, y: 0.12 });
     out.kerbs.push([...ring, ring[0]]);

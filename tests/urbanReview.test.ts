@@ -95,23 +95,34 @@ it('aligns each Raj Vihar head with its stop and displays the traffic phase', as
   }
 }, 60000);
 
-it('keeps the Raj Vihar footpaths outside the circle and slip lanes', async () => {
+it('has one footpath at Raj Vihar, off the roads, with a green bed in both corners', async () => {
   const map = await loadRealMapWithTerrain();
-  const walks = bordersOf(map).footpaths.filter(f => f.frontage);
-  expect(walks).toHaveLength(3);
-  const nearby = new RoadIndex(map).segs.filter(s =>
-    Math.min(s.ax, s.bx) < 2040 && Math.max(s.ax, s.bx) > 1900 &&
-    Math.min(s.az, s.bz) < -2100 && Math.max(s.az, s.bz) > -2250);
+  const [cx, cz] = rajPoint(0, 0);
+  const near = ([x, z]: number[]): boolean => Math.hypot(x - cx, z - cz) < 60;
+  const borders = bordersOf(map);
+  const walks = borders.footpaths.filter((f) => !f.crossing && f.y > 0 && f.l.some(near));
+  expect(walks.length).toBeGreaterThan(30);
+  const segs = new RoadIndex(map).segs.filter((s) => Math.hypot((s.ax + s.bx) / 2 - cx, (s.az + s.bz) / 2 - cz) < 200);
+  const gap = (x: number, z: number, s: { ax: number; az: number; bx: number; bz: number }): number => {
+    const dx = s.bx - s.ax, dz = s.bz - s.az;
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - s.ax - t * dx, z - s.az - t * dz);
+  };
+  const mid = (f: (typeof walks)[number]): [number, number] => [(f.l[0][0] + f.r[1][0]) / 2, (f.l[0][1] + f.r[1][1]) / 2];
   for (const f of walks) {
-    for (const [x, z] of [...f.l, ...f.r]) {
-      for (const s of nearby) {
-        const dx = s.bx - s.ax, dz = s.bz - s.az;
-        const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz)));
-        const gap = Math.hypot(x - s.ax - t * dx, z - s.az - t * dz) - s.hw;
-        if (gap < 0.15) throw new Error('Footpath at ' + [x, z] + ' too close to ' + map.roads[s.road].id + ' gap ' + gap);
+    const [x, z] = mid(f);
+    for (const s of segs) expect(gap(x, z, s) - s.hw).toBeGreaterThan(0.15);
+    // Nothing runs beside it: straight behind and in front, 2 to 5 m away, there is no second footpath.
+    const h = Math.atan2(f.l[1][0] - f.l[0][0], f.l[1][1] - f.l[0][1]);
+    for (const d of [-5, -4, -3, -2, 2, 3, 4, 5]) {
+      const p = [x + Math.cos(h) * d, z - Math.sin(h) * d];
+      for (const o of walks) {
+        const turn = Math.abs(Math.sin(Math.atan2(o.l[1][0] - o.l[0][0], o.l[1][1] - o.l[0][1]) - h));
+        if (o !== f && turn < 0.2) expect(gap(p[0], p[1], { ax: mid(o)[0], az: mid(o)[1], bx: mid(o)[0], bz: mid(o)[1] })).toBeGreaterThan(0.7);
       }
     }
   }
+  expect(borders.islands.filter((i) => i.bed && i.ring.some(near))).toHaveLength(2);
 }, 60000);
 
 it('uses the existing Raj Vihar hotel shell for a continuous shop row', async () => {
