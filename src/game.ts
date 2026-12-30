@@ -667,6 +667,9 @@ export class Game {
     v.sync();
   }
 
+  /** In a race now, for the music: a room's round or the Station race event. */
+  readonly racing = { round: false, event: false };
+
   private updateSound(inp: MoveInput, still: boolean, dt: number): void {
     const cam = this.camera;
     const m = cam.matrixWorld.elements; // the camera looks down its -z axis
@@ -686,6 +689,7 @@ export class Game {
     for (const cop of this.life.cops.cops) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     for (const cop of this.extraCops()) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     sound.siren(near);
+    sound.music.moment({ race: this.racing.round || this.racing.event, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
     document.body.classList.toggle('driving', !!c);
   }
 

@@ -3,6 +3,7 @@ import { showNotice } from '../ui/status';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { ambuLevel } from '../vehicles/ambulance';
 import { CLIP_NAMES, CUES, DRIVE, ambuSirenOf, clipInfo, engineOf, fetchClip, hornOf, policeMix, type ClipName, type Cue, type Horn } from './clips';
+import { Music } from './music';
 import { newDrive, stepDrive, type DriveIn } from './drive';
 import { mix, nearestEngines, newRevs, pitchAt, stepRevs, type EngineSet, type Heard, type Revs } from './engine';
 
@@ -48,6 +49,7 @@ const OTHERS = 3;
 const OTHERS_M = 45;
 
 class Sound {
+  readonly music = new Music();
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   /** Downloaded files, kept until the audio context exists to decode them. */
@@ -125,6 +127,7 @@ class Sound {
   private start(): void {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') void this.ctx.resume();
+      this.music.wake();
       return;
     }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -134,6 +137,7 @@ class Sound {
     this.master = ctx.createGain();
     this.master.connect(ctx.destination);
     this.applyVolume();
+    this.music.connect(ctx, this.master);
     for (const name of this.files.keys()) void this.loadClip(name);
   }
 

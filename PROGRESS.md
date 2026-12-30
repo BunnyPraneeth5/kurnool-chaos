@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Bunny's music in the game (A.15, laptop only, branch `bunny/music`)
+
+- Bunny made four tracks with Google Gemini. They do not suit a radio (Bunny), so they play at the big moments: Kurnool Dappu Charge on the start screen (from the first tap), Red Earth Adrenaline in races and the Station race, Concrete Venom in the fight at Sultan Mahal, Ritual of the High Road in his SUV chase and police chases from 3 stars. Free roam has no music.
+- Settings has Music: Off, Low, Normal. The About page names the tracks and how they were made.
+- The files in `public/music/` are smaller copies (4.2 MB to about 2.3 MB each, 9.5 MB together); each one downloads only when it plays. "High Road" starts at its first beat, 25 s in.
+- Checked: build, typecheck, all tests (7 new); in the game each moment starts and ends its track, a race in a real room with one player, music about 1.6 dB under the car engine (measured). No new errors.
+- Not checked: how it sounds (Claude cannot listen), iPhone and Android, two players.
+- Next: Bunny listens and says which moment or loudness to change. A.13 radio is still open: its music is not chosen.
+
 ## 2026-12-30 — The route line is live
 
 - Merged `bunny/route-line` into `main` after Bunny's go-ahead; the live site serves the same file as the tested build.

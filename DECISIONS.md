@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | Bunny's four tracks play only at big moments, not in free roam; police chases get music from 3 stars. Which track fits which moment is Claude's proposal | They are loud and driving, not radio songs; music all the time would tire, and one or two stars happen all the time |
+| 2026-12-30 | Music is played while it downloads, through one player, and only when its moment comes | A decoded 3 minute track takes about 60 MB of a phone's memory, and friends play on mobile data |
 | 2026-12-30 | The way on the map prefers bigger roads but never goes far round, and counts a metre against a one-way road as three; on foot it is the shortest | A race may take a long main road; somebody going to a place wants to get there |
 | 2026-12-30 | Go closes the map; a new way is found only after you are 40 m off the line and moved another 40 m | You want to drive, not look at the map; and phones do not search on every frame |
 | 2026-12-30 | Ramming stops Sultan Bhai's SUV (about 8 to 11 good hits); it is armoured against weapons, and your own vehicle takes only a small part of the crash. Leaning on it does nothing | In the first try your car was wrecked long before his, and holding him against the ramp won in 7 seconds |

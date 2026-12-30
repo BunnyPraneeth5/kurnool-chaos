@@ -12,6 +12,8 @@ export interface Settings {
   minimap: boolean;
   sound: boolean;
   volume: 'low' | 'normal' | 'high';
+  /** the tracks at big moments (src/audio/music.ts), next to the other sounds */
+  music: 'off' | 'low' | 'normal';
   /** short buzz on button presses, hits and crashes (task M.1) */
   vibration: boolean;
   /** how fast a swipe turns the camera (task M.3) */
@@ -25,7 +27,7 @@ export interface Settings {
 export type SteerMode = 'stick' | 'arrows' | 'tilt';
 
 const KEY = 'kc.settings';
-const DEFAULTS: Settings = { quality: null, camera: 'normal', steering: 'normal', minimap: true, sound: true, volume: 'normal', vibration: true, look: 'normal', steerMode: 'stick', ctlOpacity: 0.85 };
+const DEFAULTS: Settings = { quality: null, camera: 'normal', steering: 'normal', minimap: true, sound: true, volume: 'normal', music: 'normal', vibration: true, look: 'normal', steerMode: 'stick', ctlOpacity: 0.85 };
 
 let current: Settings = load();
 const listeners: ((s: Settings) => void)[] = [];
@@ -40,6 +42,7 @@ function load(): Settings {
       minimap: raw.minimap !== false,
       sound: raw.sound !== false,
       volume: raw.volume === 'low' || raw.volume === 'high' ? raw.volume : 'normal',
+      music: raw.music === 'off' || raw.music === 'low' ? raw.music : 'normal',
       vibration: raw.vibration !== false,
       look: raw.look === 'low' || raw.look === 'high' ? raw.look : 'normal',
       steerMode: raw.steerMode === 'arrows' || raw.steerMode === 'tilt' ? raw.steerMode : 'stick',

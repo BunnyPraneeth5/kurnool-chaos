@@ -5,6 +5,7 @@ import { canFullScreen, goLandscape } from './landscape';
 import { stats } from './stats';
 import { VEHICLES, VEHICLE_TYPES } from '../vehicles/params';
 import { CLIP_NAMES, clipInfo, sourceUrl, type Clip } from '../audio/clips';
+import { TRACKS, TRACK_NAMES } from '../audio/music';
 
 declare const __APP_VERSION__: string;
 
@@ -61,6 +62,7 @@ export function settingsPage(qualityNow: 'low' | 'high', controls: ControlHooks)
         choice('Minimap', 'minimap', [[true, 'Show'], [false, 'Hide']]),
         choice('Sound', 'sound', [[true, 'On'], [false, 'Off']], 'Engine, horns, sirens and beeps. Starts after your first tap or key press.'),
         choice('Volume', 'volume', [['low', 'Low'], ['normal', 'Normal'], ['high', 'High']]),
+        choice('Music', 'music', [['off', 'Off'], ['low', 'Low'], ['normal', 'Normal']], 'On the start screen, in races, at Sultan Mahal and in big police chases. About 2.3 MB of data per track, only when it plays.'),
         h('p', 'note', 'Settings are saved on this device.'),
       ];
     },
@@ -192,6 +194,8 @@ export function aboutPage(): MenuPage {
         h('h3', '', 'Sounds'),
         p('Recordings from Freesound, cut short, cleaned up and made smaller for the game. All are CC0 1.0 (public domain), except the ones marked CC BY.'),
         soundList(),
+        h('h3', '', 'Music'),
+        p(`Made by Bunny with Google Gemini. ${TRACK_NAMES.map((n) => `${TRACKS[n].title}: ${TRACKS[n].use}`).join('; ')}.`),
       ];
     },
   };
