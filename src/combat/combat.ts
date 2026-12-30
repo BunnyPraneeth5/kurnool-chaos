@@ -19,7 +19,7 @@ import { CHAOS } from '../modes/chaosPoints';
 import { Effects } from './effects';
 import { Health, MAX_HP, SAFE_S, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
-import { BOSS_HP, BOSS_NAME, CHASE_M, Gang, type Foe, type GangEvent, type Guard } from './gang';
+import { BOSS_HP, BOSS_NAME, CHASE_M, Gang, NEAR_M, type Foe, type GangEvent, type Guard } from './gang';
 import { dressSuv } from './bossLook';
 import { saveWin } from '../modes/wins';
 import { price } from '../economy/wallet';
@@ -1417,6 +1417,14 @@ export class Combat {
   /** A friend hit one we run. */
   gangHitByFriend(id: number, damage: number, from: { x: number; z: number }, force: number): void {
     this.gang?.hit(id, damage, from, force);
+  }
+
+  /** For the music: his men fight you here, or you chase his SUV. */
+  get gangMoment(): 'fight' | 'chase' | null {
+    const gang = this.gang, me = this.game.car ?? this.game.player;
+    if (!gang || this.down || gang.mode === 'off') return null;
+    if (gang.suvHp !== null) return gang.away(me.x, me.z) < WATCH_SUV_M ? 'chase' : null;
+    return (gang.alarmed || gang.bossFight) && gang.away(me.x, me.z) < NEAR_M ? 'fight' : null;
   }
 
   /** The bar on top: the boss's name and health (0 to 1) in his fight, or his SUV's and how far it is. */

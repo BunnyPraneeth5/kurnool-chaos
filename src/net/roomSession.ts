@@ -459,6 +459,7 @@ export function startRoomSession(
       game.life.calm = (s.phase === 'countdown' || s.phase === 'playing') && s.players.includes(r.myId);
       game.minimap.target = gameUi.mapTarget() ?? (rounds.inRound ? null : game.minimap.target);
       game.minimap.route = gameUi.route();
+      game.racing.round = isRace(s.mode) && !!game.minimap.route; // no way left to drive: finished
       gateBeacon.set(gameUi.marker(), now);
       game.minimap.friends = [];
       for (const p of r.players) {

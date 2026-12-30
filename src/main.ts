@@ -133,6 +133,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
 
   // The sound files download meanwhile; any that fail are named on screen.
   sound.load();
+  sound.music.moment({ start: true }, 1);
 
   // Download the map and build the city while the player is on the start screen (task P.3):
   // once it is built a fly-over over the fort replaces the flat map behind the buttons.

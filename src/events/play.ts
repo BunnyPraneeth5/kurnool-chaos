@@ -23,6 +23,7 @@ import { CONVOY_SIZE, EVENT_PAY, dropNode, TAKEN, type EventDirector, type Event
 const BANNER_MS = 5000;
 const CRATE_TAKE_M = 4;
 const STATION_REACH_M = 25;
+const RACE_ALONG_M = 150; // this much closer to the station and you are racing (music)
 const COW_END_M = 25; // reach an end of the cow stretch
 const MARKET_REACH_M = 22;
 const START_MIN_M = 140;
@@ -172,6 +173,8 @@ export class EventPlay {
   /** Cows on Bellary Road: the meshes (made once), and which end of the stretch we entered at (-1 none). */
   private cows: ReturnType<typeof buildCowMesh>[] = [];
   private cowFrom = -1;
+  /** Station race: how far from the station you were when it started (or when you got in). */
+  private raceFrom = Infinity;
   private festT = 0;
   private barKey = '';
   private readonly look = new THREE.Vector3();
@@ -240,6 +243,14 @@ export class EventPlay {
     return 0;
   }
 
+  /** You take part in the Station race: in a vehicle, and closer to the station than you were. */
+  private racesAlong(): boolean {
+    if (!this.station || !this.game.car) return false;
+    const me = this.myPos(), d = Math.hypot(this.station.x - me.x, this.station.z - me.z);
+    if (this.raceFrom === Infinity) this.raceFrom = d;
+    return d < this.raceFrom - RACE_ALONG_M;
+  }
+
   private get quiet(): boolean {
     return this.game.freeRound.quiet();
   }
@@ -256,6 +267,7 @@ export class EventPlay {
     this.claimed = '';
     this.festSeen = false;
     this.cowFrom = -1;
+    this.raceFrom = Infinity;
     if (e.kind === 'drop') {
       const n = this.game.map.graph.nodes[e.at];
       this.drop = n ? { x: n[0], z: n[1] } : null;
@@ -363,6 +375,7 @@ export class EventPlay {
     const e = ev.live;
     if (!e) this.clearMovers();
     const quiet = this.quiet || !e;
+    this.game.racing.event = !quiet && !!e && !e.over && e.kind === 'race' && this.racesAlong();
     this.updateMovers(e, quiet);
     this.updateCows(e, quiet);
     this.crate.visible = !quiet && !!e && e.kind === 'drop' && !e.over && !!this.drop;
