@@ -83,9 +83,14 @@ export class Health {
   }
 }
 
+/** The most one crash takes: even flat out into a wall, a new vehicle lasts 7 crashes. */
+export const CRASH_MOST = 15;
+/** Touches this soon after a crash are the same crash (seconds). */
+export const CRASH_ONCE_S = 0.8;
+
 /** Damage a vehicle takes from a crash at `impact` m/s of lost speed, by its weight. */
 export function crashDamage(impact: number, mass: number): number {
-  // Small bumps do nothing; a 50 km/h wall hit on a car takes about a third.
+  // Small bumps do nothing; a 50 km/h wall hit on a car takes about 2, a flat out one the most.
   const over = Math.max(0, impact - 3);
-  return (over * over * 0.35) / Math.max(0.3, Math.sqrt(mass));
+  return Math.min(CRASH_MOST, (over * over * 0.1) / Math.max(0.3, Math.sqrt(mass)));
 }

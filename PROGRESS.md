@@ -2,6 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Tougher vehicles (A.17, laptop only, branch `bunny/tougher-vehicles`)
+
+- Friends: vehicles blow up within 2 hits. True: a flat out crash took 84 of a car's 100 health, a bike or sports car was wrecked by the first one, scraping a wall counted as full crashes, and any touch blew up a wreck.
+- Now one crash takes at most 15, several touches within 0.8 s are one crash, and a scrape counts less. Flat out into a wall, a car, bike, auto or SUV is wrecked after 7 to 8 crashes (was 1 to 3).
+- What hits a driver does 35% to the vehicle (was 60%): wrecked by 16 pistol shots (was 10), 5 grenades (was 3), 3 rockets (was 2).
+- A wreck burns 8 s and then blows up, also with you inside. Nothing blows it up in the first 4 s while you sit in it, and rolling into something never does.
+- Vehicles you attack, traffic and police cars are as before. Ramming Sultan Bhai's SUV costs your vehicle a bit less than before (at most about 6 a ram).
+- Checked in the game with a script (walls, scrapes, a parked vehicle, every weapon, wreck, getting out). Build, typecheck and all 529 tests pass (in parts: all at once overloads this laptop and tests time out). Not checked: two players, the whole chase of Sultan Bhai, a phone.
+
 ## 2026-12-30 — Night lights: beams, glow, better headlights (A.16, live)
 
 - Radio (Bunny): it now also talks in police chases, races and room games; music goes down under it. Silent only in the boss fight and while knocked out.
