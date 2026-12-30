@@ -54,7 +54,7 @@ describe('the villas', () => {
   it('its vehicle stands free on the drive and can leave by the gate, and a bus fits through', () => {
     const list = spawnParkedVehicles(map, roads, world);
     expect(list.length).toBeLessThan(64); // numbers travel in 6 bits
-    const own = list.slice(-VILLA_COUNT);
+    const own = list.slice(-VILLA_COUNT - 2, -2); // the boss's palace has the last two
     villaDrives(map).forEach((d, i) => {
       expect(Math.hypot(own[i].x - d.x, own[i].z - d.z)).toBeLessThan(0.01);
       const l = LOTS[i];

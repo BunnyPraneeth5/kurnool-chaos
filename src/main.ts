@@ -14,6 +14,7 @@ import { buildWaterways } from './map/waterways';
 import { buildPoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
 import { VillaMeshes } from './map/villasMesh';
+import { PalaceMeshes } from './map/palaceMesh';
 import { baseFov } from './player/chaseCamera';
 import { setDriveLight } from './vehicles/driveFx';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
@@ -144,6 +145,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
   let flyover: Flyover | null = null;
   let buildings: ReturnType<typeof buildBuildings> | undefined;
+  let palace: PalaceMeshes | undefined;
   const cityP = (async () => {
     const map = await mapP;
     mapForGuide = map;
@@ -179,6 +181,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         sky.onLook((l) => v.setGlow(l.windows, l.lamps));
         return v;
       },
+      () => {
+        const p = (palace = new PalaceMeshes(map, quality));
+        sky.onLook((l) => p.setGlow(l.windows, l.lamps));
+        return p;
+      },
     ];
     const fixed: THREE.Object3D[] = [];
     for (const build of parts) {
@@ -202,6 +209,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         junctionScene.update(Date.now());
         sky.update(camera);
         cityCull.update(camera);
+        palace?.update(camera);
         renderer.render(scene, camera);
         if (first) {
           first = false;
@@ -371,6 +379,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const draw = (): void => {
     sky.update(camera);
     cityCull.update(camera);
+    palace?.update(camera);
     borderCull.update(camera);
     renderer.render(scene, camera);
   };

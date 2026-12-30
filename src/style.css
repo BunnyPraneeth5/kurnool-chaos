@@ -1356,6 +1356,46 @@ body.touch #fps {
 body.mapview #hpbar {
   display: none;
 }
+/* The boss's health (task A.7a): top middle, under the round bar's place. */
+#bossbar {
+  position: fixed;
+  top: calc(max(6px, env(safe-area-inset-top)) + 62px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(280px, 44vw);
+  height: 20px;
+  border-radius: 11px;
+  background: rgb(var(--ink-rgb) / 0.75);
+  border: 1px solid var(--yellow);
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Laptops: the weapon box and its ammo are up there. */
+body:not(.touch) #bossbar {
+  top: 116px;
+}
+/* On phones the place name comes up in the same spot. */
+body.touch:has(#bossbar:not([hidden])) #place {
+  display: none;
+}
+#bossbar[hidden],
+body.mapview #bossbar {
+  display: none;
+}
+#bossbar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--red);
+  transition: width 0.2s;
+}
+#bossbar span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font: 800 12px/20px var(--font-ui);
+  color: var(--cream);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
 #hitdir {
   position: fixed;
   left: 50%;

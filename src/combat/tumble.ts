@@ -93,6 +93,8 @@ export class Tumble {
       // Settle flat: face down or face up, whichever is nearer.
       const target = lyingAngle(this.flip);
       this.flip += (target - this.flip) * Math.min(1, dt * 8);
+      // And not half rolled over, with an arm in the air and the other in the floor.
+      this.twist += (Math.round(this.twist / (Math.PI * 2)) * Math.PI * 2 - this.twist) * Math.min(1, dt * 8);
       if (Math.hypot(this.vx, this.vz) < 0.3) this.rest += dt;
     }
     return { dx: this.vx * dt, dz: this.vz * dt };

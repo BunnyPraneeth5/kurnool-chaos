@@ -30,6 +30,7 @@ import { ChaseCamera } from './player/chaseCamera';
 import { FreeCamera } from './player/freeCamera';
 import { Vehicle } from './vehicles/vehicle';
 import { inVillas } from './map/villas';
+import { inPalace } from './map/palace';
 import { spawnParkedVehicles } from './vehicles/parked';
 import { setRider } from './vehicles/models';
 import { hullDistance, type Bumper } from './vehicles/hull';
@@ -236,7 +237,7 @@ export class Game {
       (x, z, y) => this.world.heightAt(x, z, y),
       (x, z, y) => {
         const r = this.roads.nearest(x, z, 0, 40);
-        return (!!r && r.dist < r.hw + 0.4) || y > groundY(x, z) + 0.6 || inVillas(map, x, z) || floors.some((f) => pointInRing(x, z, f));
+        return (!!r && r.dist < r.hw + 0.4) || y > groundY(x, z) + 0.6 || inVillas(map, x, z) || inPalace(map, x, z) || floors.some((f) => pointInRing(x, z, f));
       },
       this.low,
     );
@@ -440,7 +441,7 @@ export class Game {
         const n = ram.v * 2.4;
         const cop = this.life.isCop(ram.what);
         if (cop || this.life.isTraffic(ram.what)) this.combat.damageAgent(ram.what as TrafficCar, n, cop, true, this.car);
-        else if (typeof (ram.what as { ghost?: unknown }).ghost === 'string') this.combat.damageGhost(ram.what as GhostCar, n);
+        else if (typeof (ram.what as { ghost?: unknown }).ghost === 'string' && !this.combat.isBossSuv(ram.what)) this.combat.damageGhost(ram.what as GhostCar, n);
       }
       this.combat.crash(this.car);
       if (!this.car) return this.keys.endFrame(); // it blew up under us
@@ -470,7 +471,7 @@ export class Game {
       // A friend's traffic or cop counts like our own (Phase S: the shove goes to their phone).
       const g = hit ? (hit as { ghost?: unknown }).ghost : undefined;
       const ghost = typeof g === 'string' ? g : undefined; // a friend's copy ('cop' | 'traffic'); our traffic has a number here
-      if (hit && (this.life.isCop(hit) || this.life.isTraffic(hit) || ghost)) {
+      if (hit && !this.combat.isBossSuv(hit) && (this.life.isCop(hit) || this.life.isTraffic(hit) || ghost)) {
         const cop = this.life.isCop(hit) || ghost === 'cop';
         if (this.life.crime(1, this.car)) this.hud.toast(cop ? 'You hit a cop car' : 'Hit and run');
         // The crash halved our speed; points for how fast we hit.
@@ -492,6 +493,7 @@ export class Game {
       if (!down) this.friendsRunOver();
       this.keepOffCars();
       this.chase.update(dt, this.player, this.world);
+      this.player.showBody(!this.chase.tooClose);
       this.findNearCar();
     }
     // Stats: distance (teleports do not count) and top speed.
@@ -511,6 +513,7 @@ export class Game {
     this.updateSound(inp, still, dt);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.home ? Infinity : this.combat.health.safe);
+    this.hud.boss(this.combat.bossBar());
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);
@@ -667,7 +670,7 @@ export class Game {
     const c = this.car;
     sound.engine(c, c ? inp.thr : 0, dt);
     sound.tyres(c ? { type: c.type, speed: c.speed, throttle: inp.thr, hand: inp.hand, slip: this.driveFx.slipOf('me') } : null, dt);
-    sound.others([...this.extraCars, ...this.life.solid()], dt);
+    sound.others([...this.extraCars, ...this.life.solid(), ...this.bossCars()], dt);
     sound.horn(!!c && !still && c.type !== 'ambulance' && this.held('horn'), c);
     // The pick-up siren (a knock-out) is as loud as an ambulance that far away: the nearer of the two.
     const pl = pickupSiren(c ?? this.player);
@@ -754,7 +757,7 @@ export class Game {
     const me = this.car ?? this.player;
     const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle', home: this.combat.home };
     const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible), ...this.eventSolids];
-    const moving: Bumper[] = [...this.extraCars, this.car ?? this.onFootBody];
+    const moving: Bumper[] = [...this.extraCars, ...this.bossCars(), this.car ?? this.onFootBody];
     this.seen.setFromProjectionMatrix(this.seenM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     // Standing still on foot flags down a bus coming your way.
     const waiting = !this.car && !this.ride && Math.abs(this.player.speed) < 0.6;
@@ -1245,7 +1248,13 @@ export class Game {
   /** Visible parked cars (a friend may be driving our copy of one) and friends' cars. */
   private solidCars(): Bumper[] {
     const list: Bumper[] = this.vehicles.filter((v) => v !== this.car && v.mesh.visible);
-    return list.concat(this.extraCars, this.eventSolids, this.life.solid());
+    return list.concat(this.extraCars, this.eventSolids, this.life.solid(), this.bossCars());
+  }
+
+  /** The Old City boss's SUV, when this phone runs it. */
+  private bossCars(): Bumper[] {
+    const c = this.combat.bossCar;
+    return c ? [c] : [];
   }
 
   /** F.7: a friend's moving vehicle that reaches us on foot hurts. */
@@ -1312,7 +1321,7 @@ export class Game {
     }
     // Friends' traffic can be borrowed too (Phase S); not their cops or wrecks.
     for (const g of this.ghostTraffic()) {
-      if (g.info.cop || g.info.wreck || g.info.blown || !g.mesh) continue;
+      if (g.info.cop || g.info.wreck || g.info.blown || !g.mesh || this.combat.isBossSuv(g)) continue;
       const d = hullDistance(g, this.player.x, this.player.z).d;
       if (d < bd) {
         bd = d;

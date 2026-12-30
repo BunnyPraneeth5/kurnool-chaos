@@ -315,6 +315,7 @@ export class SharedWorld {
   busy(): boolean {
     const life = this.game.life;
     if (this.reports.length || this.game.combat.pendingThrows.length || this.took.size || this.handTo.size || life.cops.heat > 0) return true;
+    if (this.game.combat.gang?.mode === 'run') return true;
     for (const g of this.cars.values()) if (g.sx !== 0 || g.sz !== 0) return true;
     if (!life.traffic.cars.length && !life.peds.peds.length && !life.cops.cops.length) return false;
     // Our things are within VEHICLE_DESPAWN_M of us; a friend farther than that plus the send range sees none.
@@ -394,6 +395,9 @@ export class SharedWorld {
     for (const c of this.game.life.traffic.cars) if (seen(c.nid, c.x, c.z)) cars.push(wireCar(c, false, false));
     // Our cops, roadblocks and officers (task S.5): friends near the chase see it.
     for (const c of this.game.life.cops.cops) if (c.nid >= 0 && seen(c.nid, c.x, c.z)) cars.push(wireCar(c, true, c.block));
+    // The boss's SUV travels like any vehicle (task A.7a).
+    const suv = this.game.combat.bossCar;
+    if (suv && suv.nid >= 0 && !document.hidden && seen(suv.nid, suv.x, suv.z)) cars.push(wireCar(suv, false, false));
     if (cars.length) out.cars = cars;
     const offs: WireOfficer[] = [];
     for (const o of this.game.combat.officers.list) {
@@ -401,6 +405,10 @@ export class SharedWorld {
       if (o.nid >= 0 && seen(o.nid, f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire });
     }
     if (offs.length) out.offs = offs;
+    // The Old City boss and his guards (task A.7a), if this phone runs them and a friend is near enough.
+    const gang = this.game.combat.gang;
+    if (gang && document.hidden) gang.hide();
+    else if (gang?.mode === 'run' && friends.some((f) => gang.away(f.x, f.z) < SEND_RANGE_M)) out.gang = gang.wire() ?? undefined;
     const peds: WirePed[] = [];
     const inRoad = new Set(this.game.life.peds.inRoadPeds);
     for (const p of this.game.life.peds.peds) if (seen(p.nid, p.x, p.z)) peds.push(wirePed(p, inRoad.has(p)));
@@ -475,7 +483,7 @@ export class SharedWorld {
         if (!this.yieldTo(c.id, from)) continue;
         letGo.set(c.id, { x: mine.x, z: mine.z });
         this.game.life.traffic.remove(mine);
-      } else if (this.game.life.cops.cops.some((q) => q.nid === c.id)) continue;
+      } else if (this.game.life.cops.cops.some((q) => q.nid === c.id) || this.game.combat.bossCar?.nid === c.id) continue;
       if (toMe.has(c.id) && !c.cop) {
         // Offered to us: run it here from now on (same id, so friends see no change). It
         // starts from their latest state and slides there from where we drew it.
@@ -569,6 +577,7 @@ export class SharedWorld {
       g.seen = recvMs;
     }
     for (const [id, g] of this.offs) if (g.from === from && !hereOffs.has(id)) this.dropOfficer(id);
+    this.game.combat.gangFrom(from, world?.gang, t, recvMs, this.earlier(from));
     const stars = world?.heat ?? 0;
     if ((this.heat.get(from) ?? 0) !== stars) {
       this.heat.set(from, stars);
@@ -585,6 +594,12 @@ export class SharedWorld {
     this.lastFrom.delete(from);
     for (const [id, g] of this.offs) if (g.from === from) this.dropOfficer(id);
     this.heat.delete(from);
+  }
+
+  /** Did this friend join the room before us? */
+  private earlier(from: string): boolean {
+    const mine = this.hooks.joinedAt(this.myId), theirs = this.hooks.joinedAt(from);
+    return mine !== null && theirs !== null && keeper({ id: this.myId, joinedAt: mine }, { id: from, joinedAt: theirs }) === from;
   }
 
   /** Two phones run the same thing: true if we give ours up to the sender. */
@@ -622,7 +637,8 @@ export class SharedWorld {
     }
     this.carBumpers.length = 0;
     for (const [id, g] of this.cars) {
-      if (nowMs - g.seen > GHOST_STALE_MS) {
+      // Gone quiet, or the boss's SUV that this phone took over.
+      if (nowMs - g.seen > GHOST_STALE_MS || id === this.game.combat.bossCar?.nid) {
         this.dropCar(id);
         continue;
       }
@@ -643,6 +659,8 @@ export class SharedWorld {
       if (g.info.road) inRoad.push({ body: { x: g.x, z: g.z, a: g.a, type: 'bike' }, down: g.down });
     }
     this.game.life.peds.extra = this.pedList;
+    const gang = this.game.combat.gang;
+    if (gang?.mode === 'watch') gang.watch(dt, this.hooks.senderTime(gang.from, nowMs), delay);
     this.officerList.length = 0;
     for (const [id, g] of this.offs) {
       if (nowMs - g.seen > GHOST_STALE_MS) {
@@ -700,7 +718,7 @@ export class SharedWorld {
     // Things whose phone left or went quiet: the nearest player left takes them.
     const gone = (from: string): boolean => this.hooks.joinedAt(from) === null || nowMs - (this.lastFrom.get(from) ?? -Infinity) > ORPHAN_MS;
     for (const [id, g] of this.cars) {
-      if (g.info.cop || !gone(g.from)) continue;
+      if (g.info.cop || this.game.combat.isBossSuv(g) || !gone(g.from)) continue;
       const left = members.filter((m) => m.id !== g.from);
       if (!shouldAdopt(left, this.myId, g.x, g.z, g.from, null)) continue;
       const info = { ...g.info, x: g.x, z: g.z, y: g.y, h: g.a, v: g.speed };
@@ -789,7 +807,8 @@ export class SharedWorld {
       return;
     }
     if (r.k === 'shove' || r.k === 'damage' || r.k === 'fling') {
-      const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id);
+      const boss = this.game.combat.bossCar;
+      const a: Agent | undefined = life.traffic.cars.find((c) => c.nid === r.id) ?? life.cops.cops.find((c) => c.nid === r.id) ?? (boss?.nid === r.id ? boss : undefined);
       if (!a) return;
       if (r.k === 'shove') a.shove(r.dx, r.dz);
       else if (r.k === 'fling') a.fling(r.vx, r.vz);
@@ -804,6 +823,9 @@ export class SharedWorld {
     } else if (r.k === 'knock') {
       const p = life.peds.peds.find((q) => q.nid === r.id);
       if (p) life.peds.knock(p, r.x, r.z);
+    } else if (r.k === 'guard') {
+      const gang = this.game.combat.gang;
+      if (gang?.mode === 'run') this.game.combat.gangHitByFriend(r.id, r.n, { x: r.x, z: r.z }, r.f);
     } else if (r.k === 'officer') {
       const o = this.game.combat.officers.list.find((q) => q.nid === r.id);
       if (o && !o.hp.isDown) this.game.combat.officers.hit(o, r.n);

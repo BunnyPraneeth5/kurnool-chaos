@@ -51,6 +51,10 @@ export class Hud {
   private readonly placeEl = document.createElement('div');
   private placeT = 0;
   private lastVehicle: string | null = null;
+  private readonly bossEl = document.createElement('div');
+  private readonly bossFill = document.createElement('i');
+  private readonly bossName = document.createElement('span');
+  private lastBoss = '';
 
   constructor() {
     this.bar.id = 'hpbar';
@@ -71,7 +75,11 @@ export class Hud {
     this.placeEl.id = 'place';
     this.placeEl.hidden = true;
     this.placeEl.setAttribute('aria-live', 'polite');
-    document.body.append(this.bar, this.hitDir, this.mark, this.splashEl, this.wpn, this.placeEl);
+    this.bossEl.id = 'bossbar';
+    this.bossEl.hidden = true;
+    this.bossEl.setAttribute('role', 'meter');
+    this.bossEl.append(this.bossFill, this.bossName);
+    document.body.append(this.bossEl, this.bar, this.hitDir, this.mark, this.splashEl, this.wpn, this.placeEl);
   }
 
   /** The weapon in hand and its ammo (none for fists and sticks). Its name shows for a moment on a change. */
@@ -126,6 +134,18 @@ export class Hud {
     this.bar.className = `${vehicle !== null ? 'veh' : ''} ${safe > 0 ? 'safe' : n < 30 ? 'low' : n < 60 ? 'mid' : ''}`;
     this.barLabel.textContent = vehicle !== null ? (n <= 0 ? 'Wrecked' : `Vehicle ${n}`) : safe === Infinity ? 'Safe at home' : safe > 0 ? `Safe ${Math.ceil(safe)} s` : `Health ${n}`;
     this.bar.setAttribute('aria-label', this.barLabel.textContent);
+  }
+
+  /** The boss you are fighting (or his SUV): name and health (0 to 1), or null to put the bar away. */
+  boss(b: { name: string; hp: number } | null): void {
+    this.bossEl.hidden = b === null;
+    if (!b) return;
+    const pc = Math.ceil(b.hp * 100), now = `${b.name}, health ${pc} of 100`;
+    if (now === this.lastBoss) return;
+    this.lastBoss = now;
+    this.bossFill.style.width = `${pc}%`;
+    this.bossEl.setAttribute('aria-label', now);
+    this.bossName.textContent = b.name;
   }
 
   /** Hit: a red arrow towards where it came from (radians, 0 = ahead), or a splash over the screen. */

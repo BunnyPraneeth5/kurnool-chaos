@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MapData } from '../map/types';
 import { FullMap, drawPin } from './fullmap';
 import { CIRCLE, DEPTH, HALF, villaAt } from '../map/villas';
+import { A0, A3, B0, B3, HALF_A, HALF_B, palaceAt } from '../map/palace';
 import { buildPlaces, type Place } from './places';
 import { routeLeft, strokeRoute } from './routeMap';
 import type { RouteLine } from '../modes/types';
@@ -44,6 +45,8 @@ export class Minimap {
   friends: MapDot[] = [];
   /** Current game target, if any. */
   target: { x: number; z: number } | null = null;
+  /** The boss's SUV while we are after it (task A.7a): goes before any other target. */
+  chase: { x: number; z: number } | null = null;
   /** The race's way, if one is on for us. */
   route: RouteLine | null = null;
   /** Weapon pickups (task M.9): small diamonds in their colour. */
@@ -132,13 +135,33 @@ export class Minimap {
       g.lineTo(...at(CIRCLE.u, 0));
       g.stroke();
     }
+    if (this.map.palace) {
+      // The boss's palace: the yard inside its walls and the house.
+      const box = (a0: number, a1: number, b0: number, b1: number): void => {
+        g.beginPath();
+        [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].forEach(([a, b], i) => {
+          const [x, z] = palaceAt(this.map, a, b);
+          if (i) g.lineTo(px(x), pz(z));
+          else g.moveTo(px(x), pz(z));
+        });
+        g.closePath();
+        g.fill();
+        g.stroke();
+      };
+      g.lineWidth = 1;
+      g.strokeStyle = '#e0b64c';
+      g.fillStyle = '#5a4630';
+      box(-HALF_A, HALF_A, -HALF_B, HALF_B);
+      g.fillStyle = '#7c2d28';
+      box(A0, A3, B0, B3);
+    }
     return c;
   }
 
   draw(x: number, z: number, cops: readonly { x: number; z: number }[]): void {
     this.camera.getWorldDirection(this.fwd);
     const yaw = Math.atan2(this.fwd.x, this.fwd.z); // forward = (sin, cos)
-    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.target, route: this.route });
+    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.chase ?? this.target, route: this.route });
     const wp = this.full.waypoint;
     if (wp && Math.hypot(wp.x - x, wp.z - z) < 25) {
       this.full.waypoint = null; // arrived
@@ -217,8 +240,9 @@ export class Minimap {
       const ex = sx * f, ez = sz * f;
       return [ex * Math.cos(-rot) - ez * Math.sin(-rot), ex * Math.sin(-rot) + ez * Math.cos(-rot), true];
     };
-    if (this.target) {
-      const [tx, tz, out] = edge(this.target.x, this.target.z);
+    const goal = this.chase ?? this.target;
+    if (goal) {
+      const [tx, tz, out] = edge(goal.x, goal.z);
       g.strokeStyle = '#ffd21f';
       g.lineWidth = 2.5 * this.dpr;
       g.beginPath();

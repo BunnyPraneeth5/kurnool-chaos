@@ -2,6 +2,46 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — The boss's palace, part 3: his escape and the chase (laptop only, branch `bunny/boss-palace`)
+
+- Beaten in his room, Sultan Bhai gets up, jumps off the balcony, gets into his black SUV with gold bars and flags, and drives out of the gate. The guards leave.
+- A bike stands in the yard and a car outside the gate, for anybody. The bar at the top shows his SUV's health and how far it is; a yellow ring on the map shows where.
+- Ram it until it stops. It pushes parked vehicles aside, slows down when damaged, and runs over people on foot. Stopped, he falls out: that is the win (1,000 Kasulu, later 200) for everyone within 260 m.
+- Lose him for 10 seconds and he gets away, with a warning first; the palace fills again 45 seconds later.
+- Rooms: friends see and ram the same SUV, and one of them carries on if the first phone leaves (two copies of the gang in tests, not two real phones).
+- Fixed on the way: he went through the balcony railing; rams from behind did not count; your car was wrecked long before his; holding him against the ramp won in 7 seconds.
+- Checked: build, typecheck, all 493 tests; in the game by day, dusk and night, laptop and phone size, with a scripted driver: the car won in 26 s of driving with 62 health left, the bike in 28 s with 16 left; another bike run hit an oncoming biker, was wrecked, and he got away. No errors.
+- Not checked: a person driving it, a real phone, phone fps, two real players, the run from the gate to the win in one go.
+- Next: Bunny plays it. Then live after a yes.
+
+## 2026-12-30 — The boss's palace, part 2: guards and Sultan Bhai (laptop only, branch `bunny/boss-palace`)
+
+- 12 guards: two at the gate, patrols in the yard, back lane and courtyard, the rest inside. Pistols (5 damage) and sticks (8). They see you in front of them up to 24 m (7 m if you crouch), not through walls or floors, shout to others within 20 m, hear shots, walk the stairs, and go back to their posts when they lose you. You can take a pistol from one you put down.
+- Sultan Bhai fights in three stages: shotgun in his room; then he calls the two nearest guards (one gets up again if you put them all down) and rushes with a stick; then he changes between the two and shoots from the balcony. 300 health, a bar at the top. He gets it back if you leave him for 20 s.
+- Win: 1,000 Kasulu the first time (200 later), saved on that phone; the guards run off and the palace is empty for 5 minutes. For now he just lies there: his SUV escape is part 3.
+- Going in: the front gate is loud, a car works too. By the back gate, crouched, 3 of 10 tries at different moments got to the front hall unseen; walking, none did.
+- Rooms: one phone runs the gang, friends see and fight the same men (see ARCHITECTURE).
+- Fixed on the way: guards saw through thin walls and floors; the boss's bar covered the ammo count on laptops and the place name on phones; a rush into his room knocked you out in seconds; he hid on the balcony behind a wall. For all fighting: your bullets went through thin walls and could hit people on the street from upstairs; people knocked down could lie half rolled over with an arm in the air.
+- Checked: build, typecheck, all 479 tests; in the game: gate, his room, car into the guards, by day, dusk and night, laptop and phone size. A scripted player with the starting pistol beat him twice (66 and 19 health left) with nine guards already out of the way; rushing him past all twelve lost. No errors. Up to 199 draw calls at the gate.
+- Not checked: a person playing it from the gate to the win, a real phone, phone fps, two real players.
+- Next: Bunny plays it. Then part 3. Nothing goes live before a yes.
+
+## 2026-12-30 — The boss's palace, part 1 (laptop only, branch `bunny/boss-palace`)
+
+- "Sultan Mahal" (working name) stands on spot A by the river road: ramp and open gate, yard, front hall, courtyard with a fountain, durbar hall with the throne, and upstairs the boss's room and balcony, a bedroom, a treasury, the guards' landing and a terrace. A small back gate and back door for going in quietly.
+- Nobody is in it yet. Part 2: guards and the fight. Part 3: his SUV and the chase.
+- Files: `src/map/palace.ts` (plan, walls, floors), `palaceFurniture.ts` (rooms), `palaceMesh.ts` (drawing); the map file only holds its place and heading. One roadside tree left the map.
+- Camera: in a room it comes close and stays under the ceiling, never behind a wall; with your back to a wall your own body is hidden for that moment.
+- The tests found a hairline gap at the top of the stairs that dropped you a floor: floors now overlap by 5 cm.
+- Checked: build, typecheck, all 456 tests; in the game by day, dusk and night: run in from the road, up the stairs, every kind of room seen, car driven up the ramp into the yard. No errors. Not checked: a real phone, phone fps, two players.
+- Next: Bunny plays it. Nothing goes live before a yes.
+
+## 2026-12-30 — Old City talked through (plan only, no game change)
+
+- Agreed and proposed parts are in `docs/design/areas-and-missions.md` under "Old City"; tasks A.7a to A.7f and A.12 to A.14 in `TASKS.md`.
+- Next: Bunny's go-ahead for A.7a, the boss's palace.
+- Questions for Bunny: the boss's name, whether the two small parking spots are really open, how much to do inside the real places, new building designs.
+
 ## 2026-12-30 — One footpath at Raj Vihar, no sunken roads, busy main roads (live)
 
 - Bunny's screenshot: double footpaths at Raj Vihar, roads under the ground in low places, main roads quiet and colonies full.

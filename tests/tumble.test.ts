@@ -29,6 +29,16 @@ describe('Tumble (F.2 floppy bodies)', () => {
     expect(t.hipHeight()).toBeLessThan(0.35);
   });
 
+  it('does not stay half rolled over with an arm in the air', () => {
+    for (const r of [0, 0.3, 0.7, 0.99]) {
+      const t = new Tumble();
+      t.launch(1, 0, 7, () => r);
+      for (let i = 0; i < 300; i++) t.step(1 / 60);
+      expect(Math.abs(Math.sin(t.twist))).toBeLessThan(0.02);
+      expect(Math.cos(t.twist)).toBeGreaterThan(0.99);
+    }
+  });
+
   it('a harder hit throws farther and higher', () => {
     const soft = new Tumble();
     soft.launch(0, 1, 4, () => 0.5);

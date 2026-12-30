@@ -2343,6 +2343,15 @@ const foodStalls = [
 // (Bunny, 2026-12-28). Only the middle of the gate; src/map/villas.ts has the plan.
 const villas = { x: 4146, z: -1385 };
 
+// A.7: the Old City boss's palace, an invented place on open land by the river road (Bunny chose
+// the spot, 2026-12-30). Its middle and the way its gate faces; src/map/palace.ts has the plan.
+const palace = { x: 3654, z: -2996, heading: 1.5708 };
+// No roadside tree inside its walls (52 x 44 m) or on the ramp up to its gate.
+for (let i = trees.length - 2; i >= 0; i -= 2) {
+  const dx = trees[i] / 10 - palace.x, dz = trees[i + 1] / 10 - palace.z;
+  if ((Math.abs(dz) < 28 && Math.abs(dx) < 24) || (Math.abs(dz) < 6 && dx > 0 && dx < 40)) trees.splice(i, 2);
+}
+
 const map = {
   version: 2,
   center: { lat: CENTER.lat, lon: CENTER.lon },
@@ -2366,6 +2375,7 @@ const map = {
   ramps,
   foodStalls,
   villas,
+  palace,
   parkedScenery,
   terrain,
   police,

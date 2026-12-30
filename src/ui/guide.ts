@@ -1,4 +1,5 @@
 import { VILLAS_NAME, villaAt } from '../map/villas';
+import { HALF_B, PALACE_NAME, palaceAt } from '../map/palace';
 import { EARN, LOSS } from '../economy/rules';
 import { KEYS, keyLabel, type Action } from '../player/actions';
 import { FOODS, type FoodId } from '../combat/food';
@@ -151,6 +152,7 @@ const SECTIONS: Section[] = [
           'Police stars (up to 5): 1 star is one bike cop, at 2 cop cars join, at 3 roadblocks go up ahead and they ram, at 5 it is an all-out chase. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',
           'Police: hitting people or traffic gives a star, hitting cops two. At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
           'Vehicles: crashes and hits damage them. They get scratched, dented, then battered. Smoke at half, then wrecked: it stops and burns. One more hit (or a while burning) and it blows up, knocking people over. The bar shows your vehicle while you drive. Shared parked vehicles come back where they started 2 minutes after a wreck, for everyone.',
+          'Sultan Mahal: the old palace by the river, home of Sultan Bhai and his 12 guards. The front gate is loud; the small back gate is quiet if you crouch and wait for the guards to walk past. Take the guns of guards you put down. His room is upstairs. When you beat him he jumps off the balcony and escapes in his black SUV: take the bike in the yard or the car outside the gate, follow the yellow ring on the map and ram him until the SUV stops. Take a run-up; pushing does nothing. Lose him for too long and he gets away. Stopping him pays 1,000 Kasulu the first time and 200 after that; he and his guards are back after 5 minutes. No police stars for fighting them.',
           'Friends: free roam, you can hit each other. In rounds: Chor–Police only police and chors (a police hit on a chor is a catch), Chaos everyone, Landmark hunt and Hill climb nobody. A water balloon or tomato on a friend wets or reddens their screen for 2 s.',
         ]),
       ];
@@ -182,6 +184,7 @@ const SECTIONS: Section[] = [
         place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
       if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
+      if (map.palace) place(PALACE_NAME, 'The old palace by the river, in the Old City. The gate is open: walk in and go up to the balcony.', ...palaceAt(map, 0, HALF_B - 4));
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };

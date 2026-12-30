@@ -18,11 +18,23 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [x] **A.4 Looks and feel:** colours and light, soft shade, lamp glow, skid marks, dust, sparks, wider view at speed. No spray: vehicles cannot reach water. Bunny checks it on a phone.
 - [ ] **A.5 Vehicle sounds.** Done: gears, revs, engines of nearby vehicles; new recordings Bunny chose, bikes at random, tyres, air brakes (live 2026-12-30). Horns, bells and sirens per vehicle are live (2026-12-30). Left: Bunny listens on a phone and laptop.
 - [x] **A.6 Real roads, dividers and roadside** from Bunny's marks. Merged into `main` 2026-12-29: marks, 3-lane highways, three dividers, footpaths, lane lines, laid-out junctions with new signals and zebras. Left: Bunny's phone check.
-- [ ] **A.7 Old City area:** boss house, gang, missions, billboards.
+- [ ] **A.7 Old City area** (`docs/design/areas-and-missions.md`, "Old City"): free roam, nothing locked.
+  - [ ] A.7a Boss's palace, played by Bunny part by part, live only after a yes:
+    - [x] Part 1: the palace itself, inside and outside (`bunny/boss-palace`).
+    - [x] Part 2: guards and the boss fight inside (`bunny/boss-palace`; waiting for Bunny to play it).
+    - [x] Part 3: his SUV escape and the chase (`bunny/boss-palace`; waiting for Bunny to play it).
+  - [ ] A.7b One villa you can enter: home and garage, money saved.
+  - [ ] A.7c Gang in the streets and four optional missions; the SP phones about the thief.
+  - [ ] A.7d Billboards: the boss, then the player.
+  - [ ] A.7e Real places (police training centre, Kids World, grounds, colleges) and a few parking lots.
+  - [ ] A.7f New building designs (not discussed yet).
 - [ ] **A.8 The other areas; area fight in rooms.**
 - [ ] **A.9 Playable start.**
 - [ ] **A.10 Buildings, area by area.**
 - [ ] **A.11 God mode** (needs Bunny's choice).
+- [ ] **A.12 Route line on the map:** tap a place, press Go, see the way. After A.7a.
+- [ ] **A.13 Vehicle radio:** free music only, credited; Bunny hears it first. After A.7a.
+- [ ] **A.14 Race ghosts:** race a recording of a best run. After A.7a.
 
 ## Bunny's plan (2026-12-12, `C:\Users\karup\Downloads\Kurnool_Chaos_Design_Discussion.md`)
 - [ ] **D.1 Day and night (item 9).** Dawn, day, dusk and night over 10 minutes, the same in a room; lamps and windows glow at night; night stays easy to see. Branch `bunny/day-night` (built 2026-12-13, merged into `main` 2026-12-13).

@@ -10,9 +10,10 @@ export type Mat = 'solid' | 'glass' | 'lamp' | 'water';
 export interface Part {
   /**
    * box: wu x wv. frustum: base wu x wv, top tu x tv (sloped roofs, gables). cyl: bottom radius
-   * wu, top radius tu. dome: radius wu. ball: radius wu, a low-poly bush.
+   * wu, top radius tu. dome: radius wu. ball: radius wu, a low-poly bush. arch: a slab wu x wv
+   * with a pointed opening cut out of its underside, tu wide and tv high (never solid).
    */
-  shape: 'box' | 'frustum' | 'cyl' | 'dome' | 'ball';
+  shape: 'box' | 'frustum' | 'cyl' | 'dome' | 'ball' | 'arch';
   mat: Mat;
   u: number;
   v: number;
@@ -132,6 +133,11 @@ export class Kit {
 
   ball(a: number, b: number, r: number, y: number, c: number, o: Look = {}): void {
     this.add('ball', a, b, [r, r, 0, 0], y - r, y + r, c, { solid: false, ...o });
+  }
+
+  /** The top of a pointed arch: a slab from y0 to y1 with an opening `ow` wide and `oh` high in its underside. */
+  arch(a: number, b: number, w: number, thick: number, y0: number, y1: number, ow: number, oh: number, c: number, rot = 0): void {
+    this.add('arch', a, b, [w, thick, ow, oh], y0, y1, c, { solid: false, rot });
   }
 
   /** A floor to walk on. */

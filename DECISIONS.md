@@ -2,6 +2,16 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | Ramming stops Sultan Bhai's SUV (about 8 to 11 good hits); it is armoured against weapons, and your own vehicle takes only a small part of the crash. Leaning on it does nothing | In the first try your car was wrecked long before his, and holding him against the ramp won in 7 seconds |
+| 2026-12-30 | He drives slower when you are far behind; he is gone after 10 seconds with nobody within 260 m, and back at the palace 45 seconds later | You can lose him, but a wrong turn does not end it |
+| 2026-12-30 | 12 guards, at most 6 fight at once and only 2 while Sultan Bhai himself fights; nobody hits someone who rolls or lies on the floor | With more, a player rushing his room was knocked out in seconds |
+| 2026-12-30 | First win pays 1,000 Kasulu, later ones 200, a guard 10; no police stars for fighting them; all back after 5 minutes. Working numbers, Bunny has not confirmed them | The win matters once, and repeating it must not be the best way to earn |
+| 2026-12-30 | One phone runs the gang and friends' phones copy it; a hit is sent to the phone that runs it | Same idea as shared traffic: everyone fights the same men |
+| 2026-12-30 | The palace is one parts list that is both drawn and solid, like the villas; its yard is one level terrace with a ramp to the road | What you see is what stops you, and the ground drops 3 m towards the river |
+| 2026-12-30 | Your body is hidden while the camera is squeezed right behind it indoors | Otherwise your own head fills the picture when your back is to a wall |
+| 2026-12-30 | Route line, vehicle radio and race ghosts are planned after the boss's palace | Bunny picked them from HYD Overdrive's ideas |
+| 2026-12-30 | Missions are optional, in any order, and never lock or change the boss house | Bunny: "Let them roam"; go straight to the boss if you want |
+| 2026-12-30 | Match a spot with the real place before calling it empty | 29 of 129 "empty" plots by the fort lie on police, college, church, school and exhibition land |
 | 2026-12-30 | Footpaths are 2 m wide plus the 0.25 m kerb (was 1.4), 1.4 m only where a building or another road is too close | Bunny: 2 m wide |
 | 2026-12-30 | Main roads get most of the vehicles and people; the totals stay the same and colonies get fewer | Bunny: main roads were quiet and colonies full. More in total would cost phone fps |
 | 2026-12-30 | A road is always drawn above ground, grass and water | Bunny: roads looked submerged in low places |

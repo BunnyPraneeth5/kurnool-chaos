@@ -14,6 +14,7 @@ import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from '.
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
 import { villaFloors, villaWalls } from './villas';
+import { HALF_A, HALF_B, palaceDecks, palaceFloors, palacePlanAt, palaceRooms, palaceWalls, type Room } from './palace';
 import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
 
 // Collision world (ARCHITECTURE: Collision): a uniform 32 m hash grid of wall
@@ -74,7 +75,7 @@ interface Seg {
   yb?: number;
   pedestrian?: boolean;
   roadDeck?: boolean;
-  stunt?: boolean; // a stunt ramp: ends square at the toe and the lip
+  stunt?: boolean; // a stunt ramp (or the palace's yard): ends square at both ends
   road?: Road;
 }
 
@@ -135,8 +136,9 @@ export class CollisionWorld {
   private changed: number[] = [];
   private readonly brokenNow = new Set<number>();
   private readonly raised = new ItemGrid<Raised>(CELL);
+  private readonly rooms: readonly Room[];
 
-  constructor(map: MapData) {
+  constructor(private readonly map: MapData) {
     this.bounds = map.bounds;
     const ax: number[] = [];
     const az: number[] = [];
@@ -241,6 +243,17 @@ export class CollisionWorld {
       const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
       this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     }
+
+    // The boss's palace (A.7a): walls and floors from its own list, a level yard and two ways down.
+    for (const { pts, lo, hi, top: h, step } of palaceWalls(map)) for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lo, hi, step ? 2 : 0, h);
+    for (const { ring, y } of palaceFloors(map)) {
+      const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+      this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+    }
+    for (const { a, b, hw, ya, yb } of palaceDecks(map)) {
+      this.decks.add({ ax: a[0], az: a[1], bx: b[0], bz: b[1], hw, y: ya, yb, stunt: true }, Math.min(a[0], b[0]) - hw, Math.min(a[1], b[1]) - hw, Math.max(a[0], b[0]) + hw, Math.max(a[1], b[1]) + hw);
+    }
+    this.rooms = palaceRooms(map);
 
     // Park trees (N.4): the trunk.
     for (const t of parkTrees(map)) {
@@ -571,6 +584,19 @@ export class CollisionWorld {
     this.out.z = z;
     this.out.hit = hit;
     return this.out;
+  }
+
+  /** The height of the ceiling over someone with their feet at y, or null outdoors. */
+  ceilingAt(x: number, z: number, y: number): number | null {
+    for (const r of this.rooms) if (y >= r.y0 && y < r.y1 && pointInRing(x, z, r.ring)) return r.ceiling;
+    return null;
+  }
+
+  /** Between or right beside the palace's walls: the camera must not look through them. */
+  closeWalls(x: number, z: number): boolean {
+    if (!this.map.palace) return false;
+    const [a, b] = palacePlanAt(this.map, x, z);
+    return Math.abs(a) < HALF_A + 8 && Math.abs(b) < HALF_B + 8;
   }
 
   /** Break pieces (locally or from a friend); `leftMs` until they are fixed. True for each newly broken. */

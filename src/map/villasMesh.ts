@@ -54,23 +54,10 @@ export class VillaMeshes extends THREE.Group {
     const paintedAt = (u: number, v: number): SolidMeshBuilder => painted[(u < 56 ? 0 : u < 104 ? 2 : 4) + (v < 0 ? 0 : 1)];
     const colour = new THREE.Color();
     const place = new THREE.Matrix4();
-    const n = new THREE.Vector3(), p = new THREE.Vector3();
     /** Add a shape standing at plan (u, v), its own origin at height y, turned by `rot`; only the faces `show` wants. */
     const put = (mb: SolidMeshBuilder, g: THREE.BufferGeometry, u: number, v: number, y: number, c: number, rot = 0, show?: (n: THREE.Vector3) => boolean): void => {
       const [x, z] = villaAt(map, u, v);
-      place.makeRotationY(rot).setPosition(x, y, z);
-      colour.setHex(c);
-      const pos = g.attributes.position, nor = g.attributes.normal, from = mb.count;
-      for (let i = 0; i < pos.count; i++) {
-        p.fromBufferAttribute(pos, i).applyMatrix4(place);
-        n.fromBufferAttribute(nor, i).transformDirection(place);
-        mb.vertex(p.x, p.y, p.z, n.x, n.y, n.z, 0, 0, colour);
-      }
-      const idx = g.index;
-      const count = idx ? idx.count : pos.count;
-      const at = (i: number): number => from + (idx ? idx.getX(i) : i);
-      for (let i = 0; i < count; i += 3) if (!show || show(n.fromBufferAttribute(nor, idx ? idx.getX(i) : i).transformDirection(place))) mb.tri(at(i), at(i + 1), at(i + 2));
-      g.dispose();
+      bake(mb, g, place.makeRotationY(rot).setPosition(x, y, z), colour.setHex(c), show);
     };
     for (const q of parts) {
       if (q.fine && low) continue;
@@ -249,8 +236,25 @@ function pair(p: Pt, q: Pt): [number, number, number, number] {
   return [p[0], q[0], p[1], q[1]];
 }
 
+const n = new THREE.Vector3(), p = new THREE.Vector3();
+
+/** Add a shape to a mesh, moved by `place`, in one colour; only the faces `show` wants (it gets their placed normal). */
+export function bake(mb: SolidMeshBuilder, g: THREE.BufferGeometry, place: THREE.Matrix4, colour: THREE.Color, show?: (n: THREE.Vector3) => boolean): void {
+  const pos = g.attributes.position, nor = g.attributes.normal, from = mb.count;
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(place);
+    n.fromBufferAttribute(nor, i).transformDirection(place);
+    mb.vertex(p.x, p.y, p.z, n.x, n.y, n.z, 0, 0, colour);
+  }
+  const idx = g.index;
+  const count = idx ? idx.count : pos.count;
+  const at = (i: number): number => from + (idx ? idx.getX(i) : i);
+  for (let i = 0; i < count; i += 3) if (!show || show(n.fromBufferAttribute(nor, idx ? idx.getX(i) : i).transformDirection(place))) mb.tri(at(i), at(i + 1), at(i + 2));
+  g.dispose();
+}
+
 /** The geometry of a part, its bottom at height 0. */
-function shape(q: Part, low: boolean): THREE.BufferGeometry {
+export function shape(q: Part, low: boolean): THREE.BufferGeometry {
   const h = q.y1 - q.y0;
   const seg = low ? Math.max(5, Math.round(q.seg * 0.7)) : q.seg;
   switch (q.shape) {
@@ -262,6 +266,20 @@ function shape(q: Part, low: boolean): THREE.BufferGeometry {
       return new THREE.SphereGeometry(q.wu, seg, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / q.wu, 1);
     case 'ball':
       return new THREE.IcosahedronGeometry(q.wu, 0).translate(0, h / 2, 0);
+    case 'arch': {
+      // Two curves meeting in a point, cut out of the slab's underside.
+      const w = q.wu / 2, o = Math.min(w, q.tu / 2), k = low ? 3 : 6;
+      const s = new THREE.Shape().moveTo(w, h).lineTo(-w, h).lineTo(-w, 0);
+      if (o < w) s.lineTo(-o, 0);
+      for (let i = 1; i < k * 2; i++) {
+        const t = i / k - 1; // -1 at the left foot, 0 at the point, 1 at the right foot
+        const m = Math.abs(t);
+        s.lineTo(t * o, q.tv * (1 - m) * (0.45 + 0.55 * Math.sqrt(1 - m * m)) / (1 - m * 0.45));
+      }
+      if (o < w) s.lineTo(o, 0);
+      s.lineTo(w, 0);
+      return new THREE.ExtrudeGeometry(s, { depth: q.wv, bevelEnabled: false }).translate(0, 0, -q.wv / 2);
+    }
     case 'frustum': {
       const g = new THREE.BoxGeometry(q.wu, h, q.wv).translate(0, h / 2, 0).toNonIndexed();
       const pos = g.attributes.position;
