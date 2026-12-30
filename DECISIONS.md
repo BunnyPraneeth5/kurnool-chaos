@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | The sky is drawn by one small shader with one noise picture made at the start, no downloaded images | Nothing extra to download on phones, and it changes with the time of day |
 | 2026-12-31 | Picking a place starts the way at once; Go is gone, only Stop is left | Bunny: it should be live when a player selects a location |
 | 2026-12-31 | The way goes on the way you face unless that is more than 500 m longer (60 m on foot) | Bunny wants it to follow the direction. 300 m still sent you back half the time, 800 m doubled short trips |
 | 2026-12-31 | Arrows on the road only for the way to a place you picked, not in races and missions | A race's own line and checkpoints already lead there. Claude's choice |

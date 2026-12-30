@@ -123,7 +123,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const scene = new THREE.Scene();
   scene.matrixAutoUpdate = false; // it never moves; see fogCull.ts
   const camera = new THREE.PerspectiveCamera(58, 1, 0.5, 1300);
-  const sky = createSky(scene, renderer, quality.fogFar);
+  const sky = createSky(scene, renderer, quality.fogFar, quality.level === 'high');
   scene.add(headlights.group);
   const paint = (): void => {
     if (painter) painter.render(scene, camera, sky.look.lamps, headlights);

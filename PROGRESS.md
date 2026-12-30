@@ -2,9 +2,9 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Live route, road arrows, Kurnool names, start here
+## 2026-12-31 — Live route, road arrows, Kurnool names, new sky, start here
 
-On branch `bunny/live-route`, which also holds the real places below. **Not live**: it waits for Bunny's yes.
+Live, merged into `main` after Bunny's yes, from `bunny/live-route` (it holds the real places below too). Build, typecheck and all 583 tests pass.
 
 **Route** (Bunny: "it was not live, and not in the minimap"): picking a place starts the way at once, on the city map or in the phone's Places list. The blue line shows on both maps, what you passed disappears, the distance counts down, and there is a new way when you get in or out of a vehicle. The card has only Stop; the Go button is gone.
 
@@ -14,15 +14,19 @@ On branch `bunny/live-route`, which also holds the real places below. **Not live
 
 **Names** (`docs/MAP-SPEC.md`): 25 government and official places are now Kurnool plus what they are: police stations, government hospital, medical college, court, collectorate, museums, public parks. Private shops, hospitals and colleges keep invented names. The maps no longer cut "Kurnool" off a name.
 
+**Sky** (`src/world/skyDome.ts`, Bunny asked for a better sky, sun and moon): smooth colours, drifting clouds lit by the sun or moon, a sun with glare that turns golden low down, a moon with dark plains and a shadow side, twinkling stars. A room sees the same clouds. Low graphics has simpler clouds. No measurable time a frame on the laptop, on Low.
+
 **Checked** in the game at phone size: picking, Stop, arriving, getting out, the bridge, night, the long signs. A test drives three routes and checks every arrow is on its road and not on a divider.
 
-**Not checked:** a real phone, the route in a room, real driving with the thumbs (turns were tried by script).
+**Not checked:** a real phone, the sky's cost on a phone, the route in a room, real driving with the thumbs (turns were tried by script).
 
-**Next:** Bunny's yes to go live, a better sky with sun and moon (asked by Bunny), road textures (Bunny decides), then A.7f new building designs, talk first.
+The sky was looked at from dawn to night on High and Low, on the laptop.
+
+**Next:** road textures (Bunny decides; proposed: one small asphalt set, off on Low), then A.7f new building designs, talk first.
 
 ## 2026-12-31 — Real places and two parking lots (A.7e)
 
-Finished on branch `bunny/real-places`, **not live**: it waits for Bunny's yes. Build, typecheck and all 571 tests pass.
+Live, merged into `main` together with the entry above. Build, typecheck and all tests pass.
 
 **Built round the fort**, each with a gate or name board and a line in the Places list (`src/map/realPlaces.ts` is the plan, `src/map/realPlacesMesh.ts` draws it):
 - Kurnool Police Training Centre: obstacle course, parade ground, office, watch tower. It lies west and south of the District Court, which our map already has in the middle of that land.

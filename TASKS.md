@@ -29,15 +29,16 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
     - [x] Race (Speed Seenu), meals delivery (Muvva Meals), save the auto driver (Auto Ramana). Only when playing alone.
     - [ ] Catch the thief: built and tried, but not offered until the SP's phone call has a voice (Bunny's audio), then the call itself on SeemaFonu.
   - [x] A.7d Billboards: 12 with the boss, then the player; 2 score boards. Live 2026-12-31; phone check open. Stains on posters: later.
-  - [x] A.7e Real places (police training centre, Kids World, grounds, colleges, school) and two parking lots. Built 2026-12-31 on `bunny/real-places`; going live waits for Bunny's yes, phone check open.
+  - [x] A.7e Real places (police training centre, Kids World, grounds, colleges, school) and two parking lots. Done and live 2026-12-31; phone check open.
   - [ ] A.7f New building designs (not discussed yet).
 - [ ] **A.8 The other areas; area fight in rooms.**
 - [ ] **A.9 Playable start.**
 - [ ] **A.10 Buildings, area by area.**
 - [ ] **A.11 God mode** (needs Bunny's choice).
 - [x] **A.12 Route line on the map:** tap a place, press Go, see the way. Done and live 2026-12-30.
-  - [x] A.12b The way starts when you pick a place (no Go), also from the Places list, with arrows on the road ahead. Built 2026-12-31 on `bunny/live-route`; going live waits for Bunny's yes, phone check open.
-  - [x] Government and official places are called Kurnool plus what they are. Same branch.
+  - [x] A.12b The way starts when you pick a place (no Go), also from the Places list, with arrows on the road ahead. Done and live 2026-12-31; phone check open.
+  - [x] Government and official places are called Kurnool plus what they are. Done and live 2026-12-31.
+- [x] **New sky:** clouds, sun, moon and stars. Done and live 2026-12-31; phone check open.
 - [x] **A.15 Music for the big moments:** Bunny's four Gemini tracks on the start screen, in races, at Sultan Mahal, and in SUV and 3-star police chases. Done and live 2026-12-30.
 - [x] **A.13 Vehicle radio:** news about traffic and the city, not songs (Bunny, 2026-12-30). 25 lines, all approved by Bunny: `docs/design/radio-lines.html`. Voice clips by Bunny (Sarvam AI). Built and live (2026-12-30), after Bunny listened and said yes.
 - [x] **A.16 Night lights:** beams in the air, glowing lamps, better headlights; radio also in chases and room games. Done and live 2026-12-30; phone and two-player check open.
