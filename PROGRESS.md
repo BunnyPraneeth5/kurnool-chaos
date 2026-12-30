@@ -8,6 +8,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Double footpaths: hand-made ones from the older map lay beside the new ones. Removed; the map build rounds Raj Vihar's corners like every other junction. Two green beds with a thin edge fill the corners. A scan of the whole city found no other pair side by side. Loose kerb scraps under 3 m are gone.
 - Sunken roads: grass, water and ground were drawn over the asphalt, up to 1.5 m deep. Roads are now drawn above all three everywhere, and a road through water has a sloping earth edge. Test: `tests/roadsOnTop.test.ts`.
 - Main roads: with the phone counts (20 vehicles, 25 people), people on main roads went from 3-8 to 14-21 at Raj Vihar, C-Camp, bus stand and station, vehicles there from 10-15 to 13-19. Colonies with no main road near: 10 vehicles (was 14) and 18 people (was 25). The totals did not go up. Test: `tests/mainRoadsBusy.test.ts`.
+- Footpaths are 2 m wide everywhere (was 1.4), plus the 0.25 m kerb. About 1% of the 73.6 km stays 1.4 m beside close buildings and roads; no new gaps.
 - Cost: opening the city takes about 0.7 s longer on this laptop, for the road, water and grass surfaces.
 - Checked: build, typecheck, all 447 tests; Raj Vihar, eight low places and a colony looked at in the game, no errors. Not checked: a real phone, two players.
 

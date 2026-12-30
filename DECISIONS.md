@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | Footpaths are 2 m wide plus the 0.25 m kerb (was 1.4), 1.4 m only where a building or another road is too close | Bunny: 2 m wide |
 | 2026-12-30 | Main roads get most of the vehicles and people; the totals stay the same and colonies get fewer | Bunny: main roads were quiet and colonies full. More in total would cost phone fps |
 | 2026-12-30 | A road is always drawn above ground, grass and water | Bunny: roads looked submerged in low places |
 | 2026-12-30 | CC BY recordings are allowed when the author and licence are named on the About page | The only free South Indian bus horn is CC BY; Bunny chose it |

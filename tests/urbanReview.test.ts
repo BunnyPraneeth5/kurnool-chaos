@@ -123,6 +123,10 @@ it('has one footpath at Raj Vihar, off the roads, with a green bed in both corne
     }
   }
   expect(borders.islands.filter((i) => i.bed && i.ring.some(near))).toHaveLength(2);
+  // 2 m wide all over the city (Bunny), 1.4 m only where something stands too close.
+  const widths = borders.footpaths.filter((f) => !f.crossing && f.y > 0).map((f) => Math.hypot(f.l[0][0] - f.r[0][0], f.l[0][1] - f.r[0][1]));
+  expect(widths.filter((w) => w > 1.95).length / widths.length).toBeGreaterThan(0.95);
+  expect(Math.min(...widths)).toBeGreaterThan(1.35);
 }, 60000);
 
 it('uses the existing Raj Vihar hotel shell for a continuous shop row', async () => {

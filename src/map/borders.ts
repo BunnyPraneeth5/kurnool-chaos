@@ -42,7 +42,8 @@ const FENCE_PANEL = 4;
 const FENCE_OFF = 3.6; // m from the track centre
 export const BOOTH = 2; // m, a checkpost booth's side
 const STATION_R = 700; // walls instead of fences this close to the station
-const FOOTPATH_WIDE = 1.4;
+const FOOTPATH_WIDE = 2; // m, without the kerb (Bunny, 2026-12-30)
+const FOOTPATH_NARROW = 1.4; // where a building or another road stands too close for that
 const KERB_W = 0.25;
 const BUND_OFF = 3; // embankment centre this far from the water's edge
 const BUND_HW = 2.6;
@@ -295,8 +296,8 @@ class Context {
 
 /** Raj Vihar: the beds behind the south-west and south-east corners. */
 const RAJ_BEDS: Pt[][] = [
-  [[-22.1, 20.8], [-10.8, 15.4], [-7, 15.5], [-3.6, 20], [-1.8, 25.9], [-5.2, 26.2], [-14.4, 23.8], [-21.6, 23.1]],
-  [[13.6, 8.9], [16.2, 5.4], [26.9, 1.3], [29.2, 1.5], [26.4, 10.6], [21.4, 18], [18.2, 19.5], [16.1, 15.4]],
+  [[-21.8, 21.4], [-10.5, 16], [-7.2, 15.9], [-4.2, 20.2], [-2.4, 26.1], [-5.2, 26.2], [-14.4, 23.8], [-21.6, 23.1]],
+  [[14.2, 8.7], [16.5, 6], [27.1, 1.9], [29.3, 1.7], [26.4, 10.6], [21.4, 18], [18.5, 19.3], [16.7, 15.2]],
 ].map((bed) => bed.map(([x, z]): Pt => [1969 + x, -2177 + z]));
 
 /* ---------- building it ---------- */
@@ -429,19 +430,23 @@ function build(map: MapData): Borders {
     if (map.roads[kerb.road]?.tunnel) continue;
     out.kerbs.push(kerb.pts);
     if (!mappedStreets) continue;
-    const width = FOOTPATH_WIDE;
     const offset = KERB_W / 2;
     const inner = offsetLine(kerb.pts, kerb.side * offset);
     for (const run of clipRuns(inner, (x, z) => !ctx.nearRoad(x, z, 0.2, kerb.road) && !ctx.inBuilding(x, z))) {
       if (map.corners && polyLen(run) < 3) continue; // a scrap
       const l = densify(run, 6);
-      const r = offsetLine(l, kerb.side * width);
-      const mid = offsetLine(l, kerb.side * width / 2);
-      const clear = mid.map((m, k) => [r[k], m].every(([x, z]) => !ctx.nearRoad(x, z, 0.2, kerb.road) && !ctx.inBuilding(x, z) && !ctx.inWater(x, z)));
-      for (let k = 1; k < mid.length; k++) {
-        if (!clear[k - 1] || !clear[k]) continue;
+      const fits = (w: number): { r: Pt[]; ok: boolean[] } => {
+        const r = offsetLine(l, kerb.side * w), mid = offsetLine(l, kerb.side * w / 2);
+        return { r, ok: r.map((p, k) => [p, mid[k]].every(([x, z]) => !ctx.nearRoad(x, z, 0.2, kerb.road) && !ctx.inBuilding(x, z) && !ctx.inWater(x, z))) };
+      };
+      const wide = fits(FOOTPATH_WIDE), narrow = fits(FOOTPATH_NARROW);
+      const w = l.map((_, k) => (wide.ok[k] ? FOOTPATH_WIDE : narrow.ok[k] ? FOOTPATH_NARROW : 0));
+      const r = l.map((_, k) => (wide.ok[k] ? wide : narrow).r[k]);
+      const mid = l.map(([x, z], k): Pt => [(x + r[k][0]) / 2, (z + r[k][1]) / 2]);
+      for (let k = 1; k < l.length; k++) {
+        if (!w[k - 1] || !w[k]) continue;
         out.footpaths.push({ l: [l[k - 1], l[k]], r: [r[k - 1], r[k]], y: kerb.y });
-        out.raised.push({ ax: mid[k - 1][0], az: mid[k - 1][1], bx: mid[k][0], bz: mid[k][1], hw: width / 2, h: kerb.y + 0.2, bump: false });
+        out.raised.push({ ax: mid[k - 1][0], az: mid[k - 1][1], bx: mid[k][0], bz: mid[k][1], hw: (w[k - 1] + w[k]) / 4, h: kerb.y + 0.2, bump: false });
       }
     }
   }
