@@ -98,6 +98,9 @@ export class FlatMeshBuilder {
   }
 }
 
+const ROAD_EDGE = 2.5; // m
+const ROAD_TOL = 0.015; // m
+
 /**
  * Adds a flat-shaded polygon (with holes) laid over the ground: triangulated, then each triangle
  * is split along its longest edge only where the ground bends away from it by more than `tol`
@@ -113,6 +116,8 @@ export function drapePolygon(
   c: THREE.Color,
   minEdge: number,
   tol = 0.15,
+  /** where the shape crosses a road it hugs the ground closely, so it never covers the road */
+  road?: (x0: number, z0: number, x1: number, z1: number) => boolean,
 ): void {
   const contour = outer.map(([x, z]) => new THREE.Vector2(x, z));
   const hs = holes.map((h) => h.map(([x, z]) => new THREE.Vector2(x, z)));
@@ -128,11 +133,13 @@ export function drapePolygon(
     // Rotate so a-b is the longest edge.
     if (lbd > lab && lbd >= lda) return split(b, d, a, depth);
     if (lda > lab && lda > lbd) return split(d, a, b, depth);
-    if (lab <= minEdge || depth > 18) return emit(a, b, d);
+    // (Bigger pieces than this are split anyway: no need to look.)
+    const close = !!road && lab <= minEdge * 8 && road(Math.min(a.x, b.x, d.x), Math.min(a.z, b.z, d.z), Math.max(a.x, b.x, d.x), Math.max(a.z, b.z, d.z));
+    if (lab <= (close ? ROAD_EDGE : minEdge) || depth > 24) return emit(a, b, d);
     const m = at((a.x + b.x) / 2, (a.z + b.z) / 2);
     const cx = (a.x + b.x + d.x) / 3, cz = (a.z + b.z + d.z) / 3;
     const err = Math.max(Math.abs(m.y - (a.y + b.y) / 2), Math.abs(heightAt(cx, cz) - (a.y + b.y + d.y) / 3));
-    if (err <= tol && lab <= minEdge * 8) return emit(a, b, d);
+    if (close ? err <= ROAD_TOL && lab <= 12 : err <= tol && lab <= minEdge * 8) return emit(a, b, d);
     split(a, m, d, depth + 1);
     split(m, b, d, depth + 1);
   };

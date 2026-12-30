@@ -52,6 +52,33 @@ export function roadNear(map: MapData): (x: number, z: number) => boolean {
   };
 }
 
+/** Is there road anywhere in this box? In 8 m squares, so a little beyond the road's edge counts too. */
+export function roadInBox(map: MapData): (x0: number, z0: number, x1: number, z1: number) => boolean {
+  const { minX, minZ, maxX, maxZ } = map.bounds;
+  const w = Math.ceil((maxX - minX) / 8) + 1, h = Math.ceil((maxZ - minZ) / 8) + 1;
+  const col = (x: number): number => Math.max(0, Math.min(w - 1, Math.floor((x - minX) / 8)));
+  const row = (z: number): number => Math.max(0, Math.min(h - 1, Math.floor((z - minZ) / 8)));
+  let cells = roadCells.get(map);
+  if (!cells) {
+    roadCells.set(map, (cells = new Uint8Array(w * h)));
+    for (const road of map.roads) for (let i = 1; i < road.pts.length; i++) {
+      const a = road.pts[i - 1], b = road.pts[i], r = road.width / 2 + 1;
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+      for (let k = 0; k <= n; k++) {
+        const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n;
+        for (let v = row(z - r); v <= row(z + r); v++) for (let u = col(x - r); u <= col(x + r); u++) cells[v * w + u] = 1;
+      }
+    }
+  }
+  const has = cells;
+  return (x0, z0, x1, z1) => {
+    const u0 = col(x0), u1 = col(x1);
+    for (let v = row(z0); v <= row(z1); v++) for (let u = u0; u <= u1; u++) if (has[v * w + u]) return true;
+    return false;
+  };
+}
+const roadCells = new WeakMap<MapData, Uint8Array>();
+
 /** The low concrete walls along both banks of the canals, open where roads cross. */
 export function canalWalls(map: MapData): Pt[][] {
   const near = roadNear(map), out: Pt[][] = [];
@@ -224,6 +251,7 @@ export function buildWaterways(map: MapData): THREE.Group {
     return mb;
   };
   const trough = new FlatMeshBuilder();
+  const onRoad = roadInBox(map);
   const concrete = new THREE.Color(0xb3ada3);
   const sandC = new THREE.Color(0xb59a74);
   const blue = new THREE.Color(0x3f5f9e);
@@ -248,11 +276,25 @@ export function buildWaterways(map: MapData): THREE.Group {
       const rows = Array.from({ length: cols + 1 }, (_, k) => offsetLine(line, half - (2 * half * k) / cols));
       for (let i = 1; i < line.length; i++) {
         const mb = sandAt(line[i][0], line[i][1]);
-        const v = (k: number, n: number): number => {
-          const p = rows[k][n];
-          return mb.vertex(p[0], groundY(p[0], p[1]) + SAND_Y, p[1], sandC);
-        };
+        const at = (x: number, z: number): number => mb.vertex(x, groundY(x, z) + SAND_Y, z, sandC);
+        const v = (k: number, n: number): number => at(rows[k][n][0], rows[k][n][1]);
         for (let k = 0; k < cols; k++) {
+          const q = [rows[k][i - 1], rows[k][i], rows[k + 1][i], rows[k + 1][i - 1]];
+          const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]);
+          if (onRoad(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs))) {
+            // Under a road: small pieces that hug the ground, so the sand never covers the road.
+            const n = 5;
+            const g = (u: number, w: number): number => {
+              const side = (c: 0 | 1): number => (q[0][c] * (1 - u) + q[1][c] * u) * (1 - w) + (q[3][c] * (1 - u) + q[2][c] * u) * w;
+              return at(side(0), side(1));
+            };
+            for (let u = 0; u < n; u++) for (let w = 0; w < n; w++) {
+              const a = g(u / n, w / n), b = g((u + 1) / n, w / n), d = g((u + 1) / n, (w + 1) / n), e = g(u / n, (w + 1) / n);
+              mb.tri(a, b, d);
+              mb.tri(a, d, e);
+            }
+            continue;
+          }
           const a = v(k, i - 1), b = v(k, i), d = v(k + 1, i), e = v(k + 1, i - 1);
           mb.tri(a, b, d);
           mb.tri(a, d, e);
