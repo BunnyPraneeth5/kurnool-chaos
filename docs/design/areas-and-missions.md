@@ -47,7 +47,7 @@ Free roam comes first: nothing is locked, there is no first mission, and you can
 ## After the boss's palace (Bunny, 2026-12-30, ideas from HYD Overdrive, another city's racing game)
 1. **Route line on the map:** tap a place, press Go, and the way shows on both maps. The race already draws such a line. Built 2026-12-30 (A.12).
 2. **Vehicle radio:** one station, Kaburulu FM (working name), with short news instead of songs. The news follows the events running and what the player did; jokes fill the quiet times. It talks on in police chases, races and games in a room (Bunny, 2026-12-30); silent only in the boss fight and when you are knocked out. Words on screen in English letters, voice from recorded clips. Lines: `docs/design/radio-lines.html`.
-3. **Race ghosts:** race against a recording of a best run. Your own best run is kept on the phone; sharing ghosts with friends would need storage online and is not decided.
+3. ~~Race ghosts~~: scrapped by Bunny, 2026-12-31.
 
 ## The real city (after Bunny's marks)
 - Bunny marks real highways, main, connecting, colony and service roads, lanes, widths and dividers on `/mark.html`, and pins places where buildings are missing. Bunny's word beats OpenStreetMap. The file goes into `scripts/osm/corrections.json`.
@@ -72,5 +72,5 @@ Must stay smooth on phones, low-poly stays.
 1. Race, upright phone, marking page (branch `bunny/race-phone-marker`).
 2. While Bunny marks: looks and feel 1 and 2, then sounds.
 3. Real roads, dividers, roadside from the marks.
-4. Old City area, the boss's palace first. Then the route line, radio and race ghosts, and the rest of the Old City.
+4. Old City area, the boss's palace first. Then the route line and radio (all live since 2026-12-30), and the rest of the Old City.
 5. The other areas, the room fight, the playable start, buildings area by area. God mode fits in anywhere, it stands alone.

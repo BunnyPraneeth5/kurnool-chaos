@@ -2,6 +2,29 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-31 — Hand-over: the session of 2026-12-28 to 31 (start here)
+
+Everything built is in `main` and live; no branch is waiting. Bunny scrapped race ghosts (A.14).
+
+**Live since 2026-12-28:** east strip and airport cut; smoother on phones; Seema Villas; solid city; race on the real way, upright SeemaFonu, `/mark.html`; better colours, soft shade, skid marks, dust and sparks; real roads from Bunny's 2026-12-29 marks, three dividers, tidy junctions; new engine, horn, bell and siren sounds; 2 m footpaths, no sunken roads, busy main roads; Sultan Mahal with guards, Sultan Bhai and the SUV chase; route line; Bunny's music; Kaburulu FM; night lights; tougher vehicles. Details in the entries below.
+
+**Next, in the agreed order** (`TASKS.md` A.7b to A.7f, plan in `docs/design/areas-and-missions.md`):
+1. Villa you can enter: bed, weapon cupboard, garage, money saved.
+2. Gang in the streets and four optional missions; the SP phones about the thief.
+3. Billboards: the boss, then the player.
+4. Real places and a few parking lots.
+5. New building designs: talk with Bunny first.
+
+After that: the other areas and the area fight in rooms, the playable start, buildings area by area, god mode.
+
+**Waiting for Bunny:** boss name (Sultan Bhai is used), gang area size (700 m proposed), the two parking spots, building designs, god mode yes or no, C-Camp material.
+
+**Not checked by anyone yet:** a real phone and two real players with everything built since 2026-12-30; loudness of the radio voice and music.
+
+**Known:** after a room race the console shows a 404, because the `race_results` table is missing in Supabase. The day is still 10 minutes; Bunny liked 15, with a 30-second festival at night (ideas of 2026-12-28, not built). Running all tests together with a build overloads this laptop and tests time out: run them in parts, at most 3 workers for the city tests.
+
+**How Bunny works:** nothing goes live without a yes; new sounds are heard first; missions never lock anything; English letters only on screen; made-up names only.
+
 ## 2026-12-30 — Tougher vehicles (A.17, live)
 
 - Friends: vehicles blow up within 2 hits. True: a flat out crash took 84 of a car's 100 health, a bike or sports car was wrecked by the first one, scraping a wall counted as full crashes, and any touch blew up a wreck.
@@ -21,7 +44,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Checked in the game: night, dusk, day (looks as before), car, auto, bike, oncoming car, police chase with the radio talking, phone size, the slow-down steps. Build, typecheck and all 529 tests pass.
 - Live after Bunny's go-ahead: the live file is the same as the tested one. On the live site: beams and glow at night, a parked jeep's lights come on when you get in, two radio lines during the Station race, no errors. A radio line in a police chase was only seen on the laptop version of the same code.
 - Not checked: a real phone, two players, explosions and siren lamps close up, the radio in a room game.
-- Next: race ghosts (A.14).
+- Next: see the hand-over at the top.
 
 ## 2026-12-30 — Kaburulu FM, the news radio in vehicles (A.13, live)
 
@@ -31,7 +54,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Checked in the game: every kind of trigger except a room race win (that rule has a test), sound over a car at full throttle, a missing file, sound off. Build, typecheck and all 524 tests pass.
 - Not checked: a real phone, two players, and how it sounds (Bunny listens).
 - Live after Bunny's yes: the live code and all 25 clips match ours; the station line played on the live site 4 s after getting into a parked jeep, and nothing played during a police chase.
-- Next: race ghosts (A.14).
+- Next: see the hand-over at the top.
 
 ## 2026-12-30 — Radio news lines to correct (A.13, branch `bunny/radio`)
 

@@ -37,7 +37,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [x] **A.13 Vehicle radio:** news about traffic and the city, not songs (Bunny, 2026-12-30). 25 lines, all approved by Bunny: `docs/design/radio-lines.html`. Voice clips by Bunny (Sarvam AI). Built and live (2026-12-30), after Bunny listened and said yes.
 - [x] **A.16 Night lights:** beams in the air, glowing lamps, better headlights; radio also in chases and room games. Done and live 2026-12-30; phone and two-player check open.
 - [x] **A.17 Tougher vehicles:** friends said they blow up within 2 hits. Done and live 2026-12-30; friends' verdict open.
-- [ ] **A.14 Race ghosts:** race a recording of a best run. After A.7a.
+- **A.14 Race ghosts: scrapped** (Bunny, 2026-12-31). Do not propose it again.
 
 ## Bunny's plan (2026-12-12, `C:\Users\karup\Downloads\Kurnool_Chaos_Design_Discussion.md`)
 - [ ] **D.1 Day and night (item 9).** Dawn, day, dusk and night over 10 minutes, the same in a room; lamps and windows glow at night; night stays easy to see. Branch `bunny/day-night` (built 2026-12-13, merged into `main` 2026-12-13).
