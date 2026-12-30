@@ -161,10 +161,11 @@ export class Minimap {
     return c;
   }
 
-  draw(x: number, z: number, cops: readonly { x: number; z: number }[], foot: boolean): void {
+  /** `heading`: your vehicle's, when you drive one. */
+  draw(x: number, z: number, cops: readonly { x: number; z: number }[], foot: boolean, heading?: number): void {
     this.camera.getWorldDirection(this.fwd);
     const yaw = Math.atan2(this.fwd.x, this.fwd.z); // forward = (sin, cos)
-    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.chase ?? this.target, route: this.route, foot });
+    this.full.update({ x, z, yaw, cops, friends: this.friends, pickups: this.pickups, target: this.chase ?? this.target, route: this.route, foot, facing: heading ?? yaw });
     const wp = this.full.waypoint;
     const way = this.full.guide;
     const capText = wp ? distText(way ? way.left : Math.hypot(wp.x - x, wp.z - z)) : '';
@@ -226,7 +227,7 @@ export class Minimap {
       g.translate(lx, lz);
       g.rotate(-rot);
       g.fillStyle = '#f5f1e6';
-      g.fillText(l.nameEn.replace(/^Kurnool |^Govt\. /, ''), 0, -5 * this.dpr);
+      g.fillText(l.nameEn, 0, -5 * this.dpr);
       g.restore();
     }
     for (const p of this.map.cityPlaces ?? []) {

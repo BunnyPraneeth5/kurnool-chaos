@@ -2,6 +2,15 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | The sky is drawn by one small shader with one noise picture made at the start, no downloaded images | Nothing extra to download on phones, and it changes with the time of day |
+| 2026-12-31 | Picking a place starts the way at once; Go is gone, only Stop is left | Bunny: it should be live when a player selects a location |
+| 2026-12-31 | The way goes on the way you face unless that is more than 500 m longer (60 m on foot) | Bunny wants it to follow the direction. 300 m still sent you back half the time, 800 m doubled short trips |
+| 2026-12-31 | Arrows on the road only for the way to a place you picked, not in races and missions | A race's own line and checkpoints already lead there. Claude's choice |
+| 2026-12-31 | Government and official places are called Kurnool plus what they are, on maps and signs. Private shops, hospitals and colleges keep invented names | Bunny's choice; no private business is named |
+| 2026-12-31 | Parking lots only at the Exhibition Grounds and the north-west plot (x 2805, z -3320); the north-east plot (x 3437, z -3188) stays as it is | Bunny's choice |
+| 2026-12-31 | The police training centre is built beside the District Court, not in place of it. Its border is a guess | The big building on that land is already the court in our map, from a public map pin |
+| 2026-12-31 | The real places are called Kurnool plus what they are (Kurnool Police Training Centre, Kurnool Degree College), not invented names. What stands inside is still made up | Bunny's choice; no college's or park's own name is used |
+| 2026-12-31 | Eight vehicles in the two lots, no more | Parked vehicles are numbered up to 63 in room messages; there are 58 now |
 | 2026-12-31 | Indoors the camera comes in fast, goes out slowly and never shows a picture from the far side of a wall, even if that means one quick cut at a corner | Bunny: it was shaking when you go inside |
 | 2026-12-31 | Old City boards: 12 with the boss and 2 score boards, no stains for now | Bunny's choice |
 | 2026-12-31 | The boss stays Sultan Bhai, now written on the posters. Bunny was asked and gave no other name | Rahman Malik is too close to a real politician's name |

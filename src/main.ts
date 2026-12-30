@@ -17,6 +17,7 @@ import { buildPoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
 import { VillaMeshes } from './map/villasMesh';
 import { PalaceMeshes } from './map/palaceMesh';
+import { RealPlaceMeshes } from './map/realPlacesMesh';
 import { baseFov } from './player/chaseCamera';
 import { setDriveLight } from './vehicles/driveFx';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
@@ -122,7 +123,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const scene = new THREE.Scene();
   scene.matrixAutoUpdate = false; // it never moves; see fogCull.ts
   const camera = new THREE.PerspectiveCamera(58, 1, 0.5, 1300);
-  const sky = createSky(scene, renderer, quality.fogFar);
+  const sky = createSky(scene, renderer, quality.fogFar, quality.level === 'high');
   scene.add(headlights.group);
   const paint = (): void => {
     if (painter) painter.render(scene, camera, sky.look.lamps, headlights);
@@ -146,7 +147,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
 
   // The menu exists from the start screen on (Guide, About); the game adds the rest.
   let mapForGuide: MapData | null = null;
-  let showPlace: ((x: number, z: number) => void) | null = null;
+  let showPlace: ((name: string, x: number, z: number) => void) | null = null;
   const menu = new Menu();
   menu.add(guidePage({ map: () => mapForGuide, renderer, get showPlace() { return showPlace; } }));
   menu.add(aboutPage());
@@ -168,6 +169,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let buildings: ReturnType<typeof buildBuildings> | undefined;
   let palace: PalaceMeshes | undefined;
   let villas: VillaMeshes | undefined;
+  let realPlaces: RealPlaceMeshes | undefined;
   let oldCityBoards: CityBoardMeshes | undefined;
   const cityP = (async () => {
     const map = await mapP;
@@ -214,6 +216,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         sky.onLook((l) => p.setGlow(l.windows, l.lamps));
         return p;
       },
+      () => {
+        const p = (realPlaces = new RealPlaceMeshes(map, quality));
+        sky.onLook((l) => p.setGlow(l.windows, l.lamps));
+        return p;
+      },
     ];
     const fixed: THREE.Object3D[] = [];
     for (const build of parts) {
@@ -239,6 +246,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         cityCull.update(camera);
         palace?.update(camera);
         villas?.update(camera);
+        realPlaces?.update(camera, performance.now());
         paint();
         if (first) {
           first = false;
@@ -361,9 +369,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   menu.add(gallery.page);
   photo.onSaved = gallery.reload;
   menu.addAction({ id: 'camera', title: 'Camera', icon: 'camera', run: () => photo.open() });
-  showPlace = (x, z) => {
+  showPlace = (name, x, z) => {
     menu.close();
-    game.viewPlace(x, z);
+    game.minimap.full.goTo(name, x, z);
   };
   if (room) {
     const code = room.code;
@@ -393,7 +401,10 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     game.phoneOut = open;
   };
   fullMap.onToggle = hold;
-  photo.onToggle = hold;
+  photo.onToggle = (on) => {
+    game.wayArrows.hidden = on;
+    hold();
+  };
   watchLandscape((up) => {
     upright = up;
     hold();
@@ -417,6 +428,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     cityCull.update(camera);
     palace?.update(camera);
     villas?.update(camera);
+    realPlaces?.update(camera, performance.now());
     borderCull.update(camera);
     headlights.update(camera, !!painter?.glow, (x, z, near) => game.world.heightAt(x, z, near));
     paint();

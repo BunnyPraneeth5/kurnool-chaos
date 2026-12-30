@@ -20,6 +20,7 @@ import { Crosshair } from './ui/crosshair';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
 import { DriveFx } from './vehicles/driveFx';
+import { WayArrows } from './world/wayArrows';
 import grounds from './map/transportGrounds.json';
 import { addDent, hitSide, setDamageLook, setLightsOn, updateVehicleShade } from './vehicles/models';
 import { setAmbulanceLights } from './modes/visuals';
@@ -199,6 +200,7 @@ export class Game {
   private readonly chase: ChaseCamera;
   /** Skid marks, dust, tyre smoke and sparks. */
   readonly driveFx: DriveFx;
+  readonly wayArrows: WayArrows;
   private readonly free: FreeCamera;
   private readonly hint = document.getElementById('hint');
   private nearCar: Vehicle | TrafficCar | GhostCar | null = null;
@@ -329,6 +331,7 @@ export class Game {
     this.hud.money(this.econ.wallet.money);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
     this.minimap = new Minimap(map, camera, this.life.graph);
+    this.wayArrows = new WayArrows(scene, this.life.graph, (x, z, y) => this.world.heightAt(x, z, y));
     this.minimap.full.onWay = (what, name, m) => {
       if (what === 'go') this.hud.toast(`Padha! ${distText(m)}${name ? ` to ${name}` : ' to the pin'}`);
       else this.hud.toast(`Vachesam! ${name || 'You are there'}`);
@@ -862,7 +865,9 @@ export class Game {
     // Always fed: the full city map (M) works with the minimap switched off too.
     this.minimap.setVisible(settings().minimap);
     const friendCops = this.extraCops();
-    this.minimap.draw(me.x, me.z, friendCops.length ? [...this.life.cops.cops, ...friendCops] : this.life.cops.cops, !this.car);
+    this.minimap.draw(me.x, me.z, friendCops.length ? [...this.life.cops.cops, ...friendCops] : this.life.cops.cops, !this.car && !this.ride, this.car?.a);
+    // A race or mission shows its own way instead.
+    this.wayArrows.update(this.minimap.route ? null : this.minimap.full.guide, me.y);
   }
 
   /**
@@ -979,12 +984,6 @@ export class Game {
     this.player.vy = 0;
     this.player.update(0, { thr: 0, steer: 0, hand: false }, this.world);
     this.chase.snap(this.player, this.world);
-  }
-
-  /** Show a place in map view (guide: tap a place). */
-  viewPlace(x: number, z: number): void {
-    if (!this.mapView) this.toggleMapView();
-    this.free.lookAt(x, z, 350, 0);
   }
 
   private toggleMapView(): void {

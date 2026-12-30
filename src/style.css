@@ -3959,8 +3959,7 @@ body:not(.touch) #place.show {
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
   pointer-events: auto;
 }
-#fullmap .fm-card[hidden],
-#fullmap .fm-go[hidden] {
+#fullmap .fm-card[hidden] {
   display: none;
 }
 #fullmap .fm-card p {
@@ -3983,16 +3982,9 @@ body:not(.touch) #place.show {
 #fullmap .fm-card .fm-btn span {
   font-size: 16px;
 }
-#fullmap .fm-card .fm-go {
+#fullmap .fm-card .fm-stop {
   min-width: 78px;
   border-color: transparent;
-  background: var(--yellow);
-  color: #1d1800;
-}
-#fullmap .fm-card .fm-go span {
-  font-size: 20px;
-}
-#fullmap .fm-card .fm-go.on {
   background: var(--red);
   color: #fff;
 }

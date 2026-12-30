@@ -2,15 +2,15 @@ import type { MapData } from '../map/types';
 import type { MapDot } from './minimap';
 import { ICONS } from './icons';
 import type { Place } from './places';
-import { ROUTE_GREY, routeLeft, strokeOffRoad, strokeRoute } from './routeMap';
-import { WayGuide, distText, type Way, type WayFinder } from './wayTo';
+import { routeLeft, strokeOffRoad, strokeRoute } from './routeMap';
+import { WayGuide, distText, type WayFinder } from './wayTo';
 import type { RouteLine } from '../modes/types';
 
 // Full city map (Bunny 2026-12-05): a tap on the minimap or M opens the whole of Kurnool,
 // north up, with place names on top of the places. Drag (or the arrow keys) to move, the
 // wheel, pinch or +/- to zoom, and a tap sets a pin (on a place name: at that place; tap it again
-// to clear) that the minimap then points to. The way there shows in grey; Go (task A.12) turns it
-// blue on both maps. Esc, M or the close button go back to the game.
+// to clear). The way there starts at once and shows on both maps (task A.12; without a Go button
+// since 2026-12-31). Esc, M or the close button go back to the game.
 
 export interface MapState {
   x: number;
@@ -24,6 +24,8 @@ export interface MapState {
   route: RouteLine | null;
   /** walking: the shortest way, whatever the road */
   foot: boolean;
+  /** the way you go: your vehicle's front, or where you look when walking */
+  facing: number;
 }
 
 export interface Waypoint {
@@ -31,6 +33,8 @@ export interface Waypoint {
   z: number;
   /** the place it was set on */
   place: Place | null;
+  /** its name, or '' for a spot on the map */
+  name: string;
 }
 
 const M_PER_PX = 6; // matches the minimap's city picture
@@ -59,7 +63,7 @@ export class FullMap {
   private readonly card = h('div', 'fm-card');
   private readonly cardName = h('b');
   private readonly cardText = h('span');
-  private readonly goBtn = iconBtn('', 'Go: show the way on the minimap', 'Go');
+  private readonly endBtn = iconBtn('', 'Remove the pin', 'Clear');
   private readonly labels: { p: Place; x0: number; y0: number; x1: number; y1: number }[] = [];
   private dpr = 1;
   private w = 0;
@@ -76,11 +80,11 @@ export class FullMap {
   private returnFocus: HTMLElement | null = null;
   /** Set by tapping the map; the minimap points to it. */
   waypoint: Waypoint | null = null;
-  /** The way to it, before Go. */
-  private plan: Way | null = null;
-  /** The way we are following. */
+  /** The way we are following to it; null when no road goes there. */
   guide: WayGuide | null = null;
-  /** Go was pressed (`arrived`: we are there). */
+  /** Picked while the map is open: the game says so when you are back in it. */
+  private fresh = false;
+  /** Back in the game with a new way (`arrived`: we are there). */
   onWay: (what: 'go' | 'arrived', name: string, metres: number) => void = () => {};
   onToggle: (open: boolean) => void = () => {};
 
@@ -131,16 +135,13 @@ export class FullMap {
     tools.append(zin, zout, me);
 
     const foot = h('div', 'fm-foot');
-    const clear = iconBtn('', 'Remove the pin', 'Clear');
-    clear.addEventListener('click', () => this.setWaypoint(null));
-    this.goBtn.classList.add('fm-go');
-    this.goBtn.addEventListener('click', () => this.go());
+    this.endBtn.addEventListener('click', () => this.setWaypoint(null));
     const says = h('p');
     says.setAttribute('role', 'status');
     says.append(this.cardName, this.cardText);
-    this.card.append(says, this.goBtn, clear);
+    this.card.append(says, this.endBtn);
     this.card.hidden = true;
-    foot.append(h('p', 'fm-help', 'Drag to move · scroll or pinch to zoom · tap a place, then Go'), this.card);
+    foot.append(h('p', 'fm-help', 'Drag to move · scroll or pinch to zoom · tap a place for the way there'), this.card);
     const credit = h('p', 'fm-credit', '© OpenStreetMap contributors');
 
     this.canvas.className = 'fm-canvas';
@@ -189,7 +190,7 @@ export class FullMap {
           ArrowDown: () => this.pan(0, step),
           KeyC: () => this.centreOnMe(),
         };
-        if (e.target === this.canvas) keys.Enter = () => this.go();
+        if (e.target === this.canvas) keys.Enter = () => this.close();
         const run = keys[e.code];
         if (run) {
           e.preventDefault();
@@ -239,6 +240,8 @@ export class FullMap {
     this.drag = this.pinch = null;
     document.body.classList.remove('fullmapopen');
     this.onToggle(false);
+    if (this.fresh && this.guide) this.onWay('go', this.waypoint?.name ?? '', this.guide.left);
+    this.fresh = false;
     if (this.returnFocus?.isConnected) this.returnFocus.focus({ preventScroll: true });
     this.returnFocus = null;
   }
@@ -248,9 +251,9 @@ export class FullMap {
     this.state = s;
     const wp = this.waypoint;
     if (wp) {
-      const there = this.guide ? this.guide.update(s, s.foot) : Math.hypot(wp.x - s.x, wp.z - s.z) < 25;
+      const there = this.guide ? this.guide.update(s, s.foot, s.facing, performance.now()) : Math.hypot(wp.x - s.x, wp.z - s.z) < 25;
       if (there) {
-        if (this.guide) this.onWay('arrived', wp.place?.en ?? '', 0);
+        if (this.guide) this.onWay('arrived', wp.name, 0);
         this.setWaypoint(null);
       }
     }
@@ -361,7 +364,7 @@ export class FullMap {
         }
       }
       const place = this.placeAt(sx, sy);
-      this.setWaypoint({ ...(place ? place.gate ?? { x: place.x, z: place.z } : { x: this.cx + (sx - this.w / 2) / this.k, z: this.cz + (sy - this.ht / 2) / this.k }), place });
+      this.setWaypoint({ ...(place ? place.gate ?? { x: place.x, z: place.z } : { x: this.cx + (sx - this.w / 2) / this.k, z: this.cz + (sy - this.ht / 2) / this.k }), place, name: place?.en ?? '' });
     }
     this.drag = null;
     this.canvas.classList.remove('dragging');
@@ -375,20 +378,28 @@ export class FullMap {
 
   private setWaypoint(p: Waypoint | null): void {
     this.waypoint = p;
-    this.guide = null;
-    this.plan = p && this.state ? this.finder.find(this.state, p, this.state.foot) : null;
+    const s = this.state, way = p && s && this.finder.find(s, p, s.foot, s.facing);
+    this.guide = way ? new WayGuide(this.finder, p, way, s, s.foot) : null;
+    this.fresh = !!way;
     if (!p && this.card.contains(document.activeElement)) this.canvas.focus({ preventScroll: true });
     if (this.isOpen) this.render();
   }
 
-  /** Follow the way, back in the game (or stop following it). */
-  private go(): void {
-    const wp = this.waypoint, s = this.state;
-    if (this.guide) return this.setWaypoint(wp);
-    if (!wp || !s || !this.plan) return;
-    this.guide = new WayGuide(this.finder, wp, this.plan, s);
-    this.close();
-    this.onWay('go', wp.place?.en ?? '', this.guide.left);
+  /** Start the way to a place from the guide's list and show all of it on the map. */
+  goTo(name: string, x: number, z: number): void {
+    const far = (p: Place): number => Math.hypot(p.x - x, p.z - z);
+    const place = this.places.filter((p) => p.en === name).sort((a, b) => far(a) - far(b))[0] ?? null;
+    this.setWaypoint({ ...(place?.gate ?? { x, z }), place, name: place?.en ?? name });
+    this.open();
+    const s = this.state, pts = [...(this.guide?.rest ?? []), [x, z], ...(s ? [[s.x, s.z]] : [])];
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    // Room for the title above, the card below and the buttons on the right.
+    this.k = Math.max(this.fitK, Math.min(this.fitK * 3, (this.w - 180) / (x1 - x0 || 1), (this.ht - 180) / (z1 - z0 || 1)));
+    this.cx = (x0 + x1) / 2;
+    this.cz = (z0 + z1) / 2;
+    this.clampView();
+    this.render();
   }
 
   private drawCard(): void {
@@ -396,19 +407,17 @@ export class FullMap {
     this.card.hidden = !wp;
     this.root.classList.toggle('haspin', !!wp);
     if (!wp) return;
-    const left = this.guide ? this.guide.left : this.plan ? this.plan.length + this.plan.off : 0;
     const set = (e: HTMLElement, text: string): void => {
       if (e.textContent !== text) e.textContent = text;
     };
-    set(this.cardName, wp.place?.en ?? 'Pin');
-    set(this.cardText, this.guide ? `${distText(left)} left` : this.plan ? `${distText(left)} by road` : 'No road goes there');
-    set(this.goBtn.firstElementChild as HTMLElement, this.guide ? 'Stop' : 'Go');
-    this.goBtn.classList.toggle('on', !!this.guide);
-    this.goBtn.hidden = !this.guide && !this.plan;
-    const label = this.guide ? 'Stop following the way' : 'Go: show the way on the minimap';
-    if (this.goBtn.title !== label) {
-      this.goBtn.title = label;
-      this.goBtn.setAttribute('aria-label', label);
+    set(this.cardName, wp.name || 'Pin');
+    set(this.cardText, this.guide ? `${distText(this.guide.left)} by road` : 'No road goes there');
+    set(this.endBtn.firstElementChild as HTMLElement, this.guide ? 'Stop' : 'Clear');
+    this.endBtn.classList.toggle('fm-stop', !!this.guide);
+    const label = this.guide ? 'Stop the way there' : 'Remove the pin';
+    if (this.endBtn.title !== label) {
+      this.endBtn.title = label;
+      this.endBtn.setAttribute('aria-label', label);
     }
   }
 
@@ -435,11 +444,11 @@ export class FullMap {
     g.restore();
 
     if (s?.route) strokeRoute(g, routeLeft(s.route), (x, z) => this.toScreen(x, z), 5);
-    else if (s && this.waypoint && (this.guide || this.plan)) {
-      const line = this.guide ? this.guide.rest : this.plan!.line, colour = this.guide ? undefined : ROUTE_GREY;
-      strokeOffRoad(g, this.toScreen(s.x, s.z), this.toScreen(...line[0]), 4, colour);
-      strokeOffRoad(g, this.toScreen(...line[line.length - 1]), this.toScreen(this.waypoint.x, this.waypoint.z), 4, colour);
-      strokeRoute(g, line, (x, z) => this.toScreen(x, z), 5, colour);
+    else if (s && this.waypoint && this.guide) {
+      const line = this.guide.rest;
+      strokeOffRoad(g, this.toScreen(s.x, s.z), this.toScreen(...line[0]), 4);
+      strokeOffRoad(g, this.toScreen(...line[line.length - 1]), this.toScreen(this.waypoint.x, this.waypoint.z), 4);
+      strokeRoute(g, line, (x, z) => this.toScreen(x, z), 5);
     }
     this.drawCard();
     this.labels.length = 0;

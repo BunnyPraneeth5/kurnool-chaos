@@ -2,7 +2,45 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Camera no longer shakes indoors (start here)
+## 2026-12-31 — Live route, road arrows, Kurnool names, new sky, start here
+
+Live, merged into `main` after Bunny's yes, from `bunny/live-route` (it holds the real places below too). Build, typecheck and all 583 tests pass.
+
+**Route** (Bunny: "it was not live, and not in the minimap"): picking a place starts the way at once, on the city map or in the phone's Places list. The blue line shows on both maps, what you passed disappears, the distance counts down, and there is a new way when you get in or out of a vehicle. The card has only Stop; the Go button is gone.
+
+**It follows the way you turn** (Bunny: "if I change the direction, it should show me according to that direction"): take another road or turn round, and within about 20 m or 0.6 s the line and the arrows lead on the way you face. It sends you back only when going on is more than about 500 m longer (60 m on foot), a dead end, or against a one-way road.
+
+**Arrows on the road** (`src/world/wayArrows.ts`): blue arrows every 9 m on the left lane, up to 95 m ahead. In a race or mission that way shows instead and there are no arrows. Not in photos. One extra draw call, about 0.002 ms a frame on the laptop.
+
+**Names** (`docs/MAP-SPEC.md`): 25 government and official places are now Kurnool plus what they are: police stations, government hospital, medical college, court, collectorate, museums, public parks. Private shops, hospitals and colleges keep invented names. The maps no longer cut "Kurnool" off a name.
+
+**Sky** (`src/world/skyDome.ts`, Bunny asked for a better sky, sun and moon): smooth colours, drifting clouds lit by the sun or moon, a sun with glare that turns golden low down, a moon with dark plains and a shadow side, twinkling stars. A room sees the same clouds. Low graphics has simpler clouds. No measurable time a frame on the laptop, on Low.
+
+**Checked** in the game at phone size: picking, Stop, arriving, getting out, the bridge, night, the long signs. A test drives three routes and checks every arrow is on its road and not on a divider.
+
+**Not checked:** a real phone, the sky's cost on a phone, the route in a room, real driving with the thumbs (turns were tried by script).
+
+The sky was looked at from dawn to night on High and Low, on the laptop.
+
+**Next:** road textures (Bunny decides; proposed: one small asphalt set, off on Low), then A.7f new building designs, talk first.
+
+## 2026-12-31 — Real places and two parking lots (A.7e)
+
+Live, merged into `main` together with the entry above. Build, typecheck and all tests pass.
+
+**Built round the fort**, each with a gate or name board and a line in the Places list (`src/map/realPlaces.ts` is the plan, `src/map/realPlacesMesh.ts` draws it):
+- Kurnool Police Training Centre: obstacle course, parade ground, office, watch tower. It lies west and south of the District Court, which our map already has in the middle of that land.
+- Kurnool Police Grounds (football), Kurnool Police Quarters (name board only).
+- Kurnool Children’s Park: turning carousel, slide, swings, toy train, fountain.
+- Kurnool Exhibition Grounds: turning giant wheel, stalls, parking lot.
+- Kurnool Degree College, Kurnool Junior College, Kurnool High School: gate, courts, playground.
+- Parking lots: Exhibition Grounds and x 2802, z -3314. Eight vehicles wait in them for everybody. The kerb is lowered at the Exhibition Grounds gate, or a slow vehicle could not get out.
+
+**Checked** in the game by day on the laptop, and the park, the wheel and one lot at night in phone size; all eight vehicles drive out to the road. In a room with two tabs, one took a lot lorry: the friend saw it drive and its bay empty.
+
+**Not checked:** a real phone, frame cost before and after. Names are Kurnool plus what the place is (Bunny). What stands inside is made up; the training centre's border is a guess.
+
+## 2026-12-31 — Camera no longer shakes indoors
 
 Live, merged into `main` after Bunny's yes. All 565 tests pass. Bunny: "while player enters indoor it was shaking".
 
@@ -56,12 +94,12 @@ Everything built is in `main` and live; no branch is waiting. Bunny scrapped rac
 1. Villa you can enter: bed, weapon cupboard, garage, money saved.
 2. Gang in the streets and four optional missions; the SP phones about the thief.
 3. Billboards: the boss, then the player.
-4. Real places and a few parking lots.
+4. Real places and two parking lots: built, waits for Bunny's yes (see the top entry).
 5. New building designs: talk with Bunny first.
 
 After that: the other areas and the area fight in rooms, the playable start, buildings area by area, god mode.
 
-**Waiting for Bunny:** boss name (Sultan Bhai is used), gang area size (700 m proposed), the two parking spots, building designs, god mode yes or no, C-Camp material.
+**Waiting for Bunny:** boss name (Sultan Bhai is used), gang area size (700 m proposed), building designs, god mode yes or no, C-Camp material.
 
 **Not checked by anyone yet:** a real phone and two real players with everything built since 2026-12-30; loudness of the radio voice and music.
 

@@ -1,5 +1,6 @@
 import { MISSION_PAY } from '../missions/rules';
 import { VILLAS_NAME, villaAt } from '../map/villas';
+import { REAL_PLACES, hasPlaces } from '../map/realPlaces';
 import { HALF_B, PALACE_NAME, palaceAt } from '../map/palace';
 import { EARN, LOSS } from '../economy/rules';
 import { KEYS, keyLabel, type Action } from '../player/actions';
@@ -22,8 +23,8 @@ export interface GuideDeps {
   map: () => MapData | null;
   /** Used to draw the vehicle pictures. */
   renderer: THREE.WebGLRenderer;
-  /** In the game: close the menu and show this spot in map view. Null on the start screen. */
-  showPlace: ((x: number, z: number) => void) | null;
+  /** In the game: close the menu, start the way there and show it on the city map. Null on the start screen. */
+  showPlace: ((name: string, x: number, z: number) => void) | null;
 }
 
 type Section = { id: string; title: string; build: (d: GuideDeps) => HTMLElement[] };
@@ -51,7 +52,7 @@ const SECTIONS: Section[] = [
         'A friend who drives into you on foot hurts you: more with speed and weight.',
         'Drift: hold the handbrake with the gas on and steer. Let go and the tyres grip again.',
         'Stuck? Unstuck puts you back on the nearest road.',
-        'The minimap turns with your view (top right on phones, bottom left on laptops). Tap it or press M for the full city map with place names; tap a place there and press Go, and the way along the roads shows on both maps until you arrive.',
+        'The minimap turns with your view (top right on phones, bottom left on laptops). Tap it or press M for the full city map with place names; tap a place there and the way starts: a blue line on both maps and blue arrows on the road, until you arrive. Turn another way and they change with you. Stop on the city map ends it.',
       ]),
     ],
   },
@@ -87,7 +88,7 @@ const SECTIONS: Section[] = [
         [k('map'), 'Map view (fly over the city), again to go back'],
         ['Mouse drag', 'Look around (swings back behind you while driving)'],
         ['T / Enter', 'Kaburulu (Chat), in a room'],
-        ['M', 'Full city map (tap a place, then Go, for the way there)'],
+        ['M', 'Full city map (tap a place for the way there)'],
         ['P / Esc', 'SeemaFonu phone (map, chat, settings, guide). You can keep moving while it is out'],
         ['G', 'This guide'],
       ];
@@ -166,7 +167,7 @@ const SECTIONS: Section[] = [
     title: 'Places',
     build: (d) => {
       const map = d.map();
-      const out: HTMLElement[] = [h('h2', '', 'Places'), P('Explore Kurnool’s landmarks, parks and public services.' + (d.showPlace ? ' Tap a place to see it on the map.' : ''))];
+      const out: HTMLElement[] = [h('h2', '', 'Places'), P('Explore Kurnool’s landmarks, parks and public services.' + (d.showPlace ? ' Tap a place and the way there starts.' : ''))];
       if (!map) {
         out.push(P('Places appear once the map has loaded.'));
         return out;
@@ -176,7 +177,7 @@ const SECTIONS: Section[] = [
         const b = h(d.showPlace ? 'button' : 'div', 'place');
         if (b instanceof HTMLButtonElement) {
           b.type = 'button';
-          b.addEventListener('click', () => d.showPlace?.(x, z));
+          b.addEventListener('click', () => d.showPlace?.(en, x, z));
         }
         b.append(h('b', '', en));
         if (note) b.append(h('small', '', note));
@@ -188,6 +189,7 @@ const SECTIONS: Section[] = [
       }
       if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Go into villa 1, Raja Bhavanam: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Your money is saved too, on this phone, when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
       if (map.palace) place(PALACE_NAME, 'The old palace by the river, in the Old City. The gate is open: walk in and go up to the balcony.', ...palaceAt(map, 0, HALF_B - 4));
+      if (hasPlaces(map)) for (const p of REAL_PLACES) place(p.name, p.note, ...p.gate);
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };

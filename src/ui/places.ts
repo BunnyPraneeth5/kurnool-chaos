@@ -1,6 +1,7 @@
 import type { MapData } from '../map/types';
 import { DEPTH, VILLAS_NAME, villaAt } from '../map/villas';
 import { DRIVE_END, PALACE_NAME, palaceAt } from '../map/palace';
+import { REAL_PLACES, hasPlaces } from '../map/realPlaces';
 import { collegeApproach } from '../map/landmarkModels';
 import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 
@@ -23,11 +24,6 @@ export interface Place {
   r: number;
   /** where the way there ends, if not in the middle of it */
   gate?: { x: number; z: number };
-}
-
-/** Shorter names for labels ("Kurnool Railway Station" is plain "Railway Station" in Kurnool). */
-export function shortName(en: string): string {
-  return en.replace(/^Kurnool /, '').replace(/^Govt\. /, 'Govt ');
 }
 
 const RADIUS: Record<string, number> = { junction: 320, fort: 380, station: 420, busstand: 380, hospital: 300, college: 320, bridge: 350 };
@@ -53,7 +49,7 @@ export function buildPlaces(map: MapData): Place[] {
   for (const l of map.landmarks) {
     if (l.type === 'river') continue;
     const gate = l.id === 'kmc' ? collegeApproach(map) : null;
-    out.push({ ...(gate && { gate: { x: gate.x, z: gate.z } }), id: l.id, en: shortName(l.nameEn), te: l.nameTe || undefined, kind: 'landmark', x: l.x, z: l.z, prio: 1, r: RADIUS[l.type] ?? 300 });
+    out.push({ ...(gate && { gate: { x: gate.x, z: gate.z } }), id: l.id, en: l.nameEn, te: l.nameTe || undefined, kind: 'landmark', x: l.x, z: l.z, prio: 1, r: RADIUS[l.type] ?? 300 });
   }
   const [hx, hz] = lobbyPin(map);
   out.push({ id: 'gattu', en: LOBBY_NAME_EN, te: LOBBY_NAME_TE, kind: 'hill', x: hx, z: hz, prio: 1, r: 350 });
@@ -68,6 +64,9 @@ export function buildPlaces(map: MapData): Place[] {
     const [gx, gz] = palaceAt(map, 0, DRIVE_END);
     out.push({ id: 'palace', en: PALACE_NAME, kind: 'landmark', x: map.palace.x, z: map.palace.z, prio: 1, r: 60, gate: { x: gx, z: gz } });
   }
+
+  // The real places round the fort (A.7e).
+  if (hasPlaces(map)) for (const p of REAL_PLACES) out.push({ id: `place-${p.id}`, en: p.name, kind: 'landmark', x: p.x, z: p.z, prio: 3, r: p.r, gate: { x: p.gate[0], z: p.gate[1] } });
 
   // Rivers and canals: one label per name, on the longest stretch (spellings of the canal merged).
   const longest = new Map<string, { pts: [number, number][]; len: number }>();
@@ -84,7 +83,8 @@ export function buildPlaces(map: MapData): Place[] {
     out.push({ id: `w-${name}`, en: name, kind: 'water', x, z, prio: 2, r: 0 });
   }
   (map.police ?? []).forEach((p, i) => out.push({ id: `p${i}`, en: p.name, kind: 'police', x: p.x, z: p.z, prio: 3, r: 0 }));
-  (map.hospitals ?? []).forEach((h, i) => out.push({ id: `h${i}`, en: h.name, kind: 'hospital', x: h.x, z: h.z, prio: 4, r: 0 }));
+  // The government hospital is a landmark already.
+  (map.hospitals ?? []).forEach((h, i) => map.landmarks.some((l) => l.nameEn === h.name) || out.push({ id: `h${i}`, en: h.name, kind: 'hospital', x: h.x, z: h.z, prio: 4, r: 0 }));
   (map.cityPlaces ?? []).forEach((p, i) => out.push({ id: `city-${i}`, en: p.name, te: p.nameTe, kind: 'landmark', x: p.x, z: p.z, prio: 3, r: 0 }));
   (map.busStops ?? []).forEach((s, i) => out.push({ id: `bus-${i}`, en: s.name, te: s.nameTe, kind: 'landmark', x: s.x, z: s.z, prio: 4, r: 0 }));
   return out;

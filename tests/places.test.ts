@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PlaceTracker, shortName, type Place } from '../src/ui/places';
+import { PlaceTracker, buildPlaces, type Place } from '../src/ui/places';
+import { loadRealMapWithTerrain } from './realMap';
 
 const place = (id: string, x: number, r: number): Place => ({ id, en: id, kind: 'landmark', x, z: 0, prio: 1, r });
 
@@ -34,9 +35,13 @@ describe('PlaceTracker', () => {
   });
 });
 
-describe('shortName', () => {
-  it('drops the city name and shortens Govt.', () => {
-    expect(shortName('Kurnool Railway Station')).toBe('Railway Station');
-    expect(shortName('Govt. General Hospital')).toBe('Govt General Hospital');
-  });
+describe('names on the map', () => {
+  it('government places are "Kurnool" plus what they are, each once', async () => {
+    const names = buildPlaces(await loadRealMapWithTerrain()).map((p) => p.en);
+    for (const n of ['Railway Station', 'Bus Stand', 'Government Hospital', 'Medical College', 'District Court', 'Municipal Corporation', 'One Town Police Station']) {
+      expect(names.filter((q) => q === `Kurnool ${n}`), n).toHaveLength(1);
+    }
+    expect(names.filter((n) => /Police Station$/.test(n) && !n.startsWith('Kurnool '))).toEqual([]);
+    expect(names.filter((n) => /Rayala|Vaidya/.test(n))).toEqual([]);
+  }, 30000);
 });
