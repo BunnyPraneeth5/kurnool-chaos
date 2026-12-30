@@ -2,6 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — The boss's palace is live
+
+- Merged `bunny/boss-palace` (parts 1 to 3) into `main` after Bunny's go-ahead; the live site serves the same build and the same map file.
+- Checked on the live site: it loads, solo play starts at the fort, Sultan Mahal is on the map, no console errors. The palace, fight and chase themselves were only played on the laptop version of the same code.
+- Still open: a real phone and its fps, two real players at the palace, Bunny's word on difficulty, rewards and his Telugu lines.
+- Next: A.12 route line on the map.
+
 ## 2026-12-30 — The boss's palace, part 3: his escape and the chase (laptop only, branch `bunny/boss-palace`)
 
 - Beaten in his room, Sultan Bhai gets up, jumps off the balcony, gets into his black SUV with gold bars and flags, and drives out of the gate. The guards leave.
