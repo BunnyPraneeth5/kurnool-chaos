@@ -8,20 +8,46 @@ Names, areas and numbers here are starting values. Nothing marked "Proposed" is 
 - The painted map: each area its own colour and flag, open land has no gang. 7 areas plus Seema Villas (home, safe). Bunny corrects names and borders.
 - You can go anywhere from the start. In a gang's area its members attack you, **your friends and your followers**. Proposed: they shout a warning first.
 - **The boss has a house** in the area. You win the area by going there and beating the boss. This is its own thing, not the end of a list of missions.
-- **Missions are separate quests**: race, delivery, chase a thief, save an auto driver from the gang. Proposed link: each one done in an area takes some guards away from the boss house.
-- They find you: a **missed call** on SeemaFonu, or someone **waving at a chai stall or auto stand** with a problem or a challenge.
+- **Missions are separate quests, always optional, in any order**: race, delivery, chase a thief, save an auto driver from the gang. They never lock or change the boss house (Bunny, 2026-12-30: "Let them roam"). How each one starts is under Old City below.
 - After you win, the boss name on the billboards becomes the player's name. Saved on that phone.
 - Build one area fully (Old City), Bunny plays it, then the rest.
 
 ## Area fight (rooms)
 - Everyone starts in a random area; most areas in 10 minutes wins; fresh every time. The solo story is never touched. Free roam stays the main room game.
 
-## Billboards (732 stand in the city already)
+## Billboards (201 stand in the city already, 4 within 700 m of the fort)
 - Use the ones that exist; add more where they look good; more than one style (big flexi on two posts, tall tower board, wall painting, shop-top board).
 - In a gang area: the boss, then the player who beat them.
 - During a race: the race's live places along the route.
 - Free roam: the top players list.
-- Boss name: Bunny suggested "Reddy Anna". Open: it is a real community's surname and also the name used by a betting site, and our rule is made-up names only. Each area gets its own boss name.
+- Each area gets its own boss name, made up (not a real person, not a community's surname). Old City: open, see below.
+
+## Old City (step 4), talked through with Bunny on 2026-12-30
+Free roam comes first: nothing is locked, there is no first mission, and you can drive straight to the boss and kill him.
+
+**Agreed**
+- Boss house: an **old palace** (stone arches, carved pillars, big wooden gate, courtyard, boss balcony) on open riverside land at x 3655, z -2994, about 640 m from the fort. About 60 x 70 m is free there.
+- Ending: you beat him inside, he runs in his SUV, you stop him on the road.
+- Billboards: the boss at first, the player's name after the win.
+- Your villa opens as **home and garage**: bed, weapon cupboard, garage, money saved. No parties yet.
+- Catch the thief starts with a **phone call from the SP** on SeemaFonu.
+- The leafy compound north of the Police Grounds (about x 2950, z -3010) is the **police training centre**.
+- Some open spots become parking lots, not all of them. Check a spot against the real place first: no building in our map does not mean the land is empty.
+
+**Proposed**
+- Working names: Sultan Bhai (boss; Bunny wants a Muslim name, first idea Rahman Malik), SP Raghava. Good people in the Old City have local names too; nothing religious in the gang story.
+- Gang area 700 m round the fort, without the police land and Seema Villas. 12 guards, 6 to 8 fighting at once. Front gate loud, back gate quiet. 1,000 Kasulu for the win.
+- The SP call: Answer or Cut, no penalty, never in a fight, race or police chase, at least 10 minutes apart. The auto driver waves, the stall owner asks, the racer honks beside you.
+- Villa: Raja Bhavanam first, up to 3 vehicles, saved in solo only and on that phone. The bed fills health and picks morning or night.
+- 10 new billboards, 2 of them score boards; thrown things stain the posters.
+- Real places to build as what they are, with made-up names: Police Grounds, Police Quarters, Kids World (x 2524, z -2188), Exhibition Grounds, Coles College, Government Jr. College, Municipal High School.
+- Parking: Exhibition Grounds by the main road, x 3437 z -3188, x 2805 z -3320. The last two look open from above; Bunny has not confirmed them.
+- Order: boss's palace first, then the villa, missions, billboards, real places, new building designs (not discussed yet).
+
+## After the boss's palace (Bunny, 2026-12-30, ideas from HYD Overdrive, another city's racing game)
+1. **Route line on the map:** tap a place, press Go, and the way shows on both maps. The race already draws such a line.
+2. **Vehicle radio:** a few stations. Free music we may use, author and licence named on the About page; Bunny hears it first.
+3. **Race ghosts:** race against a recording of a best run. Your own best run is kept on the phone; sharing ghosts with friends would need storage online and is not decided.
 
 ## The real city (after Bunny's marks)
 - Bunny marks real highways, main, connecting, colony and service roads, lanes, widths and dividers on `/mark.html`, and pins places where buildings are missing. Bunny's word beats OpenStreetMap. The file goes into `scripts/osm/corrections.json`.
@@ -46,5 +72,5 @@ Must stay smooth on phones, low-poly stays.
 1. Race, upright phone, marking page (branch `bunny/race-phone-marker`).
 2. While Bunny marks: looks and feel 1 and 2, then sounds.
 3. Real roads, dividers, roadside from the marks.
-4. Old City area in full, with the billboards.
+4. Old City area, the boss's palace first. Then the route line, radio and race ghosts, and the rest of the Old City.
 5. The other areas, the room fight, the playable start, buildings area by area. God mode fits in anywhere, it stands alone.

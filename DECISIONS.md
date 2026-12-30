@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | Route line, vehicle radio and race ghosts are planned after the boss's palace | Bunny picked them from HYD Overdrive's ideas |
+| 2026-12-30 | Missions are optional, in any order, and never lock or change the boss house | Bunny: "Let them roam"; go straight to the boss if you want |
+| 2026-12-30 | Match a spot with the real place before calling it empty | 29 of 129 "empty" plots by the fort lie on police, college, church, school and exhibition land |
 | 2026-12-30 | Footpaths are 2 m wide plus the 0.25 m kerb (was 1.4), 1.4 m only where a building or another road is too close | Bunny: 2 m wide |
 | 2026-12-30 | Main roads get most of the vehicles and people; the totals stay the same and colonies get fewer | Bunny: main roads were quiet and colonies full. More in total would cost phone fps |
 | 2026-12-30 | A road is always drawn above ground, grass and water | Bunny: roads looked submerged in low places |

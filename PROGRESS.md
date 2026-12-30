@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Old City talked through (plan only, no game change)
+
+- Agreed and proposed parts are in `docs/design/areas-and-missions.md` under "Old City"; tasks A.7a to A.7f and A.12 to A.14 in `TASKS.md`.
+- Next: Bunny's go-ahead for A.7a, the boss's palace.
+- Questions for Bunny: the boss's name, whether the two small parking spots are really open, how much to do inside the real places, new building designs.
+
 ## 2026-12-30 — One footpath at Raj Vihar, no sunken roads, busy main roads (live)
 
 - Bunny's screenshot: double footpaths at Raj Vihar, roads under the ground in low places, main roads quiet and colonies full.
