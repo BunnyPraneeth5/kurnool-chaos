@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Old City boards: 12 with the boss and 2 score boards, no stains for now | Bunny's choice |
+| 2026-12-31 | The boss stays Sultan Bhai, now written on the posters. Bunny was asked and gave no other name | Rahman Malik is too close to a real politician's name |
+| 2026-12-31 | The board beside the Government Jr. College shows scores, and no board stands by a school, police land, hospital or place of worship. Claude's choice | A gang boss's poster does not belong there |
+| 2026-12-31 | In a room each player sees their own result on the boss boards; the score boards use this session's numbers, nothing new is saved or sent | The win is kept per phone |
 | 2026-12-31 | The Old City's missions are for playing alone; the street gang is in rooms too. Claude's proposal | Rooms have rounds and city events already, and two mission lines at once would confuse. Can be opened to rooms later |
 | 2026-12-31 | Street gang: 3 men at a time, a warning and 5 seconds before they fight, no police stars, 10 Kasulu a man like the guards; they ignore who drives past and who the police are after | You must be able to walk through the Old City without a fight you did not want |
 | 2026-12-31 | Missions pay 200 (race), up to 240 (three meals), 150 (auto driver), 200 (thief). Working numbers, Bunny has not confirmed them | About a city event's pay; the boss stays the big one |

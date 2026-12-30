@@ -3,6 +3,7 @@ import type { MapData, Pt } from './types';
 import { groundY } from './terrain';
 import { decode, poleSpots } from './props';
 import { parkTrees } from './parks';
+import { boardPosts, cityBoards, isReplaced } from './cityBoards';
 
 // Soft shade on the ground round everything that stands still (2026-12-29): a dark edge that
 // fades out from each building, and a soft round patch under each tree, pole and billboard. Not
@@ -155,7 +156,9 @@ export class ShadeMeshes extends THREE.Group {
     for (const [x, z] of decode(map.props.trees, 2)) patch(x / 10, z / 10, TREE_R, 1);
     for (const t of parkTrees(map)) patch(t.x, t.z, TREE_R * t.s, 1);
     for (const [x, z] of poleSpots(map)) patch(x, z, 0.8, 0.9, 6);
+    for (const b of cityBoards(map)) for (const [x, z] of boardPosts(b)) patch(x, z, 1, 0.9, 6);
     for (const [xd, zd, deg] of decode(map.props.hoardings, 3)) {
+      if (isReplaced(map, xd / 10, zd / 10)) continue;
       const a = (deg * Math.PI) / 180;
       for (const t of [-2.2, 2.2]) patch(xd / 10 + Math.cos(a) * t, zd / 10 - Math.sin(a) * t, 1, 0.9, 6);
     }

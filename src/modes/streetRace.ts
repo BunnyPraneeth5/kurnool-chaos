@@ -1,6 +1,6 @@
 import type { Arc, EdgePoint, RoadGraph } from '../ai/graph';
 import type { MapData, Pt } from '../map/types';
-import { ROUND_MINUTES, type GameMode, type RoundState, type Spot } from './types';
+import { ROUND_MINUTES, type GameMode, type ModeCtx, type RoundState, type Spot } from './types';
 
 // Race (Bunny, 2026-12-11): one race mode; the player who proposes it picks where it starts
 // and ends (any two landmarks). Two ways between them (Bunny, 2026-12-29): the main roads, or a
@@ -201,13 +201,22 @@ export function wonRace(s: RoundState, id: string): boolean {
   return mine !== undefined && s.players.every((p) => (finishTime(s, p) ?? Infinity) >= mine);
 }
 
+/** Who leads now: finished first, then more checkpoints, then nearer to the next one. */
+export function raceOrder(s: RoundState, toNext: (id: string) => number): string[] {
+  return [...s.players].sort((a, b) => {
+    const fa = finishTime(s, a) ?? Infinity, fb = finishTime(s, b) ?? Infinity;
+    if (fa !== fb) return fa - fb;
+    return (s.scores[b] ?? 0) - (s.scores[a] ?? 0) || toNext(a) - toNext(b);
+  });
+}
+
 export function raceClock(ms: number): string {
   const t = Math.floor(ms / 10);
   return Math.floor(t / 6000) + ':' + String(Math.floor(t / 100) % 60).padStart(2, '0') + '.' + String(t % 100).padStart(2, '0');
 }
 
 /** The one race mode; courses are worked out on every screen from the picked landmarks. */
-export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor(p: RacePick): Course | null } {
+export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor(p: RacePick): Course | null; places(s: RoundState, ctx: ModeCtx): (readonly [string, string])[] } {
   const cache = new Map<string, Course | null>();
   const courseFor = (p: RacePick): Course | null => {
     const key = `${p.from}>${p.to}>${p.way}`;
@@ -226,6 +235,19 @@ export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor
   return {
     id: 'race',
     courseFor,
+    /** Live places, best first, for the score boards: the finish time, or the checkpoints passed. */
+    places(s, ctx) {
+      const gates = course(s)?.gates;
+      if (!gates || s.phase !== 'playing') return [];
+      const toNext = (id: string): number => {
+        const gate = gates[s.scores[id] ?? 0], pos = ctx.posOf(id);
+        return gate && pos ? Math.hypot(pos.x - gate.x, pos.z - gate.z) : 1e6;
+      };
+      return raceOrder(s, toNext).map((id) => {
+        const t = finishTime(s, id);
+        return [ctx.nickOf(id), t === undefined ? `${s.scores[id] ?? 0}/${gates.length}` : raceClock(t)] as const;
+      });
+    },
     name: 'Race',
     blurb: 'Pick a start, a finish and the way. Follow the blue line through the checkpoints; fastest wins.',
     cleanPick(raw) {

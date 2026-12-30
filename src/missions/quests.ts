@@ -60,6 +60,8 @@ export class RaceQuest implements Quest {
   private t = -COUNT_S;
   private shown = COUNT_S + 1;
   private readonly top: number;
+  /** metres left to the flag: ours and his (Infinity: he is out) */
+  togo: { mine: number; his: number } | null = null;
 
   private constructor(private readonly g: Game, private readonly rival: Rival, private readonly line: Pt[], private readonly card: MissionCard) {
     this.cars = [rival.car];
@@ -97,6 +99,7 @@ export class RaceQuest implements Quest {
     const mine = leftOn(this.line, me(g).x, me(g).z), his = rival.car.wreck > 0 ? Infinity : rival.car.path.length ? leftOn(this.line, rival.car.px, rival.car.pz).left : 0;
     // Off the line (another road): the straight way still left counts.
     const left = mine.off > 60 ? Math.max(mine.left, far(me(g), flag)) : mine.left;
+    this.togo = { mine: left, his };
     if (far(me(g), flag) < FLAG_M) return { k: 'done', pay: MISSION_PAY.race, big: 'Nuvve gelichav!', small: `${RIVAL_NAME} is behind you` };
     if (his < 6) return { k: 'lost', big: 'Seenu gelichadu', small: 'He got to the flag first. He will be back' };
     rival.drive(dt, rivalPace(this.top, his === Infinity ? 0 : his - left), g.inTheWay(rival.car));

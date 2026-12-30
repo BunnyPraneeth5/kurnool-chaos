@@ -10,6 +10,7 @@ import { densify, groundY, lowestGround } from './terrain';
 import { atKurnoolStation, platformCentre, STATION_PLATFORM_HEIGHT } from './stationWalkway';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 import signs from './signNames.json';
+import { boardPosts, cityBoards, isReplaced } from './cityBoards';
 
 // Street details (task K.3): black-and-yellow kerbs and dividers with street lights on
 // main roads, electric poles and wires, roadside neem trees, hoardings, temples, mosques
@@ -316,7 +317,9 @@ export function propWalls(map: MapData): Pt[][] {
   const out: Pt[][] = [];
   for (const run of poleRuns(map)) for (const [x, z] of run) out.push(closed(boxRing(x, z, 0, 0.3, 0.3)));
   for (const [x, z] of decode(map.props.trees, 2)) out.push(closed(boxRing(x / 10, z / 10, 0, 0.5, 0.5)));
+  for (const b of cityBoards(map)) for (const [x, z] of boardPosts(b)) out.push(closed(boxRing(x, z, rad(b.deg), 0.35, 0.35)));
   for (const [x, z, deg] of decode(map.props.hoardings, 3)) {
+    if (isReplaced(map, x / 10, z / 10)) continue;
     const a = rad(deg);
     const sx = Math.cos(a), sz = -Math.sin(a); // along the board
     for (const t of [-2.2, 2.2]) out.push(closed(boxRing(x / 10 + sx * t, z / 10 + sz * t, a, 0.35, 0.35)));
@@ -696,6 +699,7 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
   const backC = new THREE.Color(0x77736f);
   decode(map.props.hoardings, 3).forEach(([xd, zd, deg], i) => {
     const x = xd / 10, z = zd / 10, a = rad(deg);
+    if (isReplaced(map, x, z)) return; // the Old City's own boards (cityBoardsMesh.ts)
     const sx = Math.cos(a), sz = -Math.sin(a);
     const mb = propMb(x, z);
     const g0 = mb.count;

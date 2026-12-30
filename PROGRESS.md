@@ -2,7 +2,19 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Villa home (A.7b), street gang and missions (A.7c), live (start here)
+## 2026-12-31 — Old City boards (A.7d), live (start here)
+
+Merged into `main` after Bunny's yes, from `bunny/billboards`. Build, typecheck and all 559 tests pass.
+
+**Built:** 14 boards within about 700 m of the fort: 4 old billboards and 10 new, on posts (7), shop roofs (4) and painted walls (3). Twelve show Sultan Bhai ("Idi maa area ra!"); once you beat him they show your name and shirt colour ("Idi mana area ra!"), only on that phone. Two are score boards, by the fort circle and beside the Government Jr. College: a race's live places, else the room's top 4 players, else your own best since you opened the game.
+
+**Spots** were picked by a script beside main roads, away from schools, police land, hospitals and places of worship. Nobody has checked them against the real streets.
+
+**Checked** in the game with a script: all 14 boards, the change after a win (forced, not by a real fight), the race with Seenu, a real two-player room, day and night, laptop and phone size. A room race is only covered by a test.
+
+**Not checked:** a real phone; stains on the posters are left for later (Bunny: "No stains yet").
+
+## 2026-12-31 — Villa home (A.7b), street gang and missions (A.7c), live
 
 Merged into `main` after Bunny's yes, from `bunny/old-city-missions` (it holds the villa too).
 

@@ -8,6 +8,8 @@ import { buildLandmarkModels } from './map/landmarkModels';
 import { buildBuildings } from './map/buildings';
 import { buildParks } from './map/parks';
 import { buildProps, setBoardGlow } from './map/props';
+import { CityBoardMeshes } from './map/cityBoardsMesh';
+import { CityBoardPictures } from './ui/cityBoards';
 import { ShadeMeshes } from './map/shade';
 import { buildRail } from './map/rail';
 import { buildWaterways } from './map/waterways';
@@ -166,6 +168,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let buildings: ReturnType<typeof buildBuildings> | undefined;
   let palace: PalaceMeshes | undefined;
   let villas: VillaMeshes | undefined;
+  let oldCityBoards: CityBoardMeshes | undefined;
   const cityP = (async () => {
     const map = await mapP;
     mapForGuide = map;
@@ -192,6 +195,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
           setBoardGlow(l.lamps * 0.75);
         });
         return s;
+      },
+      () => {
+        const b = (oldCityBoards = new CityBoardMeshes(map, quality.level === 'high' ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1));
+        sky.onLook((l) => b.setGlow(l.lamps * 0.75));
+        return b;
       },
       () => buildLandmarkModels(map),
       () => buildPoliceStations(map),
@@ -332,6 +340,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     }),
     'about',
   );
+  if (!oldCityBoards) throw new Error('City built without the Old City boards');
+  const boards = new CityBoardPictures(game, oldCityBoards, room ? () => room.self.nick : undefined);
   menu.add(statsPage(() => game.chaos), 'about');
   menu.add(shopPage(game, () => menu.refresh('shop')));
   menu.add({ ...garagePage(game, () => menu.refresh('garage')), badge: () => game.econ.garageNews });
@@ -425,6 +435,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       game.update(dt);
       afterUpdate();
       events.update(dt);
+      boards.update(dt);
     };
     Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky, __headlights: headlights, __paint: paint, __cull: [cityCull, borderCull] });
   }
@@ -466,6 +477,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     for (let i = 1; i <= steps; i++) game.update(dt, i === steps);
     afterUpdate();
     events.update(steps * dt);
+    boards.update(steps * dt);
     junctionScene.update(Date.now());
     borderMeshes.update();
     buildings?.updateSamples(game.car ?? game.player);
