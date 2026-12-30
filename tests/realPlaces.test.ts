@@ -114,10 +114,13 @@ describe('Real places round the fort (A.7e)', () => {
     });
   });
 
-  it('has a name board for each place, all with made-up names, and lists them', () => {
+  it('has a name board for each place, called Kurnool and what it is, and lists them', () => {
     const texts = new Set(placePlans(map).flatMap((p) => p.plates.map((q) => SIGNS[q.text])));
     expect([...texts].sort()).toEqual([...SIGNS].sort());
-    for (const s of SIGNS) expect(s).not.toMatch(/Coles|Kids World|Government|Govt|Municipal/i);
+    for (const s of SIGNS) {
+      expect(s).toMatch(/^Kurnool /);
+      expect(s).not.toMatch(/Coles|Kids World|Government|Govt|Municipal/i);
+    }
     const listed = buildPlaces(map).map((p) => p.en);
     for (const p of REAL_PLACES) expect(listed).toContain(p.name);
     expect(placeWalls(map).length).toBeGreaterThan(100);

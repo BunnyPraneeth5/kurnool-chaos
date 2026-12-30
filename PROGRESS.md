@@ -7,18 +7,20 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 Finished on branch `bunny/real-places`, **not live**: it waits for Bunny's yes. Build, typecheck and all 571 tests pass.
 
 **Built round the fort**, each with a gate or name board and a line in the Places list (`src/map/realPlaces.ts` is the plan, `src/map/realPlacesMesh.ts` draws it):
-- Rayala Police Training Centre: obstacle course, parade ground, office, watch tower. It lies west and south of the District Court, which our map already has in the middle of that land.
-- Rayala Police Grounds (football), Police Quarters (name board only).
-- Chinnari Lokam, the children's park: turning carousel, slide, swings, toy train, fountain.
-- Rayala Exhibition Grounds: turning giant wheel, stalls, parking lot.
-- Vennela Degree College, Merupu Junior College, Chiguru High School: gate, courts, playground.
+- Kurnool Police Training Centre: obstacle course, parade ground, office, watch tower. It lies west and south of the District Court, which our map already has in the middle of that land.
+- Kurnool Police Grounds (football), Kurnool Police Quarters (name board only).
+- Kurnool Children’s Park: turning carousel, slide, swings, toy train, fountain.
+- Kurnool Exhibition Grounds: turning giant wheel, stalls, parking lot.
+- Kurnool Degree College, Kurnool Junior College, Kurnool High School: gate, courts, playground.
 - Parking lots: Exhibition Grounds and x 2802, z -3314. Eight vehicles wait in them for everybody. The kerb is lowered at the Exhibition Grounds gate, or a slow vehicle could not get out.
 
 **Checked** in the game by day on the laptop, and the park, the wheel and one lot at night in phone size; all eight vehicles drive out to the road. In a room with two tabs, one took a lot lorry: the friend saw it drive and its bay empty.
 
-**Not checked:** a real phone, frame cost before and after. The names and what stands inside are made up; the training centre's border is a guess.
+**Not checked:** a real phone, frame cost before and after. Names are Kurnool plus what the place is (Bunny). What stands inside is made up; the training centre's border is a guess.
 
-**Next:** Bunny's yes to go live, then A.7f new building designs, talk first.
+**Route line, asked by Bunny (not built):** "it was not live, and not in the minimap". Seen in the game: until you press Go the way is grey, found once and only on the city map; close the map without Go and the minimap has only the pin. After Go it is live on both. Proposed: picking a place starts the way at once, from the Places list in the phone too.
+
+**Next:** Bunny's yes to go live, the route line change, then A.7f new building designs, talk first.
 
 ## 2026-12-31 — Camera no longer shakes indoors
 

@@ -264,7 +264,7 @@ Parked by Bunny on 2026-12-28 and taken out of the map, with the empty strip eas
 - Outsides only. Solo players start here; in a room the area can be voted for, one door per player.
 
 ## Real places round the fort (A.7e)
-- Positions follow OpenStreetMap areas; names, gates and contents are invented: Police Grounds, Police Quarters, Kids World (Chinnari Lokam), Exhibition Grounds, Coles College (Vennela Degree College), Government Jr. College (Merupu Junior College), Municipal High School (Chiguru High School).
+- Positions follow OpenStreetMap areas; names, gates and contents are invented: Police Grounds, Police Quarters, Kids World (Kurnool Children’s Park), Exhibition Grounds, Coles College (Kurnool Degree College), Government Jr. College (Kurnool Junior College), Municipal High School (Kurnool High School).
 - Police training centre: gate at x 2937, z -3099, west and south of the District Court. The border is a guess from the satellite picture.
 - Parking lots: Exhibition Grounds (x 2596, z -2451) and x 2802, z -3314, both confirmed by Bunny on 2026-12-31.
 

@@ -4,7 +4,7 @@
 |---|---|---|
 | 2026-12-31 | Parking lots only at the Exhibition Grounds and the north-west plot (x 2805, z -3320); the north-east plot (x 3437, z -3188) stays as it is | Bunny's choice |
 | 2026-12-31 | The police training centre is built beside the District Court, not in place of it. Its border is a guess | The big building on that land is already the court in our map, from a public map pin |
-| 2026-12-31 | Made-up names for the real places, and made-up contents. Claude's choice, Bunny has not confirmed the names | Parody names only; nobody has checked the insides |
+| 2026-12-31 | The real places are called Kurnool plus what they are (Kurnool Police Training Centre, Kurnool Degree College), not invented names. What stands inside is still made up | Bunny's choice; no college's or park's own name is used |
 | 2026-12-31 | Eight vehicles in the two lots, no more | Parked vehicles are numbered up to 63 in room messages; there are 58 now |
 | 2026-12-31 | Indoors the camera comes in fast, goes out slowly and never shows a picture from the far side of a wall, even if that means one quick cut at a corner | Bunny: it was shaking when you go inside |
 | 2026-12-31 | Old City boards: 12 with the boss and 2 score boards, no stains for now | Bunny's choice |

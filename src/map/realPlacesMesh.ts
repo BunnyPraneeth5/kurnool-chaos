@@ -158,13 +158,13 @@ function signPicture(): THREE.CanvasTexture {
   const g = c.getContext('2d');
   if (!g) throw new Error('2D canvas not available for the signs of the real places');
   SIGNS.forEach((t, i) => {
-    const parking = t === 'Parking';
-    g.fillStyle = parking ? '#1f5fae' : /Police/.test(t) ? '#1b3f8f' : t === 'Chinnari Lokam' ? '#c8402f' : '#23272e';
+    const parking = t === 'Kurnool Parking';
+    g.fillStyle = parking ? '#1f5fae' : /Police/.test(t) ? '#1b3f8f' : t === 'Kurnool Children’s Park' ? '#c8402f' : '#23272e';
     g.fillRect(0, i * H, W, H);
     g.strokeStyle = '#f4f1e6';
     g.lineWidth = 5;
     g.strokeRect(7, i * H + 7, W - 14, H - 14);
-    g.fillStyle = t === 'Chinnari Lokam' ? '#ffe07a' : '#ffffff';
+    g.fillStyle = t === 'Kurnool Children’s Park' ? '#ffe07a' : '#ffffff';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = 'bold 78px system-ui, sans-serif';

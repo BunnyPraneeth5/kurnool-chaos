@@ -24,15 +24,15 @@ export interface RealPlace {
 }
 
 export const REAL_PLACES: readonly RealPlace[] = [
-  { id: 'training', name: 'Rayala Police Training Centre', note: 'Parade ground and obstacle course.', x: 2945, z: -3040, r: 58, gate: [2936.8, -3098.6] },
-  { id: 'grounds', name: 'Rayala Police Grounds', note: 'Football ground beside the fort.', x: 2980, z: -2800, r: 60, gate: [2966, -2752] },
-  { id: 'quarters', name: 'Police Quarters', note: 'Where police families live.', x: 2691, z: -2829, r: 0, gate: [2691, -2826] },
-  { id: 'kids', name: 'Chinnari Lokam', note: 'Children’s park with rides.', x: 2530, z: -2200, r: 62, gate: [2553, -2251] },
-  { id: 'exhibition', name: 'Rayala Exhibition Grounds', note: 'Giant wheel, stalls and a parking lot.', x: 2545, z: -2455, r: 75, gate: [2637, -2466] },
-  { id: 'coles', name: 'Vennela Degree College', note: 'College with a basketball court.', x: 2850, z: -2715, r: 55, gate: [2835, -2778] },
-  { id: 'junior', name: 'Merupu Junior College', note: 'College with a volleyball court.', x: 2745, z: -2620, r: 50, gate: [2693, -2638] },
-  { id: 'school', name: 'Chiguru High School', note: 'School with a playground.', x: 2755, z: -2470, r: 50, gate: [2803, -2428] },
-  { id: 'parking', name: 'Parking', note: 'Open parking lot north of the fort.', x: 2802, z: -3314, r: 0, gate: [2770, -3314] },
+  { id: 'training', name: 'Kurnool Police Training Centre', note: 'Parade ground and obstacle course.', x: 2945, z: -3040, r: 58, gate: [2936.8, -3098.6] },
+  { id: 'grounds', name: 'Kurnool Police Grounds', note: 'Football ground beside the fort.', x: 2980, z: -2800, r: 60, gate: [2966, -2752] },
+  { id: 'quarters', name: 'Kurnool Police Quarters', note: 'Where police families live.', x: 2691, z: -2829, r: 0, gate: [2691, -2826] },
+  { id: 'kids', name: 'Kurnool Children’s Park', note: 'Children’s park with rides.', x: 2530, z: -2200, r: 62, gate: [2553, -2251] },
+  { id: 'exhibition', name: 'Kurnool Exhibition Grounds', note: 'Giant wheel, stalls and a parking lot.', x: 2545, z: -2455, r: 75, gate: [2637, -2466] },
+  { id: 'coles', name: 'Kurnool Degree College', note: 'College with a basketball court.', x: 2850, z: -2715, r: 55, gate: [2835, -2778] },
+  { id: 'junior', name: 'Kurnool Junior College', note: 'College with a volleyball court.', x: 2745, z: -2620, r: 50, gate: [2693, -2638] },
+  { id: 'school', name: 'Kurnool High School', note: 'School with a playground.', x: 2755, z: -2470, r: 50, gate: [2803, -2428] },
+  { id: 'parking', name: 'Kurnool Parking', note: 'Open parking lot north of the fort.', x: 2802, z: -3314, r: 0, gate: [2770, -3314] },
 ];
 
 /** The boards' texts; a plate's `text` is the place in this list. */
