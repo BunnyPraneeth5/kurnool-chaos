@@ -4,6 +4,7 @@ import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { ambuLevel } from '../vehicles/ambulance';
 import { CLIP_NAMES, CUES, DRIVE, ambuSirenOf, clipInfo, engineOf, fetchClip, hornOf, policeMix, type ClipName, type Cue, type Horn } from './clips';
 import { Music } from './music';
+import { Radio } from './radio';
 import { newDrive, stepDrive, type DriveIn } from './drive';
 import { mix, nearestEngines, newRevs, pitchAt, stepRevs, type EngineSet, type Heard, type Revs } from './engine';
 
@@ -50,6 +51,7 @@ const OTHERS_M = 45;
 
 class Sound {
   readonly music = new Music();
+  readonly radio = new Radio();
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   /** Downloaded files, kept until the audio context exists to decode them. */
@@ -138,6 +140,7 @@ class Sound {
     this.master.connect(ctx.destination);
     this.applyVolume();
     this.music.connect(ctx, this.master);
+    this.radio.connect(ctx, this.master);
     for (const name of this.files.keys()) void this.loadClip(name);
   }
 
@@ -253,7 +256,7 @@ class Sound {
     const push = throttle * (speed < -0.5 ? -1 : 1) > 0 ? Math.abs(throttle) : 0;
     stepRevs(e.revs, set, speed / VEHICLES[type].top, push, dt);
     const load = e.revs.shifting > 0 ? 0.1 : push;
-    this.tune(e, 0.13 + 0.05 * e.revs.revs + 0.09 * load, 0.25 * e.revs.revs + 0.75 * load);
+    this.tune(e, (0.13 + 0.05 * e.revs.revs + 0.09 * load) * this.radio.under, 0.25 * e.revs.revs + 0.75 * load);
     if (set.road) e.road?.gain.gain.setTargetAtTime(set.road.level * Math.min(1, Math.abs(speed) / VEHICLES[type].top), this.ctx.currentTime, 0.15);
   }
 
@@ -310,7 +313,7 @@ class Sound {
       }
       e.pan!.pan.setTargetAtTime(p.pan * 0.8, ctx.currentTime, 0.1);
       stepRevs(e.revs, set, (v.speed ?? 0) / VEHICLES[v.type].top, 0.5, dt);
-      this.tune(e, 0.13 * p.gain, 0.35);
+      this.tune(e, 0.13 * p.gain * this.radio.under, 0.35);
     }
   }
 

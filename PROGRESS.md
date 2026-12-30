@@ -2,6 +2,29 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Kaburulu FM, the news radio in vehicles (A.13, branch `bunny/radio`, not live)
+
+- Bunny made the 25 voice clips. They are in `public/radio/` at the same loudness, 1 MB together, about 40 KB each, downloaded only when said.
+- `src/audio/radioNews.ts` picks the line: the running city event and what you did first, jokes in quiet times. `src/audio/radio.ts` plays it through a small-speaker sound with a short hiss, engines quieter meanwhile. `src/ui/radioWords.ts` shows the words (bottom on laptops, top on phones).
+- In every vehicle with an engine, also as a rider. Silent on foot, in fights, races, police chases and game rounds. Settings: Vehicle radio On or Off.
+- Checked in the game: every kind of trigger except a room race win (that rule has a test), sound over a car at full throttle, a missing file, sound off. Build, typecheck and all 524 tests pass.
+- Not checked: a real phone, two players, and how it sounds (Bunny listens).
+- Next: Bunny's verdict on voice, loudness and how often; then live.
+
+## 2026-12-30 — Radio news lines to correct (A.13, branch `bunny/radio`)
+
+- Bunny: no songs on the radio, news instead. `docs/design/radio-lines.html` has 25 short lines, each with its meaning and when it plays, and Good, Change, Drop.
+- Nothing is in the game and no voice is made. Every event a line speaks of exists in the game; the code that notices them is not written.
+- Bunny approved all 25. `docs/design/radio-voice.html` has them in Telugu letters (English words stay English, as Sarvam asks), with Copy buttons and steps for making the clips.
+- Next: Bunny makes the 25 clips and says which folder; then the radio in vehicles.
+
+## 2026-12-30 — Songs to choose for the vehicle radio (A.13, branch `bunny/radio`)
+
+- `docs/design/radio-trial.html`: 14 free songs in four station ideas (Indian beats, drums, electronic, slow), each with Yes, Maybe, No. They play from the makers' own sites; nothing was downloaded and nothing is in the game.
+- 13 are by Kevin MacLeod (incompetech.com), one by Shane Ivers (silvermansound.com), all CC BY 4.0: the About page must name them.
+- No Telugu song is on it: free ones were not found, and the film songs marked free on the Internet Archive were put there by other people. The page has four texts for making Telugu songs in Gemini.
+- Next: Bunny's answers, then the radio itself.
+
 ## 2026-12-30 — Bunny's music is live
 
 - Merged `bunny/music` into `main` after Bunny's go-ahead; the live game file and all four tracks are the same as the tested ones.

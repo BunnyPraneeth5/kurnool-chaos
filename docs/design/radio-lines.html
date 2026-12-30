@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correct the radio news</title>
+<style>
+:root { color-scheme: dark; --bg:#15161b; --card:#1f2128; --line:#343743; --text:#f1efe8; --soft:#b5b3ab; --yellow:#ffd21f; }
+* { box-sizing: border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width:760px; margin:0 auto; padding:28px 16px 130px; }
+h1 { font-size:30px; line-height:1.2; margin:0 0 10px; color:var(--yellow); }
+h2 { font-size:22px; margin:0; }
+p { margin:4px 0; }
+.soft { color:var(--soft); }
+section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:20px; }
+.line { border-top:1px solid var(--line); margin-top:16px; padding-top:14px; }
+.when { font-size:14px; color:var(--soft); }
+.say { font-size:19px; font-weight:650; line-height:1.4; }
+fieldset { border:0; padding:0; margin:12px 0 0; display:flex; flex-wrap:wrap; gap:8px; }
+legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+fieldset label { position:relative; }
+fieldset input { position:absolute; opacity:0; }
+fieldset span { display:inline-block; padding:9px 18px; border:1px solid #555967; border-radius:999px; cursor:pointer; }
+fieldset input:checked + span { background:var(--text); color:#17181e; border-color:var(--text); font-weight:650; }
+.fix { margin-top:12px; }
+.lab { display:block; margin-bottom:4px; }
+textarea { width:100%; font:inherit; color:var(--text); background:#17181e; border:1px solid #555967; border-radius:8px; padding:10px 12px; resize:vertical; }
+button { font:inherit; font-weight:650; color:#17181e; background:var(--yellow); border:0; border-radius:10px; padding:10px 16px; min-height:44px; cursor:pointer; }
+button:focus-visible, textarea:focus-visible, input:focus-visible + span { outline:3px solid #7db8ff; outline-offset:2px; }
+footer { position:fixed; inset:auto 0 0 0; background:#101116; border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:14px; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<main>
+<h1>Correct the radio news</h1>
+<p>Read each line aloud, like a news reader. Press <b>Good</b>, <b>Change</b> or <b>Drop</b>. With Change you can write it your way. Then press <b>Copy my answers</b> and paste them in the chat.</p>
+<p class="soft">Nothing here is in the game yet, and no voice is made. Your answers stay on this page if you close it.</p>
+<section>
+<h2>The station</h2>
+<p class="soft">Said first, so you know it is the radio.</p>
+<div class="line" data-n="1">
+<p class="when">1. When you get in a vehicle, sometimes</p>
+<p class="say">Idi Kaburulu FM! Nijam konchem, masala ekkuva.</p>
+<p class="soft">This is Kaburulu FM! A little truth, a lot of masala.</p>
+<fieldset><legend>Line 1</legend><label><input type="radio" name="r1" value="Good"><span>Good</span></label><label><input type="radio" name="r1" value="Change"><span>Change</span></label><label><input type="radio" name="r1" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t1">Write it your way</label><textarea id="t1" rows="3">Idi Kaburulu FM! Nijam konchem, masala ekkuva.</textarea></div>
+</div>
+</section>
+<section>
+<h2>What is happening in the city</h2>
+<p class="soft">Real news: each one plays only when the game has that event running.</p>
+<div class="line" data-n="2">
+<p class="when">2. Cows on Bellary Road</p>
+<p class="say">Bellary Road meeda aavulu vachayi. Horn kottina kadalavu, vaatiki chala time undi.</p>
+<p class="soft">Cows have come onto Bellary Road. Honk all you like, they won&#x27;t move. They have plenty of time.</p>
+<fieldset><legend>Line 2</legend><label><input type="radio" name="r2" value="Good"><span>Good</span></label><label><input type="radio" name="r2" value="Change"><span>Change</span></label><label><input type="radio" name="r2" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t2">Write it your way</label><textarea id="t2" rows="3">Bellary Road meeda aavulu vachayi. Horn kottina kadalavu, vaatiki chala time undi.</textarea></div>
+</div>
+<div class="line" data-n="3">
+<p class="when">3. The Tella SUV gang drives through</p>
+<p class="say">Tella SUV gang city loki vachindi. Moodu bandlu, okka indicator kuda ledu!</p>
+<p class="soft">The Tella SUV gang has entered the city. Three vehicles, not a single indicator!</p>
+<fieldset><legend>Line 3</legend><label><input type="radio" name="r3" value="Good"><span>Good</span></label><label><input type="radio" name="r3" value="Change"><span>Change</span></label><label><input type="radio" name="r3" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t3">Write it your way</label><textarea id="t3" rows="3">Tella SUV gang city loki vachindi. Moodu bandlu, okka indicator kuda ledu!</textarea></div>
+</div>
+<div class="line" data-n="4">
+<p class="when">4. The Sona Masuri rice lorry is out</p>
+<p class="say">Sona Masuri biyyam lorry bayaluderindi. Daani venaka sagam Kurnool kuda bayaluderindi!</p>
+<p class="soft">The Sona Masuri rice lorry has set off. Half of Kurnool has set off behind it!</p>
+<fieldset><legend>Line 4</legend><label><input type="radio" name="r4" value="Good"><span>Good</span></label><label><input type="radio" name="r4" value="Change"><span>Change</span></label><label><input type="radio" name="r4" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t4">Write it your way</label><textarea id="t4" rows="3">Sona Masuri biyyam lorry bayaluderindi. Daani venaka sagam Kurnool kuda bayaluderindi!</textarea></div>
+</div>
+<div class="line" data-n="5">
+<p class="when">5. A weapon drop has landed</p>
+<p class="say">Evaro road meeda pedda box padesaru. Adi courier kaadu, jagratha!</p>
+<p class="soft">Someone dropped a big box on the road. It is not a courier, be careful!</p>
+<fieldset><legend>Line 5</legend><label><input type="radio" name="r5" value="Good"><span>Good</span></label><label><input type="radio" name="r5" value="Change"><span>Change</span></label><label><input type="radio" name="r5" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t5">Write it your way</label><textarea id="t5" rows="3">Evaro road meeda pedda box padesaru. Adi courier kaadu, jagratha!</textarea></div>
+</div>
+<div class="line" data-n="6">
+<p class="when">6. The station race is on and you are not in it</p>
+<p class="say">Station ki race start ayyindi. Train kosam kaadu, Kasula kosam!</p>
+<p class="soft">A race to the station has started. Not for the train, for the money!</p>
+<fieldset><legend>Line 6</legend><label><input type="radio" name="r6" value="Good"><span>Good</span></label><label><input type="radio" name="r6" value="Change"><span>Change</span></label><label><input type="radio" name="r6" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t6">Write it your way</label><textarea id="t6" rows="3">Station ki race start ayyindi. Train kosam kaadu, Kasula kosam!</textarea></div>
+</div>
+<div class="line" data-n="7">
+<p class="when">7. Festival night</p>
+<p class="say">Aakasham choodandi, pandaga modalayyindi! Driver garu, meeru maatram road choodandi.</p>
+<p class="soft">Look at the sky, the festival has started! Driver, you keep looking at the road.</p>
+<fieldset><legend>Line 7</legend><label><input type="radio" name="r7" value="Good"><span>Good</span></label><label><input type="radio" name="r7" value="Change"><span>Change</span></label><label><input type="radio" name="r7" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t7">Write it your way</label><textarea id="t7" rows="3">Aakasham choodandi, pandaga modalayyindi! Driver garu, meeru maatram road choodandi.</textarea></div>
+</div>
+</section>
+<section>
+<h2>What you did</h2>
+<p class="soft">These follow how you play. In a fight, race or chase the radio is silent, so this news comes just after.</p>
+<div class="line" data-n="8">
+<p class="when">8. You crashed many times</p>
+<p class="say">Evaro driver kanipinchina prathi godani guddestunnaru. Godalu complaint icchayi.</p>
+<p class="soft">Some driver is hitting every wall they see. The walls have filed a complaint.</p>
+<fieldset><legend>Line 8</legend><label><input type="radio" name="r8" value="Good"><span>Good</span></label><label><input type="radio" name="r8" value="Change"><span>Change</span></label><label><input type="radio" name="r8" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t8">Write it your way</label><textarea id="t8" rows="3">Evaro driver kanipinchina prathi godani guddestunnaru. Godalu complaint icchayi.</textarea></div>
+</div>
+<div class="line" data-n="9">
+<p class="when">9. You jumped a red light</p>
+<p class="say">Red light ante aagamani, inka speed ga vellamani kaadu. Evarno annatledu, andarni antunnam!</p>
+<p class="soft">Red light means stop, not go faster. We don&#x27;t mean someone, we mean everyone!</p>
+<fieldset><legend>Line 9</legend><label><input type="radio" name="r9" value="Good"><span>Good</span></label><label><input type="radio" name="r9" value="Change"><span>Change</span></label><label><input type="radio" name="r9" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t9">Write it your way</label><textarea id="t9" rows="3">Red light ante aagamani, inka speed ga vellamani kaadu. Evarno annatledu, andarni antunnam!</textarea></div>
+</div>
+<div class="line" data-n="10">
+<p class="when">10. You drove calmly for a few minutes</p>
+<p class="say">Nammaleni vartha! Ee roju okaru evarini guddakunda bandi naduputunnaru.</p>
+<p class="soft">Unbelievable news! Today somebody is driving without hitting anyone.</p>
+<fieldset><legend>Line 10</legend><label><input type="radio" name="r10" value="Good"><span>Good</span></label><label><input type="radio" name="r10" value="Change"><span>Change</span></label><label><input type="radio" name="r10" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t10">Write it your way</label><textarea id="t10" rows="3">Nammaleni vartha! Ee roju okaru evarini guddakunda bandi naduputunnaru.</textarea></div>
+</div>
+<div class="line" data-n="11">
+<p class="when">11. You did some long drifts</p>
+<p class="say">Evaro tyres tho road meeda muggulu vestunnaru. Idi muggula poti kaadu andi!</p>
+<p class="soft">Someone is drawing muggulu on the road with their tyres. This is not a muggulu contest!</p>
+<fieldset><legend>Line 11</legend><label><input type="radio" name="r11" value="Good"><span>Good</span></label><label><input type="radio" name="r11" value="Change"><span>Change</span></label><label><input type="radio" name="r11" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t11">Write it your way</label><textarea id="t11" rows="3">Evaro tyres tho road meeda muggulu vestunnaru. Idi muggula poti kaadu andi!</textarea></div>
+</div>
+<div class="line" data-n="12">
+<p class="when">12. You escaped the police</p>
+<p class="say">Police inka vethukutunnaru. Aa driver matram ekkado tea taagutunnaru.</p>
+<p class="soft">The police are still searching. That driver is drinking tea somewhere.</p>
+<fieldset><legend>Line 12</legend><label><input type="radio" name="r12" value="Good"><span>Good</span></label><label><input type="radio" name="r12" value="Change"><span>Change</span></label><label><input type="radio" name="r12" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t12">Write it your way</label><textarea id="t12" rows="3">Police inka vethukutunnaru. Aa driver matram ekkado tea taagutunnaru.</textarea></div>
+</div>
+<div class="line" data-n="13">
+<p class="when">13. The police caught you</p>
+<p class="say">Speed ga vellina driver okaru police ki dorikaru. Ippudu kadalakunda station lo unnaru.</p>
+<p class="soft">A driver who went very fast was caught by the police. Now they are sitting still at the station.</p>
+<fieldset><legend>Line 13</legend><label><input type="radio" name="r13" value="Good"><span>Good</span></label><label><input type="radio" name="r13" value="Change"><span>Change</span></label><label><input type="radio" name="r13" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t13">Write it your way</label><textarea id="t13" rows="3">Speed ga vellina driver okaru police ki dorikaru. Ippudu kadalakunda station lo unnaru.</textarea></div>
+</div>
+<div class="line" data-n="14">
+<p class="when">14. You won a race</p>
+<p class="say">Race ayipoyindi, Kurnool ki kotha champion vachesaru! Traffic police matram claps kottaledu.</p>
+<p class="soft">The race is over, Kurnool has a new champion! Only the traffic police did not clap.</p>
+<fieldset><legend>Line 14</legend><label><input type="radio" name="r14" value="Good"><span>Good</span></label><label><input type="radio" name="r14" value="Change"><span>Change</span></label><label><input type="radio" name="r14" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t14">Write it your way</label><textarea id="t14" rows="3">Race ayipoyindi, Kurnool ki kotha champion vachesaru! Traffic police matram claps kottaledu.</textarea></div>
+</div>
+<div class="line" data-n="15">
+<p class="when">15. You come back from the hospital</p>
+<p class="say">Doctor rest teesukomannaru. Patient bandi taalam adigaru.</p>
+<p class="soft">The doctor said take rest. The patient asked for the vehicle keys.</p>
+<fieldset><legend>Line 15</legend><label><input type="radio" name="r15" value="Good"><span>Good</span></label><label><input type="radio" name="r15" value="Change"><span>Change</span></label><label><input type="radio" name="r15" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t15">Write it your way</label><textarea id="t15" rows="3">Doctor rest teesukomannaru. Patient bandi taalam adigaru.</textarea></div>
+</div>
+<div class="line" data-n="16">
+<p class="when">16. A vehicle blew up near you</p>
+<p class="say">Road meeda oka bandi pelipoyindi. Insurance vaallu phone switch off chesukunnaru.</p>
+<p class="soft">A vehicle blew up on the road. The insurance people have switched off their phones.</p>
+<fieldset><legend>Line 16</legend><label><input type="radio" name="r16" value="Good"><span>Good</span></label><label><input type="radio" name="r16" value="Change"><span>Change</span></label><label><input type="radio" name="r16" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t16">Write it your way</label><textarea id="t16" rows="3">Road meeda oka bandi pelipoyindi. Insurance vaallu phone switch off chesukunnaru.</textarea></div>
+</div>
+<div class="line" data-n="17">
+<p class="when">17. You beat Sultan Bhai</p>
+<p class="say">Breaking news! Sultan Bhai dorikipoyadu. Old City lo ee roju tea free!</p>
+<p class="soft">Breaking news! Sultan Bhai is caught. Free tea in the Old City today!</p>
+<fieldset><legend>Line 17</legend><label><input type="radio" name="r17" value="Good"><span>Good</span></label><label><input type="radio" name="r17" value="Change"><span>Change</span></label><label><input type="radio" name="r17" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t17">Write it your way</label><textarea id="t17" rows="3">Breaking news! Sultan Bhai dorikipoyadu. Old City lo ee roju tea free!</textarea></div>
+</div>
+<div class="line" data-n="18">
+<p class="when">18. Sultan Bhai got away from you</p>
+<p class="say">Sultan Bhai thappinchukunnadu. Police kuda vethukutaru anta, lunch ayyaka.</p>
+<p class="soft">Sultan Bhai has escaped. They say the police will search too, after lunch.</p>
+<fieldset><legend>Line 18</legend><label><input type="radio" name="r18" value="Good"><span>Good</span></label><label><input type="radio" name="r18" value="Change"><span>Change</span></label><label><input type="radio" name="r18" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t18">Write it your way</label><textarea id="t18" rows="3">Sultan Bhai thappinchukunnadu. Police kuda vethukutaru anta, lunch ayyaka.</textarea></div>
+</div>
+</section>
+<section>
+<h2>Time of day</h2>
+<p class="soft">Follows the day and night in the game.</p>
+<div class="line" data-n="19">
+<p class="when">19. Morning</p>
+<p class="say">Subhodayam Kurnool! Mundu tiffin, tarvata traffic.</p>
+<p class="soft">Good morning Kurnool! First breakfast, then traffic.</p>
+<fieldset><legend>Line 19</legend><label><input type="radio" name="r19" value="Good"><span>Good</span></label><label><input type="radio" name="r19" value="Change"><span>Change</span></label><label><input type="radio" name="r19" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t19">Write it your way</label><textarea id="t19" rows="3">Subhodayam Kurnool! Mundu tiffin, tarvata traffic.</textarea></div>
+</div>
+<div class="line" data-n="20">
+<p class="when">20. Night</p>
+<p class="say">Raatri ayyindi, headlights vesukondi. Horn matram vaddu, Kurnool nidrapothondi.</p>
+<p class="soft">It is night, switch on your headlights. But no horn please, Kurnool is sleeping.</p>
+<fieldset><legend>Line 20</legend><label><input type="radio" name="r20" value="Good"><span>Good</span></label><label><input type="radio" name="r20" value="Change"><span>Change</span></label><label><input type="radio" name="r20" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t20">Write it your way</label><textarea id="t20" rows="3">Raatri ayyindi, headlights vesukondi. Horn matram vaddu, Kurnool nidrapothondi.</textarea></div>
+</div>
+</section>
+<section>
+<h2>Just for fun</h2>
+<p class="soft">Jokes for the quiet times. They can play any time.</p>
+<div class="line" data-n="21">
+<p class="when">21. Weather</p>
+<p class="say">Ee roju kuda enda. Repu kuda enda. Umbrella teesukondi, vaana kosam kaadu!</p>
+<p class="soft">Sun today. Sun tomorrow too. Take an umbrella, not for the rain!</p>
+<fieldset><legend>Line 21</legend><label><input type="radio" name="r21" value="Good"><span>Good</span></label><label><input type="radio" name="r21" value="Change"><span>Change</span></label><label><input type="radio" name="r21" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t21">Write it your way</label><textarea id="t21" rows="3">Ee roju kuda enda. Repu kuda enda. Umbrella teesukondi, vaana kosam kaadu!</textarea></div>
+</div>
+<div class="line" data-n="22">
+<p class="when">22. Autos</p>
+<p class="say">Auto lo mugguru koorchovali. Ee roju oka auto lo padakondu mandi ekkaru, driver bayata unnaru.</p>
+<p class="soft">Three people should sit in an auto. Today eleven got into one, and the driver is outside.</p>
+<fieldset><legend>Line 22</legend><label><input type="radio" name="r22" value="Good"><span>Good</span></label><label><input type="radio" name="r22" value="Change"><span>Change</span></label><label><input type="radio" name="r22" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t22">Write it your way</label><textarea id="t22" rows="3">Auto lo mugguru koorchovali. Ee roju oka auto lo padakondu mandi ekkaru, driver bayata unnaru.</textarea></div>
+</div>
+<div class="line" data-n="23">
+<p class="when">23. Rajvihar, only when you are far from it</p>
+<p class="say">Rajvihar daggara traffic aagipoyindi. Andaru horn kodutunnaru, enduko evariki teliyadu.</p>
+<p class="soft">Traffic has stopped at Rajvihar. Everyone is honking, nobody knows why.</p>
+<fieldset><legend>Line 23</legend><label><input type="radio" name="r23" value="Good"><span>Good</span></label><label><input type="radio" name="r23" value="Change"><span>Change</span></label><label><input type="radio" name="r23" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t23">Write it your way</label><textarea id="t23" rows="3">Rajvihar daggara traffic aagipoyindi. Andaru horn kodutunnaru, enduko evariki teliyadu.</textarea></div>
+</div>
+<div class="line" data-n="24">
+<p class="when">24. Bus Stand</p>
+<p class="say">Bus Stand ki oka bus time ki vachindi. Evaru nammaledu, andaru miss ayyaru.</p>
+<p class="soft">A bus came to the Bus Stand on time. Nobody believed it, so everyone missed it.</p>
+<fieldset><legend>Line 24</legend><label><input type="radio" name="r24" value="Good"><span>Good</span></label><label><input type="radio" name="r24" value="Change"><span>Change</span></label><label><input type="radio" name="r24" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t24">Write it your way</label><textarea id="t24" rows="3">Bus Stand ki oka bus time ki vachindi. Evaru nammaledu, andaru miss ayyaru.</textarea></div>
+</div>
+<div class="line" data-n="25">
+<p class="when">25. Potholes</p>
+<p class="say">Road meeda gunta undi ani complaint vachindi. Gunta chuttu road undi kada ani reply ichharu.</p>
+<p class="soft">Someone complained that there is a pothole in the road. The reply was: there is road around the pothole, no?</p>
+<fieldset><legend>Line 25</legend><label><input type="radio" name="r25" value="Good"><span>Good</span></label><label><input type="radio" name="r25" value="Change"><span>Change</span></label><label><input type="radio" name="r25" value="Drop"><span>Drop</span></label></fieldset>
+<div class="fix" hidden><label class="lab" for="t25">Write it your way</label><textarea id="t25" rows="3">Road meeda gunta undi ani complaint vachindi. Gunta chuttu road undi kada ani reply ichharu.</textarea></div>
+</div>
+</section>
+<section>
+<h2>Your own lines</h2>
+<p class="soft">Kurnool jokes only you and your friends know are the best ones.</p>
+<label class="lab" for="own">One line of news in each row</label>
+<textarea id="own" rows="5"></textarea>
+</section>
+</main>
+<footer><span id="count" role="status"></span><button id="all" type="button">Copy my answers</button></footer>
+<script>
+const lines=[...document.querySelectorAll('.line')], KEY='kc.radio-lines', count=document.getElementById('count'), own=document.getElementById('own');
+let saved={}; try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
+const pick=l=>l.querySelector('input:checked')?.value;
+const box=l=>l.querySelector('textarea');
+const show=()=>{for(const l of lines)l.querySelector('.fix').hidden=pick(l)!=='Change';count.textContent=lines.filter(pick).length+' of '+lines.length+' answered'};
+const save=()=>{const o={own:own.value};for(const l of lines)if(pick(l))o[l.dataset.n]=[pick(l),box(l).value];try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
+for(const l of lines){const s=saved[l.dataset.n];if(!s)continue;const r=[...l.querySelectorAll('input')].find(i=>i.value===s[0]);if(r)r.checked=true;box(l).value=s[1]}
+own.value=saved.own||'';
+document.addEventListener('input',()=>{show();save()});
+show();
+const report=()=>{
+  const by=v=>lines.filter(l=>pick(l)===v), nums=a=>a.map(l=>l.dataset.n).join(', ')||'none';
+  const out=['Radio lines','Good: '+nums(by('Good')),'Drop: '+nums(by('Drop')),'Change:'+(by('Change').length?'':' none')];
+  for(const l of by('Change'))out.push(l.dataset.n+'. '+box(l).value.trim());
+  const left=lines.filter(l=>!pick(l)); if(left.length)out.push('Not answered: '+nums(left));
+  if(own.value.trim())out.push('My own lines:',own.value.trim());
+  return out.join('\n');
+};
+document.getElementById('all').addEventListener('click',async e=>{const b=e.currentTarget,t=report();try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{prompt('Copy this:',t)}setTimeout(()=>b.textContent='Copy my answers',1500)});
+</script>
+</body>
+</html>

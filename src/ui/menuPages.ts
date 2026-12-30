@@ -63,6 +63,7 @@ export function settingsPage(qualityNow: 'low' | 'high', controls: ControlHooks)
         choice('Sound', 'sound', [[true, 'On'], [false, 'Off']], 'Engine, horns, sirens and beeps. Starts after your first tap or key press.'),
         choice('Volume', 'volume', [['low', 'Low'], ['normal', 'Normal'], ['high', 'High']]),
         choice('Music', 'music', [['off', 'Off'], ['low', 'Low'], ['normal', 'Normal']], 'On the start screen, in races, at Sultan Mahal and in big police chases. About 2.3 MB of data per track, only when it plays.'),
+        choice('Vehicle radio', 'radio', [[true, 'On'], [false, 'Off']], 'Kaburulu FM: short news in Telugu while you are in a vehicle, about the city and about how you drive. Silent in fights, races and chases.'),
         h('p', 'note', 'Settings are saved on this device.'),
       ];
     },
@@ -196,6 +197,8 @@ export function aboutPage(): MenuPage {
         soundList(),
         h('h3', '', 'Music'),
         p(`Made by Bunny with Google Gemini. ${TRACK_NAMES.map((n) => `${TRACKS[n].title}: ${TRACKS[n].use}`).join('; ')}.`),
+        h('h3', '', 'Radio voice'),
+        p('Kaburulu FM: jokes, not real news. The voice is computer-made, by Bunny with Sarvam AI.'),
       ];
     },
   };

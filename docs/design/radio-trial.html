@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose the radio songs</title>
+<style>
+:root { color-scheme: dark; --bg:#15161b; --card:#1f2128; --line:#343743; --text:#f1efe8; --soft:#b5b3ab; --yellow:#ffd21f; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width:760px; margin:0 auto; padding:28px 16px 130px; }
+h1 { font-size:30px; line-height:1.2; margin:0 0 10px; color:var(--yellow); }
+h2 { font-size:22px; margin:0; }
+h3 { font-size:17px; margin:0; }
+p { margin:4px 0; }
+.soft, .meta { color:var(--soft); }
+.meta { font-size:14px; }
+.bad { color:#ff9c8c; }
+section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:20px; }
+.song { border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }
+.song.on h3 { color:var(--yellow); }
+audio { display:block; width:100%; height:44px; margin:10px 0; }
+a { color:#9cc9ff; }
+fieldset { border:0; padding:0; margin:0; display:flex; gap:8px; }
+legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+label { position:relative; }
+label input { position:absolute; opacity:0; }
+label span { display:inline-block; padding:9px 18px; border:1px solid #555967; border-radius:999px; cursor:pointer; }
+label input:checked + span { background:var(--text); color:#17181e; border-color:var(--text); font-weight:650; }
+button { font:inherit; font-weight:650; color:#17181e; background:var(--yellow); border:0; border-radius:10px; padding:10px 16px; min-height:44px; cursor:pointer; }
+.plain { background:#33353f; color:var(--text); }
+button:focus-visible, a:focus-visible, input:focus-visible + span { outline:3px solid #7db8ff; outline-offset:2px; }
+.prompt { background:#17181e; border-radius:8px; padding:10px 12px; margin:8px 0; }
+footer { position:fixed; inset:auto 0 0 0; background:#101116; border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:14px; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<main>
+<h1>Choose the radio songs</h1>
+<p>Play each song and press Yes, Maybe or No. Then press <b>Copy my answers</b> and paste them in the chat. Nothing here is in the game yet, and the station names are only ideas.</p>
+<p class="soft">All songs are CC BY 4.0: free to use, also in a game, if the About page names the maker. They play from the makers' own sites, so you need internet.</p>
+<section>
+<h2>Rayala Beats FM</h2>
+<p class="soft">Indian instruments with a beat</p>
+<div class="song" data-title="Naraina">
+<h3 id="s1">Naraina</h3>
+<p class="meta">Bollywood meets club music · 3:31 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400053" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Naraina.mp3" aria-labelledby="s1"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Naraina: keep it?</legend><label><input type="radio" name="r1" value="Yes"><span>Yes</span></label><label><input type="radio" name="r1" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r1" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Vadodora">
+<h3 id="s2">Vadodora</h3>
+<p class="meta">Sitar and flute over a hip beat · 3:43 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400049" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Vadodora.mp3" aria-labelledby="s2"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Vadodora: keep it?</legend><label><input type="radio" name="r2" value="Yes"><span>Yes</span></label><label><input type="radio" name="r2" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r2" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Jalandhar">
+<h3 id="s3">Jalandhar</h3>
+<p class="meta">Slow groove, sitar and lots of drums · 4:09 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400018" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Jalandhar.mp3" aria-labelledby="s3"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Jalandhar: keep it?</legend><label><input type="radio" name="r3" value="Yes"><span>Yes</span></label><label><input type="radio" name="r3" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r3" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Bombay Summer">
+<h3 id="s4">Bombay Summer</h3>
+<p class="meta">Flute, sitar, tabla and harmonium, warm and easy · 2:04 · Shane Ivers · <a href="https://www.silvermansound.com/free-music/bombay-summer" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://www.silvermansound.com/wp-content/uploads/bombay-summer.mp3" aria-labelledby="s4"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Bombay Summer: keep it?</legend><label><input type="radio" name="r4" value="Yes"><span>Yes</span></label><label><input type="radio" name="r4" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r4" value="No"><span>No</span></label></fieldset>
+</div>
+</section>
+<section>
+<h2>Teen Maar FM</h2>
+<p class="soft">Only drums, like a street procession. These are Brazilian and big-drum tracks, the closest free ones to dappu</p>
+<div class="song" data-title="Lagoa v2">
+<h3 id="s5">Lagoa v2</h3>
+<p class="meta">Fast carnival drums · 3:14 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100865" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lagoa%20v2.mp3" aria-labelledby="s5"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Lagoa v2: keep it?</legend><label><input type="radio" name="r5" value="Yes"><span>Yes</span></label><label><input type="radio" name="r5" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r5" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Suvaco do Cristo">
+<h3 id="s6">Suvaco do Cristo</h3>
+<p class="meta">Dark, heavy carnival drums · 2:36 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100867" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Suvaco%20do%20Cristo.mp3" aria-labelledby="s6"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Suvaco do Cristo: keep it?</legend><label><input type="radio" name="r6" value="Yes"><span>Yes</span></label><label><input type="radio" name="r6" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r6" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Big Drumming">
+<h3 id="s7">Big Drumming</h3>
+<p class="meta">Four players on four big drums · 3:42 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100000" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Big%20Drumming.mp3" aria-labelledby="s7"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Big Drumming: keep it?</legend><label><input type="radio" name="r7" value="Yes"><span>Yes</span></label><label><input type="radio" name="r7" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r7" value="No"><span>No</span></label></fieldset>
+</div>
+</section>
+<section>
+<h2>Night Drive FM</h2>
+<p class="soft">Electronic, for driving fast</p>
+<div class="song" data-title="Latin Industries">
+<h3 id="s8">Latin Industries</h3>
+<p class="meta">Hard dance beat with a big ending · 3:21 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200015" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Latin%20Industries.mp3" aria-labelledby="s8"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Latin Industries: keep it?</legend><label><input type="radio" name="r8" value="Yes"><span>Yes</span></label><label><input type="radio" name="r8" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r8" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Ethernight Club">
+<h3 id="s9">Ethernight Club</h3>
+<p class="meta">Dark night club, slow build · 5:06 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100002" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ethernight%20Club.mp3" aria-labelledby="s9"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Ethernight Club: keep it?</legend><label><input type="radio" name="r9" value="Yes"><span>Yes</span></label><label><input type="radio" name="r9" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r9" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Cut and Run">
+<h3 id="s10">Cut and Run</h3>
+<p class="meta">Modern club music, aggressive · 3:35 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100851" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cut%20and%20Run.mp3" aria-labelledby="s10"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Cut and Run: keep it?</legend><label><input type="radio" name="r10" value="Yes"><span>Yes</span></label><label><input type="radio" name="r10" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r10" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="MTA">
+<h3 id="s11">MTA</h3>
+<p class="meta">City beat, good for rap · 2:57 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100631" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/MTA.mp3" aria-labelledby="s11"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>MTA: keep it?</legend><label><input type="radio" name="r11" value="Yes"><span>Yes</span></label><label><input type="radio" name="r11" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r11" value="No"><span>No</span></label></fieldset>
+</div>
+</section>
+<section>
+<h2>Challaga FM</h2>
+<p class="soft">Slow and easy, for the evening</p>
+<div class="song" data-title="Vadodora Chill Mix">
+<h3 id="s12">Vadodora Chill Mix</h3>
+<p class="meta">The same song as Vadodora without the lead tune · 3:43 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400050" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Vadodora%20Chill%20Mix.mp3" aria-labelledby="s12"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Vadodora Chill Mix: keep it?</legend><label><input type="radio" name="r12" value="Yes"><span>Yes</span></label><label><input type="radio" name="r12" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r12" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Lotus">
+<h3 id="s13">Lotus</h3>
+<p class="meta">Soft drums only, no tune · 5:28 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900019" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lotus.mp3" aria-labelledby="s13"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Lotus: keep it?</legend><label><input type="radio" name="r13" value="Yes"><span>Yes</span></label><label><input type="radio" name="r13" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r13" value="No"><span>No</span></label></fieldset>
+</div>
+<div class="song" data-title="Limit 70">
+<h3 id="s14">Limit 70</h3>
+<p class="meta">Calm synths, made with highways in mind · 5:02 · Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900042" target="_blank" rel="noopener">page</a></p>
+<audio controls preload="none" src="https://incompetech.com/music/royalty-free/mp3-royaltyfree/Limit%2070.mp3" aria-labelledby="s14"></audio>
+<p class="bad" role="alert" hidden>This song did not load from its site.</p>
+<fieldset><legend>Limit 70: keep it?</legend><label><input type="radio" name="r14" value="Yes"><span>Yes</span></label><label><input type="radio" name="r14" value="Maybe"><span>Maybe</span></label><label><input type="radio" name="r14" value="No"><span>No</span></label></fieldset>
+</div>
+</section>
+<section>
+<h2>Telugu songs, made by you</h2>
+<p class="soft">I found no Telugu song that is really free to use. You can make some in Gemini, like your other four tracks. Copy a text, change what you like, and send me the files.</p>
+<div class="song"><h3>Rayalaseema folk</h3><p class="prompt" id="p0">Original instrumental in Telugu folk style, 100 BPM. Dappu and dolu drums, a simple flute melody, hand claps, village fair feeling. Warm and happy. Leave space in the mix, no loud drops. No singing. About 2 minutes 30 seconds.</p><button class="plain" type="button" data-copy="p0">Copy</button></div>
+<div class="song"><h3>Teen maar</h3><p class="prompt" id="p1">Original instrumental teen maar procession music from Andhra, 140 BPM. Dappu, brass band and whistles, dancing on the street. No singing. Same energy from start to end. About 2 minutes 30 seconds.</p><button class="plain" type="button" data-copy="p1">Copy</button></div>
+<div class="song"><h3>Mass beat with singing</h3><p class="prompt" id="p2">Original Telugu mass song, 110 BPM, with a male voice and a crowd answering. Words about driving through the city with friends, funny and boasting. Clean words, no names of real people, films, gods or castes. About 2 minutes 30 seconds.</p><button class="plain" type="button" data-copy="p2">Copy</button></div>
+<div class="song"><h3>Evening melody</h3><p class="prompt" id="p3">Original slow Telugu melody, 80 BPM. Soft female humming, violin, tabla and light electric piano, driving by the river at sunset. About 2 minutes 30 seconds.</p><button class="plain" type="button" data-copy="p3">Copy</button></div>
+</section>
+</main>
+<footer><span id="count" role="status"></span><button id="all" type="button">Copy my answers</button></footer>
+<script>
+const songs=[...document.querySelectorAll('.song[data-title]')], KEY='kc.radio-trial', count=document.getElementById('count');
+let saved={}; try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
+const answers=()=>Object.fromEntries(songs.map(s=>[s.dataset.title,s.querySelector('input:checked')?.value]).filter(a=>a[1]));
+const show=()=>{count.textContent=Object.keys(answers()).length+' of '+songs.length+' answered'};
+for(const s of songs){
+  const a=s.querySelector('audio');
+  a.addEventListener('play',()=>{for(const o of songs)if(o!==s)o.querySelector('audio').pause();s.classList.add('on')});
+  a.addEventListener('pause',()=>s.classList.remove('on'));
+  a.addEventListener('error',()=>{s.querySelector('.bad').hidden=false});
+  const old=[...s.querySelectorAll('input')].find(i=>i.value===saved[s.dataset.title]); if(old)old.checked=true;
+  s.addEventListener('change',()=>{try{localStorage.setItem(KEY,JSON.stringify(answers()))}catch{} show()});
+}
+show();
+const copy=async(b,t)=>{const was=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{prompt('Copy this:',t)}setTimeout(()=>b.textContent=was,1500)};
+for(const b of document.querySelectorAll('[data-copy]'))b.addEventListener('click',()=>copy(b,document.getElementById(b.dataset.copy).textContent));
+document.getElementById('all').addEventListener('click',e=>{const a=answers();copy(e.currentTarget,'Radio songs: '+['Yes','Maybe','No'].map(v=>v+': '+(Object.keys(a).filter(t=>a[t]===v).join(', ')||'none')).join('. '))});
+</script>
+</body>
+</html>

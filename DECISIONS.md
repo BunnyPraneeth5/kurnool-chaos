@@ -18,6 +18,8 @@
 | 2026-12-30 | Match a spot with the real place before calling it empty | 29 of 129 "empty" plots by the fort lie on police, college, church, school and exhibition land |
 | 2026-12-30 | Footpaths are 2 m wide plus the 0.25 m kerb (was 1.4), 1.4 m only where a building or another road is too close | Bunny: 2 m wide |
 | 2026-12-30 | Main roads get most of the vehicles and people; the totals stay the same and colonies get fewer | Bunny: main roads were quiet and colonies full. More in total would cost phone fps |
+| 2026-12-30 | The radio talks at most every 40 s with real news and every 2 to 3 minutes with jokes; the same line waits 8 minutes | Bunny: random news that follows how players play; often enough to notice, not annoying |
+| 2026-12-30 | The vehicle radio plays news lines, no songs | Bunny: we do not need songs; news about traffic and the city is something new |
 | 2026-12-30 | A road is always drawn above ground, grass and water | Bunny: roads looked submerged in low places |
 | 2026-12-30 | CC BY recordings are allowed when the author and licence are named on the About page | The only free South Indian bus horn is CC BY; Bunny chose it |
 | 2026-12-30 | Which horn, bell or siren a vehicle has is picked on each phone and not sent to friends | Same as bike engines: it would add to every room message for little |

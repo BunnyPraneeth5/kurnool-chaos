@@ -314,6 +314,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // Round 2: home-screen widgets and the free roam round (F.8).
   // Random city events (F.10): made before the room session, which adds friends to them.
   const events = new EventPlay(game, scene, camera);
+  game.dayPhase = () => sky.phase;
   menu.setWidgets(phoneWidgets(game, menu, () => events.widget()));
   wireFreeRoam(game, menu);
   menu.add(cheatsPage(game, () => menu.refresh('cheats')));

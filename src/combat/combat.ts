@@ -425,7 +425,10 @@ export class Combat {
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
     g.life.cops.clear();
     this.officers.clear();
-    if (h) g.toFoot(h.x, h.z, h.a);
+    if (h) {
+      g.toFoot(h.x, h.z, h.a);
+      sound.radio.news.note('hospital');
+    }
     refill(this.inv);
     refill(this.inv, false);
     g.toast(h ? `Malli lechav! Back on your feet at ${h.name}` : 'Malli lechav! Back on your feet');
@@ -956,6 +959,7 @@ export class Combat {
     sound.thud(1);
     const me = g.car ?? g.player;
     const dm = Math.hypot(me.x - x, me.z - z);
+    if (cause === 'wreck' && dm < 100) sound.radio.news.note('blast');
     if (dm < 30) {
       g.shake(Math.max(0.15, 0.6 * (1 - dm / 30)));
       buzz(60);
@@ -1356,7 +1360,10 @@ export class Combat {
       } else if (e.k === 'drive') {
         if (!this.down && gang.away(p.x, p.z) < WATCH_SUV_M) g.toast(`Pattuko ra! Stop ${BOSS_NAME}'s SUV`, 'bad');
       } else if (e.k === 'losing') g.toast(`${BOSS_NAME} is getting away!`, 'bad');
-      else if (e.k === 'escaped') g.toast(`Thappinchukunnadu! ${BOSS_NAME} got away. He will be back at his palace`, 'bad');
+      else if (e.k === 'escaped') {
+        g.toast(`Thappinchukunnadu! ${BOSS_NAME} got away. He will be back at his palace`, 'bad');
+        sound.radio.news.note('boss-away');
+      }
       else if (e.k === 'crash') {
         for (const o of e.into) this.knockedByHim(o);
       } else if (e.k === 'shot' || e.k === 'swing') {
@@ -1444,6 +1451,7 @@ export class Combat {
     const g = this.game, me = g.car ?? g.player;
     if (this.down || this.gang!.away(me.x, me.z) > CHASE_M) return;
     const { first, saved } = saveWin(OLD_CITY);
+    sound.radio.news.note('boss-beaten');
     const n = first ? EARN.boss : EARN.bossAgain;
     g.chaos.add(CHAOS.wreck * 4, `${BOSS_NAME} beaten`, n);
     g.bigHit(1);

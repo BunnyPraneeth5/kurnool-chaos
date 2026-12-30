@@ -26,7 +26,8 @@ import { gamesPage } from '../ui/gamesPage';
 import { Beacon, flashLightBars, setPoliceLook } from '../modes/visuals';
 import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
-import { finishTime, isRace, raceMode } from '../modes/streetRace';
+import { sound } from '../audio/sound';
+import { finishTime, isRace, raceMode, wonRace } from '../modes/streetRace';
 import type { ModeCtx, RoundState } from '../modes/types';
 import { goToBlocked } from '../modes/goTo';
 
@@ -260,7 +261,7 @@ export function startRoomSession(
     }
     return out;
   };
-  let savedRound = -1;
+  let savedRound = -1, toldRound = -1;
   rounds.onChange = () => {
     const s = rounds.state;
     if (isRace(s.mode) && s.phase !== 'lobby' && s.round !== savedRound) {
@@ -270,6 +271,10 @@ export function startRoomSession(
         void r.saveRace(`${String(s.data.from)}-${String(s.data.to)}`, game.car?.type ?? game.ride?.type ?? 'foot', ms)
           .catch(() => chat.notice('Your finish time could not be saved online.'));
       }
+    }
+    if (isRace(s.mode) && s.phase === 'results' && s.round !== toldRound) {
+      toldRound = s.round;
+      if (wonRace(s, r.myId)) sound.radio.news.note('race-won');
     }
     gameUi.refresh();
     exits.menu.refresh('games');
