@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2026-12-30 — Radio news lines to correct (A.13, branch `bunny/radio`)
+
+- Bunny: no songs on the radio, news instead. `docs/design/radio-lines.html` has 25 short lines, each with its meaning and when it plays, and Good, Change, Drop.
+- Nothing is in the game and no voice is made. Every event a line speaks of exists in the game; the code that notices them is not written.
+- Next: Bunny's answers, then the lines in Telugu letters for the voice, then the clips.
+
 ## 2026-12-30 — Songs to choose for the vehicle radio (A.13, branch `bunny/radio`)
 
 - `docs/design/radio-trial.html`: 14 free songs in four station ideas (Indian beats, drums, electronic, slow), each with Yes, Maybe, No. They play from the makers' own sites; nothing was downloaded and nothing is in the game.
