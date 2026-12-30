@@ -2,7 +2,7 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-30 — One footpath at Raj Vihar, no sunken roads, busy main roads (branch `bunny/rajvihar-paths-traffic`, not live)
+## 2026-12-30 — One footpath at Raj Vihar, no sunken roads, busy main roads (live)
 
 - Bunny's screenshot: double footpaths at Raj Vihar, roads under the ground in low places, main roads quiet and colonies full.
 - Double footpaths: hand-made ones from the older map lay beside the new ones. Removed; the map build rounds Raj Vihar's corners like every other junction. Two green beds with a thin edge fill the corners. A scan of the whole city found no other pair side by side. Loose kerb scraps under 3 m are gone.
@@ -11,6 +11,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 - Footpaths are 2 m wide everywhere (was 1.4), plus the 0.25 m kerb. About 1% of the 73.6 km stays 1.4 m beside close buildings and roads; no new gaps.
 - Cost: opening the city takes about 0.7 s longer on this laptop, for the road, water and grass surfaces.
 - Checked: build, typecheck, all 447 tests; Raj Vihar, eight low places and a colony looked at in the game, no errors. Not checked: a real phone, two players.
+- Live (`32944b2`): all 447 tests passed again on `main`; the live map and game files are the same as ours; Raj Vihar walked in the live game, traffic moving, no errors. The low places were looked at in the local build only.
 
 ## 2026-12-30 — Horns and sirens in the game (live)
 
