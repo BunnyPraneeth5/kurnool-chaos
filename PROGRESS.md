@@ -6,7 +6,8 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 - Bunny: no songs on the radio, news instead. `docs/design/radio-lines.html` has 25 short lines, each with its meaning and when it plays, and Good, Change, Drop.
 - Nothing is in the game and no voice is made. Every event a line speaks of exists in the game; the code that notices them is not written.
-- Next: Bunny's answers, then the lines in Telugu letters for the voice, then the clips.
+- Bunny approved all 25. `docs/design/radio-voice.html` has them in Telugu letters (English words stay English, as Sarvam asks), with Copy buttons and steps for making the clips.
+- Next: Bunny makes the 25 clips and says which folder; then the radio in vehicles.
 
 ## 2026-12-30 — Songs to choose for the vehicle radio (A.13, branch `bunny/radio`)
 

@@ -34,7 +34,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [ ] **A.11 God mode** (needs Bunny's choice).
 - [x] **A.12 Route line on the map:** tap a place, press Go, see the way. Done and live 2026-12-30.
 - [x] **A.15 Music for the big moments:** Bunny's four Gemini tracks on the start screen, in races, at Sultan Mahal, and in SUV and 3-star police chases. Done and live 2026-12-30.
-- [ ] **A.13 Vehicle radio:** news about traffic and the city, not songs (Bunny, 2026-12-30). 25 lines to correct: `docs/design/radio-lines.html`, waiting for Bunny's answers. Then the voice clips (Bunny makes them, likely Sarvam AI), then the radio in vehicles.
+- [ ] **A.13 Vehicle radio:** news about traffic and the city, not songs (Bunny, 2026-12-30). 25 lines, all approved by Bunny: `docs/design/radio-lines.html`. Now Bunny makes the voice clips with `docs/design/radio-voice.html` (Sarvam AI, Bunny's own account); then the radio in vehicles.
 - [ ] **A.14 Race ghosts:** race a recording of a best run. After A.7a.
 
 ## Bunny's plan (2026-12-12, `C:\Users\karup\Downloads\Kurnool_Chaos_Design_Discussion.md`)
