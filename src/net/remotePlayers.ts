@@ -10,6 +10,7 @@ import { SnapshotBuffer, STALE_MS, interpDelayMs, type NetState, type Pose } fro
 import { updateBrakeLights } from './lights';
 import { pickupEdge } from './pickupLink';
 import { setAmbulanceLights } from '../modes/visuals';
+import type { FriendBody } from '../combat/combat';
 import { setBodyHook, startPickup, stopPickup } from '../combat/pickup';
 import type { Siren } from '../vehicles/ambulance';
 import { cssColour, playerColour, type PlayerInfo } from './roomTypes';
@@ -165,14 +166,15 @@ export class RemotePlayers {
   }
 
   /** Friends drawn on this screen, on foot or driving (not riding): what you can hit. */
-  bodies(): { id: string; x: number; y: number; z: number; type: 'foot' | VehicleType; a: number }[] {
-    const out: { id: string; x: number; y: number; z: number; type: 'foot' | VehicleType; a: number }[] = [];
+  bodies(): FriendBody[] {
+    const out: FriendBody[] = [];
     const now = performance.now();
     for (const v of this.views.values()) {
       const p = v.last;
       if (v.blocked || !p || p.mode === 'ride' || now - v.buf.lastRecv > STALE_MS) continue;
-      if (p.mode === 'foot' && decodeActs(p.a ?? 0).down) continue;
-      out.push({ id: v.info.id, x: p.x, y: p.y, z: p.z, type: p.mode, a: p.h });
+      const acts = decodeActs(p.mode === 'foot' ? (p.a ?? 0) : 0);
+      if (acts.down) continue;
+      out.push({ id: v.info.id, x: p.x, y: p.y, z: p.z, type: p.mode, a: p.h, v: p.v, crouched: acts.crouch, rolling: acts.roll });
     }
     return out;
   }

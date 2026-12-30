@@ -58,6 +58,33 @@ export interface WireOfficer {
   fire: boolean;
 }
 
+/** One of the Old City boss's people (task A.7a): 0 to 11 are his guards, 12 is the boss. */
+export interface WireGuard {
+  id: number;
+  x: number;
+  z: number;
+  y: number;
+  a: number;
+  v: number;
+  hp: number;
+  down: boolean;
+  fire: boolean;
+  swing: boolean;
+  fight: boolean;
+  gone: boolean;
+  /** holding a gun (else a stick) */
+  gun: boolean;
+}
+
+/** The whole gang, from the one phone that runs it. */
+export interface WireGang {
+  alarm: boolean;
+  beaten: boolean;
+  /** seconds it has been going: if two phones run it, the longer one carries on */
+  age: number;
+  rows: WireGuard[];
+}
+
 /**
  * Something a friend did to a thing we run, sent to its owner: a shove (dx, dz in m),
  * vehicle damage, a person knocked over from (x, z), an officer hit; people near (x, z)
@@ -71,7 +98,9 @@ export type Report =
   | { k: 'officer'; id: number; n: number }
   | { k: 'scare'; x: number; z: number; r: number }
   | { k: 'take'; id: number }
-  | { k: 'fling'; id: number; vx: number; vz: number };
+  | { k: 'fling'; id: number; vx: number; vz: number }
+  /** a hit on one of the boss's people, from (x, z), thrown at `f` m/s */
+  | { k: 'guard'; id: number; n: number; x: number; z: number; f: number };
 
 export const THROWN_IDS = ['balloon', 'tomato', 'cracker', 'slipper', 'coconut', 'grease', 'karam', 'grenade', 'rocket'] as const;
 export type ThrownId = (typeof THROWN_IDS)[number];
@@ -92,6 +121,7 @@ export interface WorldFields {
   cars?: WireCar[];
   peds?: WirePed[];
   offs?: WireOfficer[];
+  gang?: WireGang;
   /** the sender's police stars */
   heat?: number;
   rep?: Report[];
@@ -103,6 +133,7 @@ export interface WorldFields {
 export const MAX_CARS = 48;
 export const MAX_PEDS = 64;
 export const MAX_OFFICERS = 4;
+export const MAX_GANG = 13;
 export const MAX_REPORTS = 16;
 export const MAX_THROWS = 4;
 export const MAX_HANDOVERS = 48;
@@ -117,6 +148,9 @@ export interface WorldWire {
   wc?: number[][];
   wp?: number[][];
   wo?: number[][];
+  /** the gang: [alarm 1 | beaten 2, age], and its people */
+  gs?: number[];
+  wg?: number[][];
   ht?: number;
   rep?: number[][];
   th?: number[][];
@@ -140,6 +174,13 @@ export function packWorld(f: WorldFields): WorldWire {
   if (f.offs?.length) {
     out.wo = f.offs.slice(0, MAX_OFFICERS).map((o) => [o.id, dm(o.x), dm(o.z), dm(o.y), cr(o.a), dm(o.v), (o.down ? 1 : 0) | (o.fire ? 2 : 0)]);
   }
+  if (f.gang) {
+    out.gs = [(f.gang.alarm ? 1 : 0) | (f.gang.beaten ? 2 : 0), Math.min(1e6, Math.round(f.gang.age))];
+    out.wg = f.gang.rows.slice(0, MAX_GANG).map((g) => [
+      g.id, dm(g.x), dm(g.z), dm(g.y), cr(g.a), dm(g.v), Math.max(0, Math.ceil(g.hp)),
+      (g.down ? 1 : 0) | (g.fire ? 2 : 0) | (g.swing ? 4 : 0) | (g.fight ? 8 : 0) | (g.gone ? 16 : 0) | (g.gun ? 32 : 0),
+    ]);
+  }
   if (f.heat) out.ht = Math.max(0, Math.min(3, Math.round(f.heat)));
   if (f.rep?.length) {
     out.rep = f.rep.slice(0, MAX_REPORTS).map((r) => {
@@ -151,6 +192,7 @@ export function packWorld(f: WorldFields): WorldWire {
         case 'scare': return [4, Math.round(r.r), dm(r.x), dm(r.z)];
         case 'take': return [5, r.id, 0];
         case 'fling': return [6, r.id, dm(r.vx), dm(r.vz)];
+        case 'guard': return [7, r.id, Math.round(r.n * 10), dm(r.x), dm(r.z), dm(r.f)];
       }
     });
   }
@@ -195,6 +237,15 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
     offs.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, v: v / 10, down: !!(fl & 1), fire: !!(fl & 2) });
   }
   if (offs.length) f.offs = offs;
+  if (Array.isArray(o.gs) && isInt(o.gs[0]) && isInt(o.gs[1]) && o.gs[1] >= 0 && o.gs[1] <= 1e6) {
+    const gang: WireGang = { alarm: !!(o.gs[0] & 1), beaten: !!(o.gs[0] & 2), age: o.gs[1], rows: [] };
+    for (const r of rows(o.wg, 8, MAX_GANG)) {
+      const [id, x, z, y, a, v, hp, fl] = r;
+      if (id < 0 || id >= MAX_GANG || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4 || Math.abs(v) > 500 || hp < 0 || hp > 1000) continue;
+      gang.rows.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, v: v / 10, hp, down: !!(fl & 1), fire: !!(fl & 2), swing: !!(fl & 4), fight: !!(fl & 8), gone: !!(fl & 16), gun: !!(fl & 32) });
+    }
+    if (gang.rows.length) f.gang = gang;
+  }
   if (isInt(o.ht) && o.ht >= 1 && o.ht <= 3) f.heat = o.ht;
   const rep: Report[] = [];
   for (const r of rows(o.rep, 3, MAX_REPORTS)) {
@@ -207,6 +258,7 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
     else if (k === 4 && id >= 1 && id <= 100 && isInt(b) && okPos(a) && okPos(b)) rep.push({ k: 'scare', r: id, x: a / 10, z: b / 10 });
     else if (k === 5) rep.push({ k: 'take', id });
     else if (k === 6 && isInt(b) && Math.abs(a) <= 200 && Math.abs(b) <= 200) rep.push({ k: 'fling', id, vx: a / 10, vz: b / 10 });
+    else if (k === 7 && id < MAX_GANG && a >= 0 && a <= 1000 && isInt(b) && isInt(r[4]) && okPos(b) && okPos(r[4]) && isInt(r[5]) && r[5] >= 0 && r[5] <= 200) rep.push({ k: 'guard', id, n: a / 10, x: b / 10, z: r[4] / 10, f: r[5] / 10 });
   }
   if (rep.length) f.rep = rep;
   const th: WireThrow[] = [];

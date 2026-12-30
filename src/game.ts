@@ -14,6 +14,7 @@ import { Tilt } from './player/tilt';
 import { LookControl } from './player/look';
 import { buzz } from './ui/haptics';
 import { Combat } from './combat/combat';
+import { BOSS_NAME } from './combat/gang';
 import { WEAPONS } from './combat/weapons';
 import type { P3 } from './combat/aim';
 import { Crosshair } from './ui/crosshair';
@@ -513,6 +514,7 @@ export class Game {
     this.updateSound(inp, still, dt);
     this.hud.speed(this.car?.t.name ?? null, this.car ? this.car.speed : 0);
     this.hud.health(this.car ? null : this.combat.health.hp, this.car ? this.car.hp : null, this.combat.home ? Infinity : this.combat.health.safe);
+    this.hud.boss(BOSS_NAME, this.combat.bossBar());
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);

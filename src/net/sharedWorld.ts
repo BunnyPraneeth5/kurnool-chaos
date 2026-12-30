@@ -315,6 +315,7 @@ export class SharedWorld {
   busy(): boolean {
     const life = this.game.life;
     if (this.reports.length || this.game.combat.pendingThrows.length || this.took.size || this.handTo.size || life.cops.heat > 0) return true;
+    if (this.game.combat.gang?.mode === 'run') return true;
     for (const g of this.cars.values()) if (g.sx !== 0 || g.sz !== 0) return true;
     if (!life.traffic.cars.length && !life.peds.peds.length && !life.cops.cops.length) return false;
     // Our things are within VEHICLE_DESPAWN_M of us; a friend farther than that plus the send range sees none.
@@ -401,6 +402,10 @@ export class SharedWorld {
       if (o.nid >= 0 && seen(o.nid, f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire });
     }
     if (offs.length) out.offs = offs;
+    // The Old City boss and his guards (task A.7a), if this phone runs them and a friend is near enough.
+    const gang = this.game.combat.gang;
+    if (gang && document.hidden) gang.hide();
+    else if (gang?.mode === 'run' && friends.some((f) => gang.away(f.x, f.z) < SEND_RANGE_M)) out.gang = gang.wire() ?? undefined;
     const peds: WirePed[] = [];
     const inRoad = new Set(this.game.life.peds.inRoadPeds);
     for (const p of this.game.life.peds.peds) if (seen(p.nid, p.x, p.z)) peds.push(wirePed(p, inRoad.has(p)));
@@ -569,6 +574,7 @@ export class SharedWorld {
       g.seen = recvMs;
     }
     for (const [id, g] of this.offs) if (g.from === from && !hereOffs.has(id)) this.dropOfficer(id);
+    this.game.combat.gangFrom(from, world?.gang, t, recvMs, this.earlier(from));
     const stars = world?.heat ?? 0;
     if ((this.heat.get(from) ?? 0) !== stars) {
       this.heat.set(from, stars);
@@ -585,6 +591,12 @@ export class SharedWorld {
     this.lastFrom.delete(from);
     for (const [id, g] of this.offs) if (g.from === from) this.dropOfficer(id);
     this.heat.delete(from);
+  }
+
+  /** Did this friend join the room before us? */
+  private earlier(from: string): boolean {
+    const mine = this.hooks.joinedAt(this.myId), theirs = this.hooks.joinedAt(from);
+    return mine !== null && theirs !== null && keeper({ id: this.myId, joinedAt: mine }, { id: from, joinedAt: theirs }) === from;
   }
 
   /** Two phones run the same thing: true if we give ours up to the sender. */
@@ -643,6 +655,8 @@ export class SharedWorld {
       if (g.info.road) inRoad.push({ body: { x: g.x, z: g.z, a: g.a, type: 'bike' }, down: g.down });
     }
     this.game.life.peds.extra = this.pedList;
+    const gang = this.game.combat.gang;
+    if (gang?.mode === 'watch') gang.watch(dt, this.hooks.senderTime(gang.from, nowMs), delay);
     this.officerList.length = 0;
     for (const [id, g] of this.offs) {
       if (nowMs - g.seen > GHOST_STALE_MS) {
@@ -804,6 +818,9 @@ export class SharedWorld {
     } else if (r.k === 'knock') {
       const p = life.peds.peds.find((q) => q.nid === r.id);
       if (p) life.peds.knock(p, r.x, r.z);
+    } else if (r.k === 'guard') {
+      const gang = this.game.combat.gang;
+      if (gang?.mode === 'run') this.game.combat.gangHitByFriend(r.id, r.n, { x: r.x, z: r.z }, r.f);
     } else if (r.k === 'officer') {
       const o = this.game.combat.officers.list.find((q) => q.nid === r.id);
       if (o && !o.hp.isDown) this.game.combat.officers.hit(o, r.n);

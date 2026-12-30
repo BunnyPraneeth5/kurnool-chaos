@@ -1,4 +1,4 @@
-import { EARN, OfficerTally, POLICE, knockOutBill } from '../economy/rules';
+import { EARN, GANG, OfficerTally, POLICE, isPlayer, knockOutBill } from '../economy/rules';
 import type * as THREE from 'three';
 import type { Game } from '../game';
 import { Vehicle } from '../vehicles/vehicle';
@@ -19,6 +19,10 @@ import { CHAOS } from '../modes/chaosPoints';
 import { Effects } from './effects';
 import { Health, MAX_HP, SAFE_S, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
+import { BOSS, BOSS_HP, BOSS_NAME, Gang, NEAR_M, type Foe, type GangEvent, type Guard } from './gang';
+import { saveWin } from '../modes/wins';
+import { price } from '../economy/wallet';
+import type { WireGang } from '../net/worldWire';
 import { Pickups, PICKUP_COLOUR } from './pickups';
 import { Hazards } from './hazards';
 import { initPickups, startPickup, stopPickup, updatePickups } from './pickup';
@@ -50,6 +54,13 @@ const THING_SIZE: Partial<Record<WeaponId, number>> = { balloon: 0.3, tomato: 0.
 const ROCKET_SPEED = 45;
 const KARAM_DPS = 4;
 const GREASE_SPIN = 2.6;
+/** How far the boss's guards hear a shot and a blast. */
+const GUN_HEARD_M = 45;
+const BLAST_HEARD_M = 70;
+/** The area a boss belongs to, for the saved win. */
+const OLD_CITY = 'old-city';
+/** Friends' guards are drawn from this far. */
+const GANG_VIEW_M = 260;
 /** Hold a throw this long before the arc and landing circle show (a tap just throws). */
 const PREVIEW_AFTER_S = 0.15;
 /** Lock-on: targets this close to the crosshair on screen (fraction of the screen height). */
@@ -73,6 +84,10 @@ export interface FriendBody {
   /** on foot, or the vehicle type they drive */
   type: 'foot' | VehicleType;
   a: number;
+  /** m/s, and on foot whether they crouch or roll (the boss's guards look at these) */
+  v?: number;
+  crouched?: boolean;
+  rolling?: boolean;
 }
 
 /** A hit on a friend, sent with our next state message. */
@@ -91,7 +106,7 @@ export interface ExtraTarget {
   hit(from: { x: number; z: number }, force: number): void;
 }
 
-type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost' | 'ghostPed' | 'ghostOfficer' | 'extra';
+type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost' | 'ghostPed' | 'ghostOfficer' | 'guard' | 'extra';
 interface Target {
   kind: TargetKind;
   x: number;
@@ -109,6 +124,8 @@ interface Target {
   ghostPed?: GhostPed;
   /** a cop on foot from a friend's chase (task S.5) */
   ghostOfficer?: GhostOfficer;
+  /** one of the Old City boss's people (task A.7a), run here or by a friend's phone */
+  guard?: Guard;
   extra?: ExtraTarget;
 }
 
@@ -137,6 +154,8 @@ export class Combat {
   readonly effects: Effects;
   readonly officers: Officers;
   readonly pickups: Pickups;
+  /** The Old City boss and his guards; null on a map without his palace. */
+  readonly gang: Gang | null;
   /** F.6: grease puddles and karam clouds. */
   readonly hazards: Hazards;
   /** F.6: ragi sangati healing and the natukodi pulusu boost. */
@@ -192,6 +211,7 @@ export class Combat {
   ) {
     this.effects = new Effects(scene, low);
     this.officers = new Officers(scene, game.world, () => game.life.newId());
+    this.gang = game.map.palace ? new Gang(scene, game.world, game.map) : null;
     this.pickups = new Pickups(game.map, game.world, scene, low ? 6 : 12);
     this.hazards = new Hazards(scene);
     // The pick-up ambulance pool is built here, at game build time (loading), never mid-game.
@@ -308,6 +328,7 @@ export class Combat {
     this.updateHazards(dt);
     this.updateFood(dt);
     this.updateOfficers(dt);
+    this.updateGang(dt);
     this.updateVehicles(dt);
   }
 
@@ -376,7 +397,7 @@ export class Combat {
     g.player.setWeapon(this.inv.current);
     g.freeRound.knockedOut(Date.now(), (by) => {
       g.events.down(by);
-      return g.settle(knockOutBill(by, this.tally.hurt, this.tally.out, by ? g.freeRound.nickOf(by) : ''), h?.name ?? null, lost ? WEAPONS[lost].name : null);
+      return g.settle(knockOutBill(by, this.tally.hurt, this.tally.out, isPlayer(by) ? g.freeRound.nickOf(by) : ''), h?.name ?? null, lost ? WEAPONS[lost].name : null);
     });
     this.tally.clear();
     g.toast(h ? `Poyav ra! Knocked out, getting up at ${h.name}` : 'Poyav ra! Knocked out', 'bad');
@@ -416,8 +437,11 @@ export class Combat {
 
   // --- aiming ------------------------------------------------------------------------------
 
-  /** Everything that can be hit near (x, z) within `range`. */
-  private targets(x: number, z: number, range: number): Target[] {
+  /**
+   * Everything that can be hit near (x, z) within `range`. `y` is the height the hit comes from: the
+   * palace has floors, so his people only count with nothing in between and at most `tall` m up or down.
+   */
+  private targets(x: number, z: number, range: number, y: number, tall = 2): Target[] {
     const g = this.game;
     const out: Target[] = [];
     const near = (tx: number, tz: number): boolean => Math.abs(tx - x) < range + 6 && Math.abs(tz - z) < range + 6;
@@ -425,6 +449,12 @@ export class Combat {
     for (const p of this.ghostPeds()) if (near(p.x, p.z) && !p.down) out.push({ kind: 'ghostPed', x: p.x, y: p.y + 1.1, z: p.z, r: 0.45, ghostPed: p });
     for (const o of this.officers.list) if (near(o.fig.x, o.fig.z) && !o.hp.isDown) out.push({ kind: 'officer', x: o.fig.x, y: o.fig.y + 1.1, z: o.fig.z, r: 0.5, officer: o });
     for (const o of this.ghostOfficers()) if (near(o.fig.x, o.fig.z) && !o.info.down) out.push({ kind: 'ghostOfficer', x: o.fig.x, y: o.fig.y + 1.1, z: o.fig.z, r: 0.5, ghostOfficer: o });
+    if (this.gang && this.gang.mode !== 'off') {
+      for (const o of this.gang.list) {
+        const f = o.fig, at = { x: f.x, y: f.y + 1.1, z: f.z };
+        if (o.up && near(f.x, f.z) && Math.abs(at.y - y) <= tall && this.gang.open({ x, y, z }, at)) out.push({ kind: 'guard', ...at, r: 0.5, guard: o });
+      }
+    }
     for (const f of this.friends()) {
       if (!near(f.x, f.z)) continue;
       const foot = f.type === 'foot';
@@ -473,7 +503,7 @@ export class Combat {
     const g = this.game;
     const p = g.player;
     this.cd = w.cooldown;
-    const list = this.targets(p.x, p.z, w.reach + 2);
+    const list = this.targets(p.x, p.z, w.reach + 2, p.y + 1.1, 1.6);
     // Turn to the nearest thing in front within reach (a little help).
     const help = this.assist(list, p.x, p.z, p.a, w.reach + 0.6, (w.arc ?? 0.9) + 0.4, { y: p.y + 1.1 });
     if (help) p.a = Math.atan2(help.x - p.x, help.z - p.z);
@@ -536,7 +566,7 @@ export class Combat {
     this.health.endSafe();
     this.cd = w.cooldown;
     const from = this.aimFrom();
-    const list = this.targets(from.x, from.z, w.reach);
+    const list = this.targets(from.x, from.z, w.reach, from.y, 9);
     const help = this.assist(list, from.x, from.z, from.aim, w.reach, from.side ? 0.6 : this.touch ? ASSIST_TOUCH : ASSIST, from);
     let aim = from.aim;
     let pitch = 0;
@@ -565,6 +595,7 @@ export class Combat {
     // Gunfire scares people around.
     g.life.peds.scare(from.x, from.z, 25);
     this.scareFriends(from.x, from.z, 25);
+    this.gang?.noise(from.x, from.y, from.z, GUN_HEARD_M);
     let hits = 0;
     const pellets = w.pellets ?? 1;
     for (let i = 0; i < pellets; i++) {
@@ -592,6 +623,7 @@ export class Combat {
       if (along < 0 || along > bt) continue;
       const side = Math.abs(dx * sz - dz * sx);
       if (side > t.r + 0.25) continue;
+      if (t.kind === 'guard' && Math.abs(from.y + Math.tan(pitch) * along - t.y) > 1.2) continue; // over or under him
       bt = along;
       best = t;
     }
@@ -623,7 +655,7 @@ export class Combat {
     const p = g.player;
     const ray = g.aimRay();
     const hitAt = marchRay(ray.o, ray.d, THROW_RAY_M, (x, z, y) => g.world.heightAt(x, z, y), (x, z, y) => g.world.collide(x, z, 0.1, y).hit);
-    const list = this.targets(p.x, p.z, w.reach + 2).filter((t) => t.kind !== 'friend' || this.canHitFriend(t.friend!.id));
+    const list = this.targets(p.x, p.z, w.reach + 2, p.y + 1.5, 9).filter((t) => t.kind !== 'friend' || this.canHitFriend(t.friend!.id));
     const cands = list.map((t) => {
       const s2 = g.toScreen(t.x, t.y, t.z);
       return { sx: s2.x, sy: s2.y, behind: s2.behind, d: Math.hypot(t.x - p.x, t.z - p.z) };
@@ -756,7 +788,7 @@ export class Combat {
     const wall = g.world.collide(nx, nz, 0.15, ny).hit;
     // A body in the way (only what we run blows it up on a friend's rocket, but all stop it).
     let body = false;
-    for (const q of this.targets(nx, nz, 2)) {
+    for (const q of this.targets(nx, nz, 2, ny)) {
       if (q.kind === 'friend' && !this.canHitFriend(q.friend!.id)) continue;
       if (this.reach(q, nx, nz) < 0.6 && Math.abs(q.y - ny) < 2) {
         body = true;
@@ -781,7 +813,7 @@ export class Combat {
     const r = t.w.radius ?? 1.3;
     let best: Target | null = null;
     let bd = r;
-    for (const q of this.targets(t.x, t.z, r)) {
+    for (const q of this.targets(t.x, t.z, r, t.y + 0.5)) {
       if (q.kind === 'friend' && !this.canHitFriend(q.friend!.id)) continue;
       const d = this.reach(q, t.x, t.z);
       if (d < bd) {
@@ -916,11 +948,12 @@ export class Combat {
       buzz(60);
     }
     if (!remote) g.chaos.add(CHAOS.boom, 'Boom');
+    this.gang?.noise(x, y, z, BLAST_HEARD_M);
     g.life.peds.scare(x, z, radius * 3);
     const everywhere = cause === 'cracker';
     // A cracker flies on every screen and scares people there; a wreck blows up only here.
     if (!everywhere && !remote) this.scareFriends(x, z, radius * 3);
-    for (const t of this.targets(x, z, radius)) {
+    for (const t of this.targets(x, z, radius, y + 0.6, 2.6)) {
       const d = this.reach(t, x, z);
       if (d > radius) continue;
       const k = 1 - d / radius;
@@ -930,11 +963,13 @@ export class Combat {
         continue;
       }
       if (everywhere && (t.kind === 'ghost' || t.kind === 'ghostOfficer')) continue;
+      if (everywhere && t.kind === 'guard' && this.gang?.mode === 'watch') continue; // the same blast hits him on his own phone
       if (remote) {
         // Only what we run; the thrower's screen did friends and shared parked vehicles.
         if (t.kind === 'ped') g.life.peds.knock(t.ped!, x, z, knockForce(w.knock, k, 1));
         else if (t.kind === 'officer') this.officers.hit(t.officer!, damage * k, { x, z }, knockForce(w.knock, k, 1));
         else if (t.kind === 'traffic' || t.kind === 'cop') this.damageAgent(t.agent!, carDamage * k, t.kind === 'cop', false, { x, z });
+        else if (t.kind === 'guard' && this.gang?.mode === 'run') this.gangHitByFriend(t.guard!.id, damage * k, { x, z }, knockForce(w.knock, k, 1));
         continue;
       }
       const fake: Weapon = { ...w, damage: damage * k, carDamage: carDamage * k };
@@ -959,7 +994,7 @@ export class Combat {
     // F.2: how hard this throws a person (blasts: the fake weapon carries the reduced damage).
     const full = WEAPONS[w.id].damage;
     const force = knockForce(w.knock, damage, full);
-    const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || t.kind === 'extra' || (t.kind === 'friend' && t.friend!.type === 'foot');
+    const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || t.kind === 'guard' || t.kind === 'extra' || (t.kind === 'friend' && t.friend!.type === 'foot');
     if (person && damage > 0 && w.kind !== 'throw') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
     else if (person && damage > 0 && (kind === 'cracker' || kind === 'grenade' || kind === 'rocket' || kind === 'coconut' || kind === 'slipper')) this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
     if (person && force >= BIG_HIT) g.bigHit(Math.min(1, force / MAX_BIG));
@@ -985,6 +1020,9 @@ export class Combat {
         this.hitOfficer(t.officer!.nid, damage, out);
         break;
       }
+      case 'guard':
+        this.hitGuard(t.guard!, damage, from, force);
+        break;
       case 'extra':
         if (damage <= 0) break; // a tomato does not knock a rider off
         t.extra!.hit(from, force);
@@ -1153,6 +1191,129 @@ export class Combat {
     if (res.busted) g.bustedOnFoot();
   }
 
+  // --- the Old City boss and his guards (task A.7a) -----------------------------------------
+
+  /** Who they can see: us (not while down, just respawned, riding along or in a round) and friends. */
+  private foes(): Foe[] {
+    const me = this.meFoe(), out: Foe[] = me ? [me] : [];
+    for (const f of this.friends()) {
+      const v = Math.abs(f.v ?? 0), driving = f.type !== 'foot';
+      out.push({ id: f.id, x: f.x, y: f.y, z: f.z, crouched: !!f.crouched, rolling: !!f.rolling, driving, loud: driving ? v > 5 : v > 7 });
+    }
+    return out;
+  }
+
+  private meFoe(): Foe | null {
+    const g = this.game, p = g.player, c = g.car;
+    if (this.down || this.health.safe > 0 || g.ride || g.life.calm) return null;
+    const at = c ?? p;
+    return { id: '', x: at.x, y: at.y, z: at.z, crouched: !c && p.crouched, rolling: !c && p.rolling, driving: !!c, loud: c ? Math.abs(c.speed) > 5 : p.speed > 7 };
+  }
+
+  private updateGang(dt: number): void {
+    const g = this.game, gang = this.gang;
+    if (!gang) return;
+    const me = g.car ?? g.player, away = gang.away(me.x, me.z);
+    gang.decide(dt, away, this.friends().some((f) => gang.away(f.x, f.z) < NEAR_M), performance.now());
+    if (gang.mode === 'off') return;
+    this.gangEvents(gang.update(dt, this.foes()));
+    // Our vehicle into one of them.
+    const c = g.car;
+    if (c && Math.abs(c.speed) >= 5) {
+      const back = c.speed < 0 ? -1 : 1;
+      for (const o of gang.list) {
+        const f = o.fig;
+        if (!o.up || f.tumbling || Math.abs(f.y - c.y) > 2 || Math.abs(f.x - c.x) > 9 || Math.abs(f.z - c.z) > 9 || hullDistance(c, f.x, f.z).d > 0.45) continue;
+        if ((Math.sin(c.a) * (f.x - c.x) + Math.cos(c.a) * (f.z - c.z)) * back < 0) continue;
+        sound.thud(0.7);
+        this.effects.blood(f.x, f.y + 1, f.z, f.y, Math.sin(c.a) * back, Math.cos(c.a) * back);
+        this.hitGuard(o, runOverDamage(c.speed, c.t.mass), { x: f.x - Math.sin(c.a) * back * 3, z: f.z - Math.cos(c.a) * back * 3 }, Math.min(13, 4 + Math.abs(c.speed) * 0.45));
+      }
+    } else if (!c && !g.ride && !this.down) {
+      // Take the gun of one you put down.
+      const p = g.player;
+      for (const o of gang.list) {
+        if (!o.down || o.looted || Math.hypot(o.fig.x - p.x, o.fig.z - p.z) > 1.7 || Math.abs(o.fig.y - p.y) > 1.5) continue;
+        o.looted = true;
+        const gun = o.fig.acts().weapon;
+        const got = gun === 'pistol' || gun === 'shotgun' ? pickUp(this.inv, gun) : null;
+        if (got) {
+          g.toast(`Picked up: ${got}`);
+          sound.cue('getIn');
+          buzz(25);
+        }
+      }
+    }
+  }
+
+  /** What they did: shots and sticks that reach us, shouts, and the end of the boss. */
+  private gangEvents(list: readonly GangEvent[]): void {
+    const g = this.game, gang = this.gang!, p = g.player, me = this.meFoe();
+    for (const e of list) {
+      if (e.k === 'seen') g.toast('Chusesaru ra! The guards saw you', 'bad');
+      else if (e.k === 'say') {
+        if (gang.away(p.x, p.z) < 45) g.toast(e.text, 'bad');
+      } else if (e.k === 'beaten') this.bossBeaten();
+      else {
+        const lands = e.foe === '' ? e.k === 'swing' || e.hit : e.foe === '?' && !!me && gang.landsOnUs(e, me);
+        if (e.k === 'shot') {
+          const at = e.foe === '' || lands ? me : this.friends().find((f) => f.id === e.foe) ?? null;
+          const off = lands || (at !== me && e.hit) ? 0 : 2.4;
+          const tx = (at?.x ?? e.from.x + Math.sin(e.a) * 14) + (Math.random() - 0.5) * off, tz = (at?.z ?? e.from.z + Math.cos(e.a) * 14) + (Math.random() - 0.5) * off;
+          this.effects.flash(e.from.x, e.from.y, e.from.z, e.boss ? 0.2 : 0.14);
+          this.effects.tracer(e.from.x, e.from.y, e.from.z, tx, (at?.y ?? e.from.y - 1.1) + 1.1, tz, e.boss ? 0xffc27a : 0xff8a7a);
+        }
+        if (Math.hypot(e.from.x - p.x, e.from.z - p.z) < 50) sound.thud(e.k === 'shot' ? (e.boss ? 0.4 : 0.2) : 0.15);
+        if (!lands || !me) continue;
+        this.blame(GANG);
+        this.hurt(e.damage, e.from, null, e.k === 'swing' ? e.knock : 0);
+      }
+    }
+  }
+
+  /** The gang's part of a friend's message. */
+  gangFrom(from: string, w: WireGang | undefined, t: number, recvMs: number, theirs: boolean): void {
+    if (!this.gang) return;
+    const me = this.game.netState();
+    this.gangEvents(this.gang.receive(from, w, t, recvMs, theirs, this.gang.away(me.x, me.z) < GANG_VIEW_M));
+  }
+
+  /** We hit one of them: points and money are ours; if a friend's phone runs him, it is told. */
+  private hitGuard(o: Guard, damage: number, from: { x: number; z: number }, force: number): void {
+    const gang = this.gang!, g = this.game;
+    if (damage <= 0) return;
+    const watching = gang.mode === 'watch';
+    const out = gang.hit(o.id, damage, from, force);
+    if (watching) this.report({ k: 'guard', id: o.id, n: Math.min(100, damage), x: from.x, z: from.z, f: Math.min(20, force) });
+    if (o.boss) g.chaos.add(CHAOS.hit, `Hit ${BOSS_NAME}`);
+    else g.chaos.add(CHAOS.hit, out ? 'Guard down' : 'Hit a guard', out ? EARN.guard : 0);
+    if (out && o.boss && !watching) this.bossBeaten();
+  }
+
+  /** A friend hit one we run. */
+  gangHitByFriend(id: number, damage: number, from: { x: number; z: number }, force: number): void {
+    if (this.gang?.hit(id, damage, from, force) && id === BOSS) this.bossBeaten();
+  }
+
+  /** The boss's health for his bar, 0 to 1, or null when we are not in his fight. */
+  bossBar(): number | null {
+    const gang = this.gang, me = this.game.car ?? this.game.player;
+    if (!gang?.bossFight || this.down || gang.away(me.x, me.z) > 45) return null;
+    return Math.max(0, gang.boss.hp - gang.boss.sent) / BOSS_HP;
+  }
+
+  /** He is down: everyone at the palace gets the win, the first time worth more. Kept on this phone. */
+  private bossBeaten(): void {
+    const g = this.game, me = g.car ?? g.player;
+    if (this.down || this.gang!.away(me.x, me.z) > 60) return;
+    const { first, saved } = saveWin(OLD_CITY);
+    const n = first ? EARN.boss : EARN.bossAgain;
+    g.chaos.add(CHAOS.wreck * 4, `${BOSS_NAME} beaten`, n);
+    g.bigHit(1);
+    sound.cue('boost');
+    g.toast(saved ? `Gelichav ra! ${BOSS_NAME} is beaten: ${price(n)}` : `Gelichav ra! ${BOSS_NAME} is beaten. This browser could not save the win`, saved ? undefined : 'bad');
+  }
+
   /** A friend's hit arrived (from their state message). */
   takeFriendHit(from: { x: number; z: number } | null, d: number, k: string, by = ''): void {
     const splash = k === 'balloon' || k === 'tomato' ? (k as WeaponId) : null;
@@ -1168,6 +1329,7 @@ export class Combat {
 
   /** A friend fired: draw their tracer from their hand (no hit; their screen decides hits). */
   friendShot(x: number, y: number, z: number, a: number): void {
+    this.gang?.noise(x, y, z, GUN_HEARD_M);
     const mx = x + Math.sin(a) * 0.6, mz = z + Math.cos(a) * 0.6;
     this.effects.flash(mx, y + 1.35, mz, 0.15);
     this.effects.tracer(mx, y + 1.35, mz, x + Math.sin(a) * 30, y + 1.3, z + Math.cos(a) * 30);

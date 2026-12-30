@@ -12,7 +12,7 @@
 // switch (frh; the cheat switch is task F.11). Pure rules and state here, tested in
 // tests/freeRoam.test.ts; the room code and the UI hook in through the callbacks.
 
-import { LOSS, POLICE } from '../economy/rules';
+import { LOSS, isPlayer } from '../economy/rules';
 
 export const ROUND_MINUTES = [5, 10] as const;
 export type RoundMinutes = (typeof ROUND_MINUTES)[number];
@@ -113,7 +113,7 @@ export class FreeRoam {
   /** A friend used a cheat that shows on every screen (F.11). */
   onFriendCheat: (from: string, id: string) => void = () => {};
 
-  /** who hurt us last: a friend, or POLICE */
+  /** who hurt us last: a friend, POLICE or GANG */
   private lastHurt: { id: string; at: number } | null = null;
   private koOut: { by: string; n: number; money: number; at: number } | null = null;
   private koSeq = 0;
@@ -144,7 +144,7 @@ export class FreeRoam {
     this.lastHurt = null;
     const by = f && now - f.at < KO_CREDIT_MS ? f.id : null;
     const money = pay(by);
-    if (by && by !== POLICE) this.koOut = { by, n: ++this.koSeq, money, at: now };
+    if (isPlayer(by)) this.koOut = { by, n: ++this.koSeq, money, at: now };
   }
 
   /** Per frame: the chase clock and the round clock. `heat` is our cop stars. */

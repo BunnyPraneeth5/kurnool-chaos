@@ -15,6 +15,11 @@ export const EARN = {
   escapePerStar: 20,
   /** three friend knock-downs in a row */
   rampage: 50,
+  /** putting one of the boss's guards down */
+  guard: 10,
+  /** beating Sultan Bhai: the first time on this phone, and again */
+  boss: 1000,
+  bossAgain: 200,
 } as const;
 
 export const LOSS = {
@@ -25,6 +30,8 @@ export const LOSS = {
   officerHurt: 10,
   officerOut: 25,
   policeMax: 150,
+  /** knocked out by the boss's gang */
+  gang: 40,
   /** knocked out by nobody (your own blast, a crash) */
   accident: 20,
   /** no single loss is ever more than this */
@@ -33,6 +40,11 @@ export const LOSS = {
 
 /** Who hurt us last, when it was the police and not a player (player ids are never this). */
 export const POLICE = '#police';
+/** The same for the Old City boss's gang. */
+export const GANG = '#gang';
+
+/** Is this a player, not the police or the gang? */
+export const isPlayer = (by: string | null): by is string => !!by && !by.startsWith('#');
 
 /** Money for a stunt: `k` from 0 (just counts) to 1 (as good as it gets). */
 export function stuntMoney(k: number): number {
@@ -66,6 +78,7 @@ export function knockOutBill(by: string | null, hurt = 0, out = 0, nick = 'a fri
     if (sum > LOSS.policeMax) lines.push([`Never more than ${LOSS.policeMax}`, LOSS.policeMax - sum]);
     return { kind: 'hospital', lines, due: Math.min(sum, LOSS.policeMax) };
   }
+  if (by === GANG) return { kind: 'hospital', lines: [['Treatment', LOSS.gang]], due: LOSS.gang };
   if (by) return { kind: 'hospital', lines: [[`${nick} took`, LOSS.friend]], due: LOSS.friend };
   return { kind: 'hospital', lines: [['Treatment', LOSS.accident]], due: LOSS.accident };
 }

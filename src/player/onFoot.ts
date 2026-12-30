@@ -218,6 +218,12 @@ export class OnFootPlayer {
     this.sync();
   }
 
+  /** Something worn on the body (made for a figure standing at y 0): moves with it. */
+  wear(o: THREE.Object3D): void {
+    o.position.y -= HIP;
+    this.body.add(o);
+  }
+
   /** Leave the body out of the picture while the camera is squeezed right behind it (the shadow stays). */
   showBody(on: boolean): void {
     this.body.visible = on;
