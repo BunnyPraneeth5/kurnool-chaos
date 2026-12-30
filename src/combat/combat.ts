@@ -6,6 +6,7 @@ import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { hullDistance, overlap, type Bumper } from '../vehicles/hull';
 import { runOverDamage } from '../vehicles/ram';
 import { addDent, hitSide, setDamageLook } from '../vehicles/models';
+import type { OnFootPlayer } from '../player/onFoot';
 import type { TrafficCar } from '../ai/traffic';
 import type { GhostCar, GhostOfficer, GhostPed } from '../net/sharedWorld';
 import { THROWN_IDS, type Report, type ThrownId, type WireThrow } from '../net/worldWire';
@@ -20,8 +21,9 @@ import { Effects } from './effects';
 import { CRASH_ONCE_S, Health, MAX_HP, SAFE_S, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
 import { BOSS_HP, BOSS_NAME, CHASE_M, Gang, NEAR_M, type Foe, type GangEvent, type Guard } from './gang';
+import { StreetGang, type Thug } from './streetGang';
 import { dressSuv } from './bossLook';
-import { saveWin } from '../modes/wins';
+import { hasWon, saveWin } from '../modes/wins';
 import { price } from '../economy/wallet';
 import type { WireGang } from '../net/worldWire';
 import { Pickups, PICKUP_COLOUR } from './pickups';
@@ -60,6 +62,7 @@ const GUN_HEARD_M = 45;
 const BLAST_HEARD_M = 70;
 /** The area a boss belongs to, for the saved win. */
 const OLD_CITY = 'old-city';
+const HIT_THUG = 'Hit a gang man';
 /** Friends' guards are drawn from this far. */
 const GANG_VIEW_M = 260;
 /** You see his SUV on the map and its health this far away. */
@@ -119,7 +122,7 @@ export interface ExtraTarget {
   hit(from: { x: number; z: number }, force: number): void;
 }
 
-type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost' | 'ghostPed' | 'ghostOfficer' | 'guard' | 'extra';
+type TargetKind = 'ped' | 'officer' | 'friend' | 'traffic' | 'cop' | 'parked' | 'ghost' | 'ghostPed' | 'ghostOfficer' | 'guard' | 'thug' | 'extra';
 interface Target {
   kind: TargetKind;
   x: number;
@@ -139,6 +142,8 @@ interface Target {
   ghostOfficer?: GhostOfficer;
   /** one of the Old City boss's people (task A.7a), run here or by a friend's phone */
   guard?: Guard;
+  /** one of his men in the streets (task A.7c), run here */
+  thug?: Thug;
   /** his SUV (an `agent` here or a `ghost`) */
   suv?: boolean;
   extra?: ExtraTarget;
@@ -171,6 +176,10 @@ export class Combat {
   readonly pickups: Pickups;
   /** The Old City boss and his guards; null on a map without his palace. */
   readonly gang: Gang | null;
+  /** His men in the streets (task A.7c). */
+  readonly street: StreetGang;
+  /** The boss is beaten on this phone: his men leave the streets. */
+  private won = hasWon(OLD_CITY);
   /** F.6: grease puddles and karam clouds. */
   readonly hazards: Hazards;
   /** F.6: ragi sangati healing and the natukodi pulusu boost. */
@@ -227,6 +236,7 @@ export class Combat {
     this.effects = new Effects(scene, low);
     this.officers = new Officers(scene, game.world, () => game.life.newId());
     this.gang = game.map.palace ? new Gang(scene, game.world, game.map, game.life.graph, Math.random, () => game.life.newId()) : null;
+    this.street = new StreetGang(scene, game.world, game.map, game.life.graph, Math.random, () => game.life.newId());
     this.pickups = new Pickups(game.map, game.world, scene, low ? 6 : 12);
     this.hazards = new Hazards(scene);
     // The pick-up ambulance pool is built here, at game build time (loading), never mid-game.
@@ -344,6 +354,7 @@ export class Combat {
     this.updateFood(dt);
     this.updateOfficers(dt);
     this.updateGang(dt);
+    this.updateStreet(dt);
     this.updateVehicles(dt);
   }
 
@@ -429,6 +440,7 @@ export class Combat {
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
     g.life.cops.clear();
     this.officers.clear();
+    if (!this.street.staged) this.street.clear();
     if (h) {
       g.toFoot(h.x, h.z, h.a);
       sound.radio.news.note('hospital');
@@ -473,6 +485,7 @@ export class Combat {
         if (o.up && near(f.x, f.z) && Math.abs(at.y - y) <= tall && this.gang.open({ x, y, z }, at)) out.push({ kind: 'guard', ...at, r: 0.5, guard: o });
       }
     }
+    for (const o of this.street.list) if (o.downT < 0 && near(o.fig.x, o.fig.z)) out.push({ kind: 'thug', x: o.fig.x, y: o.fig.y + 1.1, z: o.fig.z, r: 0.5, thug: o });
     for (const f of this.friends()) {
       if (!near(f.x, f.z)) continue;
       const foot = f.type === 'foot';
@@ -484,6 +497,8 @@ export class Combat {
     for (const c of this.ghosts()) if (near(c.x, c.z) && !c.info.blown) out.push({ kind: 'ghost', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, ghost: c, suv: this.isBossSuv(c) });
     const suv = this.bossCar;
     if (suv && near(suv.x, suv.z) && !suv.blown) out.push({ kind: 'cop', x: suv.x, y: suv.y + 1, z: suv.z, r: VEHICLES[suv.type].w / 2 + 0.3, agent: suv, suv: true });
+    // The racer and the thief of a mission: no police for them, nothing to take over.
+    for (const c of g.missions.cars) if (near(c.x, c.z) && !c.blown) out.push({ kind: 'cop', x: c.x, y: c.y + 1, z: c.z, r: VEHICLES[c.type].w / 2 + 0.3, agent: c, suv: true });
     for (const e of g.econ.targets()) if (near(e.x, e.z)) out.push({ kind: 'extra', x: e.x, y: e.y, z: e.z, r: 0.6, extra: e });
     return out;
   }
@@ -990,6 +1005,7 @@ export class Combat {
         if (t.kind === 'ped') g.life.peds.knock(t.ped!, x, z, knockForce(w.knock, k, 1));
         else if (t.kind === 'officer') this.officers.hit(t.officer!, damage * k, { x, z }, knockForce(w.knock, k, 1));
         else if (t.kind === 'traffic' || t.kind === 'cop') this.damageAgent(t.agent!, carDamage * k, t.kind === 'cop', false, { x, z });
+        else if (t.kind === 'thug') this.street.hit(t.thug!, damage * k, { x, z }, knockForce(w.knock, k, 1));
         else if (t.kind === 'guard' && this.gang?.mode === 'run') this.gangHitByFriend(t.guard!.id, damage * k, { x, z }, knockForce(w.knock, k, 1));
         continue;
       }
@@ -1015,7 +1031,7 @@ export class Combat {
     // F.2: how hard this throws a person (blasts: the fake weapon carries the reduced damage).
     const full = WEAPONS[w.id].damage;
     const force = knockForce(w.knock, damage, full);
-    const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || t.kind === 'guard' || t.kind === 'extra' || (t.kind === 'friend' && t.friend!.type === 'foot');
+    const person = t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'officer' || t.kind === 'ghostOfficer' || t.kind === 'guard' || t.kind === 'thug' || t.kind === 'extra' || (t.kind === 'friend' && t.friend!.type === 'foot');
     if (person && damage > 0 && w.kind !== 'throw') this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
     else if (person && damage > 0 && (kind === 'cracker' || kind === 'grenade' || kind === 'rocket' || kind === 'coconut' || kind === 'slipper')) this.effects.blood(t.x, t.y, t.z, t.y - 1.1, t.x - from.x, t.z - from.z);
     if (person && force >= BIG_HIT) g.bigHit(Math.min(1, force / MAX_BIG));
@@ -1032,6 +1048,10 @@ export class Combat {
         break;
       case 'ghostOfficer':
         this.report({ k: 'officer', id: t.ghostOfficer!.nid, n: damage });
+        if (t.ghostOfficer!.info.gang) {
+          if (damage > 0) g.chaos.add(CHAOS.hit, HIT_THUG); // his phone counts who went down
+          break;
+        }
         g.life.crime(2, from);
         this.hitOfficer(t.ghostOfficer!.nid, damage, false);
         break;
@@ -1043,6 +1063,9 @@ export class Combat {
       }
       case 'guard':
         this.hitGuard(t.guard!, damage, from, force);
+        break;
+      case 'thug':
+        this.hitThug(t.thug!, damage, from, force);
         break;
       case 'extra':
         if (damage <= 0) break; // a tomato does not knock a rider off
@@ -1199,6 +1222,7 @@ export class Combat {
     }
     const run: Agent[] = [...g.life.traffic.cars, ...g.life.cops.cops];
     if (this.bossCar) run.push(this.bossCar);
+    run.push(...g.missions.cars);
     for (const c of run) puff(c);
     // Burning wrecks blow up by themselves after a while.
     for (const c of run) if (c.wreck > WRECK_BURN_S && !c.blown) this.damageAgent(c, 1, false);
@@ -1268,33 +1292,69 @@ export class Combat {
     if (gang.mode === 'off') return;
     this.gangEvents(gang.update(dt, this.foes(), gang.suvHp === null ? [] : this.inHisWay()));
     this.updateSuv(dt);
-    // Our vehicle into one of them.
-    const c = g.car;
-    if (c && Math.abs(c.speed) >= 5) {
-      const back = c.speed < 0 ? -1 : 1;
-      for (const o of gang.list) {
-        const f = o.fig;
-        if (!o.up || f.tumbling || Math.abs(f.y - c.y) > 2 || Math.abs(f.x - c.x) > 9 || Math.abs(f.z - c.z) > 9 || hullDistance(c, f.x, f.z).d > 0.45) continue;
-        if ((Math.sin(c.a) * (f.x - c.x) + Math.cos(c.a) * (f.z - c.z)) * back < 0) continue;
-        sound.thud(0.7);
-        this.effects.blood(f.x, f.y + 1, f.z, f.y, Math.sin(c.a) * back, Math.cos(c.a) * back);
-        this.hitGuard(o, runOverDamage(c.speed, c.t.mass), { x: f.x - Math.sin(c.a) * back * 3, z: f.z - Math.cos(c.a) * back * 3 }, Math.min(13, 4 + Math.abs(c.speed) * 0.45));
-      }
-    } else if (!c && !g.ride && !this.down) {
-      // Take the gun of one you put down.
-      const p = g.player;
-      for (const o of gang.list) {
-        if (!o.down || o.looted || Math.hypot(o.fig.x - p.x, o.fig.z - p.z) > 1.7 || Math.abs(o.fig.y - p.y) > 1.5) continue;
-        o.looted = true;
-        const gun = o.fig.acts().weapon;
-        const got = gun === 'pistol' || gun === 'shotgun' ? pickUp(this.inv, gun) : null;
-        if (got) {
-          g.toast(`Picked up: ${got}`);
-          sound.cue('getIn');
-          buzz(25);
-        }
-      }
+    for (const o of gang.list) {
+      if (o.up) this.runInto(o.fig, (n, from, force) => this.hitGuard(o, n, from, force));
+      else if (o.down) this.takeGun(o);
     }
+  }
+
+  /** Our vehicle into one of the gang. */
+  private runInto(f: OnFootPlayer, hit: (damage: number, from: { x: number; z: number }, force: number) => void): void {
+    const c = this.game.car;
+    if (!c || Math.abs(c.speed) < 5) return;
+    const back = c.speed < 0 ? -1 : 1;
+    if (f.tumbling || Math.abs(f.y - c.y) > 2 || Math.abs(f.x - c.x) > 9 || Math.abs(f.z - c.z) > 9 || hullDistance(c, f.x, f.z).d > 0.45) return;
+    if ((Math.sin(c.a) * (f.x - c.x) + Math.cos(c.a) * (f.z - c.z)) * back < 0) return;
+    sound.thud(0.7);
+    this.effects.blood(f.x, f.y + 1, f.z, f.y, Math.sin(c.a) * back, Math.cos(c.a) * back);
+    hit(runOverDamage(c.speed, c.t.mass), { x: f.x - Math.sin(c.a) * back * 3, z: f.z - Math.cos(c.a) * back * 3 }, Math.min(13, 4 + Math.abs(c.speed) * 0.45));
+  }
+
+  /** Take the gun of one you put down: walk up to him. */
+  private takeGun(o: { fig: OnFootPlayer; looted: boolean }): void {
+    const g = this.game, p = g.player;
+    if (g.car || g.ride || this.down || o.looted || Math.hypot(o.fig.x - p.x, o.fig.z - p.z) > 1.7 || Math.abs(o.fig.y - p.y) > 1.5) return;
+    o.looted = true;
+    const gun = o.fig.acts().weapon;
+    const got = gun === 'pistol' || gun === 'shotgun' ? pickUp(this.inv, gun) : null;
+    if (!got) return;
+    g.toast(`Picked up: ${got}`);
+    sound.cue('getIn');
+    buzz(25);
+  }
+
+  // --- his men in the streets (task A.7c) ---------------------------------------------------
+
+  private updateStreet(dt: number): void {
+    const g = this.game, street = this.street, c = g.car, p = g.player, me = this.meFoe();
+    const calm = this.won || g.life.calm || g.life.cops.heat > 0 || this.home;
+    const events = street.update(dt, { me, at: c ?? p, way: c ? c.a : null, speed: c ? Math.abs(c.speed) : 0, calm, visible: (x, z) => g.life.traffic.visible?.(x, z) ?? true });
+    for (const e of events) {
+      if (e.k === 'say') {
+        g.toast(`Gang: ${e.text}`, 'bad');
+        continue;
+      }
+      if (e.k === 'shot') {
+        const at = c ?? p, off = e.hit ? 0 : 2.4;
+        this.effects.flash(e.from.x, e.from.y, e.from.z, 0.14);
+        this.effects.tracer(e.from.x, e.from.y, e.from.z, at.x + (Math.random() - 0.5) * off, at.y + 1.1, at.z + (Math.random() - 0.5) * off, 0xff8a7a);
+      }
+      sound.thud(e.k === 'shot' ? 0.2 : 0.15);
+      if (e.k === 'shot' && !e.hit) continue;
+      this.blame(GANG);
+      this.hurt(e.damage, e.from);
+    }
+    for (const o of street.list) {
+      if (o.downT < 0) this.runInto(o.fig, (n, from, force) => this.hitThug(o, n, from, force));
+      else this.takeGun(o);
+    }
+  }
+
+  /** We hit one of them. No police stars for it, as with the guards. */
+  private hitThug(o: Thug, damage: number, from: { x: number; z: number }, force: number): void {
+    if (damage <= 0) return;
+    const out = this.street.hit(o, damage, from, force);
+    this.game.chaos.add(CHAOS.hit, out ? 'Gang man down' : HIT_THUG, out ? EARN.guard : 0);
   }
 
   /** His SUV when this phone runs it. */
@@ -1469,6 +1529,7 @@ export class Combat {
     const g = this.game, me = g.car ?? g.player;
     if (this.down || this.gang!.away(me.x, me.z) > CHASE_M) return;
     const { first, saved } = saveWin(OLD_CITY);
+    this.won = true;
     sound.radio.news.note('boss-beaten');
     const n = first ? EARN.boss : EARN.bossAgain;
     g.chaos.add(CHAOS.wreck * 4, `${BOSS_NAME} beaten`, n);

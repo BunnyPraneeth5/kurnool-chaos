@@ -12,6 +12,7 @@ import {
   PEOPLE_BUBBLE_M, PEOPLE_DESPAWN_M, SEND_RANGE_M, VEHICLE_BUBBLE_M, VEHICLE_DESPAWN_M, anyFriendNear, keeper, ownerFor, planOwned, shouldAdopt, type Member,
 } from './owners';
 import { MAX_HANDOVERS, type Report, type WireCar, type WireOfficer, type WirePed, type WireThrow, type WorldFields } from './worldWire';
+import { GANG_SHIRT } from '../combat/streetGang';
 import { OnFootPlayer } from '../player/onFoot';
 import { NO_ACTS } from './acts';
 import type { DrawnPed, Ped } from '../ai/pedestrians';
@@ -217,7 +218,7 @@ export class GhostPed implements DrawnPed {
 
 const KHAKI = 0xc8a165;
 
-/** A cop on foot from a friend's chase, as drawn here (task S.5). */
+/** A cop on foot from a friend's chase (task S.5), or one of the gang near them (A.7c), as drawn here. */
 export class GhostOfficer {
   readonly track = new Track();
   readonly fig: OnFootPlayer;
@@ -229,9 +230,9 @@ export class GhostOfficer {
     readonly nid: number,
     public from: string,
     scene: THREE.Scene,
+    gang = false,
   ) {
-    this.fig = new OnFootPlayer(0, 0, 0, KHAKI);
-    this.fig.setWeapon('pistol');
+    this.fig = new OnFootPlayer(0, 0, 0, gang ? GANG_SHIRT : KHAKI);
     scene.add(this.fig.figure);
   }
 
@@ -244,7 +245,7 @@ export class GhostOfficer {
     f.z = s.z;
     f.y = s.y;
     f.a = s.h;
-    f.setActs({ ...NO_ACTS, weapon: 'pistol', down: this.info.down, fire: this.info.fire });
+    f.setActs({ ...NO_ACTS, weapon: this.info.gang && !this.info.gun ? 'lathi' : 'pistol', down: this.info.down, fire: this.info.fire });
     f.animate(dt, this.info.down ? 0 : s.v);
     f.sync();
     const shot = this.info.fire && !this.firing;
@@ -403,6 +404,10 @@ export class SharedWorld {
     for (const o of this.game.combat.officers.list) {
       const f = o.fig;
       if (o.nid >= 0 && seen(o.nid, f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire });
+    }
+    for (const o of this.game.combat.street.list) {
+      const f = o.fig;
+      if (o.nid >= 0 && seen(o.nid, f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.downT >= 0, fire: f.acts().fire, gang: true, gun: o.gun === 'pistol' });
     }
     if (offs.length) out.offs = offs;
     // The Old City boss and his guards (task A.7a), if this phone runs them and a friend is near enough.
@@ -566,7 +571,7 @@ export class SharedWorld {
       if (!inView(o.x, o.z, VIEW_CARS_M, !!g)) continue;
       hereOffs.add(o.id);
       if (!g) {
-        g = new GhostOfficer(o.id, from, this.scene);
+        g = new GhostOfficer(o.id, from, this.scene, o.gang);
         this.offs.set(o.id, g);
       } else if (g.from !== from) {
         g.from = from;
@@ -829,6 +834,8 @@ export class SharedWorld {
     } else if (r.k === 'officer') {
       const o = this.game.combat.officers.list.find((q) => q.nid === r.id);
       if (o && !o.hp.isDown) this.game.combat.officers.hit(o, r.n);
+      const man = this.game.combat.street.list.find((q) => q.nid === r.id);
+      if (man) this.game.combat.street.hit(man, r.n, null, 0);
     }
   }
 

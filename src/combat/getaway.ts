@@ -1,10 +1,11 @@
 import type { Arc, RoadGraph } from '../ai/graph';
-import { Agent, angDiff } from '../ai/agent';
+import { Agent } from '../ai/agent';
+import { RoadDriver } from '../ai/roadDriver';
 import type { CollisionWorld } from '../map/collision';
 import { palaceAt, yardY, DRIVE_END, HALF_B } from '../map/palace';
 import type { MapData, Pt } from '../map/types';
-import { overlap, type Bumper } from '../vehicles/hull';
-import { flingDir } from '../vehicles/ram';
+import type { Bumper } from '../vehicles/hull';
+import type { VehicleType } from '../vehicles/params';
 import { dressSuv } from './bossLook';
 
 // The boss's SUV (task A.7a part 3). It stands in the palace yard, nose to the gate. Beaten in his
@@ -19,15 +20,23 @@ const BLACK = 0x24252b;
 /** Colour index of that black among the SUV colours (vehicleColour), for friends' copies. */
 const BLACK_CI = 1;
 
-/** m/s: with somebody close behind, on his own, and when they fall back (a chase, not a race you lose at once). */
-const FAST = 21, CRUISE = 18, WAITS = 12;
 const CLOSE_M = 28, BACK_M = 95;
-const PULL = 7, BRAKE = 15;
 /** Roads narrower than this only when there is nothing else; what counts as a way on, not a dead end. */
 const WIDE_M = 6, WAY_ON_M = 900;
-/** Vehicles in his way are knocked aside, each at most once in this time. */
-const KNOCK_AGAIN_S = 1.2;
 const REMEMBER = 24;
+
+/** Who runs away, and in what. Speeds in m/s: with somebody close behind, on his own, and when they fall back (a chase, not a race you lose at once). */
+export interface Runaway {
+  type: VehicleType;
+  colour: number;
+  /** its place among the colours of its type (vehicleColour) */
+  ci: number;
+  fast: number;
+  cruise: number;
+  waits: number;
+  boss?: boolean;
+}
+const BOSS_SUV: Runaway = { type: 'suv', colour: BLACK, ci: BLACK_CI, fast: 21, cruise: 18, waits: 12, boss: true };
 
 /** How much road there is past `arc` without coming back over it, counted up to `enough` metres. */
 export function roadPast(graph: RoadGraph, arc: Arc, enough: number): number {
@@ -68,31 +77,28 @@ export function nextRoad(graph: RoadGraph, arc: Arc, from: { x: number; z: numbe
   return best;
 }
 
-export class Getaway {
-  readonly car: Agent;
+export class Getaway extends RoadDriver {
   driving = false;
   private arc: Arc | null = null;
   private readonly used: number[] = [];
-  private readonly knocked = new Map<Bumper, number>();
-  /** his speed at the end of the last frame */
-  private pace = 0;
   private from: { x: number; z: number } | null = null;
 
   /** `at`: a friend's phone had it there on the road; without it, it stands in the yard. */
   constructor(
     private readonly graph: RoadGraph,
-    private readonly world: CollisionWorld,
+    world: CollisionWorld,
     private readonly map: MapData,
     nid: number,
     private readonly random: () => number,
     at: { x: number; y: number; z: number; a: number; v: number; hp: number } | null = null,
+    private readonly style: Runaway = BOSS_SUV,
   ) {
     const [x, z] = at ? [at.x, at.z] : palaceAt(map, SUV_SPOT.a, SUV_SPOT.b);
-    this.car = new Agent('suv', BLACK, x, z, at?.a ?? map.palace!.heading, at?.y ?? yardY(map) + 0.2);
+    super(new Agent(style.type, style.colour, x, z, at?.a ?? map.palace!.heading, at?.y ?? yardY(map) + 0.2), world);
     this.car.nid = nid;
-    this.car.ci = BLACK_CI;
+    this.car.ci = style.ci;
     this.car.settle(world);
-    dressSuv(this.car.mesh);
+    if (style.boss) dressSuv(this.car.mesh);
     if (!at) return;
     this.car.hp = at.hp;
     this.car.speed = at.v;
@@ -143,62 +149,16 @@ export class Getaway {
     return this.car.path.length > 0;
   };
 
-  /** How fast he may go now to make the bends ahead. */
-  private bendSpeed(): number {
-    const c = this.car;
-    let x = c.px, z = c.pz, h = c.a, d = 0, most = 99;
-    for (let i = 0; i < c.path.length && d < 45; i++) {
-      const [px, pz] = c.path[i], l = Math.hypot(px - x, pz - z);
-      if (l < 0.5) continue;
-      const to = Math.atan2(px - x, pz - z), bend = Math.abs(angDiff(to, h));
-      if (bend > 0.2) most = Math.min(most, Math.sqrt(Math.max(6.5, 24 - bend * 13) ** 2 + 2 * 8 * d));
-      d += l;
-      x = px;
-      z = pz;
-      h = to;
-    }
-    return most;
-  }
-
-  /** Rammed or shot this hard: it slows him for a moment. */
-  rammed(n: number): void {
-    this.pace *= 1 - Math.min(0.5, n * 0.025);
-    this.car.speed = Math.min(this.car.speed, this.pace);
-  }
-
   /** One frame. `near`: who is closest to him, `solids`: other vehicles. Returns those he knocked aside. */
   update(dt: number, near: { x: number; z: number } | null, solids: readonly Bumper[]): Bumper[] {
-    const c = this.car, hit: Bumper[] = [];
-    if (c.wreck > 0) {
-      c.wreck += dt;
-      c.speed = Math.max(0, c.speed - 16 * dt);
-      if (c.speed > 0) c.advance(c.speed * dt, () => false);
-    } else if (this.driving) {
+    const c = this.car;
+    let want = 0;
+    if (this.driving && c.wreck <= 0) {
       this.from = near;
-      // Leaning on it does not hold a heavy SUV back: only a real ram costs him speed (`rammed`).
-      if (!c.flying) c.speed = Math.max(c.speed, this.pace);
       if (c.path.length < 3 && this.arc) this.more();
-      const d = near ? Math.hypot(near.x - c.x, near.z - c.z) : Infinity;
-      const want = d < CLOSE_M ? FAST : d > BACK_M ? WAITS : CRUISE + ((FAST - CRUISE) * (BACK_M - d)) / (BACK_M - CLOSE_M) / 2;
-      const to = Math.min(want * (c.hp < 25 ? 0.72 : c.hp < 55 ? 0.87 : 1), this.bendSpeed());
-      c.speed += Math.max(-BRAKE * dt, Math.min(PULL * dt, to - c.speed));
-      if (!c.flying) c.advance(c.speed * dt, this.more);
-      this.pace = c.speed;
+      const d = near ? Math.hypot(near.x - c.x, near.z - c.z) : Infinity, { fast, cruise, waits } = this.style;
+      want = d < CLOSE_M ? fast : d > BACK_M ? waits : cruise + ((fast - cruise) * (BACK_M - d)) / (BACK_M - CLOSE_M) / 2;
     }
-    c.place(dt, this.world);
-    if (!this.driving) return hit;
-    for (const [o, t] of this.knocked) if (t > dt) this.knocked.set(o, t - dt);
-    else this.knocked.delete(o);
-    if (c.speed < 4) return hit;
-    for (const o of solids) {
-      if (o === c || this.knocked.has(o) || !overlap(c, o)) continue;
-      this.knocked.set(o, KNOCK_AGAIN_S);
-      const dir = flingDir(c.a, c, o), v = c.speed * 0.55;
-      o.fling?.(dir.x * v, dir.z * v);
-      c.speed *= 0.86;
-      this.pace = c.speed;
-      hit.push(o);
-    }
-    return hit;
+    return this.step(dt, want, solids, this.more, this.driving);
   }
 }

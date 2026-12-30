@@ -12,6 +12,8 @@ import { h } from './menu';
 export class StallCard {
   private readonly el = h('div', 'standcard');
   private stall: Stall | null = null;
+  /** The owner's question (A.7c): meals to deliver. */
+  private ask: HTMLButtonElement | null = null;
   private readonly buttons: { item: StallItem; b: HTMLButtonElement }[] = [];
 
   constructor(private readonly game: Game) {
@@ -36,6 +38,7 @@ export class StallCard {
     const s = this.stall;
     this.el.hidden = !s;
     this.buttons.length = 0;
+    this.ask = null;
     if (!s) {
       this.el.replaceChildren();
       return;
@@ -51,12 +54,20 @@ export class StallCard {
       return b;
     });
     this.el.replaceChildren(h('div', 'stallname', s.name), ...items);
+    const work = this.game.missions.meals(s);
+    if (!work) return;
+    this.ask = h('button', 'stallbuy work');
+    this.ask.type = 'button';
+    this.ask.append(h('b', '', 'Deliver 3 meals'), h('span', '', work));
+    this.ask.addEventListener('click', () => this.game.missions.start('delivery'));
+    this.el.append(this.ask);
   }
 
   /** Grey out what you cannot have right now, and say why. */
   private refresh(): void {
     const c = this.game.combat;
     const money = this.game.econ.wallet.money;
+    if (this.ask) this.ask.hidden = !this.game.missions.meals(this.stall!);
     for (const { item, b } of this.buttons) {
       const why = cannotEat(item, money, c.health.hp, MAX_HP, c.health.isDown);
       b.disabled = !!why;
