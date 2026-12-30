@@ -17,7 +17,7 @@ import { sound } from '../audio/sound';
 import { buzz } from '../ui/haptics';
 import { CHAOS } from '../modes/chaosPoints';
 import { Effects } from './effects';
-import { Health, MAX_HP, SAFE_S, crashDamage } from './health';
+import { CRASH_ONCE_S, Health, MAX_HP, SAFE_S, crashDamage } from './health';
 import { Officers, type Officer } from './officers';
 import { BOSS_HP, BOSS_NAME, CHASE_M, Gang, NEAR_M, type Foe, type GangEvent, type Guard } from './gang';
 import { dressSuv } from './bossLook';
@@ -69,7 +69,11 @@ const SUV_ARMOUR = 0.25;
 /** A ram counts from this closing speed (m/s), at most this much, and once in this time. */
 const RAM_MIN = 2, RAM_MOST = 26, RAM_EVERY_S = 0.7;
 /** How much of the crash our own vehicle takes when it rams him. */
-const RAM_BACK = 0.12;
+const RAM_BACK = 0.42;
+/** In a vehicle, it takes this part of what hits you. */
+const VEHICLE_SHARE = 0.35;
+/** A wreck burns this long, then blows up. With you inside, nothing blows it up in the first part. */
+const WRECK_BURN_S = 8, WRECK_ESCAPE_S = 4;
 /** Hold a throw this long before the arc and landing circle show (a tap just throws). */
 const PREVIEW_AFTER_S = 0.15;
 /** Lock-on: targets this close to the crosshair on screen (fraction of the screen height). */
@@ -370,7 +374,7 @@ export class Combat {
     if (splash || damage <= 0) return;
     // In a vehicle, the vehicle takes it.
     if (g.car) {
-      this.damageVehicle({ kind: 'parked', x: g.car.x, y: g.car.y, z: g.car.z, r: 1, vehicle: g.car }, damage * 0.6, false, from);
+      this.damageVehicle({ kind: 'parked', x: g.car.x, y: g.car.y, z: g.car.z, r: 1, vehicle: g.car }, damage * VEHICLE_SHARE, false, from);
       return;
     }
     if (g.ride) return; // riders are safe in a friend's vehicle
@@ -1133,6 +1137,7 @@ export class Combat {
     const i = g.shared.indexOf(v);
     if (v.wreck > 0) {
       if (!byUs && v !== g.car) return;
+      if (v === g.car && v.wreck < WRECK_ESCAPE_S) return; // time to get out
       v.blown = true;
       setDamageLook(v.mesh, 0, true);
       this.blast(v.x, v.y, v.z, WRECK_BLAST.radius, WRECK_BLAST.damage, WRECK_BLAST.damage, 'wreck');
@@ -1152,17 +1157,30 @@ export class Combat {
     }
   }
 
-  /** Our own vehicle crashed: damage by how hard. */
+  /** The crash going on: time left in it, and the damage it did so far. */
+  private crashT = 0;
+  private crashN = 0;
+
+  /** Our own vehicle crashed: damage by how hard. Rolling into something never blows up a wreck. */
   crash(v: Vehicle): void {
-    if (v.impact <= 0) return;
+    if (v.impact <= 0 || v.wreck > 0) return;
     // Ramming the boss's SUV is the way to stop him: your own vehicle takes much less from it.
     const n = crashDamage(v.impact, v.t.mass) * (v.bumped && this.isBossSuv(v.bumped) ? RAM_BACK : 1);
-    if (n > 0.5) this.damageVehicle({ kind: 'parked', x: v.x, y: v.y, z: v.z, r: 1, vehicle: v }, n, false);
+    // Several touches in one crash count once, as hard as the hardest.
+    if (this.crashT <= 0) {
+      this.crashN = 0;
+      this.crashT = CRASH_ONCE_S;
+    }
+    const more = n - this.crashN;
+    if (more <= 0.5) return;
+    this.crashN = n;
+    this.damageVehicle({ kind: 'parked', x: v.x, y: v.y, z: v.z, r: 1, vehicle: v }, more, false);
   }
 
   /** Smoke and fire from damaged vehicles near you; wrecked shared vehicles come home. */
   private updateVehicles(dt: number): void {
     const g = this.game;
+    this.crashT -= dt;
     this.smokeT += dt;
     if (this.smokeT < (this.low ? 0.25 : 0.12)) return;
     const step = this.smokeT;
@@ -1183,11 +1201,11 @@ export class Combat {
     if (this.bossCar) run.push(this.bossCar);
     for (const c of run) puff(c);
     // Burning wrecks blow up by themselves after a while.
-    for (const c of run) if (c.wreck > 8 && !c.blown) this.damageAgent(c, 1, false);
+    for (const c of run) if (c.wreck > WRECK_BURN_S && !c.blown) this.damageAgent(c, 1, false);
     // Burnt-out traffic is cleared once you are far away (cops tidy their own).
     for (const c of [...g.life.traffic.cars]) if (c.blown && c.wreck > 25 && Math.hypot(c.x - me.x, c.z - me.z) > 120) g.life.traffic.remove(c);
     for (const v of g.vehicles) {
-      if (v.wreck > 8 && !v.blown && v !== g.car) this.damageVehicle({ kind: 'parked', x: v.x, y: v.y, z: v.z, r: 1, vehicle: v }, 1, true);
+      if (v.wreck > WRECK_BURN_S && !v.blown) this.damageVehicle({ kind: 'parked', x: v.x, y: v.y, z: v.z, r: 1, vehicle: v }, 1, true);
     }
     // Wrecked shared vehicles come back where they live (on every screen, from the same timer).
     for (const v of g.shared) if (v.wreck * 1000 > WRECK_BACK_MS && v !== g.car) g.repairHome(v);

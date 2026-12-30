@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-30 | One crash takes at most 15 of 100 vehicle health; hits on a driver do 35% to the vehicle; a wreck gives 4 s to get out and blows up after 8 s | Friends' playtest: vehicles blew up within 2 hits. Replaces the 2026-11-28 crash numbers |
 | 2026-12-30 | The radio is silent only in the boss fight and while knocked out; music goes down under its voice | Bunny: no need to be silent in police chases and rooms. City races follow the same rule |
 | 2026-12-30 | Glow and beams that light things are for High graphics; phones get a lighter version | Bunny asked for volumetric lights and HDR bloom, and it must stay smooth on phones |
 | 2026-12-30 | High draws at 1.25x instead of 1.5x on 1.5x screens | Side by side it looks the same, and it pays for most of the new lights |

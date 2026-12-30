@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PICKUP_WEAPONS, WEAPONS, WEAPON_IDS, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
 } from '../src/combat/weapons';
-import { Health, MAX_HP, REGEN_AFTER, DOWN_S, crashDamage } from '../src/combat/health';
+import { CRASH_MOST, Health, MAX_HP, REGEN_AFTER, DOWN_S, crashDamage } from '../src/combat/health';
 import { EMOTE_IDS, NO_ACTS, decodeActs, encodeActs, type Acts } from '../src/net/acts';
 import { parseState } from '../src/net/interp';
 import { pickupSpots } from '../src/combat/pickups';
@@ -11,6 +11,7 @@ import type { RoundState } from '../src/modes/types';
 import { mayHit } from '../src/combat/rules';
 import { chorPoliceMode } from '../src/modes/chorPolice';
 import { ctx, state } from './helpers';
+import { VEHICLES } from '../src/vehicles/params';
 
 // Tasks M.6 to M.12: weapons, health, what friends see, hits on the state message.
 
@@ -92,7 +93,10 @@ describe('health', () => {
 
   it('crash damage: small bumps nothing, hard hits a lot, heavy vehicles take less', () => {
     expect(crashDamage(2, 1)).toBe(0);
-    expect(crashDamage(14 * 0.55 * 1.8, 1)).toBeGreaterThan(20);
+    expect(crashDamage(14 * 0.55 * 1.8, 1)).toBeGreaterThan(10);
+    // Friends' playtest: nothing on wheels is wrecked by a few crashes, however fast.
+    for (const t of Object.values(VEHICLES)) expect(MAX_HP / crashDamage(t.top * 0.55, t.mass)).toBeGreaterThan(6);
+    expect(crashDamage(60, 0.15)).toBe(CRASH_MOST);
     expect(crashDamage(10, 4)).toBeLessThan(crashDamage(10, 1));
   });
 });

@@ -239,11 +239,12 @@ export class Vehicle implements Bumper {
     const hit = this.pushOut(world);
     if (hit) {
       if (!this.wasHit && Math.abs(this.speed) > HARD_HIT) {
-        this.impact = Math.max(this.impact, Math.abs(this.speed) * 0.55);
+        // The wall is the way opposite to how it pushed us out. Along it is a scrape, straight on the full hit.
+        const pl = Math.hypot(this.pushX, this.pushZ);
+        const square = pl > 1e-6 ? Math.abs(Math.sin(this.va) * this.pushX + Math.cos(this.va) * this.pushZ) / pl : 1;
+        this.impact = Math.max(this.impact, Math.abs(this.speed) * 0.55 * Math.max(0.3, square));
         this.speed *= 0.45;
         crash = 0.5;
-        // The wall is the way opposite to how it pushed us out.
-        const pl = Math.hypot(this.pushX, this.pushZ);
         if (pl > 1e-6) this.dentFrom(this.x - (this.pushX / pl) * 2.5, this.z - (this.pushZ / pl) * 2.5);
         else this.dentFrom(this.x + Math.sin(this.va) * Math.sign(this.speed || 1) * 2.5, this.z + Math.cos(this.va) * Math.sign(this.speed || 1) * 2.5);
       } else {
