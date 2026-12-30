@@ -37,12 +37,20 @@ Free roam comes first: nothing is locked, there is no first mission, and you can
 **Proposed**
 - Working names: Sultan Bhai (boss; Bunny wants a Muslim name, first idea Rahman Malik), SP Raghava. Good people in the Old City have local names too; nothing religious in the gang story.
 - Gang area 700 m round the fort, without the police land and Seema Villas. 12 guards, at most 6 fighting at once and 2 beside the boss (built). Front gate loud, back gate quiet. 1,000 Kasulu for the first win, 200 after that.
+- Live since 2026-12-31: the gang in the streets, and three missions with working names Speed Seenu (racer), Muvva Meals (stall) and Auto Ramana (auto driver). The thief is built and waits for the call.
 - The SP call: Answer or Cut, no penalty, never in a fight, race or police chase, at least 10 minutes apart. The auto driver waves, the stall owner asks, the racer honks beside you.
 - Villa: Raja Bhavanam first, up to 3 vehicles, saved in solo only and on that phone. The bed fills health and picks morning or night.
 - 10 new billboards, 2 of them score boards; thrown things stain the posters.
 - Real places to build as what they are, with made-up names: Police Grounds, Police Quarters, Kids World (x 2524, z -2188), Exhibition Grounds, Coles College, Government Jr. College, Municipal High School.
 - Parking: Exhibition Grounds by the main road, x 3437 z -3188, x 2805 z -3320. The last two look open from above; Bunny has not confirmed them.
 - Order: boss's palace first, then the villa, missions, billboards, real places, new building designs (not discussed yet).
+
+### The SP's phone call: proposed lines (2026-12-31, Bunny decides and records)
+
+1. When you answer: "Hello! SP Raghava matladutunna. Fort daggara oka donga bag kottesi bike meeda parigettadu. Pattukuntava?"
+2. You say yes: "Good! Map lo choopistunna. Vadini vadalaku."
+3. You caught him: "Shabash! Bag dorikindi. Reward pampistunna."
+4. He got away: "Parledu. Malli dorukutadu."
 
 ## After the boss's palace (Bunny, 2026-12-30, ideas from HYD Overdrive, another city's racing game)
 1. **Route line on the map:** tap a place, press Go, and the way shows on both maps. The race already draws such a line. Built 2026-12-30 (A.12).

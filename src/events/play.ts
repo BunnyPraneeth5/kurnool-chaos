@@ -286,7 +286,7 @@ export class EventPlay {
         this.movers.push({ v, idx: i, offset: i * CONVOY_GAP_M, speed: e.kind === 'convoy' ? CONVOY_SPEED : LORRY_SPEED, stopped: false, inWorld: false });
       }
     }
-    if (this.quiet) return;
+    if (this.quiet || this.game.missions.active) return;
     this.announce(e);
   }
 
@@ -332,7 +332,7 @@ export class EventPlay {
 
   private finished(e: LiveEvent): void {
     for (const m of this.movers) m.stopped = true;
-    if (this.quiet && e.kind !== 'festival') return;
+    if ((this.quiet || this.game.missions.active) && e.kind !== 'festival') return;
     const t = TEXT[e.kind];
     const me = this.ev.self;
     if (e.kind === 'race' && e.winner === me) sound.radio.news.note('race-won');
@@ -376,7 +376,9 @@ export class EventPlay {
     const e = ev.live;
     if (!e) this.clearMovers();
     const quiet = this.quiet || !e;
-    this.game.racing.event = !quiet && !!e && !e.over && e.kind === 'race' && this.racesAlong();
+    // A mission is on: the event goes on around you, but the map and the bar are the mission's.
+    const busy = this.game.missions.active;
+    this.game.racing.event = !quiet && !busy && !!e && !e.over && e.kind === 'race' && this.racesAlong();
     this.updateMovers(e, quiet);
     this.updateCows(e, quiet);
     this.crate.visible = !quiet && !!e && e.kind === 'drop' && !e.over && !!this.drop;
@@ -384,10 +386,10 @@ export class EventPlay {
       this.crate.position.set(this.drop.x, this.game.world.heightAt(this.drop.x, this.drop.z, -1e9), this.drop.z);
       this.crate.rotation.y += dt * 1.5;
     }
-    if (quiet || !e || e.over) {
+    if (quiet || !e || e.over || busy) {
       this.beacon.set(null, 0);
       this.bar.hidden = true;
-      if (!this.quiet) this.game.minimap.target = null;
+      if (!this.quiet && !busy) this.game.minimap.target = null;
       return;
     }
     if (e.kind === 'festival') this.fireworks(dt);

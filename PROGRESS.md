@@ -2,7 +2,27 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Hand-over: the session of 2026-12-28 to 31 (start here)
+## 2026-12-31 — Villa home (A.7b), street gang and missions (A.7c), live (start here)
+
+Merged into `main` after Bunny's yes, from `bunny/old-city-missions` (it holds the villa too).
+
+**Villa home:** Raja Bhavanam opens. Bed (full health, morning or night), weapon cupboard, garage for 3 vehicles (repaired), money saved. Saved only when playing alone, on that phone.
+
+**Street gang:** 3 of Sultan Bhai's men at a time, within 700 m of the fort. They warn you, and fight if you stay or hit one. Not near police land, the villas or the palace; gone once you have beaten the boss. Friends in a room see each other's men and can hit them.
+
+**Missions (playing alone):** race with Speed Seenu, three hot meals from Muvva Meals, save Auto Ramana from the gang. A card asks, "Not now" costs nothing, ✕ stops one.
+
+**Catch the thief** is built and works, but nobody can start it in the game: it waits for the SP's phone call. Needed from Bunny: SP Raghava's voice. Proposed lines in `docs/design/areas-and-missions.md`.
+
+**Checked** in the game with a script: each mission won, the race also lost, stopped with ✕, knocked out during one, at laptop and phone size. In a room with two tabs: the friend sees the men, can knock them down, gets no police stars, and no missions are offered. Build, typecheck and all 555 tests pass.
+
+**Known:** the men only fight the player whose phone runs them, so they do not hit back at a friend who hits them.
+
+**Not checked:** a real phone, a real player's hands (is the race fair, is the gang too hard?).
+
+**To try the gang on a phone that has already beaten Sultan Bhai:** use a private window, or they will not show.
+
+## 2026-12-31 — Hand-over: the session of 2026-12-28 to 31
 
 Everything built is in `main` and live; no branch is waiting. Bunny scrapped race ghosts (A.14).
 

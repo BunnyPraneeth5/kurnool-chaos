@@ -69,7 +69,7 @@ export function garagePage(game: Game, refresh: () => void): MenuPage {
       const out: HTMLElement[] = [];
       const cars = game.econ.garage;
       if (!cars.length) {
-        out.push(h('p', 'note', 'Okka bandi kuda ledu ra. Vehicles you buy in the Shop stay yours until they blow up, even after you are knocked out.'));
+        out.push(h('p', 'note', 'Okka bandi kuda ledu ra. Vehicles you buy in the Shop stay yours until they blow up, even after you are knocked out. Park up to three in the garage of your home in Seema Villas and they are there next time you play alone.'));
         return out;
       }
       if (msg) out.push(h('p', 'shopmsg', msg));

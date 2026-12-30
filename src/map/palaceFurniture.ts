@@ -20,19 +20,19 @@ export function furnish(k: Kit): void {
 }
 
 /** A thin layer on a floor. */
-function lay(k: Kit, a0: number, a1: number, b0: number, b1: number, y: number, c: number, fine = false): void {
+export function lay(k: Kit, a0: number, a1: number, b0: number, b1: number, y: number, c: number, fine = false): void {
   k.span(a0, a1, b0, b1, y - 0.03, y, c, { solid: false, fine });
 }
 
 /** Square tiles in two colours. */
-function tiles(k: Kit, a0: number, a1: number, b0: number, b1: number, y: number, c1: number, c2: number, size: number): void {
+export function tiles(k: Kit, a0: number, a1: number, b0: number, b1: number, y: number, c1: number, c2: number, size: number): void {
   lay(k, a0, a1, b0, b1, y, c1);
   const n = Math.round((a1 - a0) / size), m = Math.round((b1 - b0) / size), w = (a1 - a0) / n, d = (b1 - b0) / m;
   for (let i = 0; i < n; i++) for (let j = i % 2; j < m; j += 2) lay(k, a0 + i * w, a0 + (i + 1) * w, b0 + j * d, b0 + (j + 1) * d, y + 0.012, c2, true);
 }
 
 /** A carpet with a gold border. */
-function carpet(k: Kit, a0: number, a1: number, b0: number, b1: number, y: number, c = MAROON): void {
+export function carpet(k: Kit, a0: number, a1: number, b0: number, b1: number, y: number, c = MAROON): void {
   lay(k, a0, a1, b0, b1, y + 0.03, GOLD);
   lay(k, a0 + 0.18, a1 - 0.18, b0 + 0.18, b1 - 0.18, y + 0.045, c);
 }
@@ -51,7 +51,7 @@ function paving(k: Kit): void {
 }
 
 /** A ring of lamps on a chain. */
-function chandelier(k: Kit, a: number, b: number, ceiling: number, r: number): void {
+export function chandelier(k: Kit, a: number, b: number, ceiling: number, r: number): void {
   k.cyl(a, b, 0.04, 0.04, ceiling - 1, ceiling, IRON, { solid: false, seg: 5 });
   k.cyl(a, b, r, r, ceiling - 1.1, ceiling - 1, BRASS, { solid: false, seg: 12 });
   for (let i = 0; i < 8; i++) k.box(a + Math.sin(i * 0.785) * r, b + Math.cos(i * 0.785) * r, 0.14, 0.14, ceiling - 1, ceiling - 0.74, 0xfff0c0, { mat: 'lamp' });
@@ -59,7 +59,7 @@ function chandelier(k: Kit, a: number, b: number, ceiling: number, r: number): v
 }
 
 /** A low seat with a back; `rot` turns its front. */
-function sofa(k: Kit, a: number, b: number, w: number, c: number, y: number, back: 1 | -1, along: 'a' | 'b' = 'a'): void {
+export function sofa(k: Kit, a: number, b: number, w: number, c: number, y: number, back: 1 | -1, along: 'a' | 'b' = 'a'): void {
   const box = (da: number, db: number, wa: number, wb: number, y0: number, y1: number, col: number, solid = true): void =>
     along === 'a' ? k.box(a + da, b + db, wa, wb, y0, y1, col, { solid }) : k.box(a + db, b + da, wb, wa, y0, y1, col, { solid });
   box(0, 0, w, 0.95, y, y + 0.5, c);
@@ -68,7 +68,7 @@ function sofa(k: Kit, a: number, b: number, w: number, c: number, y: number, bac
 }
 
 /** Two crossed swords over a round shield, on a wall across `b`. */
-function swords(k: Kit, a: number, b: number, y: number, s: 1 | -1): void {
+export function swords(k: Kit, a: number, b: number, y: number, s: 1 | -1): void {
   k.cyl(a, b, 0.42, 0.42, y - 0.05, y + 0.05, BRASS, { solid: false, seg: 12 });
   for (const t of [-1, 1]) {
     for (let i = 0; i < 5; i++) k.box(a + t * (-0.6 + i * 0.3), b, 0.32, 0.06, y - 0.5 + i * 0.26, y - 0.32 + i * 0.26, 0xcdd3d9, { solid: false, fine: true });
@@ -91,7 +91,7 @@ function portrait(k: Kit, a: number, b: number, y: number, s: 1 | -1, size: numb
   at(0, 0.3, 0.42, 0.66, 0.12, 0xb98260);
 }
 
-function crates(k: Kit, a: number, b: number, y: number): void {
+export function crates(k: Kit, a: number, b: number, y: number): void {
   k.box(a, b, 1.1, 1.1, y, y + 1, 0x84572f);
   k.box(a, b + 1.2, 1, 1, y, y + 0.9, 0x9a6a3c);
   k.box(a, b + 0.4, 0.95, 0.95, y + 1, y + 1.85, 0x84572f);

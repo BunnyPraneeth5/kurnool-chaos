@@ -95,7 +95,7 @@ export class Vehicle implements Bumper {
 
   constructor(
     readonly type: VehicleType,
-    colour: number,
+    readonly colour: number,
     x: number,
     z: number,
     heading: number,

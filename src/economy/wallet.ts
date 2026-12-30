@@ -1,6 +1,6 @@
 // Money (task F.5, design: docs/design/free-roam.md section 2). Called Kasu or Dabbu, the
-// two names shown at random, plural Kasulu or Dabbulu (Bunny, 2026-12-06). Per session only, never saved: everyone starts with 200 when
-// they join. Earned and lost by the tables in rules.ts (F.3); the shop spends it. Never below 0.
+// two names shown at random, plural Kasulu or Dabbulu (Bunny, 2026-12-06). Everyone starts with 200. In a room it is for that
+// session only; when you play alone your home keeps it (home.ts, A.7b). Earned and lost by the tables in rules.ts (F.3); the shop spends it. Never below 0.
 
 export const START_MONEY = 200;
 /** [singular, plural] for each of the two names. */

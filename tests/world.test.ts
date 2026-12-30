@@ -33,6 +33,8 @@ describe('shared world on the wire (task S.3)', () => {
 
   it('cops on foot and stars come through (task S.5)', () => {
     const f = roundTrip({ offs: [{ id: 77, x: 5.55, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true }], heat: 3 });
+    const man = { id: 78, x: 1, z: 2, y: 0, a: 1, v: 0, down: true, fire: false, gang: true, gun: true };
+    expect(roundTrip({ offs: [man, { ...man, id: 79, gun: false }] }).offs).toEqual([man, { ...man, id: 79, gun: false }]); // the Old City gang (A.7c)
     expect(f.offs).toEqual([{ id: 77, x: 5.6, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true }]);
     expect(f.heat).toBe(3);
     expect(roundTrip({ heat: 0 }).heat).toBeUndefined();

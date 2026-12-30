@@ -53,7 +53,10 @@ import { BOOSTS } from './modes/chorPolice';
 import { TouchControls } from './ui/touch';
 import { Hud } from './ui/hud';
 import { Economy } from './economy/economy';
+import { Missions } from './missions/missions';
 import { StallCard } from './ui/stallCard';
+import { Home } from './economy/home';
+import { HomeCard } from './ui/homeCard';
 import { FreeRoam } from './modes/freeRoam';
 import { EventDirector } from './events/events';
 import { Cheats } from './modes/cheats';
@@ -144,6 +147,11 @@ export class Game {
   readonly econ: Economy;
   /** Roadside food stalls: the card when you stand at one. */
   private readonly stallCard: StallCard;
+  /** Your home in the villas: bed, weapon cupboard, garage and what it saves (A.7b). */
+  readonly home: Home;
+  private readonly homeCard: HomeCard;
+  /** The Old City's optional missions (A.7c). */
+  readonly missions: Missions;
   /** Free roam rounds, scoreboard and rampage (task F.8). */
   readonly freeRound = new FreeRoam();
   /** Random city events (F.10). */
@@ -309,6 +317,9 @@ export class Game {
     this.chaos.onChange = (d, label, money) => this.hud.chaosPop(d, label, money);
     this.econ = new Economy(this);
     this.stallCard = new StallCard(this);
+    this.home = new Home(this);
+    this.homeCard = new HomeCard(this);
+    this.missions = new Missions(this);
     // F.8: chaos points are the round's score. F.3: some things pay money too.
     this.chaos.onPoints = (d, label, money) => {
       if (money) this.econ.wallet.add(money);
@@ -449,6 +460,7 @@ export class Game {
         const cop = this.life.isCop(ram.what);
         if (cop || this.life.isTraffic(ram.what)) this.combat.damageAgent(ram.what as TrafficCar, n, cop, true, this.car);
         else if (typeof (ram.what as { ghost?: unknown }).ghost === 'string' && !this.combat.isBossSuv(ram.what)) this.combat.damageGhost(ram.what as GhostCar, n);
+        else this.missions.rammed(ram.what, ram.v);
       }
       this.combat.crash(this.car);
       if (!this.car) return this.keys.endFrame(); // it blew up under us
@@ -512,6 +524,9 @@ export class Game {
     this.combat.update(dt, attack, attackHeld, still);
     this.econ.update(dt);
     this.stallCard.update();
+    this.home.update(dt);
+    this.homeCard.update();
+    this.missions.update(dt);
     const aim = this.combat.aim;
     if (aim && this.throwMode) this.crosshair.show(this.crossX, this.crossY, !!aim.lock, this.combat.throwLabel());
     else this.crosshair.hide();
@@ -695,7 +710,7 @@ export class Game {
     for (const cop of this.life.cops.cops) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     for (const cop of this.extraCops()) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
     sound.siren(near);
-    sound.music.moment({ race: this.racing.round || this.racing.event, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
+    sound.music.moment({ race: this.racing.round || this.racing.event || this.missions.racing, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
     const type = c && c.wreck <= 0 && !c.blown ? c.type : this.ride?.type;
     const ev = this.events.running, raj = this.rajvihar;
     sound.radio.update({
@@ -857,6 +872,7 @@ export class Game {
     const st = nearestStation(this.map, me.x, me.z);
     const c = this.car;
     this.events.down(POLICE);
+    this.missions.busted();
     this.settle(arrestBill(this.combat.tally.hurt, this.combat.tally.out), st?.name ?? null);
     this.combat.tally.clear();
     if (!st) {
@@ -1008,9 +1024,7 @@ export class Game {
         return;
       }
       this.leave(c);
-      // Driver's door is on the right (Indian cars are right-hand drive).
-      const side = c.t.w / 2 + 1.5;
-      const r = this.world.collide(c.x - Math.cos(c.a) * side, c.z + Math.sin(c.a) * side, 0.5, c.y + 0.3);
+      const r = this.besideCar(c);
       this.player.x = r.x;
       this.player.z = r.z;
       this.player.a = c.a;
@@ -1028,6 +1042,19 @@ export class Game {
       else this.borrow(near, 'borrowed');
     }
     this.refreshLabels();
+  }
+
+  /** Where you get out: on the right (Indian cars are right-hand drive), or round the vehicle if a wall is there. */
+  private besideCar(c: Vehicle): { x: number; z: number } {
+    const side = c.t.w / 2 + 1.5, end = c.t.len / 2 + 0.9, s = Math.sin(c.a), k = Math.cos(c.a);
+    const ways = [[-k * side, s * side], [k * side, -s * side], [-s * end, -k * end], [s * end, k * end]];
+    const free = ways.find(([dx, dz], w) => {
+      // In front or behind there must be room to walk on, or you stand shut in a garage.
+      for (let i = 1, n = w < 2 ? 8 : 13; i <= n; i++) if (this.world.collide(c.x + (dx * i) / 8, c.z + (dz * i) / 8, 0.3, c.y + 0.3).hit) return false;
+      return true;
+    });
+    const [dx, dz] = free ?? ways[0];
+    return this.world.collide(c.x + dx, c.z + dz, 0.5, c.y + 0.3);
   }
 
   /** Take a vehicle out of traffic and sit in it: the cops notice. */
@@ -1287,10 +1314,17 @@ export class Game {
     return list.concat(this.extraCars, this.eventSolids, this.life.solid(), this.bossCars());
   }
 
-  /** The Old City boss's SUV, when this phone runs it. */
+  /** Vehicles of the Old City's story that this phone runs: the boss's SUV, a mission's racer or thief. */
   private bossCars(): Bumper[] {
     const c = this.combat.bossCar;
-    return c ? [c] : [];
+    return c ? [c, ...this.missions.cars] : [...this.missions.cars];
+  }
+
+  /** What such a vehicle meets on the road: everything solid but itself, and our own vehicle. */
+  inTheWay(than: Bumper): Bumper[] {
+    const list = this.solidCars().filter((c) => c !== than);
+    if (this.car) list.push(this.car);
+    return list;
   }
 
   /** F.7: a friend's moving vehicle that reaches us on foot hurts. */

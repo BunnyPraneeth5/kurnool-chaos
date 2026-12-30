@@ -1,3 +1,4 @@
+import { MISSION_PAY } from '../missions/rules';
 import { VILLAS_NAME, villaAt } from '../map/villas';
 import { HALF_B, PALACE_NAME, palaceAt } from '../map/palace';
 import { EARN, LOSS } from '../economy/rules';
@@ -153,6 +154,8 @@ const SECTIONS: Section[] = [
           'Police: hitting people or traffic gives a star, hitting cops two. At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
           'Vehicles: crashes and hits damage them. They get scratched, dented, then battered. Even a full-speed crash takes only a part, and scraping a wall very little. Smoke at half, then wrecked: it stops and burns for about 8 s, then it blows up, knocking people over. Get out in that time. Shooting an empty burning one blows it up at once. The bar shows your vehicle while you drive. Shared parked vehicles come back where they started 2 minutes after a wreck, for everyone.',
           'Sultan Mahal: the old palace by the river, home of Sultan Bhai and his 12 guards. The front gate is loud; the small back gate is quiet if you crouch and wait for the guards to walk past. Take the guns of guards you put down. His room is upstairs. When you beat him he jumps off the balcony and escapes in his black SUV: take the bike in the yard or the car outside the gate, follow the yellow ring on the map and ram him until the SUV stops. Take a run-up; pushing does nothing. Lose him for too long and he gets away. Stopping him pays 1,000 Kasulu the first time and 200 after that; he and his guards are back after 5 minutes. No police stars for fighting them.',
+          'Old City streets: a few of Sultan Bhai\'s men (maroon shirts) stand about near the fort. Come close and they warn you; walk on and nothing happens, stay or hit one and they fight. No police stars for them. Once you beat Sultan Bhai they are gone from the streets on your phone.',
+          `Old City missions, when you play alone: always a question, never a must, in any order. Speed Seenu honks beside you for a race (${MISSION_PAY.race} Kasulu), Muvva Meals by the fort has 3 hot meals to deliver (up to ${3 * (MISSION_PAY.meal + MISSION_PAY.tip)}), and Auto Ramana at the auto stand by the fort needs help against the gang (${MISSION_PAY.rescue}). Stop one with ✕ any time.`,
           'Friends: free roam, you can hit each other. In rounds: Chor–Police only police and chors (a police hit on a chor is a catch), Chaos everyone, Landmark hunt and Hill climb nobody. A water balloon or tomato on a friend wets or reddens their screen for 2 s.',
         ]),
       ];
@@ -183,7 +186,7 @@ const SECTIONS: Section[] = [
         const gate = l.id === 'kmc' ? collegeApproach(map) : null;
         place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
-      if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
+      if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Go into villa 1, Raja Bhavanam: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Your money is saved too, on this phone, when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
       if (map.palace) place(PALACE_NAME, 'The old palace by the river, in the Old City. The gate is open: walk in and go up to the balcony.', ...palaceAt(map, 0, HALF_B - 4));
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
