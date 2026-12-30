@@ -71,11 +71,12 @@ describe('Real places round the fort (A.7e)', () => {
   });
 
   it('the lots are open ground: no building, tree or pole on them', () => {
-    const houses = nearby();
+    const houses = nearby(), bad: string[] = [];
     for (const { id, patches } of placePlans(map)) for (const { ring, c, lawn } of patches) if (!lawn) for (const [x, z] of along([...ring, ring[0]], 1)) {
       const hit = houses.some((b) => Math.abs(b.pts[0][0] - x) < 80 && Math.abs(b.pts[0][1] - z) < 80 && pointInRing(x, z, b.pts));
-      expect(hit, `${id} ${c.toString(16)} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+      if (hit) bad.push(`${id} ${c.toString(16)} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
     }
+    expect(bad).toEqual([]);
   });
 
   it('you can walk in at every gate and drive into both lots', () => {

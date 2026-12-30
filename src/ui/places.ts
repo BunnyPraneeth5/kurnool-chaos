@@ -26,11 +26,6 @@ export interface Place {
   gate?: { x: number; z: number };
 }
 
-/** Shorter names for labels ("Kurnool Railway Station" is plain "Railway Station" in Kurnool). */
-export function shortName(en: string): string {
-  return en.replace(/^Kurnool /, '').replace(/^Govt\. /, 'Govt ');
-}
-
 const RADIUS: Record<string, number> = { junction: 320, fort: 380, station: 420, busstand: 380, hospital: 300, college: 320, bridge: 350 };
 
 /** The middle point along a polyline. */
@@ -54,7 +49,7 @@ export function buildPlaces(map: MapData): Place[] {
   for (const l of map.landmarks) {
     if (l.type === 'river') continue;
     const gate = l.id === 'kmc' ? collegeApproach(map) : null;
-    out.push({ ...(gate && { gate: { x: gate.x, z: gate.z } }), id: l.id, en: shortName(l.nameEn), te: l.nameTe || undefined, kind: 'landmark', x: l.x, z: l.z, prio: 1, r: RADIUS[l.type] ?? 300 });
+    out.push({ ...(gate && { gate: { x: gate.x, z: gate.z } }), id: l.id, en: l.nameEn, te: l.nameTe || undefined, kind: 'landmark', x: l.x, z: l.z, prio: 1, r: RADIUS[l.type] ?? 300 });
   }
   const [hx, hz] = lobbyPin(map);
   out.push({ id: 'gattu', en: LOBBY_NAME_EN, te: LOBBY_NAME_TE, kind: 'hill', x: hx, z: hz, prio: 1, r: 350 });
@@ -88,7 +83,8 @@ export function buildPlaces(map: MapData): Place[] {
     out.push({ id: `w-${name}`, en: name, kind: 'water', x, z, prio: 2, r: 0 });
   }
   (map.police ?? []).forEach((p, i) => out.push({ id: `p${i}`, en: p.name, kind: 'police', x: p.x, z: p.z, prio: 3, r: 0 }));
-  (map.hospitals ?? []).forEach((h, i) => out.push({ id: `h${i}`, en: h.name, kind: 'hospital', x: h.x, z: h.z, prio: 4, r: 0 }));
+  // The government hospital is a landmark already.
+  (map.hospitals ?? []).forEach((h, i) => map.landmarks.some((l) => l.nameEn === h.name) || out.push({ id: `h${i}`, en: h.name, kind: 'hospital', x: h.x, z: h.z, prio: 4, r: 0 }));
   (map.cityPlaces ?? []).forEach((p, i) => out.push({ id: `city-${i}`, en: p.name, te: p.nameTe, kind: 'landmark', x: p.x, z: p.z, prio: 3, r: 0 }));
   (map.busStops ?? []).forEach((s, i) => out.push({ id: `bus-${i}`, en: s.name, te: s.nameTe, kind: 'landmark', x: s.x, z: s.z, prio: 4, r: 0 }));
   return out;

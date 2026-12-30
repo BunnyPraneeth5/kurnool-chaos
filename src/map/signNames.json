@@ -99,8 +99,8 @@
       "nameTe": "నాలుగు దారులు మోటార్స్"
     },
     {
-      "name": "Rayala Janaseva Hospital",
-      "nameTe": "రాయల జనసేవ ఆసుపత్రి"
+      "name": "Kurnool Government Hospital",
+      "nameTe": "కర్నూలు ప్రభుత్వ ఆసుపత్రి"
     },
     {
       "name": "Chiguru Mungili Furniture",
@@ -125,32 +125,32 @@
   ],
   "civic": {
     "district-court": {
-      "name": "Rayala District Court",
-      "nameTe": "రాయల జిల్లా న్యాయస్థానం"
+      "name": "Kurnool District Court",
+      "nameTe": "కర్నూలు జిల్లా న్యాయస్థానం"
     },
     "college-library": {
-      "name": "Rayala Vaidya Library",
-      "nameTe": "రాయల వైద్య గ్రంథాలయం"
+      "name": "Kurnool Medical College Library",
+      "nameTe": "కర్నూలు వైద్య కళాశాల గ్రంథాలయం"
     },
     "ii-town-police": {
-      "name": "Buruzu Veedhi Police Station",
-      "nameTe": "బురుజు వీధి పోలీస్ స్టేషన్"
+      "name": "Kurnool Two Town Police Station",
+      "nameTe": "కర్నూలు టూ టౌన్ పోలీస్ స్టేషన్"
     },
     "municipal-office": {
-      "name": "Rayala City Council",
-      "nameTe": "రాయల నగర మండలి"
+      "name": "Kurnool Municipal Corporation",
+      "nameTe": "కర్నూలు నగరపాలక సంస్థ"
     },
     "collectorate": {
-      "name": "Rayala District Office",
-      "nameTe": "రాయల జిల్లా కార్యాలయం"
+      "name": "Kurnool District Collectorate",
+      "nameTe": "కర్నూలు జిల్లా కలెక్టరేట్"
     },
     "indoor-stadium": {
-      "name": "Rayala Indoor Arena",
-      "nameTe": "రాయల ఇండోర్ క్రీడా ప్రాంగణం"
+      "name": "Kurnool Indoor Stadium",
+      "nameTe": "కర్నూలు ఇండోర్ స్టేడియం"
     },
     "raj-vihar-stop": {
-      "name": "Raj Vihar Bus Station",
-      "nameTe": "రాజ్ విహార్ బస్ స్టేషన్"
+      "name": "Kurnool Raj Vihar Bus Station",
+      "nameTe": "కర్నూలు రాజ్ విహార్ బస్ స్టేషన్"
     },
     "raj-vihar-hotel": {
       "name": "Malle Chavadi Hotel",

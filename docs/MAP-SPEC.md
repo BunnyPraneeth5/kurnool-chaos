@@ -20,7 +20,7 @@ Find each one in the OSM data (by name tag) or with Nominatim. If not found, ask
 | station | Kurnool Railway Station | కర్నూలు రైల్వే స్టేషన్ | Station building, platform shed, rail lines with a parked train |
 | busstand | Kurnool Bus Stand | కర్నూలు బస్ స్టాండ్ | Big covered bays, parked buses you can drive |
 | ccamp | C-Camp Centre | సి క్యాంప్ సెంటర్ | Junction sign, roundabout or wide junction |
-| ggh | Govt. General Hospital | ప్రభుత్వ సర్వజన ఆసుపత్రి | Large white hospital blocks |
+| ggh | Kurnool Government Hospital | కర్నూలు ప్రభుత్వ ఆసుపత్రి | Large white hospital blocks |
 | kmc | Kurnool Medical College | కర్నూలు వైద్య కళాశాల | Campus blocks next to GGH, entrance arch |
 | rajvihar | Rajvihar Centre | రాజ్ విహార్ సెంటర్ | Busy junction, signboard, default spawn point |
 | akestate | Abdullah Khan Estate | అబ్దుల్లా ఖాన్ ఎస్టేట్ | Keep the real narrow streets, dense low buildings, entrance sign |
@@ -30,12 +30,14 @@ Find each one in the OSM data (by name tag) or with Nominatim. If not found, ask
 
 Edit the English and Telugu columns here, then run `npm run map:build`. The first column identifies the source label or the sign slot. Real place names in this column are for editing and reference.
 
+Government and official places (government hospitals and health centres, police stations, offices, courts, museums, public parks, the medical college) are called "Kurnool" plus what they are, so some rows have the same name in both columns (Bunny, 2026-12-31). Private shops, hospitals, colleges and other businesses get invented names, never the real one.
+
 Roads, areas, rivers and public geographic landmarks keep their names. The bus stand keeps its place name without the operator. Places of worship use generic labels. OSM features used only for geometry or building styles do not export business names.
 
 | Real place or sign slot | Parody English | Parody Telugu |
 |---|---|---|
-| Government General Hospital | Rayala Janaseva Hospital | రాయల జనసేవ ఆసుపత్రి |
-| Kurnool Medical College | Rayala Vaidya Medical College | రాయల వైద్య కళాశాల |
+| Government General Hospital | Kurnool Government Hospital | కర్నూలు ప్రభుత్వ ఆసుపత్రి |
+| Kurnool Medical College | Kurnool Medical College | కర్నూలు వైద్య కళాశాల |
 | ABC Hospital | Chiguru Veedhi Hospital | చిగురు వీధి ఆసుపత్రి |
 | Aayushman The Family Hospital | Malle Veedhi Hospital | మల్లె వీధి ఆసుపత్రి |
 | Adithya Test Tube Baby Centre | Merupu Veedhi Maternity and Fertility Centre | మెరుపు వీధి ప్రసూతి మరియు సంతాన కేంద్రం |
@@ -73,16 +75,16 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Manasa Eye Hospital | Velugu Chavadi Eye Hospital | వెలుగు చావడి నేత్ర ఆసుపత్రి |
 | Maya's Maternity & Infertility Centre | Chaitra Chavadi Maternity and Fertility Centre | చైత్ర చావడి ప్రసూతి మరియు సంతాన కేంద్రం |
 | Modern Eye Hospital And Research Centre | Koyila Chavadi Eye Hospital | కోయిల చావడి నేత్ర ఆసుపత్రి |
-| Mukhyamantri Aarogya Kendram | Chiguru Medha Health Centre | చిగురు మేధ ఆరోగ్య కేంద్రం |
-| Mukyamanthri Aarogya Kendram | Malle Medha Health Centre | మల్లె మేధ ఆరోగ్య కేంద్రం |
+| Mukhyamantri Aarogya Kendram | Kurnool Urban Health Centre 1 | కర్నూలు పట్టణ ఆరోగ్య కేంద్రం 1 |
+| Mukyamanthri Aarogya Kendram | Kurnool Urban Health Centre 2 | కర్నూలు పట్టణ ఆరోగ్య కేంద్రం 2 |
 | My Cure | Merupu Medha Hospital | మెరుపు మేధ ఆసుపత్రి |
 | Namratha Hospital | Mungili Medha Hospital | ముంగిలి మేధ ఆసుపత్రి |
 | OMNI Hospitals | Chukkala Medha Hospital | చుక్కల మేధ ఆసుపత్రి |
 | Omega Cancer Hospital | Tolakari Medha Cancer Hospital | తొలకరి మేధ క్యాన్సర్ ఆసుపత్రి |
 | Padma Chandra Super Speciality Hospital | Harivillu Medha Multispecialty Hospital | హరివిల్లు మేధ బహుళ ప్రత్యేకతల ఆసుపత్రి |
-| Police Welfare Hospital | Vennela Medha Hospital | వెన్నెల మేధ ఆసుపత్రి |
+| Police Welfare Hospital | Kurnool Police Hospital | కర్నూలు పోలీస్ ఆసుపత్రి |
 | Prabha Neuro Super Speciality Centre | Poddu Medha Neuro Hospital | పొద్దు మేధ నరాల వైద్యశాల |
-| Primary Health Centre,Kallur Mandal | Velugu Medha Health Centre | వెలుగు మేధ ఆరోగ్య కేంద్రం |
+| Primary Health Centre,Kallur Mandal | Kurnool Kallur Health Centre | కర్నూలు కల్లూరు ఆరోగ్య కేంద్రం |
 | Rajeswari Hospital | Chaitra Medha Hospital | చైత్ర మేధ ఆసుపత్రి |
 | Ramurthy Hospital | Koyila Medha Hospital | కోయిల మేధ ఆసుపత్రి |
 | Rithika Hospital | Chiguru Thodu Hospital | చిగురు తోడు ఆసుపత్రి |
@@ -119,31 +121,31 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Vijaya Hospital | Harivillu Dari Hospital | హరివిల్లు దారి ఆసుపత్రి |
 | Viswa Bharathi Super Speciality Hospital | Vennela Dari Multispecialty Hospital | వెన్నెల దారి బహుళ ప్రత్యేకతల ఆసుపత్రి |
 | hospital | Poddu Dari Hospital | పొద్దు దారి ఆసుపత్రి |
-| I Town Police Station | East Peta Police Station | తూర్పు పేట పోలీస్ స్టేషన్ |
-| II Town Police Station | Buruzu Veedhi Police Station | బురుజు వీధి పోలీస్ స్టేషన్ |
-| III Town Police Station | Cheruvu Kota Police Station | చెరువు కోట పోలీస్ స్టేషన్ |
-| IV Town Police Station | Padamara Veedhi Police Station | పడమర వీధి పోలీస్ స్టేషన్ |
-| Kurnool Taluk Police Station | Rayala Mandal Police Station | రాయల మండల పోలీస్ స్టేషన్ |
-| Kurnool Rural Police Station | Polimera Rural Police Station | పొలిమేర గ్రామీణ పోలీస్ స్టేషన్ |
-| Kurnool Traffic Police Station | Naalugu Daarulu Traffic Police Station | నాలుగు దారులు ట్రాఫిక్ పోలీస్ స్టేషన్ |
-| Disha Women Police Station | Cheyutha Women Police Station | చేయూత మహిళా పోలీస్ స్టేషన్ |
+| I Town Police Station | Kurnool One Town Police Station | కర్నూలు వన్ టౌన్ పోలీస్ స్టేషన్ |
+| II Town Police Station | Kurnool Two Town Police Station | కర్నూలు టూ టౌన్ పోలీస్ స్టేషన్ |
+| III Town Police Station | Kurnool Three Town Police Station | కర్నూలు త్రీ టౌన్ పోలీస్ స్టేషన్ |
+| IV Town Police Station | Kurnool Four Town Police Station | కర్నూలు ఫోర్ టౌన్ పోలీస్ స్టేషన్ |
+| Kurnool Taluk Police Station | Kurnool Taluk Police Station | కర్నూలు తాలూకా పోలీస్ స్టేషన్ |
+| Kurnool Rural Police Station | Kurnool Rural Police Station | కర్నూలు రూరల్ పోలీస్ స్టేషన్ |
+| Kurnool Traffic Police Station | Kurnool Traffic Police Station | కర్నూలు ట్రాఫిక్ పోలీస్ స్టేషన్ |
+| Disha Women Police Station | Kurnool Women Police Station | కర్నూలు మహిళా పోలీస్ స్టేషన్ |
 | Anand Theatre | Velugu Thera Cinema | వెలుగు తెర సినిమా |
 | Miper | Merupu Pharmacy College | మెరుపు ఫార్మసీ కళాశాల |
 | Birla Gate | Raathi Gate | రాతి గేటు |
 | GPREC | Chiguru Vanam Engineering College | చిగురు వనం ఇంజినీరింగ్ కళాశాల |
-| District Collectorate Office | Rayala District Office | రాయల జిల్లా కార్యాలయం |
+| District Collectorate Office | Kurnool District Collectorate | కర్నూలు జిల్లా కలెక్టరేట్ |
 | CSI Compound's Children's Park | Chukkala Children’s Park | చుక్కల పిల్లల పార్కు |
-| Indian Post Office | Peta Post Office | పేట తపాలా కార్యాలయం |
+| Indian Post Office | Kurnool Post Office | కర్నూలు తపాలా కార్యాలయం |
 | TGV Park | Tolakari Park | తొలకరి పార్కు |
-| Sardar Vallabhbhai Patel Indoor Stadium | Rayala Indoor Arena | రాయల ఇండోర్ క్రీడా ప్రాంగణం |
-| Archaeological Museum Kurnool | Raathi Kathalu Museum | రాతి కథలు ప్రదర్శనశాల |
-| Medical College Central Library | Rayala Vaidya Library | రాయల వైద్య గ్రంథాలయం |
-| District Science Museum | Chiguru Science Centre | చిగురు విజ్ఞాన కేంద్రం |
-| Kurnool Municipal Corporation | Rayala City Council | రాయల నగర మండలి |
-| KMC Park | Malle Vanam Park | మల్లె వనం పార్కు |
-| Rajiv Gandhi Park | Vennela Vanam Park | వెన్నెల వనం పార్కు |
-| APSRTC Raj Vihar Bus Station | Raj Vihar Bus Station | రాజ్ విహార్ బస్ స్టేషన్ |
-| Kurnool District Court | Rayala District Court | రాయల జిల్లా న్యాయస్థానం |
+| Sardar Vallabhbhai Patel Indoor Stadium | Kurnool Indoor Stadium | కర్నూలు ఇండోర్ స్టేడియం |
+| Archaeological Museum Kurnool | Kurnool Archaeological Museum | కర్నూలు పురావస్తు మ్యూజియం |
+| Medical College Central Library | Kurnool Medical College Library | కర్నూలు వైద్య కళాశాల గ్రంథాలయం |
+| District Science Museum | Kurnool Science Museum | కర్నూలు సైన్స్ మ్యూజియం |
+| Kurnool Municipal Corporation | Kurnool Municipal Corporation | కర్నూలు నగరపాలక సంస్థ |
+| KMC Park | Kurnool Municipal Park | కర్నూలు మున్సిపల్ పార్కు |
+| Rajiv Gandhi Park | Kurnool City Park | కర్నూలు సిటీ పార్కు |
+| APSRTC Raj Vihar Bus Station | Kurnool Raj Vihar Bus Station | కర్నూలు రాజ్ విహార్ బస్ స్టేషన్ |
+| Kurnool District Court | Kurnool District Court | కర్నూలు జిల్లా న్యాయస్థానం |
 | A.P.S.R.T.C. BUS STATION, KURNOOL | Kurnool Bus Stand | కర్నూలు బస్ స్టాండ్ |
 | Raj Vihar – GGH – C-Camp | Raj Vihar – Hospital – C-Camp | రాజ్ విహార్ – ఆసుపత్రి – సి క్యాంప్ |
 | Market Shop 01 | Mungili Malle Kirana | ముంగిలి మల్లె కిరాణా |
@@ -171,7 +173,7 @@ Roads, areas, rivers and public geographic landmarks keep their names. The bus s
 | Hoarding BIRYANI HOUSE | Jonna Mungili Meals | జొన్న ముంగిలి భోజనం |
 | Hoarding TILES & GRANITE | Mungili Cheruvu Tiles | ముంగిలి చెరువు టైల్స్ |
 | Hoarding MOTORS | Naalugu Daarulu Motors | నాలుగు దారులు మోటార్స్ |
-| Hoarding HOSPITAL 24x7 | Rayala Janaseva Hospital | రాయల జనసేవ ఆసుపత్రి |
+| Hoarding HOSPITAL 24x7 | Kurnool Government Hospital | కర్నూలు ప్రభుత్వ ఆసుపత్రి |
 | Hoarding FURNITURE | Chiguru Mungili Furniture | చిగురు ముంగిలి ఫర్నిచర్ |
 | Hoarding TEXTILES | Koyila Veedhi Textiles | కోయిల వీధి వస్త్రాలు |
 | Hoarding SWEETS | Tolakari Peta Sweets | తొలకరి పేట స్వీట్లు |
@@ -264,7 +266,7 @@ Parked by Bunny on 2026-12-28 and taken out of the map, with the empty strip eas
 - Outsides only. Solo players start here; in a room the area can be voted for, one door per player.
 
 ## Real places round the fort (A.7e)
-- Positions follow OpenStreetMap areas; names, gates and contents are invented: Police Grounds, Police Quarters, Kids World (Kurnool Children’s Park), Exhibition Grounds, Coles College (Kurnool Degree College), Government Jr. College (Kurnool Junior College), Municipal High School (Kurnool High School).
+- Positions follow OpenStreetMap areas; names are "Kurnool" plus what the place is; gates and contents are invented: Police Grounds, Police Quarters, Kids World (Kurnool Children’s Park), Exhibition Grounds, Coles College (Kurnool Degree College), Government Jr. College (Kurnool Junior College), Municipal High School (Kurnool High School).
 - Police training centre: gate at x 2937, z -3099, west and south of the District Court. The border is a guess from the satellite picture.
 - Parking lots: Exhibition Grounds (x 2596, z -2451) and x 2802, z -3314, both confirmed by Bunny on 2026-12-31.
 
