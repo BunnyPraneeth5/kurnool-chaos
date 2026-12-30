@@ -29,7 +29,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
     - [x] Race (Speed Seenu), meals delivery (Muvva Meals), save the auto driver (Auto Ramana). Only when playing alone.
     - [ ] Catch the thief: built and tried, but not offered until the SP's phone call has a voice (Bunny's audio), then the call itself on SeemaFonu.
   - [x] A.7d Billboards: 12 with the boss, then the player; 2 score boards. Live 2026-12-31; phone check open. Stains on posters: later.
-  - [ ] A.7e Real places (police training centre, Kids World, grounds, colleges) and a few parking lots.
+  - [x] A.7e Real places (police training centre, Kids World, grounds, colleges, school) and two parking lots. Built 2026-12-31 on `bunny/real-places`; going live waits for Bunny's yes, phone check open.
   - [ ] A.7f New building designs (not discussed yet).
 - [ ] **A.8 The other areas; area fight in rooms.**
 - [ ] **A.9 Playable start.**

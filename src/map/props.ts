@@ -11,6 +11,7 @@ import { atKurnoolStation, platformCentre, STATION_PLATFORM_HEIGHT } from './sta
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 import signs from './signNames.json';
 import { boardPosts, cityBoards, isReplaced } from './cityBoards';
+import { driveways } from './realPlaces';
 
 // Street details (task K.3): black-and-yellow kerbs and dividers with street lights on
 // main roads, electric poles and wires, roadside neem trees, hoardings, temples, mosques
@@ -156,7 +157,13 @@ const kerbCache = new WeakMap<MapData, { pts: Pt[]; y: number; road: number; sid
 export function kerbLines(map: MapData): { pts: Pt[]; y: number; road: number; side: number }[] {
   const hit = kerbCache.get(map);
   if (hit) return hit;
-  const out = kerbLinesUncached(map);
+  // Lowered where a parking lot's driveway meets the road: slow vehicles cannot climb a kerb.
+  const ways = driveways(map);
+  const out = kerbLinesUncached(map).flatMap((k) => {
+    const cut = (x: number, z: number): boolean => ways.some((w) => Math.hypot(w.x - x, w.z - z) < w.r);
+    if (!ways.length || !densify(k.pts, 2).some(([x, z]) => cut(x, z))) return [k];
+    return clipRuns(k.pts, (x, z) => !cut(x, z)).map((pts) => ({ ...k, pts }));
+  });
   kerbCache.set(map, out);
   return out;
 }

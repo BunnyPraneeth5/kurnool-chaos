@@ -263,6 +263,11 @@ Parked by Bunny on 2026-12-28 and taken out of the map, with the empty strip eas
 - Houses 1 to 6: Raja Bhavanam (palace), Addala Meda (glass), Penkutillu (tiled mansion), Kota Illu (fort), Gaganam (round), Thota Meda (garden terraces). North end: badminton court, club, play area. South end: lotus pond, water tower, power yard.
 - Outsides only. Solo players start here; in a room the area can be voted for, one door per player.
 
+## Real places round the fort (A.7e)
+- Positions follow OpenStreetMap areas; names, gates and contents are invented: Police Grounds, Police Quarters, Kids World (Chinnari Lokam), Exhibition Grounds, Coles College (Vennela Degree College), Government Jr. College (Merupu Junior College), Municipal High School (Chiguru High School).
+- Police training centre: gate at x 2937, z -3099, west and south of the District Court. The border is a guess from the satellite picture.
+- Parking lots: Exhibition Grounds (x 2596, z -2451) and x 2802, z -3314, both confirmed by Bunny on 2026-12-31.
+
 ## Look
 - Dusk lighting, fog and sky from the reference demo.
 - On-screen credit: "© OpenStreetMap contributors, Overture Maps Foundation, Google Open Buildings, Dynamic World, Copernicus DEM" (bottom corner, always visible).

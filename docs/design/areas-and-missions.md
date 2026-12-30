@@ -41,8 +41,8 @@ Free roam comes first: nothing is locked, there is no first mission, and you can
 - The SP call: Answer or Cut, no penalty, never in a fight, race or police chase, at least 10 minutes apart. The auto driver waves, the stall owner asks, the racer honks beside you.
 - Villa: Raja Bhavanam first, up to 3 vehicles, saved in solo only and on that phone. The bed fills health and picks morning or night.
 - 14 boards (Bunny, 2026-12-31): 4 old billboards and 10 new; 12 with the boss, 2 score boards. Live since 2026-12-31. Thrown things stain the posters: later.
-- Real places to build as what they are, with made-up names: Police Grounds, Police Quarters, Kids World (x 2524, z -2188), Exhibition Grounds, Coles College, Government Jr. College, Municipal High School.
-- Parking: Exhibition Grounds by the main road, x 3437 z -3188, x 2805 z -3320. The last two look open from above; Bunny has not confirmed them.
+- Real places, built 2026-12-31 as what they are, with made-up names: Police Grounds, Police Quarters, Kids World (x 2524, z -2188), Exhibition Grounds, Coles College, Government Jr. College, Municipal High School.
+- Parking (Bunny, 2026-12-31): Exhibition Grounds by the main road and x 2805 z -3320. Not x 3437 z -3188.
 - Order: boss's palace first, then the villa, missions, billboards, real places, new building designs (not discussed yet).
 
 ### The SP's phone call: proposed lines (2026-12-31, Bunny decides and records)

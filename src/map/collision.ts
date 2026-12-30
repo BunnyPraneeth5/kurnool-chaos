@@ -14,6 +14,7 @@ import { railBridgePiers, railWalls, RAIL_PIER_LENGTH, RAIL_PIER_WIDTH } from '.
 import { junctionWalls } from '../ai/junctions';
 import { bordersOf, type BreakItem, type Raised } from './borders';
 import { nearHome, villaFloors, villaRooms, villaWalls } from './villas';
+import { placeWalls } from './realPlaces';
 import { HALF_A, HALF_B, palaceDecks, palaceFloors, palacePlanAt, palaceRooms, palaceWalls, type Room } from './palace';
 import { atKurnoolStation, platformCentre, STATION_BRIDGE_WIDTH, STATION_PLATFORM_HEIGHT, stationRailRange, stationWalkway } from './stationWalkway';
 
@@ -254,6 +255,9 @@ export class CollisionWorld {
       this.decks.add({ ax: a[0], az: a[1], bx: b[0], bz: b[1], hw, y: ya, yb, stunt: true }, Math.min(a[0], b[0]) - hw, Math.min(a[1], b[1]) - hw, Math.max(a[0], b[0]) + hw, Math.max(a[1], b[1]) + hw);
     }
     this.rooms = [...palaceRooms(map), ...villaRooms(map)];
+
+    // The real places round the fort (A.7e): gates, walls, rides.
+    for (const { pts, lo, hi, top: h } of placeWalls(map)) for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lo, hi, 0, h);
 
     // Park trees (N.4): the trunk.
     for (const t of parkTrees(map)) {

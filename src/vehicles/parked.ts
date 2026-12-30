@@ -4,6 +4,7 @@ import type { CollisionWorld } from '../map/collision';
 import type { RoadIndex } from '../map/roadIndex';
 import { Vehicle } from './vehicle';
 import { palaceParking } from '../map/palace';
+import { lotVehicles } from '../map/realPlaces';
 import { villaDrives } from '../map/villas';
 import { spawnStandAutos } from './standAutos';
 import { VEHICLES, vehicleColour, type VehicleType } from './params';
@@ -104,6 +105,16 @@ export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: Colli
     v.settle(world);
     v.sync();
     out.push(v);
+  }
+  // And those in the parking lots (A.7e).
+  for (const { type, x, z, a } of lotVehicles(map)) {
+    const n = counts.get(type) ?? 0;
+    const v = new Vehicle(type, vehicleColour(type, n + 2), x, z, a);
+    v.pushOut(world);
+    v.settle(world);
+    v.sync();
+    out.push(v);
+    counts.set(type, n + 1);
   }
   return out;
 }

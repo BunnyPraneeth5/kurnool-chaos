@@ -17,6 +17,7 @@ import { buildPoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
 import { VillaMeshes } from './map/villasMesh';
 import { PalaceMeshes } from './map/palaceMesh';
+import { RealPlaceMeshes } from './map/realPlacesMesh';
 import { baseFov } from './player/chaseCamera';
 import { setDriveLight } from './vehicles/driveFx';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
@@ -168,6 +169,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let buildings: ReturnType<typeof buildBuildings> | undefined;
   let palace: PalaceMeshes | undefined;
   let villas: VillaMeshes | undefined;
+  let realPlaces: RealPlaceMeshes | undefined;
   let oldCityBoards: CityBoardMeshes | undefined;
   const cityP = (async () => {
     const map = await mapP;
@@ -214,6 +216,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         sky.onLook((l) => p.setGlow(l.windows, l.lamps));
         return p;
       },
+      () => {
+        const p = (realPlaces = new RealPlaceMeshes(map, quality));
+        sky.onLook((l) => p.setGlow(l.windows, l.lamps));
+        return p;
+      },
     ];
     const fixed: THREE.Object3D[] = [];
     for (const build of parts) {
@@ -239,6 +246,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         cityCull.update(camera);
         palace?.update(camera);
         villas?.update(camera);
+        realPlaces?.update(camera, performance.now());
         paint();
         if (first) {
           first = false;
@@ -417,6 +425,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     cityCull.update(camera);
     palace?.update(camera);
     villas?.update(camera);
+    realPlaces?.update(camera, performance.now());
     borderCull.update(camera);
     headlights.update(camera, !!painter?.glow, (x, z, near) => game.world.heightAt(x, z, near));
     paint();

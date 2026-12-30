@@ -2,7 +2,25 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Camera no longer shakes indoors (start here)
+## 2026-12-31 — Real places and two parking lots (A.7e), start here
+
+Finished on branch `bunny/real-places`, **not live**: it waits for Bunny's yes. Build, typecheck and all 571 tests pass.
+
+**Built round the fort**, each with a gate or name board and a line in the Places list (`src/map/realPlaces.ts` is the plan, `src/map/realPlacesMesh.ts` draws it):
+- Rayala Police Training Centre: obstacle course, parade ground, office, watch tower. It lies west and south of the District Court, which our map already has in the middle of that land.
+- Rayala Police Grounds (football), Police Quarters (name board only).
+- Chinnari Lokam, the children's park: turning carousel, slide, swings, toy train, fountain.
+- Rayala Exhibition Grounds: turning giant wheel, stalls, parking lot.
+- Vennela Degree College, Merupu Junior College, Chiguru High School: gate, courts, playground.
+- Parking lots: Exhibition Grounds and x 2802, z -3314. Eight vehicles wait in them for everybody. The kerb is lowered at the Exhibition Grounds gate, or a slow vehicle could not get out.
+
+**Checked** in the game by day on the laptop, and the park, the wheel and one lot at night in phone size; all eight vehicles drive out to the road. In a room with two tabs, one took a lot lorry: the friend saw it drive and its bay empty.
+
+**Not checked:** a real phone, frame cost before and after. The names and what stands inside are made up; the training centre's border is a guess.
+
+**Next:** Bunny's yes to go live, then A.7f new building designs, talk first.
+
+## 2026-12-31 — Camera no longer shakes indoors
 
 Live, merged into `main` after Bunny's yes. All 565 tests pass. Bunny: "while player enters indoor it was shaking".
 
@@ -56,12 +74,12 @@ Everything built is in `main` and live; no branch is waiting. Bunny scrapped rac
 1. Villa you can enter: bed, weapon cupboard, garage, money saved.
 2. Gang in the streets and four optional missions; the SP phones about the thief.
 3. Billboards: the boss, then the player.
-4. Real places and a few parking lots.
+4. Real places and two parking lots: built, waits for Bunny's yes (see the top entry).
 5. New building designs: talk with Bunny first.
 
 After that: the other areas and the area fight in rooms, the playable start, buildings area by area, god mode.
 
-**Waiting for Bunny:** boss name (Sultan Bhai is used), gang area size (700 m proposed), the two parking spots, building designs, god mode yes or no, C-Camp material.
+**Waiting for Bunny:** boss name (Sultan Bhai is used), gang area size (700 m proposed), building designs, god mode yes or no, C-Camp material.
 
 **Not checked by anyone yet:** a real phone and two real players with everything built since 2026-12-30; loudness of the radio voice and music.
 

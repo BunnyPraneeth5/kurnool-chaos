@@ -1,5 +1,6 @@
 import { MISSION_PAY } from '../missions/rules';
 import { VILLAS_NAME, villaAt } from '../map/villas';
+import { REAL_PLACES, hasPlaces } from '../map/realPlaces';
 import { HALF_B, PALACE_NAME, palaceAt } from '../map/palace';
 import { EARN, LOSS } from '../economy/rules';
 import { KEYS, keyLabel, type Action } from '../player/actions';
@@ -188,6 +189,7 @@ const SECTIONS: Section[] = [
       }
       if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Go into villa 1, Raja Bhavanam: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Your money is saved too, on this phone, when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
       if (map.palace) place(PALACE_NAME, 'The old palace by the river, in the Old City. The gate is open: walk in and go up to the balcony.', ...palaceAt(map, 0, HALF_B - 4));
+      if (hasPlaces(map)) for (const p of REAL_PLACES) place(p.name, p.note, ...p.gate);
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };

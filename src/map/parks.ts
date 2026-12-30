@@ -5,6 +5,7 @@ import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
 import { makeRng, pointInRing } from '../util/rng';
 import { roadInBox, roadNear } from './waterways';
+import { keepsClear } from './realPlaces';
 
 // Green park patches plus low-poly trees, instanced per 500 m chunk. The trees are the same on
 // every quality level: their trunks are solid (task N.4), so everyone must see all of them.
@@ -81,7 +82,7 @@ export function parkTrees(map: MapData): readonly ParkTree[] {
       if (!pointInRing(x, z, ring)) continue;
       const tree = { x, z, s: 0.8 + rng() * 0.6, r: rng() * Math.PI * 2, tint: rng() };
       placed++;
-      if (!onRoad(x, z)) trees.push(tree);
+      if (!onRoad(x, z) && !keepsClear(map, x, z)) trees.push(tree);
     }
   });
   treeCache.set(map, trees);
