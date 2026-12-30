@@ -11,6 +11,14 @@ const FOOT_HEIGHT = 3.3;
 const ROOM_DIST = 3.7;
 const ROOM_HEIGHT = 2.25;
 const ROOM_TOP = 0.45;
+/** Room it keeps free in front of a wall. */
+const NEAR_WALL = 0.3;
+/** Near a wall it comes in on a line to just over the player's head, so it passes under door frames. */
+const OVER_HEAD = 2;
+/** Looks this far to both sides (radians) for walls about to come between, and comes in early. */
+const SIDES = [0.2, 0.4, 0.6], SIDE_MAX = 0.8;
+/** Steps along the way to the camera: no wall fits between two of them (they are 0.3 m thick, plus the room in front). */
+const STEP = 0.6;
 const CAR_DIST = 9.5;
 const CAR_HEIGHT = 4.4;
 
@@ -65,9 +73,14 @@ export class ChaseCamera {
   /** walls all round (the palace), and inside a room */
   private walls = false;
   private room = false;
-  /** metres left between the camera and the player */
-  private squeezed = Infinity;
+  /** metres from the player to the camera while walls keep it close (Infinity: nothing does) */
+  private reach = Infinity;
+  private hidden = false;
+  /** the player's height, without the jerk of every step on the stairs */
+  private feet = 0;
   private readonly pos = new THREE.Vector3();
+  /** where the camera really is: `pos`, or nearer because of a wall */
+  private readonly shown = new THREE.Vector3();
   private readonly target = new THREE.Vector3();
   private readonly lookPt = new THREE.Vector3();
 
@@ -79,7 +92,9 @@ export class ChaseCamera {
     this.yaw = this.pitch = 0;
     this.place(t, world, inCar);
     this.pos.copy(this.target);
-    if (this.walls) this.stayInSight(t, world);
+    this.reach = Infinity;
+    this.feet = t.y;
+    this.stayInSight(t, world, 1);
     this.widen(1e3, 0);
     this.apply(t);
   }
@@ -111,7 +126,8 @@ export class ChaseCamera {
     }
     this.place(t, world, inCar);
     this.pos.lerp(this.target, Math.min(1, dt * (this.room ? 10 : 6)));
-    if (this.walls) this.stayInSight(t, world);
+    this.feet = inCar ? t.y : this.feet + (t.y - this.feet) * Math.min(1, dt * (Math.abs(t.y - this.feet) > 1.2 ? 30 : 10));
+    this.stayInSight(t, world, dt);
     this.widen(dt, inCar && !this.calm ? speedFov(t.speed, (t.boostT ?? 0) > 0) : 0);
     this.apply(t);
     if (this.shakeAmt > 0) {
@@ -162,28 +178,64 @@ export class ChaseCamera {
 
   /** So close behind the player (back to a wall) that their head would fill the picture. */
   get tooClose(): boolean {
-    return this.walls && this.squeezed < 0.9;
+    return this.hidden;
   }
 
-  /** Pull the camera in along its line to the player until no wall stands between them. */
-  private stayInSight(t: Followable, world: CollisionWorld): void {
+  /**
+   * Keep the camera on the player's side of the walls. `pos` glides on as if there were none; what
+   * you see is `reach` metres along the line to it. It comes in fast and goes back out slowly, so
+   * door frames and corners passing between do not make the picture jump (Bunny, 2026-12-31).
+   */
+  private stayInSight(t: Followable, world: CollisionWorld, dt: number): void {
     const dx = this.pos.x - t.x, dz = this.pos.z - t.z, d = Math.hypot(dx, dz);
-    const n = Math.ceil(d / 0.35);
-    this.squeezed = d;
-    for (let i = 1; i <= n; i++) {
-      if (!world.collide(t.x + (dx * i) / n, t.z + (dz * i) / n, 0.3, this.pos.y).hit) continue;
-      const k = Math.max(0.25 / Math.max(d, 0.25), (i - 1) / n);
-      this.pos.x = t.x + dx * k;
-      this.pos.z = t.z + dz * k;
-      this.squeezed = d * k;
+    this.shown.copy(this.pos);
+    if (!this.walls && this.reach >= d - 0.01) {
+      this.reach = Infinity;
+      this.hidden = false;
       return;
     }
+    let free = d, want = d;
+    if (this.walls && d > 0) {
+      const a = Math.atan2(dx, dz);
+      free = want = this.freeWay(t, world, a, d, 6);
+      for (const s of SIDES) for (const side of [-s, s]) {
+        const f = this.freeWay(t, world, a + side, d, 2);
+        want = Math.min(want, f + (d - f) * (s / SIDE_MAX));
+      }
+    }
+    const was = Math.min(this.reach, d);
+    // Never further into a wall than the room kept free in front of it.
+    this.reach = want < was ? Math.min(was + (want - was) * Math.min(1, dt * 10), free + NEAR_WALL * 0.6) : was + (want - was) * Math.min(1, dt * 3);
+    const k = d > 0 ? this.reach / d : 0;
+    this.shown.set(t.x + dx * k, this.feet + OVER_HEAD + (this.pos.y - this.feet - OVER_HEAD) * k, t.z + dz * k);
+    this.hidden = this.walls && this.reach < (this.hidden ? 1.1 : 0.9);
+  }
+
+  /** Metres from the player towards the camera before a wall is in the way; `fine`: how exact. */
+  private freeWay(t: Followable, world: CollisionWorld, a: number, d: number, fine: number): number {
+    const sx = Math.sin(a), sz = Math.cos(a), y0 = t.y + OVER_HEAD, up = (this.pos.y - y0) / d;
+    const hit = (m: number): boolean => world.collide(t.x + sx * m, t.z + sz * m, NEAR_WALL, y0 + up * m).hit;
+    for (let m = 0; m < d; ) {
+      const next = Math.min(d, m + STEP);
+      if (hit(next)) {
+        // Exactly where, or the picture would step along with the player.
+        let lo = m, hi = next;
+        for (let i = 0; i < fine; i++) {
+          const mid = (lo + hi) / 2;
+          if (hit(mid)) hi = mid;
+          else lo = mid;
+        }
+        return Math.max(0.25, lo);
+      }
+      m = next;
+    }
+    return d;
   }
 
   private apply(t: Followable): void {
-    this.camera.position.copy(this.pos);
+    this.camera.position.copy(this.shown);
     const a = this.camA + this.yaw;
-    this.lookPt.set(t.x + Math.sin(a) * 3.5, t.y + 1.7, t.z + Math.cos(a) * 3.5);
+    this.lookPt.set(t.x + Math.sin(a) * 3.5, this.feet + 1.7, t.z + Math.cos(a) * 3.5);
     this.camera.lookAt(this.lookPt);
   }
 }

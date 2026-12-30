@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Indoors the camera comes in fast, goes out slowly and never shows a picture from the far side of a wall, even if that means one quick cut at a corner | Bunny: it was shaking when you go inside |
 | 2026-12-31 | Old City boards: 12 with the boss and 2 score boards, no stains for now | Bunny's choice |
 | 2026-12-31 | The boss stays Sultan Bhai, now written on the posters. Bunny was asked and gave no other name | Rahman Malik is too close to a real politician's name |
 | 2026-12-31 | The board beside the Government Jr. College shows scores, and no board stands by a school, police land, hospital or place of worship. Claude's choice | A gang boss's poster does not belong there |

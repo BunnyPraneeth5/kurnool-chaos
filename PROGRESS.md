@@ -2,7 +2,19 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Old City boards (A.7d), live (start here)
+## 2026-12-31 — Camera no longer shakes indoors (start here)
+
+Live, merged into `main` after Bunny's yes. All 565 tests pass. Bunny: "while player enters indoor it was shaking".
+
+**Cause:** the camera, not the player. Near walls it was cut back in 35 cm steps that changed every picture, hit the beam over the door (a jump of up to 6 m), and copied every porch step.
+
+**Now** (`src/player/chaseCamera.ts`): it finds the exact distance to the wall, comes in on a line under the door frame, comes in early at corners, goes back out slowly, and glides over steps. Vehicles away from the villa and palace are unchanged. At 60 pictures a second on the same walks: biggest jump 6.4 m before, about 0.5 m now; small jerks 395 before, 84 now. `tests/indoorCamera.test.ts` keeps it that way.
+
+**Known:** running fast round a corner indoors can still give one cut of 1 to 2 m, so the camera never looks through a wall. About 0.3 ms more work a picture near these walls on the laptop.
+
+**Not checked:** a real phone.
+
+## 2026-12-31 — Old City boards (A.7d), live
 
 Merged into `main` after Bunny's yes, from `bunny/billboards`. Build, typecheck and all 559 tests pass.
 
