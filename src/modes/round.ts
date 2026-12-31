@@ -435,7 +435,9 @@ export class RoundController {
     const newRound = next.round !== prev.round;
     if (mine && next.phase === 'countdown' && (newRound || prev.phase !== 'countdown')) {
       const spot = this.modes[next.mode].startSpot(me, next, this.ctx);
-      if (this.modes[next.mode].onFoot) this.game.toFoot(spot.x, spot.z, spot.heading);
+      const mode = this.modes[next.mode], type = mode.vehicle?.(next);
+      if (mode.onFoot) this.game.toFoot(spot.x, spot.z, spot.heading);
+      else if (type) this.game.driveRoundCar(type, this.ctx.slotOf(me), spot.x, spot.z, spot.heading);
       else this.game.driveCar(this.ctx.slotOf(me), spot.x, spot.z, spot.heading);
       this.game.startRound(next.mode);
     }
@@ -446,6 +448,7 @@ export class RoundController {
     if (mine && next.phase === 'lobby' && prev.phase === 'results' && !newRound) {
       const spot = this.lobbySpot(me);
       this.game.toFoot(spot.x, spot.z, spot.heading);
+      this.game.dropRoundCar();
     }
     // A new start area (or one chosen before we joined): everyone moves there once.
     if (isArea(next.area) && next.areaRev > this.movedRev && next.phase === 'lobby') {

@@ -141,7 +141,7 @@ describe('the round', () => {
   const make = (ids: string[], me = 'a') => {
     const sent: Record<string, unknown>[] = [];
     const room = { myId: me, hostId: 'a', isHost: me === 'a', players: ids.map((id) => ({ id })), sendGame: (p: Record<string, unknown>) => (sent.push(p), true) };
-    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), startRound: vi.fn() };
+    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), driveRoundCar: vi.fn(), dropRoundCar: vi.fn(), startRound: vi.fn() };
     const modes = { ...fights, race: fights.brawl, hunt: fights.brawl, chor: fights.brawl } as never;
     return { c: new RoundController(room as unknown as Room, game as unknown as Game, ctx(Object.fromEntries(ids.map((id) => [id, { x: 0, z: 0 }])), me), modes, () => ({ x: 1, z: 2, heading: 0 })), game, sent, modes };
   };

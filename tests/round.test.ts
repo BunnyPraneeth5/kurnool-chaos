@@ -23,7 +23,7 @@ function fakeRoom(myId: string, host: string) {
   };
   return { room, sent };
 }
-const fakeGame = () => ({ locked: false, driveCar: vi.fn(), toFoot: vi.fn(), startRound: vi.fn() });
+const fakeGame = () => ({ locked: false, driveCar: vi.fn(), toFoot: vi.fn(), driveRoundCar: vi.fn(), dropRoundCar: vi.fn(), startRound: vi.fn() });
 const spot = () => ({ x: 0, z: 0, heading: 0 });
 const make = (room: unknown, game: unknown, myId: string) =>
   new RoundController(room as Room, game as Game, ctx({ a: { x: 0, z: 0 }, b: { x: 0, z: 0 } }, myId), modes, spot);

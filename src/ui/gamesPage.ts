@@ -11,7 +11,8 @@ import { ROUND_MINUTES, type ModeId } from '../modes/types';
 import { AREAS, AREA_IDS, isArea, winningArea, type AreaId } from '../world/areas';
 import { btn, h, type MenuPage } from './menu';
 import { mmss } from './phoneWidgets';
-import { RACE_WAYS, WAY_NAME, raceMinutes, raceSpots, type Course, type RacePick, type RaceWay } from '../modes/streetRace';
+import { VEHICLES, VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
+import { RACE_WAYS, WAY_NAME, canRace, raceMinutes, raceSpots, type Course, type RacePick, type RaceWay } from '../modes/streetRace';
 import { routeMap } from './routeMap';
 import { MAX_PICK } from '../modes/hunt';
 import { AMMO, AMMO_IDS, EXTRA_WEAPONS, FIGHT_AREAS, LEVELS, LEVEL_TEXT, isFight, type AmmoId, type Level } from '../modes/fight';
@@ -25,6 +26,7 @@ export function gamesPage(rounds: RoundController, room: RoundRoom, event: () =>
   let way: RaceWay = 'main';
   let from = '';
   let to = '';
+  let ride: VehicleType = 'car';
   let order: string[] = [];
   let area: AreaId = 'city';
   let place: AreaId = 'oldcity';
@@ -108,7 +110,7 @@ export function gamesPage(rounds: RoundController, room: RoundRoom, event: () =>
   /** One question at a time (Bunny, 2026-12-29): the places, the way, the length, then Propose. */
   const setupGame = (id: ModeId): HTMLElement => {
     const m = rounds.modes[id];
-    const steps = id === 'race' ? ['Where does it start?', 'Where does it finish?', 'Which way?'] : isFight(id) ? ['Where to fight?', 'How hard?', 'Which weapons?'] : [id === 'hunt' ? 'Which landmarks, in order?' : 'Where to play?', 'How long?'];
+    const steps = id === 'race' ? ['Where does it start?', 'Where does it finish?', 'Which way?', 'Which vehicle for everyone?'] : isFight(id) ? ['Where to fight?', 'How hard?', 'Which weapons?'] : [id === 'hunt' ? 'Which landmarks, in order?' : 'Where to play?', 'How long?'];
     const kids: HTMLElement[] = [h('p', 'gpstep', `Step ${step + 1} of ${steps.length} · ${steps[step]}`)];
     const go = (n: number): void => {
       step = n;
@@ -149,7 +151,7 @@ export function gamesPage(rounds: RoundController, room: RoundRoom, event: () =>
         way = 'main';
         go(2);
       }));
-    } else if (id === 'race') {
+    } else if (id === 'race' && step === 2) {
       const courses = RACE_WAYS.map((w) => ({ w, c: courseFor({ from, to, way: w }) }));
       kids.push(routeMap(map, city, {
         lines: courses.flatMap(({ w, c }) => (c ? [{ pts: c.line, chosen: w === way }] : [])),
@@ -163,10 +165,24 @@ export function gamesPage(rounds: RoundController, room: RoundRoom, event: () =>
         cards.append(b);
       }
       const chosen = courses.find((x) => x.w === way)?.c;
-      pick = m.cleanPick?.({ from, to, way }, rounds.ctx) ?? null;
-      ok = !!pick && !!chosen;
-      length = chosen ? raceMinutes(chosen.distance) : mins;
-      kids.push(cards, h('p', 'gpsmall', chosen ? `${chosen.gates.length} checkpoints. Up to ${length} min; it ends when everyone finishes.` : 'No road between these two. Go back and pick another finish.'));
+      ok = !!chosen;
+      kids.push(cards, h('p', 'gpsmall', chosen ? `${chosen.gates.length} checkpoints.` : 'No road between these two. Go back and pick another finish.'));
+    } else if (id === 'race') {
+      const c = courseFor({ from, to, way }), far = c?.distance ?? 0;
+      if (!canRace(far, ride)) ride = 'car';
+      const list = h('div', 'gplist');
+      for (const t of VEHICLE_TYPES) {
+        const b = btn(VEHICLES[t].name, t === ride ? 'primary' : '', set(() => (ride = t)));
+        if (!canRace(far, t)) {
+          b.disabled = true;
+          b.append(h('b', '', 'too far for it'));
+        }
+        list.append(b);
+      }
+      pick = m.cleanPick?.({ from, to, way, vehicle: ride }, rounds.ctx) ?? null;
+      ok = !!pick;
+      length = c ? raceMinutes(far, ride) : mins;
+      kids.push(list, h('p', 'gpsmall', `Everyone races in the same vehicle. Up to ${length} min; it ends when everyone finishes.`));
     } else if (isFight(id) && step === 0) {
       kids.push(options(FIGHT_AREAS.map((x) => ({ id: x, name: AREAS[x].name })), (x) => x === place, (x) => {
         place = x as AreaId;
@@ -231,6 +247,10 @@ export function gamesPage(rounds: RoundController, room: RoundRoom, event: () =>
       });
       propose.disabled = !ok || room.players.length < (m.minPlayers ?? 2);
       row.append(propose);
+    } else if (id === 'race' && step === 2) {
+      const n = btn('Next', 'primary', () => go(3));
+      n.disabled = !ok;
+      row.append(n);
     } else if (id === 'hunt') {
       if (order.length) row.append(btn('Clear', '', set(() => (order = []))));
       const n = btn('Next', 'primary', () => go(1));

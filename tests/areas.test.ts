@@ -31,7 +31,7 @@ function threeTabs() {
         return true;
       },
     };
-    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), startRound: vi.fn() };
+    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), driveRoundCar: vi.fn(), dropRoundCar: vi.fn(), startRound: vi.fn() };
     const c = new RoundController(room as unknown as Room, game as unknown as Game, ctx({ a: { x: 0, z: 0 }, b: { x: 0, z: 0 }, c: { x: 0, z: 0 } }, id), modes, () => ({ x: 0, z: 0, heading: 0 }));
     c.onArea = (area) => moved[id].push(area);
     ctrls[id] = c;

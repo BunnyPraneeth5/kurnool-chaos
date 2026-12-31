@@ -1,3 +1,4 @@
+import type { VehicleType } from '../vehicles/params';
 import type { MapData, Pt } from '../map/types';
 import type { RoadIndex } from '../map/roadIndex';
 
@@ -118,6 +119,8 @@ export interface GameMode {
   setup(players: string[], mins: number, ctx: ModeCtx, pick?: Record<string, unknown> | null): Pick<RoundState, 'roles' | 'data' | 'scores'>;
   /** Everyone: where this player starts (in their slot's car, unless `onFoot`). */
   startSpot(id: string, s: RoundState, ctx: ModeCtx): Spot;
+  /** Everyone: the vehicle all players get for this round (none: their slot's car). */
+  vehicle?(s: RoundState): VehicleType | undefined;
   /** Everyone: extra time this player is held after Go (police head start). */
   holdMs(id: string, s: RoundState): number;
   /** Everyone, each frame while playing: watch for things to claim (a catch, a landmark reached). */

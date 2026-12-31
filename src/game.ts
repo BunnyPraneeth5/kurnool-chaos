@@ -1016,6 +1016,39 @@ export class Game {
     this.refreshLabels();
   }
 
+  /** The vehicle a round gave us (a race where the starter picked one for everybody). */
+  private roundCar: Vehicle | null = null;
+
+  /** Round start: a new vehicle of this type, in our slot's colour. */
+  driveRoundCar(type: VehicleType, slot: number, x: number, z: number, heading: number): void {
+    this.endRide();
+    this.life.traffic.clearNear(x, z, 25);
+    if (this.car) this.leave(this.car);
+    this.dropRoundCar();
+    const c = new Vehicle(type, vehicleColour(type, slot), x, z, heading);
+    this.roundCar = c;
+    this.vehicles.push(c);
+    this.scene.add(c.mesh);
+    this.sit(c);
+    this.nearCar = null;
+    this.teleport(x, z, heading);
+    this.refreshLabels();
+  }
+
+  /** The round is over: its vehicle goes. */
+  dropRoundCar(): void {
+    const c = this.roundCar;
+    this.roundCar = null;
+    if (!c || !this.vehicles.includes(c)) return;
+    if (this.car === c) {
+      this.leave(c);
+      this.car = null;
+      this.player.figure.visible = true;
+    }
+    this.scene.remove(c.mesh);
+    this.vehicles.splice(this.vehicles.indexOf(c), 1);
+  }
+
   /** Put the player on foot at a spot; a car they were in stays parked where it is. */
   toFoot(x: number, z: number, heading: number): void {
     this.endRide();

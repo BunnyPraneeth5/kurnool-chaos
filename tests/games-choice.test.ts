@@ -97,10 +97,25 @@ describe('proposals carry the pick', () => {
   const make = (myId: string) => {
     const sent: Record<string, unknown>[] = [];
     const room = { myId, hostId: 'a', get isHost() { return myId === 'a'; }, players: [{ id: 'a' }, { id: 'b' }], sendGame: (p: Record<string, unknown>) => (sent.push(p), true) };
-    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), startRound: vi.fn() };
+    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), driveRoundCar: vi.fn(), dropRoundCar: vi.fn(), startRound: vi.fn() };
     const c = new RoundController(room as unknown as Room, game as unknown as Game, ctx({ a: { x: 0, z: 0 }, b: { x: 0, z: 0 } }, myId, map), modes, () => ({ x: 0, z: 0, heading: 0 }));
-    return { c, sent };
+    return { c, sent, game };
   };
+
+  it('a race with a picked vehicle puts everyone in one of those, and takes it away after', () => {
+    vi.useFakeTimers();
+    const { c, game } = make('b');
+    const s = { ...c.state, round: 1, mode: 'race', phase: 'countdown', players: ['a', 'b'], leftMs: 3000 };
+    vi.spyOn(modes.race, 'startSpot').mockReturnValue({ x: 5, z: 6, heading: 1 });
+    c.receive({ k: 'state', s: { ...s, data: { vehicle: 'auto' } } }, 'a');
+    expect(game.driveRoundCar).toHaveBeenCalledWith('auto', 0, 5, 6, 1);
+    expect(game.driveCar).not.toHaveBeenCalled();
+    c.receive({ k: 'state', s: { ...s, phase: 'results', rev: 1, data: {} } }, 'a');
+    c.receive({ k: 'state', s: { ...s, phase: 'lobby', rev: 2, data: {} } }, 'a');
+    expect(game.dropRoundCar).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it('the host keeps a checked pick, drops a bad one, and clears it on cancel', () => {
     const { c } = make('a');
