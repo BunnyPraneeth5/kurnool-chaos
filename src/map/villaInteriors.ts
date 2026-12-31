@@ -59,7 +59,7 @@ export const HOMES: readonly HomeLayout[] = [
   layout([-10, 6.8, -8, 5], HOME_CEILING, 3.8, 12.2, [3.2, 11.4, 6, 13.4], 3.3),
   layout([-10, 6.2, -7.5, 5], HOME_CEILING, HOME_WALL, 10.8, [3.6, 10.9, 5, 12.4], 3.4),
   {
-    body: [ROUND.a - ROUND.r, ROUND.a + ROUND.r, ROUND.b - ROUND.r, ROUND.b + ROUND.r], ceiling: 3.3, top: 3.4,
+    body: [ROUND.a - ROUND.r, ROUND.a + ROUND.r, ROUND.b - ROUND.r, ROUND.b + ROUND.r], ceiling: 3.12, top: 3.4,
     rooms: [slice((_, b) => b > 0, [LEFT, RIGHT]), slice((a, b) => b < 0 && a < ROUND_SIDE, [LEFT, MID, BACK]), slice((a, b) => b < 0 && a > ROUND_SIDE, [RIGHT, MID, BACK])],
     spots: { bed: { a: -5, b: -3, r: 2.4 }, cupboard: { a: 1.6, b: -3.7, r: 2.2 } }, porchB: 9.9, porch: [3.9, 10.5, 6, 12.8], porchCeiling: 3.1,
   },
@@ -323,7 +323,10 @@ export function skyHome(k: Kit, inside: Kit): void {
   wall('a', BACK_B, A - HALF + 0.05, A + HALF - 0.05, lo, c, 0, 0x2c3a6e, [{ c: -6, w: 2, h: 2.65 }, { c: 1.6, w: 2, h: 2.65 }]);
   wall('b', ROUND_SIDE, BACK[1] + 0.1, BACK_B - T / 2, lo, c, 0, 0x33427a);
   wall('a', -5.75, ROUND_SIDE + T / 2, A + 6.5, lo, c, 0, 0x2f3c70); // behind the cupboard
-  i.cyl(A, B, inner + 0.1, inner + 0.1, c, c + 0.06, 0x17204a, { solid: false, seg: 26 });
+  for (let j = 0; j < 36; j++) { // the ceiling, in strips across the circle
+    const w = (inner * 2) / 36, b = -inner + (j + 0.5) * w, half = Math.sqrt((inner + 0.17) ** 2 - b * b);
+    i.span(A - half, A + half, B + b - w / 2, B + b + w / 2, c, c + 0.05, 0x17204a, { solid: false });
+  }
   i.cyl(A, B, inner + 0.1, inner + 0.1, 0, FL, 0x39447a, { solid: false, seg: 26 });
   // Stars and planets under the ceiling.
   for (let j = 0; j < 34; j++) {

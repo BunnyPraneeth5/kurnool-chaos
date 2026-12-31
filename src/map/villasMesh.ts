@@ -27,6 +27,8 @@ const LAMP_DAY = new THREE.Color(0.86, 0.86, 0.84), LAMP_NIGHT = new THREE.Color
 const POOL_OPACITY = 0.5;
 /** The light in rooms (here and in the palace) by day and with the lamps on: warm, and much brighter than the night outside. */
 export const ROOM_DAY = new THREE.Color(1.05, 1.02, 0.96), ROOM_NIGHT = new THREE.Color(7.4, 4.5, 2.1);
+/** The villas' rooms with the lamps on: whiter than in the palace, so each house keeps its own colours. */
+const HOME_NIGHT = new THREE.Color(5.6, 4.1, 2.6);
 /** The rooms of a house are only drawn this near to its middle (m): the ones you are in or next to. */
 const INSIDE_M = 46;
 
@@ -48,7 +50,7 @@ export class VillaMeshes extends THREE.Group {
     this.glass.emissiveIntensity = windows * 0.8;
     this.water.emissiveIntensity = lamps * 0.75;
     this.lamp.color.copy(LAMP_DAY).lerp(LAMP_NIGHT, lamps).multiplyScalar(1 + (lampBoost(4) - 1) * lamps);
-    this.rooms.color.copy(ROOM_DAY).lerp(ROOM_NIGHT, lamps);
+    this.rooms.color.copy(ROOM_DAY).lerp(HOME_NIGHT, lamps);
     this.pool.opacity = POOL_OPACITY * lamps;
     if (this.pools) this.pools.visible = lamps > 0.02;
     if (this.halos) setGlow(this.halos, lamps * 0.7);
