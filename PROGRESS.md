@@ -2,7 +2,23 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Live route, road arrows, Kurnool names, new sky, start here
+## 2026-12-31 — Light PBR, sun shadows, better collisions, start here
+
+On branch `bunny/light-pbr`, **not live**: Bunny looks at the before and after pictures first.
+
+**Surfaces** (`src/world/surfaces.ts`, High only): asphalt with small stones, patches, cracks and worn paint; soil; plaster walls with rain marks and shiny windows; lacquered vehicles. A shine from sun and moon and a weak mirror of the sky, small hollows are darker (ambient occlusion). One noise picture made at the start.
+
+**Sun and moon shadows** (`src/world/sunShadow.ts`, High only): 160 m round where you look, soft edges, fading out at the rim and near sunrise and sunset. Street lamp pools now fall off like real light.
+
+**Collisions:** vehicles crash with their real outline (`crash` in `src/vehicles/hull.ts`; before, a nose could go up to 0.96 m into a door), the four corners hit walls too, a scrape costs less speed than a full hit. You no longer walk through people: a soft push (`src/player/crowd.ts`).
+
+**Cost on the laptop** (High, on battery and busy, old and new in turns): about 25 to 30 % more time a frame (day 18 to 24 ms, night 24 to 30 ms). The slow-down drops shadows first.
+
+**Not checked:** a real phone on High, a room with friends, long real driving with the new collisions. Rooms look very orange at sunset, on Low too: that is the sunset light from before, not this change.
+
+**Next** (Bunny, 2026-12-31, talk in depth first, do not build directly): player, people and police characters; weapons that look real, also the ones lying around; a phone shop in the style of quick-delivery apps; buildings by type (homes, government, hospitals, police stations, schools); police normal up to 3 stars, black vehicles and outfits from level 4, all with "Kurnool Police" on them.
+
+## 2026-12-31 — Live route, road arrows, Kurnool names, new sky
 
 Live, merged into `main` after Bunny's yes, from `bunny/live-route` (it holds the real places below too). Build, typecheck and all 583 tests pass.
 

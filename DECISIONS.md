@@ -2,6 +2,11 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Light PBR for road, ground, walls and vehicles by changing three's Lambert light sums in one place, High only. Relief, cracks and wear come from one noise picture made at the start | About 50 materials get it without a swap, nothing to download, Low is untouched. Bunny asked for PBR on everything |
+| 2026-12-31 | Real sun and moon shadows on High only (replaces "no real shadows" of 2026-12-29 there); the drawn soft shade stays on both | Bunny asked for shadow mapping; phones start on Low |
+| 2026-12-31 | The slow-down drops sun shadows first, and that step alone does not save Low for next time | One missing thing instead of the whole new look |
+| 2026-12-31 | Crashes and people use a vehicle's real rectangle; traffic still looks ahead with circles. Corners do not catch on kerbs or ramp edges, a scrape costs less speed than a full hit | Circles let a nose go up to 0.96 m into another vehicle |
+| 2026-12-31 | People softly push past each other instead of being solid | Nobody can shut you in a corner |
 | 2026-12-31 | The sky is drawn by one small shader with one noise picture made at the start, no downloaded images | Nothing extra to download on phones, and it changes with the time of day |
 | 2026-12-31 | Picking a place starts the way at once; Go is gone, only Stop is left | Bunny: it should be live when a player selects a location |
 | 2026-12-31 | The way goes on the way you face unless that is more than 500 m longer (60 m on foot) | Bunny wants it to follow the direction. 300 m still sent you back half the time, 800 m doubled short trips |
