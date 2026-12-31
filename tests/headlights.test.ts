@@ -93,6 +93,24 @@ describe('headlight beams', () => {
     expect(tailSpot(body('bike').geometry).side).toBe(0);
   });
 
+  it('light the road under an auto, not in the air and not by day', () => {
+    const m = body('auto'), h = new Headlights(), scene = new THREE.Scene(), cam = cameraAt(80000);
+    scene.add(m);
+    m.position.set(80000, 0, 0);
+    const under = part(h, 'light under vehicles') as THREE.InstancedMesh, c = new THREE.Color();
+    h.update(cam, false, flat, 1);
+    expect([under.visible, under.count]).toEqual([true, 1]);
+    under.getColorAt(0, c);
+    expect(c.b).toBeGreaterThan(0.1);
+    m.position.y = 3;
+    h.update(cam, false, flat, 1);
+    under.getColorAt(0, c);
+    expect(c.b).toBeCloseTo(0, 5);
+    h.update(cam, false, flat, 0);
+    expect(under.visible).toBe(false);
+    m.removeFromParent();
+  });
+
   it('the nearest street lamps get a cone with high graphics', () => {
     const h = new Headlights();
     h.setStreetLamps([{ x: 70010, y: 8, z: 0 }, { x: 70400, y: 8, z: 0 }]);

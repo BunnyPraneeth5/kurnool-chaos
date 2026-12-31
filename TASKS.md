@@ -50,7 +50,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - [x] A.15b Police vehicles, officers and the black team from level 4. Live 2026-12-31; phone check open.
     - Pictures of vehicles, officers and all 8 stations made 2026-12-31 (`docs/design/police/looks/`); Bunny said to put them in the game.
   - [x] A.15b Police stations: three styles over the 8 spots. Live 2026-12-31.
-  - [ ] A.15f The other vehicles in the same style (Bunny, 2026-12-31). Pictures made (`docs/design/vehicles/looks/`), waiting for Bunny's yes; then light versions into the game.
+  - [ ] A.15f The other vehicles in the same style (Bunny, 2026-12-31). In the game on `bunny/characters`, with light lines, the auto's spoiler and funny lines behind autos; waiting for Bunny's yes to go live.
   - [ ] A.15c Weapons, also the ones lying around.
   - [ ] A.15d Phone shop.
   - [ ] A.15e Buildings by type.

@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Vehicles are slightly futuristic: a spoiler on the auto, thin light lines, wheel rings, a soft light on the road under some. No full sci-fi; ordinary cars and the bullock cart stay plain | Bunny: "only slightly" |
+| 2026-12-31 | Five funny lines behind autos, picked at random on each phone, not shared in a room | Simplest; nothing in the game depends on them |
+| 2026-12-31 | One picture holds the writing of all vehicles; an auto's line is a shift on it, not another model | No extra memory or draw calls on phones |
 | 2026-12-31 | Houses and trees on the station plots are cleared when the map is loaded, not in the map file | The map stays as built; drawing, walls and footpaths all use the cleared one |
 | 2026-12-31 | Two Town's front after the real photo is replaced by the big town station; the Police Quarters board moved 10 m | One style for all stations; the board stood on the Traffic station's plot |
 | 2026-12-31 | A stolen black SUV keeps 4 stars, cannot go into the garage, and its lamps are off | They know their own SUV |

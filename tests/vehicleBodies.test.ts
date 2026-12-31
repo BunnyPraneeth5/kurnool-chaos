@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GARAGE_PART } from '../src/assets/garageVehicles';
+import { PART_NEON, PART_WORDS } from '../src/police/kit';
 import { isLook, LOOKS, lookShape } from '../src/vehicles/looks';
+import { AUTO_LINES } from '../src/vehicles/looks/small';
 import {
-  bodyGeometry, bodyId, buildVehicleMesh, seatPoint, seatedFigure, setDamageLook, setPoliceBody, setRider,
-  setVehicleLamps, vehicleWarmup,
+  bodyGeometry, bodyId, buildVehicleMesh, seatPoint, seatedFigure, sameWords, setDamageLook, setPoliceBody,
+  setRider, setVehicleLamps, underGlow, vehicleWarmup,
 } from '../src/vehicles/models';
 import { setPoliceLook } from '../src/modes/visuals';
 import { VEHICLES, VEHICLE_TYPES, vehicleColour, type VehicleType } from '../src/vehicles/params';
@@ -67,7 +69,30 @@ describe('vehicle bodies', () => {
       seen.add(part.getX(i));
       if (part.getX(i) === GARAGE_PART.paint) expect(col.getX(i) + col.getY(i) + col.getZ(i)).toBeGreaterThan(0.5);
     }
-    expect([...seen].sort()).toEqual([0, 1, 2, 3]);
+    expect([...seen].sort()).toEqual([0, 1, 2, 3, PART_NEON]);
+  });
+
+  it('autos show one of their funny lines behind, and keep it when somebody takes them', () => {
+    const { count, step } = lookShape('auto').words, part = lookShape('auto').body.attributes.part;
+    expect(count).toBe(AUTO_LINES.length);
+    expect(step).toBeGreaterThan(0);
+    expect(Array.from(part.array).filter((p) => p === PART_WORDS).length).toBe(6);
+    const shift = (m: THREE.Mesh): number => ((m.material as THREE.Material).userData.uWords as { value: number }).value;
+    const autos = Array.from({ length: 60 }, () => body('auto'));
+    for (const a of autos) expect(Math.round(shift(a) / step)).toBeLessThan(count);
+    expect(new Set(autos.map(shift)).size).toBeGreaterThan(1);
+    const other = autos.find((a) => shift(a) !== shift(autos[0]))!;
+    sameWords(autos[0], other);
+    expect(shift(other)).toBe(shift(autos[0]));
+    expect(shift(body('car'))).toBe(0);
+  });
+
+  it('some light the road under them; ordinary cars, carts and the police do not', () => {
+    for (const t of ['auto', 'bike', 'suv', 'sports', 'lorry'] satisfies VehicleType[]) expect(underGlow(body(t)), t).toBeTruthy();
+    for (const t of ['car', 'bullockCart', 'ambulance'] satisfies VehicleType[]) expect(underGlow(body(t)), t).toBeNull();
+    const cop = body('car');
+    setPoliceBody(cop, true);
+    expect(underGlow(cop)).toBeNull();
   });
 
   it('the delivery scooter goes on a bike', () => {

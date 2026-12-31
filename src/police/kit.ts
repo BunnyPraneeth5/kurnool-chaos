@@ -11,8 +11,13 @@ export type V = readonly [number, number, number];
 /** Lamps: red and blue flash; head and tail are lit by the game; amber and inside only have their colour. A pane is a station's window, lit at night. */
 export type Glow = 'red' | 'blue' | 'head' | 'tail' | 'amber' | 'inside' | 'pane';
 const LAMP: Record<Glow, number> = { red: 0xff2a34, blue: 0x3f86ff, head: 0xfff8e2, tail: 0xc8242a, amber: 0xf0981c, inside: 0x8a2c2c, pane: 0xffffff };
-/** A colour, a lamp, or the vehicle's own paint (white here; its material colours it). */
-export type Tint = number | Glow | 'paint';
+/** Thin light lines on the city's vehicles (A.15f): a little by day, brighter at night, off when parked. */
+export type Neon = 'cyan' | 'pink' | 'orange' | 'gold' | 'ice';
+const NEON: Record<Neon, number> = { cyan: 0x12dcf5, pink: 0xff3cb4, orange: 0xff7b1a, gold: 0xffb52e, ice: 0xcdeeff };
+/** Part tags after the garage's own (GARAGE_PART): a light line, and writing each vehicle picks its own of. */
+export const PART_NEON = 4, PART_WORDS = 5;
+/** A colour, a lamp, a light line, or the vehicle's own paint (white here; its material colours it). */
+export type Tint = number | Glow | Neon | 'paint' | 'words';
 export type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 
 const ONE = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
@@ -102,11 +107,12 @@ export class Kit {
     g = g.index ? g.toNonIndexed() : g;
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1], turn[2], uv ? 'YXZ' : 'XYZ')), ONE));
     const n = g.attributes.position.count, c = new Float32Array(n * 3), part = new Float32Array(n), t = new Float32Array(n * 2), flash = !this.house && (tint === 'red' || tint === 'blue');
-    col.setHex(tint === 'paint' ? 0xffffff : typeof tint === 'string' ? LAMP[tint] : tint);
+    const neon = typeof tint === 'string' && tint in NEON;
+    col.setHex(tint === 'paint' || tint === 'words' ? 0xffffff : neon ? NEON[tint as Neon] : typeof tint === 'string' ? LAMP[tint as Glow] : tint);
     const [bu, bv] = this.sheet.blank;
     for (let i = 0; i < n; i++) {
       col.toArray(c, i * 3);
-      part[i] = tint === 'head' ? GARAGE_PART.headlight : tint === 'tail' ? GARAGE_PART.tail : tint === 'paint' ? GARAGE_PART.paint : GARAGE_PART.fixed;
+      part[i] = tint === 'head' ? GARAGE_PART.headlight : tint === 'tail' ? GARAGE_PART.tail : tint === 'paint' ? GARAGE_PART.paint : neon ? PART_NEON : tint === 'words' ? PART_WORDS : GARAGE_PART.fixed;
       // The flashing lamps' little picture is red on its left half and blue on its right.
       t[i * 2] = flash ? (tint === 'red' ? 0.25 : 0.75) : uv ? uv[i * 2] : bu;
       t[i * 2 + 1] = flash ? 0.5 : uv ? uv[i * 2 + 1] : bv;
@@ -218,6 +224,14 @@ export class Kit {
   signs(w: number, h: number, x: number, y: number, z: number, back: number, draw: Draw, tilt = 0, mid = 0, tint: Tint = 0xffffff): this {
     const uv = this.room(w, h, back, draw);
     return this.patch(w, h, [mid + x, y, z], [-tilt, Math.PI / 2, 0], uv, tint).patch(w, h, [mid - x, y, z], [-tilt, -Math.PI / 2, 0], uv, tint);
+  }
+  /** How many lines `words` drew, and how far apart they are on the picture. */
+  choice = { count: 0, step: 0 };
+  /** Writing with a choice: all of `draws` stand under each other on the picture; a vehicle shows one of them. */
+  words(w: number, h: number, at: V, turn: V, back: number, draws: readonly Draw[]): this {
+    const n = draws.length, [u0, v0, u1, v1] = this.room(w, h * n, back, (g, W, H) => draws.forEach((d, i) => { g.save(); g.translate(0, (H * i) / n); d(g, W, H / n); g.restore(); }));
+    this.choice = { count: n, step: (v1 - v0) / n };
+    return this.patch(w, h, at, turn, [u0, v1 - this.choice.step, u1, v1], 'words');
   }
   /** Room on the picture for a drawing `w` x `h` m: its corners there. */
   room(w: number, h: number, back: number, draw: Draw): [number, number, number, number] {

@@ -25,7 +25,9 @@ export function bus(k: Kit, o: BusLook): void {
     limb(k, [[s * 1.1, 2.5, z1 - 0.12, 0.04], [s * 1.33, 2.5, z1 + 0.06, 0.04], [s * 1.38, 2.3, z1 + 0.09, 0.04]], CHAR, 5, 4);
     k.box(0.2, 0.42, 0.09, CHAR, [s * 1.38, 2.08, z1 + 0.09]).box(0.16, 0.36, 0.01, 0x9db4bf, [s * 1.38, 2.08, z1 + 0.042]);
   });
-  wheels(k, [[1.08, fz], [-1.08, fz], [1.08, bz], [-1.08, bz]], r, 0.32, 'steel');
+  wheels(k, [[1.08, fz], [-1.08, fz], [1.08, bz], [-1.08, bz]], r, 0.32, 'steel', o.bags ? 'cyan' : undefined);
+  // A thin light line along the roof's edge.
+  both((s) => k.box(0.02, 0.03, 7.6, o.bags ? 'cyan' : 'gold', [s * (wide(0, 2.76) + 0.006), 2.76, -0.5]));
   // The folding door ahead of the left front wheel: two leaves with tall glass, and a step.
   const dz = z1 - 0.93, dx = wide(dz, 1.5);
   k.box(0.03, 1.82, 1.02, SKIRT, [dx + 0.004, 1.5, dz], [0, 0, 0.03]);
@@ -65,8 +67,8 @@ export function lorry(k: Kit): void {
   shell(k, { z0, z1, low: over(0.62, arches), top: line([[z0, 2.62], [z1 - 0.5, 2.66], [z1, 2.5]], 0.16), wide, side: [[0.8, BLUE], [1.36, 'paint'], [1.42, BLUE], [1.5, YEL], [1.6, 'paint'], [2.28, (z) => (glass(z) ? GLASS : 'paint')], [9, 'paint']], corner: 'paint', over: 'paint', arches, round: 0.22, crown: 0.06, step: 0.5, soft: 0.3, cuts: [2.0, 2.79, 2.85, 3.12, z1 - 0.3] });
   seam(k, 1.92, 0.9, 2.36, wide, 0x3a2015);
   seam(k, 3.18, 1.0, 2.36, wide, 0x3a2015);
-  wheels(k, [[0.98, fz], [-0.98, fz]], r, 0.3, 'lorry');
-  wheels(k, [[1.02, bz], [-1.02, bz], [1.02, bz2], [-1.02, bz2]], r, 0.44, 'lorry');
+  wheels(k, [[0.98, fz], [-0.98, fz]], r, 0.3, 'lorry', 'gold');
+  wheels(k, [[1.02, bz], [-1.02, bz], [1.02, bz2], [-1.02, bz2]], r, 0.44, 'lorry', 'gold');
   mirrors(k, [1.05, 2.2, 3.4], [1.34, 2.03, 3.6], [0.2, 0.4, 0.07], CHAR);
   both((s) => {
     k.box(0.035, 0.04, 0.2, STEEL, [s * (wide(2.1, 1.3) + 0.01), 1.28, 2.1]).box(0.2, 0.05, 0.5, CHAR, [s * 1.06, 0.55, 1.75], undefined, 0);
@@ -80,7 +82,9 @@ export function lorry(k: Kit): void {
   });
   // Fuel tank one side, box of tools the other.
   k.drum(0.27, 0.95, STEEL, [0.92, 0.72, 0.6], 'z', undefined, 14).box(0.58, 0.58, 0.05, RED, [0.92, 0.72, 0.32]).box(0.58, 0.58, 0.05, RED, [0.92, 0.72, 0.88]).box(0.42, 0.5, 0.95, BLUE, [-0.95, 0.74, 0.6], undefined, 0);
-  // Sun visor, crown board.
+  // Sun visor, crown board, and light lines on the brow and along the bed.
+  k.box(1.9, 0.024, 0.02, 'cyan', [0, 2.325, 4.055]);
+  both((s) => k.box(0.02, 0.03, 4.9, 'cyan', [s * 1.262, 1.14, -1.17]));
   k.box(2.0, 0.05, 0.4, BLUE, [0, 2.4, 3.86], [0.32, 0, 0]).box(2.1, 0.44, 0.1, BLUE, [0, 2.94, 3.3], undefined, 0).box(2.16, 0.05, 0.14, YEL, [0, 3.17, 3.3]).box(2.16, 0.05, 0.14, YEL, [0, 2.72, 3.3]);
   const flower = (g: CanvasRenderingContext2D, x: number, y: number, q: number, petal: string, eye = '#f6c52c'): void => { g.fillStyle = petal; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.beginPath(); g.ellipse(x + Math.cos(a) * q * 0.55, y + Math.sin(a) * q * 0.55, q * 0.42, q * 0.24, a, 0, 7); g.fill(); } g.fillStyle = eye; g.beginPath(); g.arc(x, y, q * 0.3, 0, 7); g.fill(); };
   k.sign(2.02, 0.36, [0, 2.945, 3.35], [0, 0, 0], BLUE, (g, w, h) => { flower(g, h * 0.5, h / 2, h * 0.38, '#f3efe2', '#e8762c'); flower(g, w - h * 0.5, h / 2, h * 0.38, '#f3efe2', '#e8762c'); g.translate(h * 0.95, 0); text('KURNOOL GOODS', '#ffd23a', { fill: 0.95 })(g, w - h * 1.9, h); });

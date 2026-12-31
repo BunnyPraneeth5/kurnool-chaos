@@ -7,6 +7,15 @@ import { both, CHAR, DARK, guard, limb, line, mirrors, nose, ring, RUBBER, shell
 const SEAT = 0x4a3326;
 export const yellowPlate = (s: string): ReturnType<typeof text> => text(s, '#14171a', { back: '#f4c22a', edge: '#1e2228', fill: 0.6 });
 
+/** Behind the autos: each one shows one of these. */
+export const AUTO_LINES = [
+  ['ROCKET SERVICE LO UNDI', 'ANDUKE AUTO'],
+  ['JEALOUSY VADHU', 'EMI UNDI'],
+  ['HORN KOTTAKU', 'NENE TENSION LO UNNA'],
+  ['CHUSINDI CHAALU', 'OVERTAKE CHEYI'],
+  ['LOVE FAILURE', 'AUTO PASS'],
+] as const;
+
 /** The Kurnool auto: paint below, black hood above, open sides. */
 export function auto(k: Kit): void {
   const r = 0.27, bz = -0.92, HOOD = 0x23252b, GREEN = 0x1d8a4a, arches = [{ z: bz, y: r, r: 0.36 }];
@@ -25,12 +34,21 @@ export function auto(k: Kit): void {
     k.box(0.02, 0.6, 0.56, DARK, [s * 0.6, 1.25, -1.02]);
   });
   mirrors(k, [0.6, 1.25, 0.8], [0.82, 1.4, 0.86], [0.12, 0.17, 0.035], HOOD);
-  wheels(k, [[0.6, bz], [-0.6, bz], [0.001, 1.08], [-0.001, 1.08]], r, 0.16, 'alloy');
+  wheels(k, [[0.6, bz], [-0.6, bz], [0.001, 1.08], [-0.001, 1.08]], r, 0.16, 'alloy', 'cyan');
   // The hood: black cloth, closed behind with a small window, a line of paint along its edge.
   const low = line([[-1.4, 0.95], [-1.05, 0.95], [-0.72, 1.55], [0.72, 1.66]], 0.12);
   shell(k, { z0: -1.4, z1: 0.72, low, top: line([[-1.4, 1.72], [-1.15, 1.86], [-0.3, 1.94], [0.4, 1.88], [0.72, 1.78]], 0.12), wide: (z, y) => 0.71 - 0.07 * Math.max(0, y - 1) - nose(z, -1.4, 0.72, 0.18, 0.12), side: [[1.56, HOOD], [1.62, (z) => (z > -0.72 ? 'paint' : HOOD)], [9, HOOD]], corner: HOOD, over: HOOD, round: 0.16, crown: 0.03, step: 0.26, soft: 0.14, cuts: [-1.05, -0.88, -0.72] });
   k.box(1.2, 0.02, 1.4, DARK, [0, 1.67, -0.05]).box(1.2, 0.6, 0.02, DARK, [0, 1.25, -1.3]);
-  k.box(0.62, 0.3, 0.03, 0x7d97a3, [0, 1.42, -1.4], undefined, 0).box(0.98, 0.05, 0.03, CHAR, [0, 0.99, -1.42]);
+  // Its line of the day, under a slim window.
+  k.words(1.08, 0.27, [0, 1.19, -1.415], [0, Math.PI, 0], HOOD, AUTO_LINES.map((l) => text([...l], '#ffd23a', { fill: 1.05 })));
+  // A spoiler, two pipes, thin light lines along the roof and the floor.
+  both((s) => {
+    k.box(0.05, 0.2, 0.13, CHAR, [s * 0.4, 1.95, -1.17], [0.22, 0, 0]).box(0.03, 0.14, 0.3, 'paint', [s * 0.655, 2.06, -1.25], [0.15, 0, 0]);
+    k.drum(0.035, 0.24, STEEL, [s * 0.36, 0.33, -1.42], 'z', undefined, 8).drum(0.026, 0.25, DARK, [s * 0.36, 0.33, -1.42], 'z', undefined, 7);
+    k.box(0.022, 0.022, 1.28, 'cyan', [s * 0.672, 1.655, -0.04]).box(0.022, 0.024, 0.9, 'cyan', [s * 0.695, 0.35, 0.26]);
+  });
+  k.box(1.28, 0.045, 0.27, 'paint', [0, 2.06, -1.25], [0.15, 0, 0]).box(1.2, 0.02, 0.022, 'pink', [0, 2.045, -1.392]);
+  k.box(0.62, 0.2, 0.03, 0x7d97a3, [0, 1.47, -1.4], undefined, 0).box(0.98, 0.05, 0.03, CHAR, [0, 0.99, -1.42]);
   k.bar([-0.57, 1.735, 0.61], [0.57, 1.735, 0.61], 0.022, HOOD, 6).bar([0.05, 1.04, 0.88], [-0.18, 1.42, 0.745], 0.007, HOOD);
   k.sign(0.86, 0.13, [0, 1.71, 0.74], [-0.05, 0, 0], HOOD, text('MANA KURNOOL', '#f7d23c', { fill: 1.1 }));
   // One round headlight, horn, the mudguard over the front wheel.
@@ -49,8 +67,8 @@ export function auto(k: Kit): void {
 /** A sporty everyday bike. */
 export function bike(k: Kit): void {
   const r = 0.32, fz = 0.7, bz = -0.66, INK = 0x24272d;
-  ring(k, fz, r, { fat: 0.062, arms: 5, rim: 0x3a3e46 });
-  ring(k, bz, r, { fat: 0.075, arms: 5, rim: 0x3a3e46 });
+  ring(k, fz, r, { fat: 0.062, arms: 5, rim: 0x3a3e46, glow: 'orange' });
+  ring(k, bz, r, { fat: 0.075, arms: 5, rim: 0x3a3e46, glow: 'orange' });
   k.drum(0.12, 0.012, STEEL, [0.07, r, fz], 'x', undefined, 12);
   guard(k, fz, r, 0.35, 2.5, 0.13, 'paint', 0.028);
   guard(k, bz, r, 1.1, 2.7, 0.14, INK, 0.035);
@@ -67,6 +85,7 @@ export function bike(k: Kit): void {
   limb(k, [[0, 0.86, 0.42, 0.13, 0.12], [0, 0.92, 0.3, 0.27, 0.24], [0, 0.92, 0.12, 0.31, 0.27], [0, 0.85, -0.06, 0.23, 0.2], [0, 0.8, -0.16, 0.16, 0.14]], 'paint', 12, 9);
   limb(k, [[0, 0.82, -0.08, 0.17, 0.09], [0, 0.8, -0.24, 0.27, 0.11], [0, 0.82, -0.42, 0.24, 0.1], [0, 0.89, -0.52, 0.23, 0.1], [0, 0.92, -0.72, 0.17, 0.08]], 0x1f2024, 9, 8);
   limb(k, [[0, 0.7, -0.12, 0.2, 0.18], [0, 0.72, -0.4, 0.21, 0.16], [0, 0.8, -0.7, 0.16, 0.13], [0, 0.87, -0.92, 0.09, 0.07]], 'paint', 9, 7);
+  both((s) => k.bar([s * 0.05, 0.87, -0.93], [s * 0.115, 0.8, -0.62], 0.011, 'orange'));
   k.drum(0.045, 0.02, STEEL, [0, 1.055, 0.18], 'y', undefined, 8);
   // Engine, frame, silencer.
   k.box(0.27, 0.26, 0.4, 0x3a3e46, [0, 0.42, 0.04], undefined, 0.08).drum(0.1, 0.31, STEEL, [0, 0.4, 0.1], 'x', undefined, 12);
@@ -97,6 +116,7 @@ export function scooter(k: Kit): void {
     k.bar([0, 1.06, 0.38], [s * 0.36, 1.08, 0.42], 0.018, CHAR).bar([s * 0.2, 1.07, 0.4], [s * 0.37, 1.08, 0.42], 0.026, RUBBER, 7);
     k.bar([s * 0.075, r, fz], [s * 0.075, 0.5, 0.56], 0.022, STEEL, 6).lamp('amber', 0.07, 0.05, 0.04, [s * 0.19, 0.76, 0.5]).lamp('amber', 0.06, 0.05, 0.04, [s * 0.13, 0.6, -0.84]);
   });
+  both((s) => k.box(0.015, 0.02, 0.6, 'cyan', [s * 0.203, 0.27, 0.16]));
   mirrors(k, [0.18, 1.07, 0.4], [0.31, 1.29, 0.34], [0.13, 0.13, 0.04], 'paint', true);
   limb(k, [[0, 0.95, 0.33, 0.2, 0.14], [0, 1.03, 0.38, 0.3, 0.17], [0, 1.1, 0.34, 0.18, 0.1]], 'paint', 10, 6);
   k.drum(0.088, 0.05, STEEL, [0, 1.03, 0.46], 'z', undefined, 12).round('head', 0.075, 0.05, [0, 1.03, 0.475]).lamp('tail', 0.14, 0.07, 0.05, [0, 0.66, -0.93]);
@@ -110,7 +130,7 @@ export function scooter(k: Kit): void {
 /** The old steel roadster everybody's grandfather has. */
 export function bicycle(k: Kit): void {
   const r = 0.345, fz = 0.6, bz = -0.55, T = 0.021, seat = [0, 0.84, -0.26] as const, pedal = [0, 0.33, -0.08] as const;
-  for (const z of [fz, bz]) { ring(k, z, r, { fat: 0.022, wires: 20 }); guard(k, z, r, z > 0 ? 0.35 : 0.75, z > 0 ? 2.7 : 3.3, 0.06, 'paint', 0.03, 0, 0.02); }
+  for (const z of [fz, bz]) { ring(k, z, r, { fat: 0.022, wires: 20, glow: 'cyan' }); guard(k, z, r, z > 0 ? 0.35 : 0.75, z > 0 ? 2.7 : 3.3, 0.06, 'paint', 0.03, 0, 0.02); }
   k.bar(seat, [0, 0.86, 0.36], T, 'paint', 7).bar(pedal, [0, 0.74, 0.385], T, 'paint', 7).bar(pedal, seat, T, 'paint', 7).bar([0, 0.7, 0.4], [0, 1.0, 0.32], 0.023, 'paint', 7);
   both((s) => {
     k.bar([s * 0.045, r, bz], [s * 0.012, 0.8, -0.25], 0.012, 'paint').bar([s * 0.045, r, bz], [s * 0.02, 0.33, -0.08], 0.012, 'paint').bar([s * 0.045, r, fz], [s * 0.035, 0.72, 0.41], 0.014, 'paint');

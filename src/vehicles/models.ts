@@ -132,6 +132,7 @@ uniform float uDent;
 uniform vec4 uDentSide;
 uniform vec2 uHalf;
 uniform vec2 uBrake;
+uniform float uWords;
 varying float vLamp;
 vec3 dentWave(vec3 q) {
   return 0.6 * sin(q.yzx * 6.1 + q.zxy * 9.3 + vec3(0.7, 2.9, 4.4)) + 0.4 * sin(q.zxy * 15.7 - q.xyz * 11.9 + vec3(5.1, 1.3, 3.6));
@@ -150,10 +151,14 @@ const DENT = `
 if (uDent > 0.0) transformed += (dentWave(position) - vec3(0.0, 0.35, 0.0)) * dentDepth(position);`;
 const DENT_SHADE = `
 if (uDent > 0.0) objectNormal = normalize(objectNormal + dentWave(position + 0.21) * dentDepth(position) * 4.5);`;
-// part: 0 fixed colour, 1 paint, 2 headlight, 3 tail light (GARAGE_PART).
+// part: 0 fixed colour, 1 paint, 2 headlight, 3 tail light (GARAGE_PART), 4 a light line, 5 writing with a choice (police/kit.ts).
 const PAINT = `
 vColor.rgb *= mix(vec3(1.0), uPaint, step(0.5, part) * step(part, 1.5));
-vLamp = part > 1.5 ? part - 1.0 : 0.0;`;
+vLamp = part > 1.5 && part < 4.5 ? part - 1.0 : 0.0;`;
+const WORDS = `
+#ifdef USE_MAP
+if (part > 4.5) vMapUv.y -= uWords;
+#endif`;
 const BODY_FRAGMENT = `
 uniform float uLamps;
 uniform float uOn;
@@ -163,7 +168,8 @@ varying float vLamp;`;
 // Tail lamps also glow bright red when braking (uBrake.x) and dim white when reversing (uBrake.y), day or night.
 // With uHdr they are far brighter than white, so they glow (world/glow.ts).
 const GLOW = `
-if (vLamp > 0.5) {
+if (vLamp > 2.5) totalEmissiveRadiance += diffuseColor.rgb * uOn * (0.3 + uLamps * mix(0.7, 2.4, uHdr));
+else if (vLamp > 0.5) {
   totalEmissiveRadiance += diffuseColor.rgb * uLamps * uOn * (vLamp < 1.5 ? mix(1.6, 9.0, uHdr) : mix(1.2, 2.2, uHdr));
   if (vLamp > 1.5) totalEmissiveRadiance += (vec3(2.4, 0.1, 0.07) * uBrake.x + vec3(0.9) * uBrake.y) * (1.0 + 2.0 * uHdr);
 }`;
@@ -177,11 +183,13 @@ function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
   const uHalf = { value: new THREE.Vector2(2, 1) };
   const uBrake = { value: new THREE.Vector2() };
   const uOn = { value: 1 };
+  const uWords = { value: 0 };
   mat.userData.uDent = uDent;
   mat.userData.uDentSide = uDentSide;
   mat.userData.uHalf = uHalf;
   mat.userData.uBrake = uBrake;
   mat.userData.uOn = uOn;
+  mat.userData.uWords = uWords;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaint = uPaint;
     shader.uniforms.uDent = uDent;
@@ -190,11 +198,13 @@ function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
     shader.uniforms.uBrake = uBrake;
     shader.uniforms.uLamps = lampGlow;
     shader.uniforms.uOn = uOn;
+    shader.uniforms.uWords = uWords;
     shader.uniforms.uHdr = hdrUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${BODY_VERTEX}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${DENT_SHADE}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${DENT}`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>${WORDS}`)
       .replace('#include <color_vertex>', `#include <color_vertex>${PAINT}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${BODY_FRAGMENT}`)
@@ -219,10 +229,16 @@ function applyBody(mesh: THREE.Mesh): void {
   (mat.userData.uDent as { value: number }).value = BENT[blown ? 3 : stage];
   const half = bodyHalf(geo);
   (mat.userData.uHalf as { value: THREE.Vector2 }).value.set(half.len, half.wid);
+  const words = isLook(id) ? lookShape(id).words : null;
+  (mat.userData.uWords as { value: number }).value = words?.count ? ((u.words as number) % words.count) * words.step : 0;
   writeMask(mat, (u.dentMask as number | undefined) ?? 0);
   if (mesh.geometry !== geo) mesh.geometry = geo;
   if (mesh.material !== mat) mesh.material = mat;
 }
+
+let wordsAt = Date.now() % 65536;
+/** A new number for each vehicle, other ones each time you play. Its own row: the street's random numbers stay as they are. */
+const nextWords = (): number => (wordsAt = (wordsAt * 25173 + 13849) % 65536) >> 6;
 
 function vehicleBody(type: VehicleType, colour: number, model?: BodyId): THREE.Mesh {
   // Made with its body right away (no throwaway geometry and material); applyBody gives it its own paint.
@@ -231,9 +247,23 @@ function vehicleBody(type: VehicleType, colour: number, model?: BodyId): THREE.M
   mesh.userData.vehicle = type;
   mesh.userData.colour = colour;
   if (model) mesh.userData.model = model;
+  mesh.userData.words = nextWords(); // which of its lines an auto shows behind
   applyBody(mesh);
   live.push(new WeakRef(mesh));
   return mesh;
+}
+
+/** The same auto in a new body (taken out of traffic) keeps the line it had behind. */
+export function sameWords(from: THREE.Object3D, to: THREE.Object3D): void {
+  if (!(to instanceof THREE.Mesh)) return;
+  to.userData.words = from.userData.words;
+  applyBody(to);
+}
+
+/** The light on the road under a vehicle at night (null: none). */
+export function underGlow(mesh: THREE.Mesh): THREE.Color | null {
+  const u = mesh.userData, id = bodyId(u.vehicle as VehicleType, !!u.police, u.model as BodyId | undefined, u.colour as number);
+  return isLook(id) ? lookShape(id).under : null;
 }
 
 /** Put a vehicle in or out of its police body (cop cars wear the garage police car). */

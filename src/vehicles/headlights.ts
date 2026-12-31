@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BeamPass } from '../world/glow';
 import { softRound } from '../world/soft';
-import { bodyHalf, eachBody, lampBrightness } from './models';
+import { bodyHalf, eachBody, lampBrightness, underGlow } from './models';
 import type { VehicleType } from './params';
 
 // Headlights at night (Bunny, 2026-12-30: "volumetric lights"). No real Three.js lights and no
@@ -213,6 +213,32 @@ void main() {
 }`;
 const PATCH_M = 22;
 
+// The coloured light on the road under some vehicles: strongest at the sills, gone a metre out.
+const UNDER_OUT = 1.1;
+const UNDER_VERTEX = /* glsl */ `
+varying vec2 vAt;
+varying vec2 vHalf;
+varying vec3 vTint;
+void main() {
+	vec2 whole = vec2( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) );
+	vAt = position.xz * whole;
+	vHalf = whole - UNDER_OUT;
+	vTint = instanceColor;
+	vec3 p = ( modelMatrix * instanceMatrix * vec4( position, 1.0 ) ).xyz;
+	// A little nearer to the eye, as the lit road: bumps do not cut it.
+	vec3 eye = cameraPosition - p;
+	p += eye * min( 0.8 / length( eye ), 0.3 );
+	gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
+}`;
+const UNDER_FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+varying vec2 vHalf;
+varying vec3 vTint;
+void main() {
+	float k = 1.0 - min( length( max( abs( vAt ) - vHalf, 0.0 ) ) / UNDER_OUT, 1.0 );
+	gl_FragColor = vec4( vTint * k * k, 1.0 );
+}`;
+
 /** Height of the ground (or bridge) at a place, nearest to `near`. */
 export type HeightAt = (x: number, z: number, near: number) => number;
 
@@ -229,6 +255,7 @@ export class Headlights implements BeamPass {
   private readonly simple: THREE.Mesh;
   private readonly patch: THREE.Mesh;
   readonly glows: THREE.Points;
+  readonly under: THREE.InstancedMesh;
   private readonly glowPos: THREE.BufferAttribute;
   private readonly glowCol: THREE.BufferAttribute;
   /** Street lamp bulbs, and the nearest few (looked up again after some metres). */
@@ -308,13 +335,30 @@ export class Headlights implements BeamPass {
     }));
     this.glows.name = 'vehicle lamp glow';
     this.glows.renderOrder = 3;
+    this.under = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      vertexShader: UNDER_VERTEX,
+      fragmentShader: UNDER_FRAGMENT,
+      defines: { UNDER_OUT: UNDER_OUT.toFixed(1) },
+      depthWrite: false,
+      transparent: true,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    }), BEAM_MAX.high);
+    this.under.setColorAt(0, WHITE);
+    this.under.name = 'light under vehicles';
+    this.under.renderOrder = 2;
     this.group.name = 'headlights';
-    for (const m of [this.deep, this.simple, this.patch, this.glows]) {
+    for (const m of [this.deep, this.simple, this.patch, this.glows, this.under]) {
       m.frustumCulled = false;
       m.visible = false;
     }
     this.deep.visible = true;
-    this.group.add(this.patch, this.simple, this.glows);
+    this.group.add(this.patch, this.simple, this.glows, this.under);
   }
 
   /** Street lamps that get a cone of light (high graphics). */
@@ -331,14 +375,14 @@ export class Headlights implements BeamPass {
   update(camera: THREE.Camera, high: boolean, heightAt: HeightAt, lamps = lampBrightness()): void {
     this.count = this.streets = 0;
     if (lamps < MIN_LAMPS) {
-      this.simple.visible = this.patch.visible = this.glows.visible = false;
+      this.simple.visible = this.patch.visible = this.glows.visible = this.under.visible = false;
       return;
     }
     camera.getWorldPosition(this.cam);
     const range = high ? RANGE.high : RANGE.low;
     this.pickBodies(range, high ? BEAM_MAX.high : BEAM_MAX.low);
     const { iRise } = this.at;
-    let g = 0;
+    let g = 0, n = 0;
     for (const m of this.best) {
       const i = this.count++;
       const type = m.userData.vehicle as VehicleType;
@@ -354,6 +398,14 @@ export class Headlights implements BeamPass {
         const y = this.pos.y - spot.y, fx = this.dir.x, fz = this.dir.z;
         const rise = (d: number): number => THREE.MathUtils.clamp(heightAt(this.pos.x + fx * d, this.pos.z + fz * d, y + 0.5) - y, -d * 0.35, d * 0.35);
         iRise.setXY(i, rise(PATCH_M / 2), rise(PATCH_M));
+      }
+      const tint = underGlow(m);
+      if (tint) {
+        // Fainter as it leaves the ground.
+        const half = bodyHalf(m.geometry), up = m.position.y - heightAt(m.position.x, m.position.z, m.position.y + 0.5);
+        this.v.copy(m.position).addScaledVector(this.up, 0.06);
+        this.under.setMatrixAt(n, this.mat.compose(this.v, this.quat, this.scale.set(half.wid + UNDER_OUT, 1, half.len + UNDER_OUT)));
+        this.under.setColorAt(n++, this.tint.copy(tint).multiplyScalar(k * (high ? 0.27 : 0.21) * (1 - THREE.MathUtils.smoothstep(up, 0.3, 1.5))));
       }
       // The shine round a lamp is for whoever it points at.
       const see = this.dir.dot(this.v.subVectors(this.cam, this.pos).normalize());
@@ -377,6 +429,9 @@ export class Headlights implements BeamPass {
     for (const a of Object.values(this.at)) a.needsUpdate = true;
     this.glows.geometry.setDrawRange(0, g);
     this.glows.visible = g > 0;
+    this.under.count = n;
+    this.under.visible = n > 0;
+    this.under.instanceMatrix.needsUpdate = this.under.instanceColor!.needsUpdate = true;
     this.glowPos.needsUpdate = this.glowCol.needsUpdate = true;
     this.simple.visible = this.patch.visible = !high && this.count > 0;
   }
@@ -391,6 +446,9 @@ export class Headlights implements BeamPass {
   }
 
   private readonly v = new THREE.Vector3();
+  private readonly scale = new THREE.Vector3();
+  private readonly mat = new THREE.Matrix4();
+  private readonly tint = new THREE.Color();
 
   private put(i: number, side: number, reach: number, spread: number, light: number, colour: THREE.Color, air: number, height: number): void {
     const { iPos, iDir, iUp, iShape, iLight } = this.at;

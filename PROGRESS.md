@@ -2,7 +2,25 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Pictures of the other vehicles, start here
+## 2026-12-31 — The other vehicles in the game, start here
+
+On `bunny/characters`, **not live**: merge and push only when Bunny says so. Pictures from the game: `docs/design/vehicles/in-game/`. Page: `docs/design/vehicles/game.html` (dev server, `?low` for the phone version).
+
+**New bodies** (`src/vehicles/looks/`): 14, light versions of the samples (the SUV has a second, white one for the boss). One mesh each, 2,200 to 4,600 triangles, fewer with low graphics. Red, yellow, green and orange cars are the small car, the others the family car. The old garage models are used only for the police car of the game rounds.
+
+**Slightly futuristic** (Bunny: "only slightly"): the auto's spoiler is back with two pipes; thin light lines and wheel rings on some vehicles, a little by day, brighter at night, dim when parked; a soft coloured light on the road under autos, bikes, SUVs, sports cars, express buses and lorries at night. Ordinary cars only have a thin light in front; the bullock cart has none.
+
+**Funny lines behind autos:** five (`AUTO_LINES` in `looks/small.ts`), picked at random for each auto. Each phone picks its own, so two friends can see different lines on the same auto.
+
+**Also:** crash dents are soft crumples now (police vehicles too), and the red glow behind sits on the real tail lamps.
+
+**Checked:** day and night, high and low graphics, every vehicle driven in a room of two. All tests, build and typecheck pass. **Not checked:** a real phone.
+
+**Found, not fixed:** a shared vehicle a friend leaves on another height (a hill) stands at its old height on the other screens. Older than this work: `setCar` in `src/net/remotePlayers.ts` copies x and z, not y. Waiting for Bunny's say.
+
+**Next:** Bunny's say on going live, then weapons (pictures first).
+
+## 2026-12-31 — Pictures of the other vehicles
 
 On `bunny/characters`. **Samples only, the game is unchanged.** Page: `docs/design/vehicles/index.html` (dev server), pictures: `docs/design/vehicles/looks/`. Waiting for Bunny to say yes to the looks.
 

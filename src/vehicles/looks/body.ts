@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Draw, Kit, Tint } from '../../police/kit';
+import type { Draw, Kit, Neon, Tint } from '../../police/kit';
 
 // Smooth, light bodies for the city's vehicles (A.15f): a skin over cross-sections, painted patch by
 // patch, so windows, posts and stripes are the skin itself and nothing lies on top of it. The looks
@@ -203,7 +203,7 @@ const rimDraw = (rim: Rim): Draw => (g, w, h) => {
 };
 
 /** Tyres with a drawn rim in a deep dish: `at` lists [x, z]. All of one vehicle share a drawing. */
-export function wheels(k: Kit, at: readonly (readonly [number, number])[], r: number, w: number, rim: Rim, axis: 'x' | 'z' = 'x', y = r): void {
+export function wheels(k: Kit, at: readonly (readonly [number, number])[], r: number, w: number, rim: Rim, glow?: Neon, axis: 'x' | 'z' = 'x', y = r): void {
   const S = k.fine ? 16 : 11, h = w / 2, c = r * 0.13, [u0, v0, u1, v1] = k.room(0.34, 0.34, 0x1c1d21, rimDraw(rim));
   for (const [x, z] of at) {
     const out = x < 0 ? -1 : 1, turn = axis === 'z' ? -out * FLAT : 0;
@@ -213,14 +213,15 @@ export function wheels(k: Kit, at: readonly (readonly [number, number])[], r: nu
     const disc = new THREE.CircleGeometry(r * 0.68, S).rotateY(out * FLAT).translate(out * h * 0.8, 0, 0).rotateY(turn).toNonIndexed(), uv = disc.attributes.uv, t: number[] = [];
     for (let i = 0; i < uv.count; i++) t.push(u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
     k.add(disc, 0xffffff, [x, y, z], [0, 0, 0], t);
+    if (glow) k.add(new THREE.RingGeometry(r * 0.66, r * 0.735, S).rotateY(out * FLAT).translate(out * h * 0.92, 0, 0).rotateY(turn), glow, [x, y, z]);
   }
 }
 
 /** A two-wheeler's wheel: a round tyre with thin wires or wide alloy arms. */
-export function ring(k: Kit, z: number, r: number, o: { fat?: number; arms?: number; wires?: number; rim?: number } = {}): void {
+export function ring(k: Kit, z: number, r: number, o: { fat?: number; arms?: number; wires?: number; rim?: number; glow?: Neon } = {}): void {
   const f = o.fat ?? 0.055, rim = o.rim ?? STEEL, ri = r - f * 1.9;
   k.ring(r - f, f, RUBBER, [0, r, z], 25).drum(f * 0.85, f * 2.6, rim, [0, r, z], 'x', undefined, 10);
-  k.ring(ri, f * 0.3, rim, [0, r, z], 22, 3);
+  k.ring(ri, f * (o.glow ? 0.2 : 0.3), o.glow ?? rim, [0, r, z], 22, 3);
   for (let i = 0; i < (o.arms ?? 0); i++) { const a = (i / o.arms!) * Math.PI * 2 + 0.3; k.box(f * 0.8, ri - f * 0.4, f * 0.8, rim, [0, r + Math.cos(a) * ri * 0.5, z + Math.sin(a) * ri * 0.5], [a, 0, 0], 0); }
   const n = Math.round((o.wires ?? 0) * (k.fine ? 1 : 0.6));
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; k.bar([(i % 2 ? f : -f) * 0.9, r, z], [0, r + Math.sin(a) * ri, z + Math.cos(a) * ri], 0.005, rim, 3); }
