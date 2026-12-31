@@ -15,6 +15,7 @@ import { setAmbulanceLights } from '../modes/visuals';
 import type { FriendBody } from '../combat/combat';
 import { setBodyHook, startPickup, stopPickup } from '../combat/pickup';
 import type { Siren } from '../vehicles/ambulance';
+import type { CollisionWorld } from '../map/collision';
 import { cssColour, playerColour, type PlayerInfo } from './roomTypes';
 
 // Friends in the room: interpolated car or on-foot figure plus a name tag.
@@ -38,6 +39,16 @@ export function tagLook(dist: number): { scale: number; alpha: number } {
 function sharedColour(parked: readonly Vehicle[], index: number): number {
   const type = parked[index].type;
   return vehicleColour(type, type === 'car' ? index : parked.slice(0, index).filter((p) => p.type === type).length);
+}
+
+/** Stand our copy of a vehicle where a friend left it: on the ground, or on the bridge they were on. */
+export function standAt(c: Vehicle, at: { x: number; y: number; z: number; h: number }, world: CollisionWorld): void {
+  c.x = at.x;
+  c.y = at.y;
+  c.z = at.z;
+  c.a = c.va = at.h;
+  c.settle(world);
+  c.sync();
 }
 
 /** Someone sitting in a vehicle, and which one. */
@@ -97,6 +108,7 @@ export class RemotePlayers {
     private readonly myCar: () => Vehicle | null,
     /** the friend we ride with, and our seat */
     private readonly myRide: () => { driver: string; seat: number } | null,
+    private readonly world: CollisionWorld,
   ) {
     // The pick-up ambulance hides and shows a friend's knocked-out body through this.
     setBodyHook((key, hidden) => {
@@ -385,16 +397,13 @@ export class RemotePlayers {
     const old = this.parked[v.carIndex];
     if (old) {
       if (old !== this.myCar() && v.last && v.last.mode !== 'foot') {
-        old.x = v.last.x;
-        old.z = v.last.z;
-        old.a = old.va = v.last.h;
+        standAt(old, v.last, this.world);
         const vd = v.last.vd ?? 100;
         old.hp = Math.max(0, vd);
         old.blown = vd < 0;
         if (old.hp <= 0 && old.wreck <= 0) old.wreck = 0.001;
         setDamageLook(old.mesh, old.hp, old.blown);
         setDentMask(old.mesh, v.last.vm ?? 0); // the dents stay on the vehicle they leave
-        old.sync();
       }
       old.mesh.visible = true;
     }
