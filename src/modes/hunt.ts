@@ -188,11 +188,11 @@ export const huntMode: GameMode = {
     progress(d.idx);
     if (t.cps && cpDone < t.cps.length) {
       const cp = t.cps[cpDone];
-      return { goal: `${head}. Challenge: pass the 3 checkpoints round the circle in order (${cpDone}/3)`, target: { x: cp[0], z: cp[1], label: `Checkpoint ${cpDone + 1}` }, beacon: true };
+      return { goal: `${head}. Pass its 3 checkpoints in order (${cpDone}/3)`, target: { x: cp[0], z: cp[1], label: `Checkpoint ${cpDone + 1}` }, beacon: true };
     }
     if (t.gate) {
       const through = performance.now() - gateAt < GATE_FRESH_MS;
-      return { goal: `${head}. ${through ? 'Through the gate: bonus point when you arrive!' : 'Bonus point: come in through the blue ring on the approach road'}`, target: t, beacon: true, marker: through ? undefined : { x: t.gate[0], z: t.gate[1] } };
+      return { goal: `${head}. ${through ? 'Bonus point when you arrive!' : 'Bonus: go in through the blue ring'}`, target: t, beacon: true, marker: through ? undefined : { x: t.gate[0], z: t.gate[1] } };
     }
     return { goal: head, target: t, beacon: true };
   },

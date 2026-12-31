@@ -2,7 +2,21 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — New people in the game, start here
+## 2026-12-31 — People in open vehicles, messages lower, small names, motion blur, start here
+
+On `bunny/characters`, not merged: waiting for Bunny's yes. Pictures: `docs/design/riding-popups-blur/`.
+
+**People in open vehicles** (bicycle, bike, scooter, bullock cart, auto): everyone sees everyone, also yourself, as driver and as passenger. Before, a passenger never saw their own body, and nobody saw an auto's driver. The auto's back window is open now and its windscreen is clear, so people can be seen from the chase camera. City autos have drivers in khaki. Closed vehicles are as before. Checked with three players in one auto and one bullock cart, and two on a bike.
+
+**Messages and mission lines** all stack in the lower middle (`#dock`, `src/ui/dock.ts`), much smaller: invite, count-down, place names, banners, toasts, mission question, the line of what is on. The invite starts folded. On phones what the radio says stays on top. Checked with a real landmark hunt at phone size.
+
+**Names:** smaller, thinner, fainter further away, and hidden for people in the same vehicle as you (what they say still shows).
+
+**Motion blur** (`src/world/speedBlur.ts`): from about 40 km/h, full at about 100. Your own vehicle and the far road stay sharp. Off in Phone → Settings → Motion blur, off by itself with "reduce motion", and the slow-down drops it right after shadows. On the laptop about 1 ms on Low, 0 to 3 ms on High.
+
+**Not checked:** a real phone (speed with blur, reading the small text). Two players who join in the very same second can get the same colour (seen in the test, not from this change).
+
+## 2026-12-31 — New people in the game
 
 Live, merged into `main` from `bunny/characters` after Bunny saw the pictures and said yes.
 
@@ -16,7 +30,7 @@ Live, merged into `main` from `bunny/characters` after Bunny saw the pictures an
 
 **Speed on the laptop** (one spot by the fort, picture only, people shown and hidden in turns): all people together cost about 2 ms of a 14 to 16 ms picture on High (50 people, 22 riders) and under 1 ms of 8 ms on Low (25 people, 15 riders). Not compared with the old people, and not measured on a phone.
 
-**Not checked:** a real phone (speed on Low is the thing to look at), a long real play. A room was tried with two tabs on the laptop: friends' bodies, walking, running and punching show; the friend's knock-down was not seen there.
+**Bunny's check (2026-12-31):** played on a smartphone and with friends: runs really smooth, animations great. A room was tried with two tabs on the laptop: friends' bodies, walking, running and punching show; the friend's knock-down was not seen there.
 
 **Next:** police vehicles and the black team from level 4, weapons, the phone shop, buildings. Pictures first for each.
 

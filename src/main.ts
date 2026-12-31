@@ -28,6 +28,7 @@ import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
 import { canGlow, GlowPainter, keepDistance } from './world/glow';
 import { setHdr } from './world/hdr';
+import { SpeedBlur } from './world/speedBlur';
 import { Headlights } from './vehicles/headlights';
 import { useGrade } from './world/grade';
 import { SunShadow } from './world/sunShadow';
@@ -125,6 +126,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const painter = glows ? new GlowPainter(renderer) : null;
   setHdr(glows);
   const headlights = new Headlights();
+  const blur = new SpeedBlur();
 
   const scene = new THREE.Scene();
   scene.matrixAutoUpdate = false; // it never moves; see fogCull.ts
@@ -132,8 +134,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   const sky = createSky(scene, renderer, quality.fogFar, quality.level === 'high');
   scene.add(headlights.group);
   const paint = (): void => {
-    if (painter) painter.render(scene, camera, sky.look.lamps, headlights);
-    else renderer.render(scene, camera);
+    if (painter) painter.render(scene, camera, sky.look.lamps, headlights, blur.busy);
+    else {
+      renderer.render(scene, camera);
+      blur.paint(renderer);
+    }
   };
 
   const resize = (): void => {
@@ -437,7 +442,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   }
   hideStatus();
   hideFlatMap();
-  const draw = (): void => {
+  const draw = (dt = 0): void => {
+    blur.update(currentSettings().blur && !photo.isOn ? game.moving() : null, camera, dt);
     sky.update(camera);
     cityCull.update(camera);
     palace?.update(camera);
@@ -463,7 +469,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       events.update(dt);
       boards.update(dt);
     };
-    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky, __headlights: headlights, __paint: paint, __cull: [cityCull, borderCull] });
+    Object.assign(window, { __three: { renderer, scene, camera }, __game: game, __events: events, __room: room, __menu: menu, __frame: frame, __junctionScene: junctionScene, __slowStep: () => stepDown(), __sky: sky, __headlights: headlights, __blur: blur, __draw: draw, __paint: paint, __cull: [cityCull, borderCull] });
   }
 
   const fps = createFpsMeter(quality.level);
@@ -475,9 +481,10 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let fewer = false;
   const startedAt = performance.now();
   const stepDown = (): void => {
-    const step = nextStep({ shadow: !!sky.shadow?.on, pixelRatio: renderer.getPixelRatio(), glow: !!painter?.glow, fewer });
+    const step = nextStep({ shadow: !!sky.shadow?.on, blur: blur.busy, pixelRatio: renderer.getPixelRatio(), glow: !!painter?.glow, fewer });
     if (!step) return;
     if (step === 'noShadow') sky.dropShadow();
+    else if (step === 'noBlur') blur.allowed = false;
     else if (step === 'ratio1') renderer.setPixelRatio(1);
     else if (step === 'noGlow') {
       painter!.glow = false;
@@ -489,8 +496,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       game.life.peds.count = Math.ceil(game.life.peds.count / 2);
     }
     resize();
-    // Next time it loads on low (only if it was Auto, and going without shadows was not enough).
-    if (step !== 'noShadow' && currentSettings().quality === null && quality.level === 'high') saveSettings({ quality: 'low' });
+    // Next time it loads on low (only if it was Auto, and going without shadows and blur was not enough).
+    if (step !== 'noShadow' && step !== 'noBlur' && currentSettings().quality === null && quality.level === 'high') saveSettings({ quality: 'low' });
     game.toast('Running slowly: graphics lowered. Phone → Settings → Graphics quality to change');
   };
   renderer.setAnimationLoop((ts) => {
@@ -508,7 +515,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     junctionScene.update(Date.now());
     borderMeshes.update();
     buildings?.updateSamples(game.car ?? game.player);
-    draw();
+    draw(raw);
     photo.afterRender(renderer.domElement);
     fps.frame(ts);
   });

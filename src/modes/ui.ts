@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Room } from '../net/room';
 import { pickOf, type RoundController } from './round';
 import type { RoundState, RouteLine } from './types';
+import { dock } from '../ui/dock';
 
 // Game-round screens (TASKS G.2): the invite card (F.10: Join, Start now),
 // the 3-2-1-GO countdown, the round bar (timer, role, goal, arrow to the target)
@@ -35,8 +36,8 @@ export class GameUi {
   private readonly arrow = el('div', 'arrow');
   private readonly dist = el('span', 'dist');
   private readonly results = el('div');
-  /** Mobiles start with the card folded: open, it covers the road. */
-  private collapsed = window.matchMedia('(pointer: coarse)').matches;
+  /** The card starts folded: open, it covers the road. */
+  private collapsed = true;
   /** "No thanks" on this invite. */
   private dismissed = false;
   private readonly inviteClock = el('span', 'count');
@@ -56,7 +57,8 @@ export class GameUi {
     this.bar.append(this.timer, this.role, this.goal, this.arrowBox);
     this.results.id = 'results';
     this.results.hidden = true;
-    document.body.append(this.card, this.countdown, this.bar, this.results);
+    dock().append(this.card, this.countdown, this.bar);
+    document.body.append(this.results);
     this.renderCard();
   }
 

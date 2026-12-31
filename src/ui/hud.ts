@@ -6,6 +6,7 @@
 import type { Weapon } from '../combat/weapons';
 import { moneyName } from '../economy/wallet';
 import { ICONS } from './icons';
+import { dock } from './dock';
 
 function el(id: string): HTMLElement {
   const e = document.getElementById(id);
@@ -79,7 +80,8 @@ export class Hud {
     this.bossEl.hidden = true;
     this.bossEl.setAttribute('role', 'meter');
     this.bossEl.append(this.bossFill, this.bossName);
-    document.body.append(this.bossEl, this.bar, this.hitDir, this.mark, this.splashEl, this.wpn, this.placeEl);
+    document.body.append(this.bossEl, this.bar, this.hitDir, this.mark, this.splashEl, this.wpn);
+    dock().append(this.placeEl);
   }
 
   /** The weapon in hand and its ammo (none for fists and sticks). Its name shows for a moment on a change. */

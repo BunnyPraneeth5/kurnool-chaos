@@ -1,6 +1,7 @@
 import { h } from './menu';
+import { dock } from './dock';
 
-// What a mission shows (task A.7c): the card that offers it, the line on top while it runs (with a
+// What a mission shows (task A.7c): the card that offers it, the line at the bottom while it runs (with a
 // button to stop it), and the big words when it starts and ends.
 
 const BANNER_MS = 4500;
@@ -35,7 +36,7 @@ export class MissionCard {
     stop.setAttribute('aria-label', 'Stop this mission');
     stop.addEventListener('click', () => this.onStop());
     this.bar.append(this.text, stop);
-    document.body.append(this.card, this.bar, this.banner);
+    dock().append(this.card, this.bar, this.banner);
     // On a laptop: Y and N, so you need not let go of the wheel.
     window.addEventListener('keydown', (e) => {
       if (!this.shown || e.repeat || document.activeElement instanceof HTMLInputElement) return;
@@ -61,7 +62,7 @@ export class MissionCard {
     this.card.replaceChildren(words, button(o.yes, 'Y', 'stallbuy', () => this.onYes()), button('Not now', 'N', 'stallbuy no', () => this.onNo()));
   }
 
-  /** The line on top, or nothing. */
+  /** The line at the bottom, or nothing. */
   line(l: { icon: string; title: string; goal: string; right: string } | null): void {
     this.bar.hidden = !l;
     if (!l) return;

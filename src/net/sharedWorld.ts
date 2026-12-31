@@ -839,7 +839,7 @@ export class SharedWorld {
     if (!g.mesh || !old || old.type !== c.type || old.ci !== c.ci || old.cop !== c.cop || old.people !== c.people) {
       if (g.mesh) this.scene.remove(g.mesh);
       const colour = c.cop ? 0xf4f1ea : vehicleColour(c.type, c.ci), mesh = buildVehicleMesh(c.type, colour);
-      setRider(mesh, riderLook(colour, c.type === 'bullockCart'));
+      setRider(mesh, riderLook(colour, c.type));
       if (c.cop) setPoliceLook(mesh, true);
       else addPassengers({ mesh, type: c.type, colour, people: 0 }, c.people);
       this.scene.add(mesh);

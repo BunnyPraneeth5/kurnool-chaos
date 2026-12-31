@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { OnFootPlayer } from '../player/onFoot';
 import { playerLook } from '../people/figure';
-import { buildVehicleMesh, seatedFigure, dentMask, setDamageLook, setDentMask, setRider } from '../vehicles/models';
+import { buildVehicleMesh, isOpen, seatedFigure, dentMask, setDamageLook, setDentMask, setRider } from '../vehicles/models';
 import { decodeActs } from './acts';
 import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import type { Vehicle } from '../vehicles/vehicle';
+import type { GarageId } from '../assets/garageVehicles';
 import { setPoliceLook } from '../modes/visuals';
 import { SnapshotBuffer, STALE_MS, interpDelayMs, type NetState, type Pose } from './interp';
 import { updateBrakeLights } from './lights';
@@ -24,12 +25,28 @@ import { cssColour, playerColour, type PlayerInfo } from './roomTypes';
 const TAG_RANGE = 300; // m
 const TAG_HEIGHT_FOOT = 2.5;
 const TAG_ABOVE_ROOF = 0.65;
+const TAG_ROW = 15; // px: people in one vehicle, name over name
 const BUBBLE_MS = 4500;
+
+/** Names get smaller and fainter with distance, so a friend far away does not cover the road. */
+export function tagLook(dist: number): { scale: number; alpha: number } {
+  const k = Math.min(1, Math.max(0, (dist - 15) / 85));
+  return { scale: 1 - 0.22 * k, alpha: 0.95 - 0.35 * k };
+}
 
 /** The colour parked vehicle `index` was built with (see spawnParkedVehicles). */
 function sharedColour(parked: readonly Vehicle[], index: number): number {
   const type = parked[index].type;
   return vehicleColour(type, type === 'car' ? index : parked.slice(0, index).filter((p) => p.type === type).length);
+}
+
+/** Someone sitting in a vehicle, and which one. */
+interface Seated {
+  obj: THREE.Object3D;
+  host: THREE.Object3D;
+  type: VehicleType;
+  seat: number;
+  slot: number;
 }
 
 interface View {
@@ -50,7 +67,7 @@ interface View {
   police: boolean;
   last: Pose | null;
   /** Riding: the seated figure in the driver's vehicle. */
-  seated: { obj: THREE.Object3D; host: THREE.Object3D; type: VehicleType; seat: number } | null;
+  seated: Seated | null;
   /** Their gun was firing in the last pose (draw a tracer when it starts again). */
   firing: boolean;
   /** Knocked out in the last pose (the pick-up ambulance runs while true). */
@@ -78,6 +95,8 @@ export class RemotePlayers {
     private readonly myId: string,
     private readonly parked: readonly Vehicle[],
     private readonly myCar: () => Vehicle | null,
+    /** the friend we ride with, and our seat */
+    private readonly myRide: () => { driver: string; seat: number } | null,
   ) {
     // The pick-up ambulance hides and shows a friend's knocked-out body through this.
     setBodyHook((key, hidden) => {
@@ -92,16 +111,21 @@ export class RemotePlayers {
   readonly sirens: Siren[] = [];
   private readonly sirenPool: Siren[] = [];
 
+  private mySlot = 0;
+
   setPlayers(list: PlayerInfo[]): void {
     const ids = new Set<string>();
     for (const p of list) {
-      if (p.id === this.myId) continue;
+      if (p.id === this.myId) {
+        this.mySlot = p.slot;
+        continue;
+      }
       ids.add(p.id);
       const v = this.views.get(p.id);
       if (v) {
         v.info = p;
         v.nick.textContent = p.nick;
-        v.nick.style.borderLeft = `4px solid ${cssColour(playerColour(p.slot))}`;
+        v.nick.style.borderLeft = `2px solid ${cssColour(playerColour(p.slot))}`;
       } else {
         this.views.set(p.id, this.makeView(p));
       }
@@ -192,12 +216,16 @@ export class RemotePlayers {
     return v.last;
   }
 
+  /** Ourselves in a friend's open vehicle, as we see it. */
+  private mySeat: Seated | null = null;
+
   update(dt: number, nowMs: number, playerCount: number): void {
     const delay = interpDelayMs(playerCount);
     this.carColliders.length = 0;
     this.sirens.length = 0;
     const w = window.innerWidth;
     const h = window.innerHeight;
+    const ride = this.myRide();
     for (const v of this.views.values()) {
       if (v.blocked) continue;
       v.bubble.hidden = nowMs > v.bubbleUntil;
@@ -213,15 +241,18 @@ export class RemotePlayers {
         this.setCar(v, -1, null);
         v.figure.figure.visible = false;
         const host = this.vehicleOf(pose.ride ?? '');
-        this.sit(v, host, pose.seat ?? 1);
+        v.seated = this.sit(v.seated, host, pose.seat ?? 1, v.info.slot);
         v.last = pose;
         if (host) {
           host.mesh.getWorldPosition(this.v3);
-          this.placeTag(v, { ...pose, x: this.v3.x, y: this.v3.y, z: this.v3.z }, w, h, VEHICLES[host.type].roof + TAG_ABOVE_ROOF + 0.4);
+          // In the same vehicle as us no name is needed: it would stand in front of the road.
+          this.mate(v, pose.ride === (ride?.driver ?? this.myId));
+          this.placeTag(v, { ...pose, x: this.v3.x, y: this.v3.y, z: this.v3.z }, w, h, VEHICLES[host.type].roof + TAG_ABOVE_ROOF, pose.seat ?? 1);
         } else v.tag.hidden = true;
         continue;
       }
-      this.sit(v, null, 0);
+      v.seated = this.sit(v.seated, null);
+      this.mate(v, ride?.driver === v.info.id);
       // -1 on foot, k = our parked vehicle k, -2 = some other vehicle.
       this.setCar(v, pose.mode === 'foot' ? -1 : pose.car >= 0 ? pose.car : -2, pose);
       if (pose.mode !== 'foot' && v.car) {
@@ -270,6 +301,8 @@ export class RemotePlayers {
       v.last = pose;
       this.placeTag(v, pose, w, h);
     }
+    const host = ride && this.vehicleOf(ride.driver);
+    this.mySeat = this.sit(this.mySeat, host && isOpen(host.type) ? host : null, ride?.seat, this.mySlot);
   }
 
   // --- internals ---
@@ -284,18 +317,14 @@ export class RemotePlayers {
     return d && d.car && d.carType && d.car.visible ? { mesh: d.car, type: d.carType } : null;
   }
 
-  /** Put a riding friend's figure in their seat (or take it out with host null). */
-  private sit(v: View, host: { mesh: THREE.Object3D; type: VehicleType } | null, seat: number): void {
-    const s = v.seated;
-    if (s && host && s.host === host.mesh && s.type === host.type && s.seat === seat && s.obj.parent === host.mesh) return;
-    if (s) {
-      s.obj.removeFromParent();
-      v.seated = null;
-    }
-    if (!host) return;
-    const obj = seatedFigure(host.type, seat, playerColour(v.info.slot));
+  /** Put the player of this slot in a seat (or take them out with host null); returns who sits there now. */
+  private sit(s: Seated | null, host: { mesh: THREE.Object3D; type: VehicleType } | null, seat = 1, slot = 0): Seated | null {
+    if (s && host && s.host === host.mesh && s.type === host.type && s.seat === seat && s.slot === slot && s.obj.parent === host.mesh) return s;
+    s?.obj.removeFromParent();
+    if (!host) return null;
+    const obj = seatedFigure(host.type, seat, playerColour(slot), host.mesh.userData.model as GarageId | undefined);
     host.mesh.add(obj);
-    v.seated = { obj, host: host.mesh, type: host.type, seat };
+    return { obj, host: host.mesh, type: host.type, seat, slot };
   }
 
   /** Riders in a player's vehicle as seen here (seat numbers). */
@@ -338,7 +367,7 @@ export class RemotePlayers {
     const nick = document.createElement('span');
     nick.className = 'nick';
     nick.textContent = p.nick;
-    nick.style.borderLeft = `4px solid ${cssColour(playerColour(p.slot))}`;
+    nick.style.borderLeft = `2px solid ${cssColour(playerColour(p.slot))}`;
     tag.append(bubble, stars, nick);
     tag.hidden = true;
     document.body.append(tag);
@@ -386,7 +415,7 @@ export class RemotePlayers {
   }
 
   private hide(v: View): void {
-    this.sit(v, null, 0);
+    v.seated = this.sit(v.seated, null);
     v.figure.figure.visible = false;
     if (v.car) v.car.visible = false;
     v.tag.hidden = true;
@@ -404,14 +433,20 @@ export class RemotePlayers {
   private remove(id: string, v: View): void {
     if (v.down) stopPickup(id); // their figure must never stay hidden
     v.bodyHidden = false;
-    this.sit(v, null, 0);
+    v.seated = this.sit(v.seated, null);
     this.setCar(v, -1, null);
     this.scene.remove(v.figure.figure);
     v.tag.remove();
     this.views.delete(id);
   }
 
-  private placeTag(v: View, pose: Pose, w: number, h: number, above?: number): void {
+  /** In our vehicle: only what they say shows, not their name. */
+  private mate(v: View, on: boolean): void {
+    if (v.nick.hidden !== on) v.nick.hidden = on;
+  }
+
+  /** `row`: how many names up, for the people riding in one vehicle. */
+  private placeTag(v: View, pose: Pose, w: number, h: number, above?: number, row = 0): void {
     const lift = above ?? (pose.mode === 'foot' || pose.mode === 'ride' ? TAG_HEIGHT_FOOT : VEHICLES[pose.mode].roof + TAG_ABOVE_ROOF);
     const p = this.v3.set(pose.x, pose.y + lift, pose.z);
     const dist = p.distanceTo(this.camera.position);
@@ -423,6 +458,8 @@ export class RemotePlayers {
     v.tag.hidden = false;
     const sx = ((p.x + 1) / 2) * w;
     const sy = ((1 - p.y) / 2) * h;
-    v.tag.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
+    const { scale, alpha } = tagLook(dist);
+    v.tag.style.transform = `translate(${sx.toFixed(1)}px, ${(sy - row * TAG_ROW * scale).toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(2)})`;
+    v.nick.style.opacity = alpha.toFixed(2);
   }
 }

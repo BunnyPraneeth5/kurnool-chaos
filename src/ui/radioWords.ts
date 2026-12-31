@@ -1,4 +1,5 @@
 import { h } from './menu';
+import { dock } from './dock';
 
 let box: HTMLElement | null = null;
 
@@ -9,7 +10,7 @@ export function showRadioWords(text: string | null): void {
     box = h('div');
     box.id = 'radiowords';
     box.setAttribute('role', 'status');
-    document.body.append(box);
+    dock().append(box);
   }
   box.hidden = !text;
   if (text) box.replaceChildren(h('b', '', '📻 Kaburulu FM'), h('span', '', text));

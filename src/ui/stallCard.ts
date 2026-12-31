@@ -5,6 +5,7 @@ import { STALL_MENU, cannotEat, stallAt, type Stall, type StallItem } from '../e
 import { price } from '../economy/wallet';
 import { sound } from '../audio/sound';
 import { h } from './menu';
+import { dock } from './dock';
 
 // The card at a roadside food stall: walk up on foot and it shows what the stall sells.
 // Tap (or click) to buy and eat on the spot. Rules in src/economy/stalls.ts.
@@ -19,7 +20,7 @@ export class StallCard {
   constructor(private readonly game: Game) {
     this.el.id = 'stallcard';
     this.el.hidden = true;
-    document.body.append(this.el);
+    dock().append(this.el);
   }
 
   /** Per frame. */
