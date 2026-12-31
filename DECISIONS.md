@@ -2,6 +2,11 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | A police star needs a real crime and a witness: a person within 45 m rings for 10 s, police who see it react in 2 s. Nobody saw it: no case | Bunny: no stars straight away, only for a valid reason, and only if people or police noticed |
+| 2026-12-31 | A red light never brings the police (points and the radio joke stay) | Bunny |
+| 2026-12-31 | You can knock the caller down to cut the call; 70 m away when it ends means a search, not a star | Gives the 10 seconds something to do |
+| 2026-12-31 | One star at a time. Crimes against people stop at 2; shooting at police gives a third; 4 and 5 are earned (30 s of chase at 3 stars or a wrecked police vehicle, then fighting on) | Two hits on an officer used to give 4 stars |
+| 2026-12-31 | Crashes count only when the other vehicle is wrecked; tomatoes, water balloons, grease and karam never count | Not a valid reason for a police case |
 | 2026-12-31 | People are drawn only in open vehicles (bicycle, bike, scooter, bullock cart, auto) | Bunny: the others hide them anyway |
 | 2026-12-31 | The auto's back window is open and its windscreen clear | Otherwise the driver could never see himself from the camera behind |
 | 2026-12-31 | All messages, cards and mission lines share one stack in the lower middle of the screen | Bunny: they covered the road. One stack cannot overlap itself |

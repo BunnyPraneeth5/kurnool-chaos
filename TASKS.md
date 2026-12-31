@@ -46,6 +46,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - [x] A.15a Characters: 16 new people, live since 2026-12-31.
     - **Bunny check:** phone and a room with friends: smooth, animations great (Bunny, 2026-12-31). Open: school kid: cannot be hurt, or left out?
   - [x] A.15b After Bunny's test with friends: people seen in open vehicles, messages and mission lines small in the lower middle, smaller names, motion blur at speed. Live 2026-12-31; phone check open.
+  - [x] A.15b Star rules (Bunny, 2026-12-31): a witness rings the police for 10 seconds, stars one at a time, no star for a red light. Built on `bunny/characters`; waiting for Bunny to try it, not merged.
   - [ ] A.15b Police vehicles, and the black team from level 4.
   - [ ] A.15c Weapons, also the ones lying around.
   - [ ] A.15d Phone shop.

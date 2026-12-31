@@ -157,6 +157,7 @@ Driving extras: handbrake drift, nitro, a few ramps and jumps, visible car damag
 
 ## 7. Cops
 
+- Since 2026-12-31 a star needs a witness and a 10-second call (Bunny; rules in ARCHITECTURE and DECISIONS).
 - Stars by chaos: 1 star one bike cop, then cars, 3 stars roadblocks, 5 stars an all-out chase.
 - Losing cops is a skill: break line of sight, then hide; a bonus for escaping.
 - Friends can help a wanted friend: ram cop cars, knock out officers.

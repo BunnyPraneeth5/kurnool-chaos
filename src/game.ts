@@ -21,6 +21,8 @@ import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
 import { DriveFx } from './vehicles/driveFx';
 import { WayArrows } from './world/wayArrows';
+import { CallSign } from './world/callSign';
+import { CALL_S } from './ai/policeCase';
 import grounds from './map/transportGrounds.json';
 import { addDent, hitSide, setDamageLook, setLightsOn, updateVehicleShade } from './vehicles/models';
 import { setAmbulanceLights } from './modes/visuals';
@@ -41,7 +43,8 @@ import { hullDistance, type Bumper } from './vehicles/hull';
 import { VEHICLES, vehicleColour, type VehicleType } from './vehicles/params';
 import { GhostCar } from './net/sharedWorld';
 import type { Pose } from './net/interp';
-import { Life } from './ai/life';
+import { Life, type LawNews } from './ai/life';
+import type { Ped } from './ai/pedestrians';
 import type { TrafficCar } from './ai/traffic';
 import { Minimap } from './ui/minimap';
 import { distText } from './ui/wayTo';
@@ -67,6 +70,16 @@ import { Cheats } from './modes/cheats';
 
 // Local game state: walking or driving, getting in and out, unstuck, map view.
 
+/** What we say about the police (the first star has its own words below). */
+const LAW_SAYS: Partial<Record<LawNews, [string, 'bad'?]>> = {
+  shout: ['Police: Aagu! Memu chusam', 'bad'],
+  ringing: ['Evaro chusaru! Call aapu leda parigettu', 'bad'],
+  cut: ['Call cut! Police raru'],
+  search: ['Police vastunnaru, dorakaku', 'bad'],
+  gaveup: ['Police vellipoyaru'],
+  lost: ['Thappinchukunnav! Cops lost'],
+  cooler: ['Heat dropping'],
+};
 const ENTER_RANGE = 3.2; // m from a vehicle's side to get in
 const MAX_EXIT_SPEED = 4; // m/s
 const PLAYER_GAP = 0.7; // m; on foot, you cannot walk into a vehicle
@@ -134,7 +147,7 @@ export class Game {
   /** Pieces we broke, to tell friends (set by the room code). */
   onBreak: ((ids: number[]) => void) | null = null;
   /** Chaos points hook (H.10). */
-  onRanRed: ((seen: boolean) => void) | null = null;
+  onRanRed: (() => void) | null = null;
   /** Chaos points (H.10). */
   readonly chaos = new ChaosPoints();
   private readonly nearMiss = new Map<TrafficCar, number>();
@@ -204,6 +217,8 @@ export class Game {
   /** Skid marks, dust, tyre smoke and sparks. */
   readonly driveFx: DriveFx;
   readonly wayArrows: WayArrows;
+  /** The phone over someone ringing the police. */
+  private readonly callSign: CallSign;
   private readonly free: FreeCamera;
   private readonly hint = document.getElementById('hint');
   private nearCar: Vehicle | TrafficCar | GhostCar | null = null;
@@ -313,7 +328,7 @@ export class Game {
       const c = this.car;
       if (c) this.combat.effects.blood(p.x, p.y + 0.9, p.z, p.y, Math.sin(c.a) * Math.sign(speed), Math.cos(c.a) * Math.sign(speed));
       this.chaos.add(CHAOS.hit, 'Run over', EARN.person);
-      if (this.life.crime(1, p)) this.hud.toast('Hit and run', 'bad');
+      this.life.crime('hit', p, p);
       sound.thud(0.6);
       buzz(40);
       if (Math.abs(speed) >= BIG_RUN_OVER) this.bigHit(Math.min(1, Math.abs(speed) / 20));
@@ -334,6 +349,8 @@ export class Game {
     this.hud.money(this.econ.wallet.money);
     this.onRanRed = () => this.chaos.add(CHAOS.redLight, 'Red light');
     this.minimap = new Minimap(map, camera, this.life.graph);
+    this.callSign = new CallSign(scene);
+    this.life.moreEyes = () => [...this.combat.officers.list.filter((o) => !o.hp.isDown).map((o) => o.fig), ...this.extraCops()];
     this.wayArrows = new WayArrows(scene, this.life.graph, (x, z, y) => this.world.heightAt(x, z, y));
     this.minimap.full.onWay = (what, name, m) => {
       if (what === 'go') this.hud.toast(`Padha! ${distText(m)}${name ? ` to ${name}` : ' to the pin'}`);
@@ -499,7 +516,6 @@ export class Game {
       const ghost = typeof g === 'string' ? g : undefined; // a friend's copy ('cop' | 'traffic'); our traffic has a number here
       if (hit && !this.combat.isBossSuv(hit) && (this.life.isCop(hit) || this.life.isTraffic(hit) || ghost)) {
         const cop = this.life.isCop(hit) || ghost === 'cop';
-        if (this.life.crime(1, this.car)) this.hud.toast(cop ? 'You hit a cop car' : 'Hit and run');
         // The crash halved our speed; points for how fast we hit.
         this.chaos.add(CHAOS.crash + Math.abs(this.car.speed) / 0.45, cop ? 'Cop crash' : 'Crash', this.crashPayT <= 0 ? EARN.smash : 0);
         this.crashPayT = 1; // scraping along a vehicle is one crash
@@ -644,9 +660,9 @@ export class Game {
   /** Pull a traffic driver out and take their vehicle (task M.8). */
   carjack(t: TrafficCar): void {
     const side = VEHICLES[t.type].w / 2 + 0.8;
-    this.life.peds.addRunner(t.x - Math.cos(t.a) * side, t.z + Math.sin(t.a) * side, this.player.x, this.player.z);
+    const driver = this.life.peds.addRunner(t.x - Math.cos(t.a) * side, t.z + Math.sin(t.a) * side, this.player.x, this.player.z);
     sound.thud(0.4);
-    this.borrow(t, 'Carjacked!');
+    this.borrow(t, 'Carjacked!', driver);
     this.refreshLabels();
   }
 
@@ -655,7 +671,7 @@ export class Game {
     stats.busted++;
     sound.cue('busted');
     this.chaos.busted();
-    this.life.cops.clear();
+    this.life.forget();
     this.busted();
   }
 
@@ -815,14 +831,17 @@ export class Game {
     const waiting = !this.car && !this.ride && Math.abs(this.player.speed) < 0.6;
     this.life.traffic.flagger = waiting ? { x: this.player.x, z: this.player.z } : null;
     this.updateAmbulances(dt, me);
-    const ev = this.life.update(dt, focus, parked, moving);
-    if (ev === 'busted') stats.busted++;
-    if (ev === 'lost' || ev === 'cooler') {
+    this.life.bounty = this.events.isWanted(this.events.self);
+    this.life.update(dt, focus, parked, moving);
+    const news = this.life.news.splice(0);
+    const busted = news.includes('busted'), lost = news.includes('lost');
+    if (busted) stats.busted++;
+    if (lost || news.includes('cooler')) {
       stats.copsEscaped++;
-      this.chaos.add(CHAOS.escapePerStar, ev === 'lost' ? 'Cops lost' : 'Escaped a star');
+      this.chaos.add(CHAOS.escapePerStar, lost ? 'Cops lost' : 'Escaped a star');
       // F.9: a clean escape pays a bonus for the highest star of the chase.
       const peak = this.life.cops.lastPeak;
-      if (ev === 'lost' && peak > 0) {
+      if (lost && peak > 0) {
         this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`, EARN.escapePerStar * peak);
         sound.radio.news.note('escaped');
       }
@@ -835,7 +854,7 @@ export class Game {
     this.freeRound.update(dt, this.life.cops.heat);
     this.cheats.update(dt);
     this.hud.chaos(this.chaos.total);
-    if (ev === 'busted') {
+    if (busted) {
       sound.cue('busted');
       this.chaos.busted();
       this.combat.officers.clear();
@@ -847,15 +866,21 @@ export class Game {
       this.scareT = 5;
       this.chaos.add(CHAOS.nearMiss, 'Close shave');
     }
-    const red = this.life.ranRed;
-    if (red) {
+    if (this.life.ranRed) {
       if (!this.sirenOn) sound.radio.news.redLight();
-      if (red.seen && !this.sirenOn && this.life.crime(1, me)) this.hud.toast('Red light ra! The police saw you', 'bad');
-      this.onRanRed?.(red.seen);
-    } else if (ev === 'lost') this.hud.toast('Thappinchukunnav! Cops lost');
-    else if (ev === 'cooler') this.hud.toast('Heat dropping');
+      this.onRanRed?.();
+    }
+    for (const n of news) {
+      const say = LAW_SAYS[n];
+      if (say) this.hud.toast(say[0], say[1]);
+    }
     if (this.life.cops.heat > 0 && this.lastHeat === 0) this.hud.toast('Police vacharu, parigettu! Run', 'bad');
     this.lastHeat = this.life.cops.heat;
+    const call = this.life.law.call;
+    this.callSign.update(this.life.caller(), call ? call.t / CALL_S : 0, this.camera);
+    if (call) this.hud.law('Police ki call chestunnaru', call.t / CALL_S);
+    else if (this.life.cops.searching) this.hud.law('Police vetukutunnaru, dorakaku', this.life.cops.searching);
+    else this.hud.law(null);
     this.hud.heat(this.life.cops.heat, Math.max(this.life.cops.bustLevel, this.combat.officers.bustLevel), this.life.cops.hideLevel);
     // Vehicles taken from traffic and left far behind.
     for (let i = this.vehicles.length - 1; i >= this.shared.length; i--) {
@@ -1062,34 +1087,34 @@ export class Game {
     return this.world.collide(c.x + dx, c.z + dz, 0.5, c.y + 0.3);
   }
 
-  /** Take a vehicle out of traffic and sit in it: the cops notice. */
-  private borrow(near: TrafficCar, how: string): void {
+  /** Take a vehicle out of traffic and sit in it: a crime, if anyone but the `driver` sees it. */
+  private borrow(near: TrafficCar, how: string, driver: Ped | null = null): void {
     const c = new Vehicle(near.type, near.colour, near.x, near.z, near.a);
     c.y = near.y;
     c.hp = near.hp;
     c.wreck = near.wreck;
     sound.sameEngine(near, c);
     this.life.traffic.remove(near);
-    this.takeOver(c, how);
+    this.takeOver(c, how, driver);
   }
 
   /** Take a friend's traffic vehicle (Phase S): theirs goes when our report reaches their phone. */
-  private borrowGhost(g: GhostCar, how: string): void {
+  private borrowGhost(g: GhostCar, how: string, driver: Ped | null = null): void {
     const c = new Vehicle(g.type, vehicleColour(g.type, g.info.ci), g.x, g.z, g.a);
     c.y = g.y;
     c.hp = g.info.hp;
     sound.sameEngine(g, c);
     this.takeGhost(g);
     this.takenGhost = { v: c, nid: g.nid };
-    this.takeOver(c, how);
+    this.takeOver(c, how, driver);
   }
 
   /** Pull the driver out of a friend's traffic vehicle and take it (Phase S, like carjack). */
   carjackGhost(g: GhostCar): void {
     const side = VEHICLES[g.type].w / 2 + 0.8;
-    this.life.peds.addRunner(g.x - Math.cos(g.a) * side, g.z + Math.sin(g.a) * side, this.player.x, this.player.z);
+    const driver = this.life.peds.addRunner(g.x - Math.cos(g.a) * side, g.z + Math.sin(g.a) * side, this.player.x, this.player.z);
     sound.thud(0.4);
-    this.borrowGhost(g, 'Carjacked!');
+    this.borrowGhost(g, 'Carjacked!', driver);
     this.refreshLabels();
   }
 
@@ -1113,16 +1138,15 @@ export class Game {
   }
 
   /** Sit in a vehicle just taken from traffic (ours or a friend's). */
-  private takeOver(c: Vehicle, how: string): void {
+  private takeOver(c: Vehicle, how: string, driver: Ped | null): void {
     setDamageLook(c.mesh, c.hp);
     c.settle(this.world);
     c.sync();
     this.vehicles.push(c);
     this.scene.add(c.mesh);
     stats.borrowed++;
-    this.life.crime(1, c);
-    const what = how === 'borrowed' ? `${c.t.name} borrowed` : how;
-    this.hud.toast(this.life.calm ? what : `${what} Cops noticed`, this.life.calm ? undefined : 'bad');
+    this.life.crime('steal', c, driver);
+    this.hud.toast(how === 'borrowed' ? `${c.t.name} borrowed` : how);
     c.va = c.a;
     this.sit(c);
   }

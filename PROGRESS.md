@@ -2,7 +2,21 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — People in open vehicles, messages lower, small names, motion blur, start here
+## 2026-12-31 — Police stars need a witness and a call, start here
+
+On `bunny/characters`, **not merged**: waiting for Bunny to try it. Pictures: `docs/design/police/`.
+
+**What changed** (`src/ai/policeCase.ts`, `Life.crime`): no star comes straight away any more. A person within 45 m who saw the crime rings the police for 10 seconds (phone sign over them, one small line in the dock). Knock them down and the call is cut; anyone who saw that rings next. When the call ends you get one star, or, if you are more than 70 m away, one cop on a bike searches the place for 45 seconds. Police who see it react after 2 seconds. Nobody saw it: nothing happens. Red lights, bumps, near misses, tomatoes and water balloons never count; a crash counts only when the other vehicle is wrecked.
+
+**Stars** go up one at a time: 2 at most for people and traffic, 3 for shooting at police, 4 after 30 seconds of chase at 3 stars or a wrecked police vehicle there, 5 for fighting on. Most Wanted stays at 3 unless you do more. The police themselves look and chase as before.
+
+**Checked in the game:** a call to its end, a real punch that cut a call, running away and the search, the climb to 4 stars, the traffic policeman at Raj Vihar, and a room with two tabs (a friend's street person rings, only the one who did it gets the star). In 67 test crimes round the city at phone settings, 48 had a witness who rang. All tests, build and typecheck pass.
+
+**Not checked:** a real phone, and how it feels in a long game.
+
+**Next:** Bunny tries it; then pictures of the police bike, white jeep, black SUV, armoured van and officers.
+
+## 2026-12-31 — People in open vehicles, messages lower, small names, motion blur
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures: `docs/design/riding-popups-blur/`.
 

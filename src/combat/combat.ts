@@ -33,7 +33,7 @@ import { Food, type FoodId } from './food';
 import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
 import { knockForce } from './tumble';
 import {
-  WEAPONS, loseCurrent, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
+  WEAPONS, armed, loseCurrent, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
   type Weapon, type WeaponId,
 } from './weapons';
 
@@ -442,7 +442,7 @@ export class Combat {
     g.player.setDown(false);
     this.health.safe = SAFE_S;
     const h = nearestComeback(g.map, g.world, g.player.x, g.player.z);
-    g.life.cops.clear();
+    g.life.forget();
     this.officers.clear();
     if (!this.street.staged) this.street.clear();
     if (h) {
@@ -1042,12 +1042,12 @@ export class Combat {
     switch (t.kind) {
       case 'ped':
         g.life.peds.knock(t.ped!, from.x, from.z, force);
-        if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
+        if (damage > 0) g.life.crime('hit', from, t.ped!);
         g.chaos.add(CHAOS.hit, 'Hit', EARN.person);
         break;
       case 'ghostPed':
         this.knockGhost(t.ghostPed!, from.x, from.z);
-        if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
+        if (damage > 0) g.life.crime('hit', from, t.ghostPed!);
         g.chaos.add(CHAOS.hit, 'Hit', EARN.person);
         break;
       case 'ghostOfficer':
@@ -1056,12 +1056,12 @@ export class Combat {
           if (damage > 0) g.chaos.add(CHAOS.hit, HIT_THUG); // his phone counts who went down
           break;
         }
-        g.life.crime(2, from);
+        if (damage > 0) g.life.crime(armed(w) ? 'shootPolice' : 'officer', from);
         this.hitOfficer(t.ghostOfficer!.nid, damage, false);
         break;
       case 'officer': {
         const out = this.officers.hit(t.officer!, damage, from, force);
-        g.life.crime(2, from);
+        if (damage > 0) g.life.crime(armed(w) ? 'shootPolice' : 'officer', from);
         this.hitOfficer(t.officer!.nid, damage, out);
         break;
       }
@@ -1074,7 +1074,7 @@ export class Combat {
       case 'extra':
         if (damage <= 0) break; // a tomato does not knock a rider off
         t.extra!.hit(from, force);
-        if (g.life.crime(1, from)) g.toast('Attacking people brings the police', 'bad');
+        g.life.crime('hit', from);
         break;
       case 'friend': {
         const f = t.friend!;
@@ -1086,7 +1086,7 @@ export class Combat {
       case 'traffic':
       case 'cop':
         this.damageAgent(t.agent!, w.carDamage, t.kind === 'cop', true, from);
-        if (!t.suv) g.life.crime(t.kind === 'cop' ? 2 : 1, from);
+        if (!t.suv) this.vehicleCrime(t.kind === 'cop', w, from);
         break;
       case 'parked':
         this.damageVehicle(t, w.carDamage, true, from);
@@ -1095,10 +1095,17 @@ export class Combat {
         // A friend's phone runs it: they apply the damage; the police notice us here.
         const c = t.ghost!;
         if (w.carDamage > 0) this.damageGhost(c, w.carDamage);
-        if (!t.suv) g.life.crime(c.info.cop ? 2 : 1, from);
+        if (!t.suv) this.vehicleCrime(!!c.info.cop, w, from);
         break;
       }
     }
+  }
+
+  /** We attacked a vehicle: any hit on a police one counts, others only when shot at (or wrecked: damageAgent). */
+  private vehicleCrime(cop: boolean, w: Weapon, from: { x: number; z: number }): void {
+    if (w.carDamage <= 0) return;
+    if (cop) this.game.life.crime(armed(w) ? 'shootPolice' : 'officer', from);
+    else if (armed(w)) this.game.life.crime('shoot', from);
   }
 
   /** Points for every hit on an officer; money once for each (F.3). A splash hurts nobody. */
@@ -1137,7 +1144,7 @@ export class Combat {
       a.wreck = 0.001;
       if (!ours) return;
       this.game.chaos.add(CHAOS.wreck, cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
-      if (cop) this.game.life.crime(1, a);
+      this.game.life.crime(cop ? 'wreckPolice' : 'wreck', a);
     }
   }
 
@@ -1153,6 +1160,7 @@ export class Combat {
     if (!c.info.wreck && !c.info.blown && !c.wreckedByUs && c.info.hp - c.dmgSent <= 0) {
       c.wreckedByUs = true;
       this.game.chaos.add(CHAOS.wreck, c.info.cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
+      this.game.life.crime(c.info.cop ? 'wreckPolice' : 'wreck', c);
     }
   }
 

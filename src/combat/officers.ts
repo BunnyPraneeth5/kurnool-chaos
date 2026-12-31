@@ -3,6 +3,7 @@ import type { CollisionWorld } from '../map/collision';
 import { OnFootPlayer } from '../player/onFoot';
 import { officerLook } from '../people/cast';
 import type { Cop, Cops } from '../ai/cops';
+import { clearLine } from '../ai/sight';
 import { Health } from './health';
 
 // Cops on foot (task M.11). Police heat stops at 3 stars, so: at 2+ stars, when you are on
@@ -85,13 +86,7 @@ export class Officers {
 
   /** No wall between two points (sampled every `step` m and at least at the middle, at chest height). */
   clearLine(x0: number, z0: number, x1: number, z1: number, y: number, step = 1.5): boolean {
-    const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step));
-    for (let k = 1; k < n; k++) {
-      const x = x0 + ((x1 - x0) * k) / n;
-      const z = z0 + ((z1 - z0) * k) / n;
-      if (this.world.collide(x, z, 0.3, y).hit) return false;
-    }
-    return true;
+    return clearLine(this.world, x0, z0, x1, z1, y, step);
   }
 
   /** One frame. Returns the shots fired at you and whether you were busted. */

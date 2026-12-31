@@ -56,6 +56,10 @@ export class Hud {
   private readonly bossFill = document.createElement('i');
   private readonly bossName = document.createElement('span');
   private lastBoss = '';
+  /** The police case: someone rings them, or they search (with a bar of how far). */
+  private readonly lawEl = document.createElement('div');
+  private readonly lawText = document.createElement('span');
+  private readonly lawFill = document.createElement('i');
 
   constructor() {
     this.bar.id = 'hpbar';
@@ -81,7 +85,11 @@ export class Hud {
     this.bossEl.setAttribute('role', 'meter');
     this.bossEl.append(this.bossFill, this.bossName);
     document.body.append(this.bossEl, this.bar, this.hitDir, this.mark, this.splashEl, this.wpn);
-    dock().append(this.placeEl);
+    this.lawEl.id = 'lawline';
+    this.lawEl.hidden = true;
+    this.lawEl.setAttribute('role', 'status');
+    this.lawEl.append(this.lawText, this.lawFill);
+    dock().append(this.placeEl, this.lawEl);
   }
 
   /** The weapon in hand and its ammo (none for fists and sticks). Its name shows for a moment on a change. */
@@ -197,6 +205,14 @@ export class Hud {
     this.heatEl.classList.toggle('bust', bust > 0.15);
     // F.9: out of their sight the stars blink while they cool.
     this.heatEl.classList.toggle('hiding', hide > 0.05 && bust <= 0.15);
+  }
+
+  /** One small line about the police with a bar (`part` 0..1 full); null hides it. */
+  law(text: string | null, part = 0): void {
+    if (this.lawEl.hidden !== (text === null)) this.lawEl.hidden = text === null;
+    if (text === null) return;
+    if (this.lawText.textContent !== text) this.lawText.textContent = text;
+    this.lawFill.style.transform = `scaleX(${part.toFixed(2)})`;
   }
 
   /** Chaos points counter beside the stars. */

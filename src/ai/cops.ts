@@ -42,7 +42,18 @@ const BLOCK_AHEAD_M = 160; // 3+ stars: roadblock this far ahead on your road
 const BLOCK_LIFE_S = 45;
 const NARROW_W = 7; // roads this narrow or less bring bike cops
 
-export type CopEvent = 'busted' | 'lost' | 'cooler';
+/** Looking for you where a crime was reported (you had left): this long, and they know you from this close. */
+const LOOK_S = 45;
+const SPOT_M = 40;
+/** They stop this close to the place, and never turn up this close to you. */
+const LOOK_STOP_M = 8;
+const LOOK_AWAY_M = 70;
+/** The way there by road is at most this long (he does about 20 m/s), if a few tries find one. */
+const LOOK_ROAD_M = 500;
+const LOOK_TRIES = 20;
+
+/** spotted: a searching cop found you; gaveup: they did not. */
+export type CopEvent = 'busted' | 'lost' | 'cooler' | 'spotted' | 'gaveup';
 
 export class Cop extends Agent {
   replan = 0;
@@ -87,6 +98,8 @@ export class Cops {
   private known: Target | null = null;
   private sightT = 0;
   private blockCd = 0;
+  /** No stars, but a cop looks round this place (a reported crime), for `t` more seconds. */
+  private look: { x: number; z: number; t: number; tries: number } | null = null;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -96,14 +109,63 @@ export class Cops {
     private readonly nextId: () => number = () => -1,
   ) {}
 
+  /** `n` more stars; 0: the same stars, but they are on to you again. */
   add(n: number, target: { x: number; z: number }): void {
     stats.stars += Math.min(n, MAX_HEAT - this.heat);
-    if (this.heat < MAX_HEAT) sound.cue('star');
+    if (n > 0 && this.heat < MAX_HEAT) sound.cue('star');
     this.heat = Math.min(MAX_HEAT, this.heat + n);
     this.peak = Math.max(this.peak, this.heat);
     this.coolT = -SEARCH_S;
     this.seen = true;
+    if (this.look) {
+      this.look = null;
+      for (const c of this.cops) c.hold = false;
+    }
     for (let tries = 0; this.chasers() < LADDER[this.heat].chasers && tries < 40; tries++) this.spawn(target);
+  }
+
+  /** Send one cop to look round (x, z), where a crime was reported and you are gone. */
+  search(x: number, z: number): void {
+    if (this.heat === 0) this.look = { x, z, t: LOOK_S, tries: 0 };
+  }
+
+  /** 1..0 while they search (for the HUD), 0 when they do not. */
+  get searching(): number {
+    return this.look ? this.look.t / LOOK_S : 0;
+  }
+
+  /** Searching: drive there, wait, and look out for you. */
+  private lookRound(dt: number, target: Target): CopEvent | null {
+    const at = this.look!;
+    at.t -= dt;
+    if (!this.cops.length) {
+      this.spawn(at, true, target);
+      // Over a river or a railway the way round can be kilometres: start where it is short
+      // (after a few tries, anywhere).
+      const c = this.cops[0];
+      if (c && at.tries++ < LOOK_TRIES && this.roadTo(c, at) > LOOK_ROAD_M) this.remove(c);
+    }
+    const there: Target = { x: at.x, z: at.z, a: 0, speed: 0 };
+    for (const c of this.cops) if (this.drive(c, dt, there) < LOOK_STOP_M) c.hold = true;
+    this.sightT -= dt;
+    if (this.sightT <= 0) {
+      this.sightT = SIGHT_EVERY_S;
+      const reach = target.home ? 0 : target.quiet ? QUIET_M : SPOT_M;
+      if (this.cops.some((c) => c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < reach && this.clearLine(c.px, c.pz, target.x, target.z))) return 'spotted';
+    }
+    if (at.t > 0) return null;
+    this.clear();
+    return 'gaveup';
+  }
+
+  /** Metres by road from a cop to a place (Infinity: no way). */
+  private roadTo(c: Cop, at: { x: number; z: number }): number {
+    const from = this.graph.nearest(c.px, c.pz, 200), to = this.graph.nearest(at.x, at.z, 400);
+    const way = from && to && this.graph.path(from, to);
+    if (!way) return Infinity;
+    let m = 0;
+    for (let k = 1; k < way.length; k++) m += Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]);
+    return m;
   }
 
   private chasers(bikes = false): number {
@@ -123,6 +185,7 @@ export class Cops {
     this.heat = 0;
     this.bustT = this.coolT = this.bustLevel = this.hideLevel = this.peak = 0;
     this.seen = false;
+    this.look = null;
   }
 
   /**
@@ -193,7 +256,7 @@ export class Cops {
   update(dt: number, target: Target): CopEvent | null {
     if (this.heat === 0) {
       this.known = null;
-      return null;
+      return this.look ? this.lookRound(dt, target) : null;
     }
     const hidden = !!target.home || !!target.quiet && !this.cops.some((c) => c.wreck <= 0 && Math.hypot(c.x - target.x, c.z - target.z) < QUIET_M);
     if (!hidden || !this.known) this.known = { x: target.x, z: target.z, a: target.a, speed: hidden ? 0 : target.speed };
@@ -335,7 +398,8 @@ export class Cops {
     return true;
   }
 
-  private spawn(t: { x: number; z: number }): void {
+  /** `bike`: on a bike whatever the stars; `away`: not close to there (you would see it appear). */
+  private spawn(t: { x: number; z: number }, bike = false, away: { x: number; z: number } | null = null): void {
     for (let tries = 0; tries < 12; tries++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = SPAWN_MIN + Math.random() * (SPAWN_MAX - SPAWN_MIN);
@@ -343,6 +407,7 @@ export class Cops {
       if (!p) continue;
       const d = Math.hypot(p.x - t.x, p.z - t.z);
       if (d < SPAWN_MIN * 0.8 || d > SPAWN_MAX * 1.2) continue;
+      if (away && Math.hypot(p.x - away.x, p.z - away.z) < LOOK_AWAY_M) continue;
       const road = this.graph.map.roads[this.graph.map.graph.edges[p.edge].road];
       if (road.id === -1) continue;
       const y = this.world.heightAt(p.x, p.z, road.lift || road.bridge ? 1e9 : this.world.heightAt(p.x, p.z, -1e9) + 0.5);
@@ -350,7 +415,7 @@ export class Cops {
       // half the rest come on bikes too.
       const here = this.graph.nearest(t.x, t.z, 30);
       const narrow = !!here && this.graph.map.roads[this.graph.map.graph.edges[here.edge].road].width <= NARROW_W;
-      const type = this.chasers(true) < this.rung.bikes || (narrow && Math.random() < 0.5) ? 'bike' : 'car';
+      const type = bike || this.chasers(true) < this.rung.bikes || (narrow && Math.random() < 0.5) ? 'bike' : 'car';
       const c = new Cop(type, COP_COLOUR, p.x, p.z, Math.atan2(t.x - p.x, t.z - p.z), y);
       c.nid = this.nextId();
       setPoliceLook(c.mesh, true);
