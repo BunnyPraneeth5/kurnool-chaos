@@ -7,10 +7,10 @@ import type { MapData } from '../src/map/types';
 import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
 import { winningArea } from '../src/world/areas';
-import { ctx } from './helpers';
+import { ctx, fights } from './helpers';
 
 // Task P.4: the room votes on where to start; the host's state moves everyone there once.
-const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode };
+const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode, ...fights };
 
 /** Three phones in one room, wired so the host's messages reach the others. */
 function threeTabs() {
@@ -31,7 +31,7 @@ function threeTabs() {
         return true;
       },
     };
-    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), startRound: vi.fn() };
+    const game = { locked: false, driveCar: vi.fn(), toFoot: vi.fn(), driveRoundCar: vi.fn(), dropRoundCar: vi.fn(), startRound: vi.fn() };
     const c = new RoundController(room as unknown as Room, game as unknown as Game, ctx({ a: { x: 0, z: 0 }, b: { x: 0, z: 0 }, c: { x: 0, z: 0 } }, id), modes, () => ({ x: 0, z: 0, heading: 0 }));
     c.onArea = (area) => moved[id].push(area);
     ctrls[id] = c;

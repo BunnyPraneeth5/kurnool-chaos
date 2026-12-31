@@ -4,6 +4,7 @@ import { GIVE_MAX } from '../economy/shop';
 import { parseFreeRoam, type FreeRoamFields } from '../modes/freeRoam';
 import { parseEvents, type EventFields } from '../events/events';
 import { parseWorld, type WorldFields } from './worldWire';
+import { parseBots, type BotFields } from './botWire';
 
 // Send rate and interpolation of remote players (ARCHITECTURE: Multiplayer).
 //
@@ -75,6 +76,8 @@ export interface NetState {
   fround?: FreeRoamFields;
   /** Random city events (F.10). */
   events?: EventFields;
+  /** the bots of a fight mode, from the host */
+  bots?: BotFields;
 }
 
 export interface Pose {
@@ -198,8 +201,10 @@ export class SnapshotBuffer {
 }
 
 /** The optional fighting and shared-world fields of a state message, checked (tasks M.6 to M.12, Phase S). */
-function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> {
-  const out: Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> = {};
+function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> {
+  const out: Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> = {};
+  const bots = parseBots(o);
+  if (bots) out.bots = bots;
   const econ = parseEconomy(o);
   if (Object.keys(econ).length) out.econ = econ;
   const fround = parseFreeRoam(o);

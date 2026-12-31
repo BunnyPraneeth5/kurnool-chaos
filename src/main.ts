@@ -50,6 +50,7 @@ import { parseRoomCode, newPlayerId, roomLink, kickedMinutesLeft } from './net/i
 import { RoomError, playerColour } from './net/roomTypes';
 import type { Room } from './net/room';
 import { startRoomSession } from './net/roomSession';
+import { startSolo } from './modes/solo';
 import { runLobby } from './ui/lobby';
 import { Menu } from './ui/menu';
 import { goLandscape, watchLandscape } from './ui/landscape';
@@ -415,6 +416,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     beforeUpdate = session.before;
     afterUpdate = session.after;
   } else {
+    beforeUpdate = startSolo(game, map, scene, camera, menu, () => events.widget()).before;
     menu.start({ label: 'Exit', armed: 'Sure aa?', run: goToStart });
   }
   // SeemaFonu (F.4) never pauses: you can walk or drive on while you look at it (Phase L). The

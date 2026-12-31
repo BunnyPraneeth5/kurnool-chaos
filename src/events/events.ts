@@ -1,14 +1,15 @@
 // Random city events (task F.10, docs/design/free-roam.md section 4). Every few minutes the
-// host starts one event for the whole room: a weapon drop somewhere near the players, a race to the railway
-// station, a most-wanted bounty on one player, a festival night, a gang convoy to stop, a
-// rice lorry to take to the market, or cows on Bellary Road to drive through. Rules only (no Three.js): the host decides and keeps the
-// state, players claim (first claim wins), the host pays out, and everything rides on the
-// regular state messages (fields ev, evp, evc). Times on the wire are durations, never clocks.
+// host starts one event for the whole room: a weapon drop somewhere near the players, a
+// most-wanted bounty on one player, or a festival night. Rules only (no Three.js):
+// the host decides and keeps the state, players claim (first claim wins), the host pays out, and
+// everything rides on the regular state messages (fields ev, evp, evc). Times on the wire are
+// durations, never clocks. The race to the station, the gang convoy, the rice lorry and the cows are gone
+// (Bunny, 2026-12-31).
 
 import type { MapData } from '../map/types';
 
 // New kinds go at the end: the wire sends the index.
-export const EVENT_KINDS = ['drop', 'race', 'wanted', 'festival', 'convoy', 'rice', 'cows'] as const;
+export const EVENT_KINDS = ['drop', 'wanted', 'festival'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 const DROP_MIN_M = 300;
 const DROP_MAX_M = 1200;
@@ -32,16 +33,12 @@ export const HELD_KINDS: readonly EventKind[] = ['festival'];
 /** How long each event runs. */
 export const EVENT_MS: Record<EventKind, number> = {
   drop: 150_000,
-  race: 150_000,
   wanted: 150_000,
   festival: 120_000,
-  convoy: 180_000,
-  rice: 210_000,
-  cows: 150_000,
 };
 
-/** What a win pays (convoy: per vehicle stopped). Festival pays everyone who saw it. */
-export const EVENT_PAY = { drop: 100, race: 150, wanted: 200, survive: 150, festival: 100, convoy: 100, rice: 250, cows: 120 } as const;
+/** What a win pays. Festival pays everyone who saw it. */
+export const EVENT_PAY = { drop: 100, wanted: 200, survive: 150, festival: 100 } as const;
 
 export const FIRST_GAP_MS = 90_000;
 export const GAP_MS: readonly [number, number] = [150_000, 270_000];
@@ -50,11 +47,6 @@ export const SHOW_MS = 8000;
 const CLAIM_KEEP_MS = 6000;
 const PAY_KEEP_MS = 15_000;
 
-/** Convoy vehicles stopped: bits 0-2. */
-export const CONVOY_SIZE = 3;
-/** Rice lorry: it has been stopped or taken (no longer drives on its own). */
-export const TAKEN = 8;
-
 /** Our id in solo play, where there is no room id. */
 export const SOLO_ID = '@me';
 
@@ -62,28 +54,20 @@ export const SOLO_ID = '@me';
 export type PayWhy = EventKind | 'survive';
 const WHY: readonly PayWhy[] = [...EVENT_KINDS, 'survive'];
 
-export type ClaimWhat = 'got' | 'ko' | 'down' | 'stop' | 'hold' | 'free';
-const WHAT: readonly ClaimWhat[] = ['got', 'ko', 'down', 'stop', 'hold', 'free'];
+export type ClaimWhat = 'got' | 'ko' | 'down';
+const WHAT: readonly ClaimWhat[] = ['got', 'ko', 'down'];
 
 export interface LiveEvent {
   n: number;
   kind: EventKind;
   /** When it ends (or, once over, when the result goes away), by this screen's clock. */
   endsAt: number;
-  seed: number;
-  /** Road graph node where a convoy or the rice lorry starts (-1: none). */
+  /** Weapon drop: the road graph node the crate is on. */
   at: number;
   /** Most wanted: the player with the bounty. */
   who: string;
-  /** Rice lorry: who drives it now. */
-  holder: string;
-  /** Convoy vehicles stopped (bits) and TAKEN for the lorry. */
-  done: number;
   winner: string;
   over: boolean;
-  /** Rice lorry: where it stands once stopped and nobody drives it. */
-  lx: number;
-  lz: number;
 }
 
 export interface Payout {
@@ -95,21 +79,18 @@ export interface Payout {
 }
 
 export interface EventFields {
-  /** host: [n, kind (-1 idle), msLeft, seed, at, who, holder, done, winner, over, lx, lz, msToNext] */
-  ev?: [number, number, number, number, number, string, string, number, string, number, number, number, number];
+  /** host: [n, kind (-1 idle), msLeft, at, who, winner, over, msToNext] */
+  ev?: [number, number, number, number, string, string, number, number];
   /** host: recent payouts [n, seq, id, money, why] */
   evp?: [number, number, string, number, number][];
-  /** anyone: claims [n, seq, what, idx, x, z] */
-  evc?: [number, number, number, number, number, number][];
+  /** anyone: claims [n, seq, what] */
+  evc?: [number, number, number][];
 }
 
 interface Claim {
   n: number;
   seq: number;
   what: ClaimWhat;
-  idx: number;
-  x: number;
-  z: number;
   at: number;
 }
 
@@ -135,7 +116,7 @@ export class EventDirector {
   hostId: () => string = () => '';
   /** Everyone who can take part, with where they are (us included). */
   players: () => Player[] = () => [];
-  /** Host: can this kind start now? -1 = no; for a convoy or the lorry, the road node it starts from. */
+  /** Host: can this kind start now? -1 = no; for the weapon drop, its road node. */
   pickStart: (kind: EventKind, rand: () => number, players: Player[]) => number = () => 0;
   rand: () => number = Math.random;
 
@@ -143,8 +124,6 @@ export class EventDirector {
   onOver: (e: LiveEvent) => void = () => {};
   /** Money for us. */
   onPaid: (p: Payout) => void = () => {};
-  /** The host's state changed something (holder, stopped vehicles). */
-  onChange: (e: LiveEvent) => void = () => {};
 
   private n = 0;
   private last: EventKind | null = null;
@@ -209,7 +188,7 @@ export class EventDirector {
     const players = this.players();
     if (!players.length) return false;
     const kinds = want ? [want] : EVENT_KINDS.filter((k) => k !== this.last && !HELD_KINDS.includes(k));
-    // Shuffled, so a kind that cannot start here (no road for a convoy) lets another go.
+    // Shuffled, so a kind that cannot start here (no road for a drop) lets another go.
     const order = [...kinds].sort(() => this.rand() - 0.5);
     for (const kind of order) {
       const at = this.pickStart(kind, this.rand, players);
@@ -217,7 +196,7 @@ export class EventDirector {
       let who = '';
       if (kind === 'wanted') who = players[Math.floor(this.rand() * players.length)].id;
       this.n = Math.max(this.n, this.live?.n ?? 0) + 1;
-      const e: LiveEvent = { n: this.n, kind, endsAt: now + EVENT_MS[kind], seed: Math.floor(this.rand() * 0x7fffffff), at, who, holder: '', done: 0, winner: '', over: false, lx: 0, lz: 0 };
+      const e: LiveEvent = { n: this.n, kind, endsAt: now + EVENT_MS[kind], at, who, winner: '', over: false };
       this.live = e;
       this.last = kind;
       this.nextAt = 0;
@@ -228,15 +207,15 @@ export class EventDirector {
     return false;
   }
 
-  /** We did something that counts (reached the crate, stopped a vehicle). The host decides. */
-  claim(what: ClaimWhat, idx = 0, x = 0, z = 0, now = Date.now()): void {
+  /** We did something that counts (reached the crate, knocked them out). The host decides. */
+  claim(what: ClaimWhat, now = Date.now()): void {
     const e = this.running;
     if (!e) return;
     if (this.isHost()) {
-      this.handle(this.self, { n: e.n, seq: 0, what, idx, x, z, at: now }, now);
+      this.handle(this.self, { n: e.n, seq: 0, what, at: now }, now);
       return;
     }
-    this.claims.push({ n: e.n, seq: ++this.claimSeq, what, idx, x, z, at: now });
+    this.claims.push({ n: e.n, seq: ++this.claimSeq, what, at: now });
   }
 
   /** We were knocked out (by a friend's id, the police, or nobody) or busted. */
@@ -259,10 +238,9 @@ export class EventDirector {
   private handle(from: string, c: Claim, now: number): void {
     const e = this.live;
     if (!e || e.over || c.n !== e.n) return;
-    let changed = false;
     switch (c.what) {
       case 'got':
-        if (e.kind === 'drop' || e.kind === 'race' || e.kind === 'cows' || (e.kind === 'rice' && e.holder === from)) {
+        if (e.kind === 'drop') {
           e.winner = from;
           this.payout(from, EVENT_PAY[e.kind], e.kind, now);
           this.end(e, now);
@@ -277,41 +255,7 @@ export class EventDirector {
         return;
       case 'down':
         if (e.kind === 'wanted' && from === e.who) this.end(e, now);
-        return;
-      case 'stop':
-        if (e.kind === 'convoy' && c.idx >= 0 && c.idx < CONVOY_SIZE && !(e.done & (1 << c.idx))) {
-          e.done |= 1 << c.idx;
-          this.payout(from, EVENT_PAY.convoy, 'convoy', now);
-          if ((e.done & 7) === 7) {
-            e.winner = from;
-            this.end(e, now);
-            return;
-          }
-          changed = true;
-        } else if (e.kind === 'rice' && !(e.done & TAKEN)) {
-          e.done |= TAKEN;
-          e.lx = c.x;
-          e.lz = c.z;
-          changed = true;
-        }
-        break;
-      case 'hold':
-        if (e.kind === 'rice' && !e.holder) {
-          e.done |= TAKEN;
-          e.holder = from;
-          changed = true;
-        }
-        break;
-      case 'free':
-        if (e.kind === 'rice' && e.holder === from) {
-          e.holder = '';
-          e.lx = c.x;
-          e.lz = c.z;
-          changed = true;
-        }
-        break;
     }
-    if (changed) this.onChange(e);
   }
 
   private end(e: LiveEvent, now: number): void {
@@ -339,20 +283,19 @@ export class EventDirector {
     const out: EventFields = {};
     if (this.isHost() && (this.live || this.nextAt)) {
       const e = this.live;
-      const r1 = (n: number): number => Math.round(n * 10) / 10;
       out.ev = e
-        ? [e.n, EVENT_KINDS.indexOf(e.kind), Math.round(this.left(now)), e.seed, e.at, e.who, e.holder, e.done, e.winner, e.over ? 1 : 0, r1(e.lx), r1(e.lz), 0]
-        : [this.n, -1, 0, 0, -1, '', '', 0, '', 0, 0, 0, Math.round(Math.max(0, this.nextAt - now))];
+        ? [e.n, EVENT_KINDS.indexOf(e.kind), Math.round(this.left(now)), e.at, e.who, e.winner, e.over ? 1 : 0, 0]
+        : [this.n, -1, 0, -1, '', '', 0, Math.round(Math.max(0, this.nextAt - now))];
       if (this.payouts.length) out.evp = this.payouts.slice(-6).map((p) => [p.n, p.seq, p.id, p.money, WHY.indexOf(p.why)]);
     }
-    if (this.claims.length) out.evc = this.claims.slice(-3).map((c) => [c.n, c.seq, WHAT.indexOf(c.what), c.idx, Math.round(c.x * 10) / 10, Math.round(c.z * 10) / 10]);
+    if (this.claims.length) out.evc = this.claims.slice(-3).map((c) => [c.n, c.seq, WHAT.indexOf(c.what)]);
     return out;
   }
 
   /** Changes worth a message now. */
   get sig(): string {
     const e = this.live;
-    return e ? `${e.n}|${e.kind}|${e.over ? 1 : 0}|${e.holder}|${e.done}|${e.winner}|${this.paySeq}|${this.claimSeq}` : `-|${this.n}|${this.claimSeq}`;
+    return e ? `${e.n}|${e.kind}|${e.over ? 1 : 0}|${e.winner}|${this.paySeq}|${this.claimSeq}` : `-|${this.n}|${this.claimSeq}`;
   }
 
   /** Claims waiting for the host: send them now. */
@@ -362,11 +305,11 @@ export class EventDirector {
 
   receive(from: string, f: EventFields, now = Date.now()): void {
     if (f.evc && this.isHost()) {
-      for (const [n, seq, what, idx, x, z] of f.evc) {
+      for (const [n, seq, what] of f.evc) {
         const key = `${from}:${n}:${seq}`;
         if (this.seenClaim.has(key)) continue;
         this.seenClaim.add(key);
-        this.handle(from, { n, seq, what: WHAT[what], idx, x, z, at: now }, now);
+        this.handle(from, { n, seq, what: WHAT[what], at: now }, now);
       }
     }
     if (from !== this.hostId() || this.isHost()) return;
@@ -376,7 +319,7 @@ export class EventDirector {
 
   /** The host's event state. */
   private follow(w: NonNullable<EventFields['ev']>, now: number): void {
-    const [n, k, left, seed, at, who, holder, done, winner, over, lx, lz, toNext] = w;
+    const [n, k, left, at, who, winner, over, toNext] = w;
     this.n = Math.max(this.n, n);
     const prev = this.live;
     if (k < 0) {
@@ -389,7 +332,7 @@ export class EventDirector {
     if (!prev || prev.n !== n) {
       // A new event (or one already running when we joined).
       if (prev && !prev.over) this.end(prev, now);
-      const e: LiveEvent = { n, kind, endsAt: now + left, seed, at, who, holder, done, winner, over: false, lx, lz };
+      const e: LiveEvent = { n, kind, endsAt: now + left, at, who, winner, over: false };
       this.live = e;
       this.last = kind;
       this.nextAt = 0;
@@ -400,12 +343,11 @@ export class EventDirector {
       this.onStart(e);
       return;
     }
-    const changed = prev.holder !== holder || prev.done !== done || prev.lx !== lx || prev.lz !== lz;
-    Object.assign(prev, { endsAt: now + left, holder, done, winner, lx, lz });
+    Object.assign(prev, { endsAt: now + left, winner });
     if (over && !prev.over) {
       prev.over = true;
       this.onOver(prev);
-    } else if (changed) this.onChange(prev);
+    }
   }
 }
 
@@ -417,10 +359,9 @@ export function parseEvents(o: Record<string, unknown>): EventFields {
   const out: EventFields = {};
   const ev = o.ev;
   if (
-    Array.isArray(ev) && ev.length === 13 &&
+    Array.isArray(ev) && ev.length === 8 &&
     fin(ev[0], 0, 1e9) && Number.isInteger(ev[1]) && fin(ev[1], -1, EVENT_KINDS.length - 1) && fin(ev[2], 0, 3_600_000) &&
-    fin(ev[3], 0, 0x7fffffff) && Number.isInteger(ev[4]) && fin(ev[4], -1, 1e7) && str(ev[5]) && str(ev[6]) && fin(ev[7], 0, 255) &&
-    str(ev[8]) && fin(ev[9], 0, 1) && fin(ev[10], -1e5, 1e5) && fin(ev[11], -1e5, 1e5) && fin(ev[12], 0, 3_600_000)
+    Number.isInteger(ev[3]) && fin(ev[3], -1, 1e7) && str(ev[4]) && str(ev[5]) && fin(ev[6], 0, 1) && fin(ev[7], 0, 3_600_000)
   ) {
     out.ev = ev as NonNullable<EventFields['ev']>;
   }
@@ -433,8 +374,8 @@ export function parseEvents(o: Record<string, unknown>): EventFields {
   }
   if (Array.isArray(o.evc)) {
     const list = o.evc.slice(0, 4).filter(
-      (c): c is [number, number, number, number, number, number] =>
-        Array.isArray(c) && fin(c[0], 0, 1e9) && fin(c[1], 0, 1e9) && Number.isInteger(c[2]) && fin(c[2], 0, WHAT.length - 1) && fin(c[3], 0, 8) && fin(c[4], -1e5, 1e5) && fin(c[5], -1e5, 1e5),
+      (c): c is [number, number, number] =>
+        Array.isArray(c) && fin(c[0], 0, 1e9) && fin(c[1], 0, 1e9) && Number.isInteger(c[2]) && fin(c[2], 0, WHAT.length - 1),
     );
     if (list.length) out.evc = list;
   }

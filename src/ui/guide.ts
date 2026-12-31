@@ -227,6 +227,14 @@ const SECTIONS: Section[] = [
       P('In a room the host picks a mode and a length (3, 5 or 10 minutes) on the card at the bottom and taps Start (2 players or more). Everyone gets a car in the city, a 3-2-1-GO countdown, then plays.'),
       h('h3', '', 'Free roam'),
       P('Always on between rounds and when playing alone: the whole city, traffic and cops.'),
+      h('h3', '', 'Brawl and Team Deathmatch'),
+      LIST([
+        'Start them from Phone → Aatalu (Games), alone or in a room. Bots fill the empty places: 10 fighters in Brawl, 4 against 4 in Team Deathmatch.',
+        'Whoever starts it picks the place, how hard the bots fight, the extra weapons and the ammo, the same for everyone. Everyone has fists and the bat.',
+        'You start and come back in that place, but you can roam and fight anywhere. The ring on the map shows where it is.',
+        'Brawl: most knock-outs in 5 minutes; back after 3 seconds. Team Deathmatch: first team to 30 knock-outs or the most after 8 minutes; back after 5 seconds; you cannot hurt your own team.',
+        'No police meanwhile. Your own weapons, ammo and money are as before when it ends.',
+      ]),
       h('h3', '', 'Chor–Police'),
       LIST([
         'One police (two with 5 or more players) chases the chors. Police wait 10 s while the chors get away.',
@@ -250,7 +258,7 @@ const SECTIONS: Section[] = [
       ]),
       h('h3', '', 'Street races'),
       LIST([
-        'In the room lobby, choose Fort Run for Raj Vihar to Konda Reddy Fort, or Station Sprint for the bus stand to the railway station.',
+        'From Phone → Aatalu (Games) pick the start, the finish, the way and the vehicle. Everyone races in the same one.',
         'Drive through the marked checkpoints in order. Follow the arrow and minimap to the next one. The final checkpoint stops your clock.',
         'Fastest finish wins. Racers who leave or run out of time show as DNF on the results board.',
       ]),

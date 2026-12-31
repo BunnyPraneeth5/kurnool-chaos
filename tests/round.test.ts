@@ -4,11 +4,11 @@ import { huntMode } from '../src/modes/hunt';
 import { chorPoliceMode } from '../src/modes/chorPolice';
 import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
-import { ctx } from './helpers';
+import { ctx, fights } from './helpers';
 
 import { raceMode } from '../src/modes/streetRace';
 import type { MapData } from '../src/map/types';
-const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode };
+const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode, ...fights };
 
 function fakeRoom(myId: string, host: string) {
   const sent: Record<string, unknown>[] = [];
@@ -23,7 +23,7 @@ function fakeRoom(myId: string, host: string) {
   };
   return { room, sent };
 }
-const fakeGame = () => ({ locked: false, driveCar: vi.fn(), toFoot: vi.fn(), startRound: vi.fn() });
+const fakeGame = () => ({ locked: false, driveCar: vi.fn(), toFoot: vi.fn(), driveRoundCar: vi.fn(), dropRoundCar: vi.fn(), startRound: vi.fn() });
 const spot = () => ({ x: 0, z: 0, heading: 0 });
 const make = (room: unknown, game: unknown, myId: string) =>
   new RoundController(room as Room, game as Game, ctx({ a: { x: 0, z: 0 }, b: { x: 0, z: 0 } }, myId), modes, spot);

@@ -1,3 +1,4 @@
+import { fightMode, type FightCity } from '../src/modes/fight';
 import type { ModeCtx, RoundState } from '../src/modes/types';
 import type { MapData } from '../src/map/types';
 
@@ -18,3 +19,10 @@ export function ctx(pos: Record<string, { x: number; z: number }>, myId = 'a', m
     nickOf: (id) => id,
   };
 }
+
+/** Both fight modes in a made-up city: 18 spots on a grid round (0, 0). */
+export const FIGHT_CITY: FightCity = {
+  centre: () => ({ x: 0, z: 0 }),
+  spots: () => Array.from({ length: 18 }, (_, i) => ({ x: (i % 6) * 20 - 50, z: Math.floor(i / 6) * 30 - 30, heading: 0 })),
+};
+export const fights = { brawl: fightMode('brawl', FIGHT_CITY, () => 0.4), tdm: fightMode('tdm', FIGHT_CITY, () => 0.4) };

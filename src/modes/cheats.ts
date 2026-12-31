@@ -7,6 +7,7 @@
 import type { Game } from '../game';
 import { MAX_HP } from '../combat/health';
 import { price } from '../economy/wallet';
+import { God } from './god';
 
 export type CheatId = 'heads' | 'gravity' | 'health' | 'tomato' | 'forget';
 
@@ -50,6 +51,8 @@ export function checkCode(text: string, money: number, allowed: boolean): CodeRe
   return { ok: true, cheat };
 }
 
+const NOT_IN_FIGHT = 'Not during a fight: everyone is equal here';
+
 /** Tomato rain: this many a second, landing 5 to 25 m from you. */
 const RAIN_PER_S = 6;
 const RAIN_MIN_M = 5;
@@ -61,12 +64,15 @@ export class Cheats {
   /** seconds of big heads left (ours or a friend's) */
   headsT = 0;
   gravityT = 0;
+  readonly god: God;
   private rainT = 0;
   private rainAcc = 0;
   /** In a room: tell friends (big heads show on every screen). */
   onShare: (id: CheatId) => void = () => {};
 
-  constructor(private readonly game: Game) {}
+  constructor(private readonly game: Game) {
+    this.god = new God(game);
+  }
 
   /** Is cheating allowed here now? */
   get allowed(): boolean {
@@ -76,9 +82,15 @@ export class Cheats {
   /** Type a code: what to tell the player. */
   enter(text: string): { ok: boolean; msg: string } {
     const g = this.game;
+    if (this.god.knows(text)) {
+      if (g.combat.fight) return { ok: false, msg: NOT_IN_FIGHT };
+      this.god.toggle();
+      return { ok: true, msg: this.god.on ? 'Sare ra! On' : 'Off again' };
+    }
     const r = checkCode(text, g.econ.wallet.money, this.allowed);
     if (!r.ok) return r;
     const c = r.cheat;
+    if (g.combat.fight) return { ok: false, msg: NOT_IN_FIGHT };
     if (c.id === 'health' && g.combat.health.isDown) return { ok: false, msg: 'Wait until you are back on your feet' };
     g.econ.wallet.spend(c.price);
     this.run(c.id);
@@ -118,6 +130,7 @@ export class Cheats {
   /** Per frame. */
   update(dt: number): void {
     const g = this.game;
+    this.god.update();
     this.headsT = Math.max(0, this.headsT - dt);
     this.gravityT = Math.max(0, this.gravityT - dt);
     g.player.setBigHead(this.headsT > 0);

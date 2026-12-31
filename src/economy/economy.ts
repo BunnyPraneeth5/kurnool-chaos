@@ -50,6 +50,7 @@ export class Economy {
   /** Buy a vehicle, left on a road near you: what to tell the player. */
   buy(item: ShopItem): { ok: boolean; msg: string } {
     const g = this.game;
+    if (g.combat.fight) return { ok: false, msg: 'The shop is closed during a fight' };
     const why = cannotBuy(item, this.wallet.money, g.combat.inv);
     if (why) return { ok: false, msg: why };
     const v = g.spawnBought(item.vehicle!);
@@ -62,6 +63,7 @@ export class Economy {
   /** Order everything in the bag: one rider brings it all. The rider, or why not. */
   order(bag: Bag, tip: boolean): Rider | string {
     const g = this.game;
+    if (g.combat.fight) return 'The shop is closed during a fight';
     if (this.deliveries.busy) return 'Three riders are already on the way';
     const offer = offerAt(Date.now()).id;
     const why = cannotOrder(bag, this.wallet.money, g.combat.inv, offer, tip);
@@ -85,7 +87,7 @@ export class Economy {
       this.game.combat.eat(item as FoodId);
       return `${FOODS[item as FoodId].name}: ${item === 'ragi' ? 'healing' : 'spicy! You feel strong'}`;
     }
-    return giveItem(this.game.combat.inv, item as WeaponId, count);
+    return giveItem(this.game.combat.own, item as WeaponId, count);
   }
 
   /** Per frame. */
@@ -149,7 +151,7 @@ export class Economy {
 
   /** What our state message carries. */
   pack(): EconomyFields {
-    const out: EconomyFields = { m: this.wallet.money };
+    const out: EconomyFields = { m: this.wallet.own };
     const dl = this.deliveries.pack();
     if (dl.length) out.dl = dl;
     if (this.rob) out.rob = [this.rob.owner, this.rob.id];

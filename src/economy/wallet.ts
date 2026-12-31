@@ -3,6 +3,7 @@
 // session only; when you play alone your home keeps it (home.ts, A.7b). Earned and lost by the tables in rules.ts (F.3); the shop spends it. Never below 0.
 
 export const START_MONEY = 200;
+const LENT = 99999;
 /** [singular, plural] for each of the two names. */
 export const MONEY_NAMES = [
   ['Kasu', 'Kasulu'],
@@ -25,8 +26,36 @@ export class Wallet {
   /** Changes on screen (HUD counter, a +/- pop). */
   onChange: (money: number, delta: number) => void = () => {};
 
+  /** During a fight mode nothing is earned or lost. */
+  frozen = false;
+
+  /** What we had before it was made endless. */
+  private before: number | null = null;
+
+  /** Our real money: what the home saves and friends see. */
+  get own(): number {
+    return this.before ?? this.money;
+  }
+
+  /** Endless money for now: paying takes nothing, and nothing is earned. */
+  lend(): void {
+    if (this.before !== null) return;
+    this.before = this.money;
+    this.money = LENT;
+    this.onChange(this.money, 0);
+  }
+
+  giveBack(): void {
+    if (this.before === null) return;
+    this.money = this.before;
+    this.before = null;
+    this.onChange(this.money, 0);
+  }
+
   /** Gain (or, negative, lose) money; never below 0. Returns what really changed. */
   add(n: number): number {
+    if (this.frozen) return 0;
+    if (this.before !== null) return n;
     const before = this.money;
     this.money = Math.max(0, Math.round(this.money + n));
     const d = this.money - before;
@@ -40,7 +69,7 @@ export class Wallet {
 
   /** Pay `n`; false (and nothing paid) if there is not enough. */
   spend(n: number): boolean {
-    if (n < 0 || this.money < n) return false;
+    if (n < 0 || this.money < n || this.frozen) return false;
     this.add(-n);
     return true;
   }

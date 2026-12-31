@@ -4,7 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2027-01-01 — Chitikelo, the new phone shop, start here
 
-On `bunny/characters`, **not live**: waits for Bunny's test and yes. Bunny asked for less testing because of usage limits.
+Live, merged into `main` with the game modes below after Bunny said "Join and go live". Bunny asked for less testing because of usage limits, and tests it live.
 
 - **Shop** (`src/ui/chitikelo.ts`): tabs, picture cards, a bag, one order. Rows for low ammo or health, the rider on the way, and the last bag again. Vehicles skip the bag.
 - **Rules** (`src/economy/shop.ts`): up to 8 different things in a bag; tip of 10 makes the rider twice as fast; one thing at half price, changing every 4 minutes by the clock, so the same for everyone.
@@ -13,7 +13,17 @@ On `bunny/characters`, **not live**: waits for Bunny's test and yes. Bunny asked
 
 **Checked:** typecheck, build, 648 tests (one robs a whole bag between two pretend phones). One order with a tip, played alone at sideways phone size: arrived. **Not checked:** a real phone, a phone held upright, a real room, buying a vehicle.
 
-**Game modes** are finished on `worktree-agent-ace48281a8149bf91` (events removed, Brawl, Team Deathmatch, race vehicle, cheat), not merged. When merging: its line that closes the shop during a fight is in `Economy.buy`; `Economy.order` needs the same line.
+## 2027-01-01 — Brawl, Team Deathmatch, race vehicle
+
+Live, merged into `main` together with the shop. Tasks Q.1 to Q.5 in `TASKS.md`.
+
+**Built:** four city events removed; Brawl and Team Deathmatch with bots (`src/modes/fight.ts` rules, `fightPlaces.ts` spots, `fightPlay.ts` ties them to the game, `src/combat/bots.ts` the bots, `src/net/botWire.ts` their rows, `src/modes/solo.ts` games when alone); the race starter picks the vehicle; Bunny's own cheat (`src/modes/god.ts`).
+
+**Checked:** typecheck, tests, build. Brawl was played alone in the browser for about a minute (High level, Old City): bots fought each other and us, knock-outs counted, the bar and map were right, no errors.
+
+**Not checked** (Bunny plays it): the end of a fight and getting your own things back, being knocked out, Team Deathmatch, any of it in a room, the race vehicle, the cheat, low graphics and phones.
+
+**Known:** a full room of 6 sends about 2 messages a second each, so hits on bots land late for friends of the host; the bot falls at once on your screen and comes back up if the host's phone disagrees. Bots do not use the rocket launcher or anything thrown, and do not drive.
 
 ## 2026-12-31 — The new weapons in the game
 

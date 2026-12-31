@@ -187,7 +187,7 @@ export class Missions {
   /** Nothing else is going on: no fight, no police, no race, no event to be first in. */
   private free(fight = false): boolean {
     const g = this.game, c = g.combat;
-    return g.home.alone && !this.quest && !c.down && !g.ride && !g.locked && !g.life.calm && g.life.cops.heat === 0 && !g.inVillas && !c.gangMoment && !c.bossBar() && !g.racing.event && (fight || !c.street.fighting);
+    return g.home.alone && !this.quest && !c.down && !g.ride && !g.locked && !g.life.calm && g.life.cops.heat === 0 && !g.inVillas && !c.gangMoment && !c.bossBar() && (fight || !c.street.fighting);
   }
 
   private ask(id: MissionId | null): void {

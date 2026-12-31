@@ -5415,3 +5415,44 @@ body.touch #missionbar b {
   .ck-steps { margin-bottom: 4px; }
   .ck-bag { margin-top: 3px; }
 }
+
+/* Brawl and Team Deathmatch: ten names fit a mobile held sideways, in two columns. */
+#results.fight {
+  width: min(520px, 92vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+#results.fight ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+#results.fight li {
+  min-width: 0;
+  padding: 2px 8px;
+  line-height: 1.5;
+}
+#results.fight li .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#results.fight li b {
+  white-space: nowrap;
+}
+#results.fight li.me {
+  background: rgb(255 210 31 / 0.24);
+}
+@media (max-width: 420px) {
+  #results.fight ul {
+    grid-template-columns: 1fr;
+  }
+}
+#menu .gparms button {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+#menu button.gpmode:disabled {
+  opacity: 0.45;
+}

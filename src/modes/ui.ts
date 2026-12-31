@@ -1,9 +1,9 @@
 import { finishTime, isRace, raceClock } from './streetRace';
 import * as THREE from 'three';
-import type { Room } from '../net/room';
-import { pickOf, type RoundController } from './round';
+import { pickOf, type RoundController, type RoundRoom } from './round';
 import type { RoundState, RouteLine } from './types';
 import { dock } from '../ui/dock';
+import { TEAM_COLOURS, TEAMS, fighterName, isFight, ranking, teamKos, winningTeam } from './fight';
 
 // Game-round screens (TASKS G.2): the invite card (F.10: Join, Start now),
 // the 3-2-1-GO countdown, the round bar (timer, role, goal, arrow to the target)
@@ -45,7 +45,7 @@ export class GameUi {
 
   constructor(
     private readonly ctrl: RoundController,
-    private readonly room: Room,
+    private readonly room: RoundRoom,
     private readonly camera: THREE.Camera,
   ) {
     this.card.id = 'gamecard';
@@ -111,7 +111,8 @@ export class GameUi {
     const c = this.ctrl;
     const s = c.state;
     if (s.phase !== 'playing' || !s.players.includes(this.room.myId)) return null;
-    return c.mode.hud(s, this.room.myId, c.ctx, c.elapsedMs()).target ?? null;
+    const hud = c.mode.hud(s, this.room.myId, c.ctx, c.elapsedMs());
+    return hud.target ?? hud.place ?? null;
   }
 
   /** The way to drive, for both maps, or null. */
@@ -168,9 +169,9 @@ export class GameUi {
     const row = el('div', 'actions readyrow');
     row.append(this.inviteClock);
     if (mine) {
-      const go = el('button', 'start', joined.length < 2 ? 'Waiting for friends' : 'Start now');
+      const go = el('button', 'start', joined.length < c.needed ? 'Waiting for friends' : 'Start now');
       go.type = 'button';
-      go.disabled = joined.length < 2;
+      go.disabled = joined.length < c.needed;
       go.addEventListener('click', () => c.goNow());
       const no = el('button', '', 'Cancel');
       no.type = 'button';
@@ -212,7 +213,25 @@ export class GameUi {
     const s = this.ctrl.state;
     this.results.hidden = s.phase !== 'results';
     if (this.results.hidden) return;
-    this.results.replaceChildren(...this.resultsRows(s));
+    this.results.classList.toggle('fight', isFight(s.mode));
+    this.results.replaceChildren(...(isFight(s.mode) ? this.fightRows(s) : this.resultsRows(s)));
+  }
+
+  /** A fight's table: everyone in it, bots too; in Team Deathmatch the winning team on top. */
+  private fightRows(s: RoundState): HTMLElement[] {
+    const c = this.ctrl, me = this.room.myId, team = s.mode === 'tdm';
+    const order = ranking(s), first = order[0], win = winningTeam(s);
+    const title = team
+      ? win ? `${win} wins ${teamKos(s, win)} to ${teamKos(s, TEAMS.find((t) => t !== win)!)}` : `A draw: ${teamKos(s, TEAMS[0])} each`
+      : (s.scores[first] ?? 0) > 0 ? (first === me ? 'Nuvve top! You win' : `${fighterName(s, first, c.ctx.nickOf)} wins`) : 'Nobody was knocked out';
+    const ul = el('ul');
+    order.forEach((id, i) => {
+      const li = el('li', id === me ? 'me' : '');
+      li.append(el('span', 'name', `${i + 1}. ${fighterName(s, id, c.ctx.nickOf)}${id === me ? ' (you)' : ''}`), el('b', '', `${s.scores[id] ?? 0} KO`));
+      if (team) li.style.borderLeft = `4px solid ${TEAM_COLOURS[s.roles[id]] ?? 'transparent'}`;
+      ul.append(li);
+    });
+    return [el('h3', '', title), ul, el('p', 'wait', this.room.players.length > 1 ? 'Back to the lobby in a few seconds' : 'Back to where you were in a few seconds')];
   }
 
   private resultsRows(s: RoundState): HTMLElement[] {
