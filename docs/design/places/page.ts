@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { civicShapes } from '../../../src/civic/plans';
 import { PLACES, type CivicId } from '../../../src/civic/sites';
-import { tree } from '../../../src/police/stations';
+import { Terrain, setTerrain } from '../../../src/map/terrain';
 import { surface } from '../../../src/world/surfaces';
 
 const W = 1600, H = 900;
@@ -13,9 +13,10 @@ renderer.domElement.style.cssText = 'width:100vw;height:auto';
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.append(renderer.domElement);
-void tree;
 
-/** `rise`: try the building on a slope, its floor this high over the ground in front. */
+// Flat ground: the real slopes are only in the game.
+setTerrain(new Terrain({ file: 'flat', x0: -600, z0: -600, cell: 600, w: 3, h: 3, ref: 0 }, new Int16Array(9)));
+
 async function shoot(id: CivicId, view: string, save = true): Promise<string> {
   const p = PLACES.find((q) => q.id === id);
   if (!p) throw new Error(`No building called ${id}`);

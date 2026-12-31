@@ -19,11 +19,13 @@ const GLASS = 0x4a7488;
 const YARD: Record<CivicGroup, number> = { hospital: 0xb9b4aa, office: 0xb7ab95, school: 0xb99a72 };
 /** Put together this much (m) before it comes out of the fog. */
 const AHEAD_M = 60;
+/** The yard is drawn a little towards the camera so that the ground of the city does not show through. The buildings, lawns and paths get the same, or the yard would cover the low ones from far away. */
+const NEARER = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
 export class CivicMeshes extends THREE.Group {
-  private readonly glass = new THREE.MeshLambertMaterial({ vertexColors: true, color: GLASS, emissive: 0xffc36b, emissiveIntensity: 0 });
-  private readonly paint = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
-  private readonly ground = surface(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'wall');
+  private readonly glass = new THREE.MeshLambertMaterial({ vertexColors: true, color: GLASS, emissive: 0xffc36b, emissiveIntensity: 0, ...NEARER });
+  private readonly paint = surface(new THREE.MeshLambertMaterial({ vertexColors: true, ...NEARER }), 'wall');
+  private readonly ground = surface(new THREE.MeshLambertMaterial({ vertexColors: true, ...NEARER }), 'wall');
   private readonly items: { at: PlacedCivic; x: number; z: number; r: number; group: THREE.Group | null }[];
   private readonly onRoad: ReturnType<typeof roadInBox>;
 
@@ -81,7 +83,7 @@ export class CivicMeshes extends THREE.Group {
       if (!all) throw new Error(`Could not put ${site.name} together`);
       return all;
     };
-    const board = new THREE.MeshBasicMaterial({ vertexColors: true, map: sheet.texture() });
+    const board = new THREE.MeshBasicMaterial({ vertexColors: true, map: sheet.texture(), ...NEARER });
     for (const [g, mat] of [[both((k) => k.body()), this.paint], [both((k) => k.boards()), board], [both((k) => k.panes()), this.glass]] as const) if (g) group.add(new THREE.Mesh(g, mat));
     const flat = new FlatMeshBuilder(), ring: Pt[] = [fromPlot(site, -w / 2, 0), fromPlot(site, -w / 2, -d), fromPlot(site, w / 2, -d), fromPlot(site, w / 2, 0)];
     drapePolygon(() => flat, ring, [], (px, pz) => groundY(px, pz) + 0.03, new THREE.Color(YARD[site.group]), 6, 0.02, this.onRoad);
