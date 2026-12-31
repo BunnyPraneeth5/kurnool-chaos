@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import type { MapData } from './types';
 import type { CollisionWorld } from './collision';
 import { groundY } from './terrain';
+import { fromPlot } from '../police/sites';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 
 // Hospitals (task M.7): the map build exports ten hospitals from OSM (84 until 2027-01-01) with a spot at the road
-// in front of each. A player whose health runs out gets up there. Each spot has a small
+// in front of each (since then the gate of its own building, src/civic). A player whose health runs out gets up there. Each spot has a small
 // white HOSPITAL signboard (English + Telugu, a red cross); all signs share one texture and
 // are two instanced meshes, so they cost two draw calls.
 
@@ -175,7 +176,13 @@ function drawBoard(c: HTMLCanvasElement): void {
 export function buildHospitals(map: MapData): THREE.Group {
   const group = new THREE.Group();
   group.name = 'hospitals';
-  const list = hospitals(map);
+  // At the corner of the hospital's plot: its middle is the gate.
+  const list = hospitals(map).map((h) => {
+    const s = map.civic?.find((c) => c.name === h.name);
+    if (!s) return h;
+    const [x, z] = fromPlot(s, s.plot[0] / 2 - 1.2, 0.8);
+    return { ...h, x, z };
+  });
   if (!list.length) return group;
   const c = document.createElement('canvas');
   c.width = 512;

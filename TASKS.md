@@ -378,6 +378,13 @@ Codex (world, realism and models; hand over these):
   - Built, tests pass, never played. **Bunny check:** a race of two in autos.
 - [ ] **Q.5 Bunny's own cheat.** Built, tests pass, never played.
 
+## Phase T: Villas and public buildings (Bunny, 2027-01-01; on the branch, not live)
+- [x] **T.1 Villas.** All six open, each with its own rooms; one villa for each player in a room.
+- [x] **T.2 Hospitals.** Ten instead of 84, each with its own building; an auto or a bike waits where you get up.
+- [x] **T.3 Government buildings, schools and colleges.** 17 of them, designed by their work.
+  - **Bunny check:** drive past them on a phone; is it still smooth near the Government Hospital?
+- [ ] **T.4 Normal houses.** A few house types. Not approved yet: Bunny decides after T.1 to T.3.
+
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.
 

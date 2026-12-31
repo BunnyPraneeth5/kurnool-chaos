@@ -2,7 +2,22 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2027-01-01 — Chitikelo, the new phone shop, start here
+## 2027-01-01 — Villas, ten hospitals, government buildings, start here
+
+On `bunny/characters`, **not merged, not live**: waits for Bunny's yes. Pictures: `docs/design/places/pictures/`. Tasks T.1 to T.4 in `TASKS.md`.
+
+- **Villas** (`src/map/villaInteriors.ts`, `villaHome.ts`, `villasMesh.ts`): all six open, each in its own style. In a room everybody gets their own (`src/economy/home.ts`); there the cupboard keeps weapons only until you leave.
+- **Hospitals 84 to 10** (`HOSPITALS_KEPT` in `scripts/osm/build.mjs`); an auto or a bike always waits where you get up (`src/vehicles/hospitalRide.ts`).
+- **27 public buildings** (`src/civic/`): ten hospitals, eight government buildings, nine government schools and colleges, each designed by its work on its own plot. Some stand a little away from the old spot because that was too tight. The Government Hospital follows public photos of the real one (cream, pink frame, blue gate); its layout is our own. Look at one building: `docs/design/places/?id=court&view=front`.
+- **Walls**: an old wall closed off the museum, the railway wall closed off the women's college. Both are open now.
+
+**Checked:** typecheck, build, all 782 tests (a car can drive in from the road at every plot; the High School and Junior College stand inside a campus with its own gate), one daylight picture of each building in the game. **Not checked:** a real phone, frame rate, a real room, night in the game.
+
+**Known:** the buildings are closed, and verandas and high steps are solid. The Government Hospital has about 29,000 triangles, the others at most 15,000.
+
+**Next:** Bunny looks; then step 4, normal house types (not approved yet). Brawl and Team Deathmatch less confusing: ask what confused them.
+
+## 2027-01-01 — Chitikelo, the new phone shop
 
 Live, merged into `main` with the game modes below after Bunny said "Join and go live". Bunny asked for less testing because of usage limits, and tests it live.
 
