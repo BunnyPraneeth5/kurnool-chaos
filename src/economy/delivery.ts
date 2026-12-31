@@ -81,7 +81,7 @@ function riderMesh(): { mesh: THREE.Object3D; body: THREE.Group } {
   setRider(mesh, DELIVERY_LOOK);
   const box = new THREE.Mesh(parcelGeo, parcelMat);
   box.name = 'parcel';
-  box.position.set(0, 1.48, -0.74); // on the lid of the scooter's own delivery box
+  box.position.set(0, 1.63, -0.76); // on the lid of the scooter's own delivery box
   mesh.add(box);
   // The rider's body once thrown off: the seated figure, moved so its hip is the pivot.
   const body = new THREE.Group();

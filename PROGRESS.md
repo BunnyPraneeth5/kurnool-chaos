@@ -2,7 +2,35 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — The police and the 8 stations are live, start here
+## 2026-12-31 — The other vehicles in the game, start here
+
+Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures from the game: `docs/design/vehicles/in-game/`. Page: `docs/design/vehicles/game.html` (dev server, `?low` for the phone version).
+
+**New bodies** (`src/vehicles/looks/`): 14, light versions of the samples (the SUV has a second, white one for the boss). One mesh each, 2,200 to 4,600 triangles, fewer with low graphics. Red, yellow, green and orange cars are the small car, the others the family car. The old garage models are used only for the police car of the game rounds.
+
+**Slightly futuristic** (Bunny: "only slightly"): the auto's spoiler is back with two pipes; thin light lines and wheel rings on some vehicles, a little by day, brighter at night, dim when parked; a soft coloured light on the road under autos, bikes, SUVs, sports cars, express buses and lorries at night. Ordinary cars only have a thin light in front; the bullock cart has none.
+
+**Funny lines behind autos:** five (`AUTO_LINES` in `looks/small.ts`), picked at random for each auto. Each phone picks its own, so two friends can see different lines on the same auto.
+
+**Also:** crash dents are soft crumples now (police vehicles too), and the red glow behind sits on the real tail lamps.
+
+**Checked:** day and night, high and low graphics, every vehicle driven in a room of two. All tests, build and typecheck pass. **Not checked:** a real phone.
+
+**Older bug fixed:** a shared vehicle a friend left on a hill stood at its old height on the other screens. `standAt` in `src/net/remotePlayers.ts` now puts it on the ground there, or on the bridge they were on, tilted with the slope. Checked in a room of two with five vehicles on Jagannatha Gattu.
+
+**Next:** Bunny's phone check, then weapons (talk first, then pictures).
+
+## 2026-12-31 — Pictures of the other vehicles
+
+On `bunny/characters`. **Samples only, the game is unchanged.** Page: `docs/design/vehicles/index.html` (dev server), pictures: `docs/design/vehicles/looks/`. Waiting for Bunny to say yes to the looks.
+
+**Drawn, 13 vehicles** in the police vehicles' style: auto, bike, scooter, bicycle, bullock cart, small car, family car, SUV, sports car, ambulance, city bus, express bus, lorry. The small car is a second car shape; the game has one car today. The neon wheels and strips are gone. People ride the open ones; the closed ones have dark windows.
+
+**Before they go in the game:** lighter shapes for phones (now 6,000 to 40,000 triangles without riders; aim for the police ones' 2,500 to 4,500), the game's sizes and seats, dents, paint per vehicle, lamps at night, and the bullocks' walk.
+
+**Next:** Bunny's say on the looks, then these into the game, then weapons (pictures first). Still open: Bunny's phone check of the police and stations.
+
+## 2026-12-31 — The police and the 8 stations are live
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes, together with the star rules below. Pictures from the game: `docs/design/police/in-game/`.
 

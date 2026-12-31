@@ -24,7 +24,7 @@ import { WayArrows } from './world/wayArrows';
 import { CallSign } from './world/callSign';
 import { CALL_S } from './ai/policeCase';
 import grounds from './map/transportGrounds.json';
-import { addDent, hitSide, setDamageLook, setLightsOn, updateVehicleShade } from './vehicles/models';
+import { addDent, hitSide, sameWords, setDamageLook, setLightsOn, updateVehicleShade } from './vehicles/models';
 import { setAmbulanceLights } from './modes/visuals';
 import { AMBU_SIREN_M, healInAmbulance, sirenActive, type Siren } from './vehicles/ambulance';
 import { pickupSiren } from './combat/pickup';
@@ -1125,6 +1125,7 @@ export class Game {
     c.hp = near.hp;
     c.wreck = near.wreck;
     sound.sameEngine(near, c);
+    sameWords(near.mesh, c.mesh);
     this.life.traffic.remove(near);
     this.takeOver(c, how, driver);
   }
@@ -1135,6 +1136,7 @@ export class Game {
     c.y = g.y;
     c.hp = g.info.hp;
     sound.sameEngine(g, c);
+    if (g.mesh) sameWords(g.mesh, c.mesh);
     this.takeGhost(g);
     this.takenGhost = { v: c, nid: g.nid };
     this.takeOver(c, how, driver);

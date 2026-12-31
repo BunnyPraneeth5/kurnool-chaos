@@ -4,7 +4,7 @@ import { whenHdr } from '../world/hdr';
 import { groundY } from '../map/terrain';
 import { garageBeacon } from '../assets/garageVehicles';
 import { beaconTex, flashMat, flashPolice } from '../police/flash';
-import { AMBULANCE_BAR, bodyScale, setPoliceBody } from '../vehicles/models';
+import { AMBULANCE_BAR, POLICE_CAR_SCALE, setPoliceBody } from '../vehicles/models';
 
 // World pieces for game rounds: a light pillar over the current hunt target
 // (seen over the buildings and through the fog) and a police light bar.
@@ -86,7 +86,7 @@ function policeCarBar(): THREE.Object3D {
   if (!pods) throw new Error('The police car has no roof lights');
   pods.material = flashMat;
   pods.name = BAR;
-  pods.scale.setScalar(bodyScale('car', 'police'));
+  pods.scale.setScalar(POLICE_CAR_SCALE);
   return pods;
 }
 
@@ -111,8 +111,6 @@ export function setAmbulanceLights(mesh: THREE.Object3D | null | undefined, on: 
   if (!bar) return;
   const next = on ? ambuOnMat : ambuOffMat;
   if (bar.material === next) return;
-  // The first time, drop the pods' own material: every ambulance shares these two.
-  if (bar.material !== ambuOnMat && bar.material !== ambuOffMat) (bar.material as THREE.Material).dispose();
   bar.material = next;
 }
 

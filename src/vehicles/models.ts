@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { solid, surface } from '../world/surfaces';
 import { hdrUniform } from '../world/hdr';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
+import { VEHICLES, type VehicleType } from './params';
 import { playerLook, seated, type Look, type SeatPose } from '../people/figure';
 import { softBox } from '../world/soft';
 import { policeShape, policeWriting, isPoliceBody, POLICE_BODIES, POLICE_SEATS, type PoliceBody } from '../police/fleet';
 import { flashMat } from '../police/flash';
-import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageBeacon, garageMaterial, type GarageId } from '../assets/garageVehicles';
+import { GARAGE_SIZE, garageBaseGeometry, garageMaterial } from '../assets/garageVehicles';
+import { isLook, LOOKS, lookShape, lookWriting, type LookId } from './looks';
 
-// Vehicles wear Antigravity's garage models (below). The little box-part builder here is left for
-// the cow. Noses point along +z.
+// Vehicles wear the smooth looks of vehicles/looks (A.15f); only the police car of the game rounds is
+// still a garage model. The little box-part builder here is left for the cow. Noses point along +z.
 
 type Shape = 'taper' | 'ring';
 type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number, roll?: number];
@@ -59,56 +60,53 @@ function mergeParts(parts: Part[]): THREE.BufferGeometry {
 /** How far the panels are bent at each damage stage (F.13), in m. */
 const BENT = [0, 0.03, 0.08, 0.15];
 
-// Vehicle bodies (Bunny 2026-12-14): Antigravity's garage models at every distance and in every
-// state; the old light bodies are gone. Each model is built once with its paint in white
-// (garageBaseGeometry) and a per-vertex 'part' tag (paint, headlight, tail light); each vehicle's
-// own material paints, dents and darkens it on the graphics chip, and lights its lamps at night.
-// So a new colour or a crash never builds a model mid-game (building one took 15 to 40 ms on a
-// laptop, a stutter each time a new colour came near).
-const BODY: Record<VehicleType, GarageId> = {
+// Vehicle bodies: each shape is built once with its paint in white and a per-vertex 'part' tag (paint,
+// headlight, tail light); each vehicle's own material paints, dents and darkens it on the graphics
+// chip, and lights its lamps at night. So a new colour or a crash never builds a model mid-game
+// (building one took 15 to 40 ms on a laptop, a stutter each time a new colour came near).
+const BODY: Record<VehicleType, LookId> = {
   car: 'familyCar',
   auto: 'auto',
-  bike: 'streetfighter',
+  bike: 'bike',
   bus: 'cityBus',
   lorry: 'lorry',
-  suv: 'bossSuv',
+  suv: 'suv',
   bicycle: 'bicycle',
   bullockCart: 'bullockCart',
-  sports: 'driftCoupe',
+  sports: 'sportsCar',
   ambulance: 'ambulance',
 };
-const bodyCache = new Map<string, THREE.BufferGeometry>();
+/** Half of the car colours are the small car, the green bus is the express, and only the boss drives a white SUV. Same on every screen. */
+const BY_COLOUR: Partial<Record<VehicleType, Record<number, LookId>>> = {
+  car: { 0xe4573d: 'smallCar', 0xf2b33d: 'smallCar', 0x49b08c: 'smallCar', 0xf08a5d: 'smallCar' },
+  bus: { 0x2f7d5a: 'expressBus' },
+  suv: { 0xffffff: 'bossSuv' },
+};
+let policeCar: THREE.BufferGeometry | undefined;
 
-/** What a vehicle can wear: a garage model, or one of the police bodies of the stars (src/police). */
-export type BodyId = GarageId | PoliceBody;
+/** What a vehicle can wear: one of the looks, a police body of the stars (src/police), or the police car of the game rounds. */
+export type BodyId = LookId | PoliceBody | 'police';
 
-/** Which garage model a vehicle wears: its own `model` if given, the police car for a cop car, else its type's. */
-export function bodyId(type: VehicleType, police?: boolean, model?: undefined): GarageId;
-export function bodyId(type: VehicleType, police: boolean, model?: BodyId): BodyId;
-export function bodyId(type: VehicleType, police = false, model?: BodyId): BodyId {
+/** Which body a vehicle wears: its own `model` if given, the police car for a cop car, else its type's, in this colour. */
+export function bodyId(type: VehicleType, police = false, model?: BodyId, colour = -1): BodyId {
   if (model) return model;
   if (police && type === 'car') return 'police';
-  return BODY[type];
+  return BY_COLOUR[type]?.[colour] ?? BODY[type];
 }
 
-/** How much a garage model is scaled to fit the game's length for a vehicle type. */
-export function bodyScale(type: VehicleType, id: BodyId): number {
-  return isPoliceBody(id) ? 1 : VEHICLES[type].len / GARAGE_SIZE[id].len;
-}
+/** How much the garage police car is scaled to the length of the game's car. */
+export const POLICE_CAR_SCALE = VEHICLES.car.len / GARAGE_SIZE.police.len;
 
-/** A garage model at the game's length for `type`, paint in white. Built once. */
-export function bodyGeometry(type: VehicleType, id: BodyId): THREE.BufferGeometry {
+/** A body, paint in white. Built once. */
+export function bodyGeometry(id: BodyId): THREE.BufferGeometry {
+  if (isLook(id)) return lookShape(id).body;
   if (isPoliceBody(id)) return policeShape(id).body;
-  const key = `${id}:${type}`;
-  let geo = bodyCache.get(key);
-  if (geo) return geo;
-  geo = garageBaseGeometry(id).clone();
-  if (!geo.attributes.part) throw new Error(`Garage model ${id} has no part tags`);
-  const k = bodyScale(type, id);
-  geo.scale(k, k, k);
-  geo.computeBoundingSphere();
-  bodyCache.set(key, geo);
-  return geo;
+  if (!policeCar) {
+    policeCar = garageBaseGeometry(id).clone().scale(POLICE_CAR_SCALE, POLICE_CAR_SCALE, POLICE_CAR_SCALE);
+    if (!policeCar.attributes.part) throw new Error('The garage police car has no part tags');
+    policeCar.computeBoundingSphere();
+  }
+  return policeCar;
 }
 
 const atlas = (garageMaterial as THREE.MeshLambertMaterial).map;
@@ -125,8 +123,8 @@ export function lampBrightness(): number {
 /** Lamps that are off still catch a little light, so a parked vehicle is easy to find. */
 const LIGHTS_OFF = 0.12;
 
-// Dents: the same bend as the old light bodies had, worked out per vertex on the chip: corners at
-// the same spot move together, wheels stay on the road.
+// Dents: worked out per vertex on the chip, as soft waves about half a metre long, so a lamp or a
+// mirror moves as a whole with the panel it sits on; the shading buckles too. Wheels stay on the road.
 const BODY_VERTEX = `
 attribute float part;
 uniform vec3 uPaint;
@@ -134,26 +132,33 @@ uniform float uDent;
 uniform vec4 uDentSide;
 uniform vec2 uHalf;
 uniform vec2 uBrake;
+uniform float uWords;
 varying float vLamp;
-float dentNoise(vec3 q, float k) {
-  return fract(sin(q.x * 12.99 + q.y * 78.23 + q.z * 37.72 + k * 9.17) * 43758.55) * 2.0 - 1.0;
-}`;
-const DENT = `
-if (uDent > 0.0) {
-  vec3 q = floor(position * 50.0 + 0.5);
-  float k = uDent * clamp((position.y - 0.3) * 2.0, 0.0, 1.0);
+vec3 dentWave(vec3 q) {
+  return 0.6 * sin(q.yzx * 6.1 + q.zxy * 9.3 + vec3(0.7, 2.9, 4.4)) + 0.4 * sin(q.zxy * 15.7 - q.xyz * 11.9 + vec3(5.1, 1.3, 3.6));
+}
+float dentDepth(vec3 at) {
+  float k = uDent * clamp((at.y - 0.3) * 2.0, 0.0, 1.0);
   if (dot(uDentSide, vec4(1.0)) > 0.5) {
     // Only the sides that were hit, easing off over the outer half of the body.
-    float fz = position.z / uHalf.x, fx = position.x / uHalf.y;
+    float fz = at.z / uHalf.x, fx = at.x / uHalf.y;
     k *= max(max(uDentSide.x * smoothstep(0.5, 1.0, fz), uDentSide.y * smoothstep(0.5, 1.0, -fz)),
              max(uDentSide.z * smoothstep(0.5, 1.0, fx), uDentSide.w * smoothstep(0.5, 1.0, -fx)));
   }
-  transformed += vec3(dentNoise(q, 1.0), dentNoise(q, 2.0) - 0.4, dentNoise(q, 3.0)) * k;
+  return k;
 }`;
-// part: 0 fixed colour, 1 paint, 2 headlight, 3 tail light (GARAGE_PART).
+const DENT = `
+if (uDent > 0.0) transformed += (dentWave(position) - vec3(0.0, 0.35, 0.0)) * dentDepth(position);`;
+const DENT_SHADE = `
+if (uDent > 0.0) objectNormal = normalize(objectNormal + dentWave(position + 0.21) * dentDepth(position) * 4.5);`;
+// part: 0 fixed colour, 1 paint, 2 headlight, 3 tail light (GARAGE_PART), 4 a light line, 5 writing with a choice (police/kit.ts).
 const PAINT = `
 vColor.rgb *= mix(vec3(1.0), uPaint, step(0.5, part) * step(part, 1.5));
-vLamp = part > 1.5 ? part - 1.0 : 0.0;`;
+vLamp = part > 1.5 && part < 4.5 ? part - 1.0 : 0.0;`;
+const WORDS = `
+#ifdef USE_MAP
+if (part > 4.5) vMapUv.y -= uWords;
+#endif`;
 const BODY_FRAGMENT = `
 uniform float uLamps;
 uniform float uOn;
@@ -163,7 +168,8 @@ varying float vLamp;`;
 // Tail lamps also glow bright red when braking (uBrake.x) and dim white when reversing (uBrake.y), day or night.
 // With uHdr they are far brighter than white, so they glow (world/glow.ts).
 const GLOW = `
-if (vLamp > 0.5) {
+if (vLamp > 2.5) totalEmissiveRadiance += diffuseColor.rgb * uOn * (0.3 + uLamps * mix(0.7, 2.4, uHdr));
+else if (vLamp > 0.5) {
   totalEmissiveRadiance += diffuseColor.rgb * uLamps * uOn * (vLamp < 1.5 ? mix(1.6, 9.0, uHdr) : mix(1.2, 2.2, uHdr));
   if (vLamp > 1.5) totalEmissiveRadiance += (vec3(2.4, 0.1, 0.07) * uBrake.x + vec3(0.9) * uBrake.y) * (1.0 + 2.0 * uHdr);
 }`;
@@ -177,11 +183,13 @@ function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
   const uHalf = { value: new THREE.Vector2(2, 1) };
   const uBrake = { value: new THREE.Vector2() };
   const uOn = { value: 1 };
+  const uWords = { value: 0 };
   mat.userData.uDent = uDent;
   mat.userData.uDentSide = uDentSide;
   mat.userData.uHalf = uHalf;
   mat.userData.uBrake = uBrake;
   mat.userData.uOn = uOn;
+  mat.userData.uWords = uWords;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPaint = uPaint;
     shader.uniforms.uDent = uDent;
@@ -190,10 +198,13 @@ function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
     shader.uniforms.uBrake = uBrake;
     shader.uniforms.uLamps = lampGlow;
     shader.uniforms.uOn = uOn;
+    shader.uniforms.uWords = uWords;
     shader.uniforms.uHdr = hdrUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${BODY_VERTEX}`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${DENT_SHADE}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${DENT}`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>${WORDS}`)
       .replace('#include <color_vertex>', `#include <color_vertex>${PAINT}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${BODY_FRAGMENT}`)
@@ -209,30 +220,50 @@ function applyBody(mesh: THREE.Mesh): void {
   const type = u.vehicle as VehicleType;
   const stage = (u.stage as number | undefined) ?? 0;
   const blown = !!u.blown;
-  const id = bodyId(type, !!u.police, u.model as BodyId | undefined);
-  const geo = bodyGeometry(type, id);
+  const id = bodyId(type, !!u.police, u.model as BodyId | undefined, u.colour as number);
+  const geo = bodyGeometry(id);
   let mat = u.bodyMat as THREE.MeshLambertMaterial | undefined;
   if (!mat) mat = u.bodyMat = bodyMaterial(u.colour as number);
-  mat.map = isPoliceBody(id) ? policeWriting() : atlas; // (the police bodies have their own writing)
+  mat.map = isLook(id) ? lookWriting() : isPoliceBody(id) ? policeWriting() : atlas;
   mat.color.setHex(blown ? BURNT : STAGE_TINT[stage]);
   (mat.userData.uDent as { value: number }).value = BENT[blown ? 3 : stage];
   const half = bodyHalf(geo);
   (mat.userData.uHalf as { value: THREE.Vector2 }).value.set(half.len, half.wid);
+  const words = isLook(id) ? lookShape(id).words : null;
+  (mat.userData.uWords as { value: number }).value = words?.count ? ((u.words as number) % words.count) * words.step : 0;
   writeMask(mat, (u.dentMask as number | undefined) ?? 0);
   if (mesh.geometry !== geo) mesh.geometry = geo;
   if (mesh.material !== mat) mesh.material = mat;
 }
 
+let wordsAt = Date.now() % 65536;
+/** A new number for each vehicle, other ones each time you play. Its own row: the street's random numbers stay as they are. */
+const nextWords = (): number => (wordsAt = (wordsAt * 25173 + 13849) % 65536) >> 6;
+
 function vehicleBody(type: VehicleType, colour: number, model?: BodyId): THREE.Mesh {
   // Made with its body right away (no throwaway geometry and material); applyBody gives it its own paint.
-  const mesh = solid(new THREE.Mesh(bodyGeometry(type, bodyId(type, false, model)), bodyMat));
+  const mesh = solid(new THREE.Mesh(bodyGeometry(bodyId(type, false, model, colour)), bodyMat));
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
   mesh.userData.colour = colour;
   if (model) mesh.userData.model = model;
+  mesh.userData.words = nextWords(); // which of its lines an auto shows behind
   applyBody(mesh);
   live.push(new WeakRef(mesh));
   return mesh;
+}
+
+/** The same auto in a new body (taken out of traffic) keeps the line it had behind. */
+export function sameWords(from: THREE.Object3D, to: THREE.Object3D): void {
+  if (!(to instanceof THREE.Mesh)) return;
+  to.userData.words = from.userData.words;
+  applyBody(to);
+}
+
+/** The light on the road under a vehicle at night (null: none). */
+export function underGlow(mesh: THREE.Mesh): THREE.Color | null {
+  const u = mesh.userData, id = bodyId(u.vehicle as VehicleType, !!u.police, u.model as BodyId | undefined, u.colour as number);
+  return isLook(id) ? lookShape(id).under : null;
 }
 
 /** Put a vehicle in or out of its police body (cop cars wear the garage police car). */
@@ -276,17 +307,15 @@ export function setCopLamps(mesh: THREE.Object3D, on: boolean): void {
 }
 
 /**
- * Every garage body once, for the loading screen: drawn under the ground for a couple of frames,
+ * Every body once, for the loading screen: drawn under the ground for a couple of frames,
  * so the models are built, sent to the graphics chip and the shader is ready before play.
  */
 export function vehicleWarmup(): THREE.Object3D {
   const group = new THREE.Group();
   group.name = 'vehicle warm-up';
   const bodies: [VehicleType, boolean, BodyId?][] = [
-    ...VEHICLE_TYPES.map((t): [VehicleType, boolean] => [t, false]),
     ['car', true],
-    ['bike', false, 'scooter'],
-    ...POLICE_BODIES.map((b): [VehicleType, boolean, BodyId] => ['car', false, b]),
+    ...[...LOOKS, ...POLICE_BODIES].map((b): [VehicleType, boolean, BodyId] => ['car', false, b]),
   ];
   let frames = 0;
   for (const [type, police, model] of bodies) {
@@ -294,7 +323,7 @@ export function vehicleWarmup(): THREE.Object3D {
     if (police) setPoliceBody(mesh, true);
     mesh.position.y = -200;
     mesh.frustumCulled = false;
-    if (type === 'ambulance' && !model) {
+    if (model === 'ambulance') {
       const pods = ambulanceBar(); // its roof pods: the geometry is built here, not mid-game
       pods.frustumCulled = false;
       mesh.add(pods);
@@ -484,7 +513,7 @@ export function updateVehicleShade(scene: THREE.Scene, camera: THREE.Camera): vo
   shades.update(scene, camera);
 }
 
-/** A vehicle: its garage body (or `model`, such as the delivery scooter on a bike). `shade`: soft shade under it. */
+/** A vehicle: its body (or `model`, such as the delivery scooter on a bike). `shade`: soft shade under it. */
 export function buildVehicleMesh(type: VehicleType, colour: number, shade = true, model?: BodyId): THREE.Object3D {
   const mesh = vehicleBody(type, colour, model);
   if (!shade) mesh.userData.noShade = true;
@@ -495,13 +524,20 @@ export function buildVehicleMesh(type: VehicleType, colour: number, shade = true
 /** Name of the ambulance's roof pods (a child of its body); modes/visuals.ts lights them. */
 export const AMBULANCE_BAR = 'ambubar';
 
-/** The garage ambulance's own roof pods, lights off. The geometry is built once and shared. */
+let barMat: THREE.MeshBasicMaterial | undefined;
+/** The ambulance's roof lamps, lights off (red on the left of their little picture, white on the right). */
 function ambulanceBar(): THREE.Object3D {
-  const pods = garageBeacon('ambulance');
-  if (!pods) throw new Error('The ambulance has no roof lights');
-  pods.name = AMBULANCE_BAR;
-  pods.scale.setScalar(bodyScale('ambulance', 'ambulance'));
-  return pods;
+  const lamps = lookShape('ambulance').flash;
+  if (!lamps) throw new Error('The ambulance has no roof lights');
+  if (!barMat) {
+    const map = new THREE.DataTexture(new Uint8Array([150, 30, 30, 255, 120, 120, 126, 255]), 2, 1);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.needsUpdate = true;
+    barMat = new THREE.MeshBasicMaterial({ map });
+  }
+  const bar = new THREE.Mesh(lamps, barMat);
+  bar.name = AMBULANCE_BAR;
+  return bar;
 }
 
 let cowGeometry: THREE.BufferGeometry | undefined;
@@ -618,14 +654,14 @@ const HIP_TO_ORIGIN: Record<SeatPose, readonly [number, number]> = {
 /** The sports car's roof is only 1.3 m: its people sit lower, reclined in bucket seats (legs stay inside the body). */
 const SINK: Partial<Record<VehicleType, number>> = { sports: 0.2 };
 
-/** Seat points (seat 0 is the driver) in the vehicle's own space, from the garage model's seat spots. */
+/** Seat points (seat 0 is the driver) in the vehicle's own space, from the body's own spots. */
 export function seatPoint(type: VehicleType, seat: number, model?: BodyId): [number, number, number] {
   const id = bodyId(type, false, model);
-  const seats = isPoliceBody(id) ? POLICE_SEATS[id] : GARAGE_SEATS[id];
+  if (id === 'police') throw new Error('The garage police car hides its people');
+  const seats = isPoliceBody(id) ? POLICE_SEATS[id] : lookShape(id).seats;
   const [x, y, z] = seats[Math.min(seat, seats.length - 1)];
-  const k = bodyScale(type, id);
   const [dy, dz] = HIP_TO_ORIGIN[poseFor(type, seat, model)];
-  return [x * k, y * k + dy - (SINK[type] ?? 0), z * k + dz];
+  return [x, y + dy - (SINK[type] ?? 0), z + dz];
 }
 
 /**

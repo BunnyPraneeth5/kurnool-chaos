@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BEAM_MAX, Headlights, headlightSpot } from '../src/vehicles/headlights';
+import { BEAM_MAX, Headlights, headlightSpot, tailSpot } from '../src/vehicles/headlights';
 import { buildVehicleMesh, setLightsOn } from '../src/vehicles/models';
 import { vehicleColour, type VehicleType } from '../src/vehicles/params';
 import { hdrUniform, lampBoost, setHdr, whenHdr } from '../src/world/hdr';
@@ -81,6 +81,34 @@ describe('headlight beams', () => {
     }
     expect(headlightSpot(body('car').geometry).side).toBeGreaterThan(0.4);
     expect(headlightSpot(body('bike').geometry).side).toBe(0);
+  });
+
+  it('the red glow behind sits on the tail lamps', () => {
+    for (const t of ['car', 'auto', 'bus', 'lorry', 'suv', 'ambulance'] satisfies VehicleType[]) {
+      const g = body(t).geometry, s = tailSpot(g);
+      expect(s.z, t).toBeLessThan(-1);
+      expect(s.side, t).toBeGreaterThan(0.3);
+    }
+    expect(tailSpot(body('bus').geometry).side).toBeGreaterThan(headlightSpot(body('bus').geometry).side);
+    expect(tailSpot(body('bike').geometry).side).toBe(0);
+  });
+
+  it('light the road under an auto, not in the air and not by day', () => {
+    const m = body('auto'), h = new Headlights(), scene = new THREE.Scene(), cam = cameraAt(80000);
+    scene.add(m);
+    m.position.set(80000, 0, 0);
+    const under = part(h, 'light under vehicles') as THREE.InstancedMesh, c = new THREE.Color();
+    h.update(cam, false, flat, 1);
+    expect([under.visible, under.count]).toEqual([true, 1]);
+    under.getColorAt(0, c);
+    expect(c.b).toBeGreaterThan(0.1);
+    m.position.y = 3;
+    h.update(cam, false, flat, 1);
+    under.getColorAt(0, c);
+    expect(c.b).toBeCloseTo(0, 5);
+    h.update(cam, false, flat, 0);
+    expect(under.visible).toBe(false);
+    m.removeFromParent();
   });
 
   it('the nearest street lamps get a cone with high graphics', () => {
