@@ -39,13 +39,13 @@ const board = (name: string): ReturnType<typeof text> => text(name.toUpperCase()
 const small = (name: string): ReturnType<typeof text> => text(name.toUpperCase(), '#ffffff', { back: '#1b3f8f', fill: 0.72 });
 
 /** A box you bump into. */
-function block(p: StationPlan, x0: number, x1: number, z0: number, z1: number, h: number, step?: true): void {
+export function block(p: StationPlan, x0: number, x1: number, z0: number, z1: number, h: number, step?: true): void {
   p.solids.push({ pts: [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], h, step });
 }
-const post = (p: StationPlan, x: number, z: number, w: number, h: number): void => block(p, x - w / 2, x + w / 2, z - w / 2, z + w / 2, h);
+export const post = (p: StationPlan, x: number, z: number, w: number, h: number): void => block(p, x - w / 2, x + w / 2, z - w / 2, z + w / 2, h);
 
 /** A window with a frame, a sunshade and bars. `turn` 1 or -1: on a side wall. */
-function windowAt(k: Kit, x: number, y: number, z: number, w: number, h: number, trim: number, o: { bars?: boolean; turn?: 0 | 1 | -1; shade?: boolean } = {}): void {
+export function windowAt(k: Kit, x: number, y: number, z: number, w: number, h: number, trim: number, o: { bars?: boolean; turn?: 0 | 1 | -1; shade?: boolean } = {}): void {
   const t = o.turn ?? 0;
   const put = (a: number, b: number, c: number, tint: number | Glow, along: number, up: number, out: number): void => {
     k.box(t ? c : a, b, t ? a : c, tint, t ? [x + t * out, y + up, z + along] : [x + along, y + up, z + out], undefined, FLAT);
@@ -58,7 +58,7 @@ function windowAt(k: Kit, x: number, y: number, z: number, w: number, h: number,
 }
 
 /** The compound wall: piers and an iron railing along the road, plain at the sides, the gate folded back into the yard. */
-function compound(p: StationPlan, [w, d]: readonly [number, number], [mid, wide]: readonly [number, number], c: StationLook): void {
+export function compound(p: StationPlan, [w, d]: readonly [number, number], [mid, wide]: readonly [number, number], c: StationLook): void {
   const k = p.yard, x = w / 2 - 0.2, z = -0.3, back = -d + 0.2, step = k.fine ? 0.24 : 0.48;
   const run = (a: [number, number], b: [number, number], rail: boolean): void => {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]), across = a[1] === b[1], h = rail ? 0.75 : 1.5;
@@ -93,7 +93,7 @@ function compound(p: StationPlan, [w, d]: readonly [number, number], [mid, wide]
 }
 
 /** A radio mast on a roof. */
-function mast(k: Kit, x: number, y: number, z: number, h: number): void {
+export function mast(k: Kit, x: number, y: number, z: number, h: number): void {
   const RUST = 0xb23a34, PALE = 0xf0efe9;
   for (const s of SIDES) k.bar([x + s * 0.28, y, z + 0.16], [x, y + h, z], 0.025, RUST, 5);
   k.bar([x, y, z - 0.32], [x, y + h, z], 0.025, RUST, 5);
@@ -106,7 +106,7 @@ function mast(k: Kit, x: number, y: number, z: number, h: number): void {
   k.round('red', 0.07, 0.12, [x, y + h + 0.05, z], 'y').drum(0.34, 0.06, 0xe9e9e4, [x + 0.12, y + h * 0.62, z + 0.12], 'z', 0.3);
 }
 
-function tank(k: Kit, x: number, y: number, z: number): void {
+export function tank(k: Kit, x: number, y: number, z: number): void {
   k.drum(0.55, 0.95, 0x1d1f24, [x, y + 0.75, z], 'y', undefined, 14).drum(0.3, 0.14, 0x1d1f24, [x, y + 1.28, z], 'y', 0.52, 14).box(1.2, 0.28, 1.2, STONE, [x, y + 0.14, z], undefined, FLAT);
 }
 
@@ -120,7 +120,7 @@ function flag(p: StationPlan, x: number, z: number, h: number): void {
   post(p, x, z, 0.9, 6);
 }
 
-function tree(p: StationPlan, x: number, z: number, h: number): void {
+export function tree(p: StationPlan, x: number, z: number, h: number): void {
   const k = p.yard, BARK = 0x6b4a32;
   k.bar([x, -0.3, z], [x + 0.15, h * 0.55, z], 0.17, BARK, 7).bar([x + 0.1, h * 0.4, z], [x + 0.9, h * 0.65, z + 0.2], 0.08, BARK, 6).bar([x + 0.1, h * 0.42, z], [x - 0.7, h * 0.66, z - 0.2], 0.08, BARK, 6);
   for (const [a, b, c, r, t] of [[0, 0.78, 0, 2.6, LEAF], [0.95, 0.7, 0.3, 1.9, 0x5c9a45], [-0.9, 0.69, -0.2, 2.0, 0x437a35], [0.1, 0.72, 0.85, 1.8, 0x5f9c48], [0.2, 0.95, -0.2, 1.7, 0x66a64e]] as const) {
@@ -129,7 +129,7 @@ function tree(p: StationPlan, x: number, z: number, h: number): void {
   post(p, x, z, 0.4, 4);
 }
 
-function pot(k: Kit, x: number, z: number, bloom: number): void {
+export function pot(k: Kit, x: number, z: number, bloom: number): void {
   k.drum(0.19, 0.34, 0xa7552f, [x, 0.13, z], 'y', 0.13, 10).ball([0.5, 0.5, 0.5], LEAF, [x, 0.5, z], undefined, 9).ball([0.24, 0.2, 0.24], bloom, [x + 0.08, 0.7, z + 0.06], undefined, 7);
 }
 

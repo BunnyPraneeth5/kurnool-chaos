@@ -1,5 +1,5 @@
 import { hasRajStreet, rajPoint } from './rajStreet';
-import { fromPlot } from '../police/sites';
+import { onPlot, fromPlot, toPlot } from '../police/sites';
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
@@ -242,7 +242,7 @@ class Context {
       this.buildings.add(b.pts, x0, z0, x1, z1);
     }
     // The police stations' plots stay free too.
-    for (const s of map.stations ?? []) {
+    for (const s of [...(map.stations ?? []), ...(map.civic ?? [])]) {
       const [w, d] = s.plot, ring = [fromPlot(s, -w / 2, 0), fromPlot(s, w / 2, 0), fromPlot(s, w / 2, -d), fromPlot(s, -w / 2, -d)];
       const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
       this.buildings.add(ring, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
@@ -600,7 +600,8 @@ function build(map: MapData): Borders {
   }
 
   // Mapped compound boundaries share the static collision and geometry chunks.
-  // Leave mapped entrances and mapped carriageways clear.
+  // Leave mapped entrances and mapped carriageways clear, and the public buildings, which have
+  // their own wall and gate: an old wall closed off the museum's whole front.
   const campusPaths = new Grid<{ a: Pt; b: Pt; r: number }>(32);
   for (const path of map.pedestrianWays ?? []) for (let i = 1; i < path.pts.length; i++) {
     const a = path.pts[i - 1], b = path.pts[i], r = path.width / 2 + 0.5;
@@ -613,6 +614,7 @@ function build(map: MapData): Borders {
     const clearPoint = (x: number, z: number): boolean => !ctx.nearRoad(x, z, 0.4) &&
       !campusPaths.near(x, z).some(({ a, b, r }) => segDist(x, z, ...a, ...b) < r) &&
       !gates.some(({ at, w }) => Math.hypot(x - at[0], z - at[1]) < w / 2) &&
+      !(map.civic ?? []).some((s) => onPlot(s, x, z, 2)) &&
       !ctx.inBuilding(x, z) && !ctx.inWater(x, z);
     for (let i = 1; i < wall.pts.length; i++) {
       const line = densify([wall.pts[i - 1], wall.pts[i]], 1);
@@ -634,6 +636,11 @@ function build(map: MapData): Borders {
   const crossings = map.props.crossings;
   const platforms = map.props.platforms;
   const approaches = stationWalkway(map).filter((span) => span.ramp);
+  // The women's college looks onto the road beside the line: no railway wall between its gate and that road.
+  const inFront = (x: number, z: number): boolean => (map.civic ?? []).some((s) => {
+    const [px, pz] = toPlot(s, x, z);
+    return Math.abs(px) < s.plot[0] / 2 && pz > -1 && pz < 8;
+  });
   for (const run of map.rail) {
     if (run.bridge && run.overWater) continue;
     const line = densify(run.pts, 3);
@@ -644,6 +651,7 @@ function build(map: MapData): Borders {
         ctx.trackDist(x, z) > FENCE_OFF - 0.8 &&
         !ctx.nearRoad(x, z, 2.5) &&
         !crossings.some((c) => Math.hypot(c.x - x, c.z - z) < c.hw + 5) &&
+        !inFront(x, z) &&
         !approaches.some(({ a, b }) => segDist(x, z, a[0], a[1], b[0], b[1]) < STATION_BRIDGE_WIDTH / 2 + 1) &&
         !platforms.some((p) => pointInRing(x, z, p.pts)) &&
         !ctx.inBuilding(x, z) &&

@@ -68,6 +68,7 @@ export function startRoomSession(
   game.setFriendSirens(remotes.sirens); // the live list: refilled every frame in remotes.update
   // The shared world (Phase S): our phone runs the life around us, friends' phones theirs.
   game.life.setSlot(r.self.slot);
+  game.home.inRoom(r.self.slot);
   const members = (): Member[] => {
     const out: Member[] = [];
     for (const p of r.players) {
@@ -244,7 +245,7 @@ export function startRoomSession(
   rounds.onArea = (area, rev) => {
     const sp = areaStart(map, game.roads, area, r.self.slot, rev);
     game.toFoot(sp.x, sp.z, sp.heading);
-    game.toast(`Starting in ${AREAS[area].name}`);
+    game.toast(area === 'villas' ? `Mee illu: ${game.home.name}` : `Starting in ${AREAS[area].name}`);
   };
   const gameUi = new GameUi(rounds, r, camera);
   // Brawl and Team Deathmatch: the host's phone runs the bots and sends them with its state.

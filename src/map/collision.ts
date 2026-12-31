@@ -6,6 +6,7 @@ import { pointInRing } from '../util/rng';
 import { compoundWall } from './buildingStyle';
 import { buildingSamples } from './buildingSamples';
 import { busShelterWalls } from './busShelter';
+import { civicWalls } from '../civic/plans';
 import { civicFixtureWalls, landmarkPierWalls } from './landmarkModels';
 import { boxRing, canopyBottom, CANOPY_POST, CANOPY_THICKNESS, propWalls } from './props';
 import { mapCanopies } from './pilotDistrict';
@@ -268,6 +269,9 @@ export class CollisionWorld {
       const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
       this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     }
+
+    // Hospitals, government buildings, schools and colleges (2027-01-01).
+    for (const { pts, lo, hi, h, step } of civicWalls(map)) for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lo, hi, step ? 2 : 0, h);
 
     // Park trees (N.4): the trunk.
     for (const t of parkTrees(map)) {

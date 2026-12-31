@@ -1,5 +1,6 @@
 import type { Building, Corners, MapData, PackedBuilding, Pt } from './types';
 import { Terrain, type TerrainMeta } from './terrain';
+import { placeCivic } from '../civic/sites';
 import { placeStations } from '../police/sites';
 
 /** Thrown with a message that is safe to show to the player. */
@@ -84,6 +85,7 @@ export async function loadMap(url: string, onProgress?: (bytes: number) => void)
   for (let i = 0; i < packed.spots.length; i += 3) corners.spots.push([packed.spots[i], packed.spots[i + 1], packed.spots[i + 2]]);
   const map: MapData = { ...(m as Omit<MapData, 'buildings'>), graph: { nodes: m.graph!.nodes, edges }, buildings, corners };
   placeStations(map);
+  placeCivic(map);
   return map;
 }
 

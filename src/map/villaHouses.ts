@@ -1,12 +1,16 @@
 import type { Kit } from './villaKit';
 import { DOOR, HOME_BODY, HOME_WALL, homeRooms } from './villaHome';
+import { HOMES, ROUND, fortHome, gardenHome, modernHome, skyHome, villageHome } from './villaInteriors';
 
 // The six houses of Seema Villas (task N.3), each its own design. Axes: `a` across the lot
 // (towards the car porch), `b` forward to the avenue, heights from the ground floor. All keep to
 // a -17..12 and b -9..13; the front door is on the garden path (a -1.6) and the drive ends under
-// the car porch (a 4..10). Outsides only, but for the first: you can walk into that one (villaHome.ts).
+// the car porch (a 4..10). The ground floors can be walked into: villaHome.ts and villaInteriors.ts.
+// What is over their rooms is marked `high`, so it stops nobody below it.
 
 /** Names on the plates at the front walls (invented). */
+/** Walls and trim of each house's garage. */
+export const GARAGE_PAINT: readonly (readonly [number, number])[] = [[0xfaf5e9, 0xe0b64c], [0xf4f5f6, 0x3f4850], [0xf0c674, 0x8f3d24], [0xc98f5c, 0xdfb27f], [0xf8f8f6, 0x6fa8d0], [0xcaa16b, 0x3b3f45]];
 export const HOUSE_NAMES = ['Raja Bhavanam', 'Addala Meda', 'Penkutillu', 'Kota Illu', 'Gaganam', 'Thota Meda'] as const;
 
 const GOLD = 0xe0b64c, WHITE = 0xf6f3ec, IRON = 0x3a3d44, WOOD = 0x7a4a2c, DARKWOOD = 0x54321f;
@@ -94,7 +98,7 @@ function palace(k: Kit, low: number, inside: Kit): void {
 }
 
 /** 2. Glass boxes stacked askew, light strips and a pool on the roof. */
-function glassHouse(k: Kit, low: number): void {
+function glassHouse(k: Kit, low: number, inside: Kit): void {
   const white = 0xf4f5f6, slate = 0x3f4850, wood = 0xa86f3f, CYAN = 0x49e0ff, MAGENTA = 0xff5fc8;
   plinth(k, low, -16.5, 11, -9, 10.5, 0xaeb2b4);
   k.steps(-4.2, 1, 10.5, 3, low, white, slate);
@@ -102,23 +106,31 @@ function glassHouse(k: Kit, low: number): void {
   const box = (a0: number, a1: number, b0: number, b1: number, y: number, h: number, back: number, strip: number): void => {
     k.span(a0, a1, b0, b1, y, y + 0.35, white, { solid: false });
     k.span(a0, a1, b0, b1, y + h - 0.4, y + h, white, { solid: false });
-    k.span(a0 + 0.5, a1 - 0.5, b0 + 0.4, b1 - 1.2, y + 0.35, y + h - 0.4, back);
+    k.span(a0 + 0.5, a1 - 0.5, b0 + 0.4, b1 - 1.2, y + 0.35, y + h - 0.4, back, { high: true });
     const n = Math.round((a1 - a0) / 2.6);
     k.windows('front', b1 - 1.2, a0 + 0.6, a1 - 0.6, n, (a1 - a0 - 1.2) / n - 0.16, y + 0.45, h - 1, IRON, 0);
     k.span(a0 + 0.2, a1 - 0.2, b1 - 0.02, b1 + 0.05, y + 0.02, y + 0.14, strip, { mat: 'lamp' });
     for (const a of [a0, a1]) k.box(a, (b0 + b1) / 2, 0.35, b1 - b0, y, y + h, white);
   };
-  box(-13, 7, -8, 6, 0, 3.6, slate, CYAN);
+  // The ground floor: rooms you can walk into, and a closed wing beside them.
+  modernHome(k, inside);
+  const front = HOMES[1].body[3];
+  k.span(-12.5, HOMES[1].body[0], -7.6, 4.8, 0, 3.2, slate);
+  k.span(-13, 7, -8, 6, 3.2, 3.6, white, { solid: false });
+  k.span(-12.8, 6.8, 5.98, 6.05, 3.3, 3.42, CYAN, { mat: 'lamp' });
+  for (const a of [-13, 7]) k.box(a, -1, 0.35, 14, 0, 3.6, white);
+  k.window('front', 4.8, -11.3, 2, 0.45, 2.6, IRON, 0);
+  for (const a of [-8.4, -5.4, 1.6, 5.2]) k.window('front', front, a, 2.4, 0.45, 2.5, IRON, 0);
   box(-16.5, 2.6, -6, 10, 3.6, 3.7, white, MAGENTA);
   box(-7, 10.5, -8, 4.5, 7.3, 3.4, wood, CYAN);
-  for (const y of [1, 4.7, 8.3]) k.windows('back', y > 8 ? -7.6 : y > 4 ? -5.6 : -7.6, y > 8 ? -6 : -12, y > 4 && y < 8 ? 2 : 6.5, 4, 3, y, 1.7, IRON);
+  for (const y of [1, 4.7, 8.3]) k.windows('back', y > 8 ? -7.6 : y > 4 ? -5.6 : -7.98, y > 8 ? -6 : -12, y > 4 && y < 8 ? 2 : 6.5, 4, 3, y, 1.7, IRON);
   k.windows('left', -16, -5, 8, 3, 3, 4.6, 1.8, IRON);
   k.windows('right', 10, -7, 3, 3, 2.6, 8.2, 1.8, IRON);
   // Thin pillars under the overhang, the stone fin and the door.
   for (const a of [-15.8, -10.5, 2]) k.cyl(a, 9.4, 0.17, 0.17, 0, 3.6, IRON, { seg: 8 });
-  k.span(2.8, 3.6, 4, 9.2, -low, 11.8, slate);
+  k.span(2.8, 3.6, front, 9.2, -low, 3.2, slate);
+  k.span(2.8, 3.6, 4, 9.2, 3.2, 11.8, slate, { high: true });
   k.span(3.62, 3.7, 8.9, 9.1, 0.4, 11.4, CYAN, { mat: 'lamp' });
-  k.door(4.85, DOOR, 2, 2.8, wood, slate);
   // Roof pool with a glass side, sunbeds and an umbrella.
   k.span(-16, -7.6, -5.4, 9.2, 7.3, 7.42, 0xc9b48f, { solid: false });
   k.span(-15.7, -10, 3, 8.8, 7.42, 8.1, white, { solid: false });
@@ -131,18 +143,20 @@ function glassHouse(k: Kit, low: number): void {
   // Car porch: a slab hung from the fin.
   k.span(3.2, 11.3, 4.5, 13, 3.2, 3.55, white, { solid: false });
   k.span(3.4, 11.1, 12.98, 13.06, 3.24, 3.36, MAGENTA, { mat: 'lamp' });
-  k.box(10.9, 11, 0.35, 3, -low, 3.2, slate);
+  k.box(10.9, 9.9, 0.35, 2, -low, 3.2, slate);
   solarPanels(k, -4.5, -5, 10.7, 6);
   roofKit(k, 7.5, -6, 10.7);
   k.at(-10, 13.4).flowerBed(-5, 4.5, -0.7, 0.7, [0xffffff, MAGENTA]);
 }
 
 /** 3. Old mansion under tiled roofs: a wooden verandah, carved balconies and roof kiosks. */
-function haveli(k: Kit, low: number): void {
+function haveli(k: Kit, low: number, inside: Kit): void {
   const wall = 0xf0c674, stone = 0xd9b98c, tile = 0xb5502f, ridge = 0x8f3d24, green = 0x2f6b5a;
   plinth(k, low, -16.5, 12, -9, 9.6, stone);
   k.steps(-4.2, 1, 9.6, 3, low, stone, wall);
-  k.span(-15.5, 11, -8, 5, 0, 3.8, wall);
+  villageHome(k, inside);
+  k.span(-15.5, HOMES[2].body[0], -8, 5, 0, 3.8, wall);
+  k.span(HOMES[2].body[1], 11, -8, 5, 0, 3.8, wall);
   // Verandah roof on turned posts, in two runs round the entrance.
   k.roof(-17, 12.4, 4.6, 10.2, 3.5, 4.9, 0.2, 2.6, tile);
   k.span(-17, 12.4, 10, 10.2, 3.3, 3.55, DARKWOOD, { solid: false });
@@ -153,7 +167,7 @@ function haveli(k: Kit, low: number): void {
   }
   for (const [a0, a1] of [[-16, -12.6], [-12.6, -9.2], [-9.2, -5.4]]) k.balustrade(a0, 9.2, a1, 9.2, 0, WOOD, 0.8);
   // Upstairs, with two hanging balconies.
-  k.span(-12.5, 8, -7, 3.4, 3.8, 7.4, 0xf7dfae);
+  k.span(-12.5, 8, -7, 3.4, 3.8, 7.4, 0xf7dfae, { high: true });
   k.span(-12.8, 8.3, -7.3, 3.7, 7.1, 7.4, green, { solid: false });
   k.roof(-14, 9.5, -8.5, 4.9, 7.4, 10.6, 5, 6.2, tile);
   k.span(-9.2, 4.7, -2.1, -1.5, 10.5, 10.85, ridge, { solid: false });
@@ -173,9 +187,8 @@ function haveli(k: Kit, low: number): void {
   k.roof(-5, 1.8, -5, 1.8, 12.2, 14.6, 3.3, 3.3, tile);
   k.cyl(DOOR, DOOR, 0.14, 0.03, 14.5, 16, GOLD, { solid: false, seg: 6 });
   for (const a of [-14.6, 10]) k.chhatri(a, -6.6, 1.8, 3.8, stone, tile);
-  // Door with a green-and-marigold garland.
-  k.door(5, DOOR, 2.2, 2.7, DARKWOOD, green);
-  for (let i = 0; i < 9; i++) k.box(DOOR - 1.6 + i * 0.4, 5.3, 0.2, 0.08, 2.75 - (i % 2) * 0.15, 3.15, i % 2 ? 0x3f8f3a : 0xf5a21c, { fine: true });
+  // A green-and-marigold garland over the door.
+  for (let i = 0; i < 9; i++) k.box(DOOR - 1.6 + i * 0.4, 5.3, 0.2, 0.08, 2.95 - (i % 2) * 0.15, 3.3, i % 2 ? 0x3f8f3a : 0xf5a21c, { fine: true });
   k.windows('front', 5, -15, -4, 4, 1.4, 0.9, 1.8, green, 2);
   k.window('front', 5, 2, 1.3, 0.9, 1.8, green, 2);
   k.windows('back', -8, -15, 10.5, 6, 1.6, 0.9, 1.8, green, 2);
@@ -184,8 +197,8 @@ function haveli(k: Kit, low: number): void {
   k.windows('right', 11, -7.5, 4.5, 3, 1.5, 0.9, 1.8, green, 2);
   // Car porch under its own tiled roof.
   for (const a of [4.2, 10.4]) {
-    k.box(a, 12.6, 0.7, 0.7, -low, 0.6, stone);
-    k.cyl(a, 12.6, 0.24, 0.18, 0.6, 3.3, WOOD, { seg: 8 });
+    k.box(a, 11.2, 0.7, 0.7, -low, 0.6, stone);
+    k.cyl(a, 11.2, 0.24, 0.18, 0.6, 3.3, WOOD, { seg: 8 });
   }
   k.roof(3, 11.6, 6, 13.6, 3.3, 5.4, 3.6, 1.6, tile);
   // Tulasi pedestal and a swing in the front garden.
@@ -205,11 +218,15 @@ function haveli(k: Kit, low: number): void {
 }
 
 /** 4. Fort house: round bastions, battlements, a keep with a flag, and two cannons. */
-function fort(k: Kit, low: number): void {
+function fort(k: Kit, low: number, inside: Kit): void {
   const wall = 0xc98f5c, dark = 0xa87046, pale = 0xdfb27f;
   plinth(k, low, -17, 11.5, -9, 8, dark);
   k.steps(-4.4, 1.2, 8, 3, low, pale, dark);
-  k.span(-14, 9, -7.5, 5, 0, 7.4, wall);
+  const [left, right] = HOMES[3].body;
+  fortHome(k, inside);
+  k.span(-14, left, -7.5, 5, 0, 7.4, wall);
+  k.span(right, 9, -7.5, 5, 0, 7.4, wall);
+  k.span(left, right, -7.5, 5, HOMES[3].top, 7.4, wall, { high: true });
   k.span(-14.15, 9.15, -7.65, 5.15, 3.5, 3.8, pale, { solid: false });
   k.battlements(-14, 4.9, 9, 4.9, 7.4, wall);
   k.battlements(-14, -7.4, 9, -7.4, 7.4, wall);
@@ -225,14 +242,14 @@ function fort(k: Kit, low: number): void {
     k.cyl(a, b, 1.5, 0.05, 9.4, 11.6, 0x3b6a6b, { solid: false, seg: 10 });
   }
   // Gatehouse with an arch over the door.
-  k.span(-5.4, 2.2, 5, 7, 0, 8.6, pale);
+  k.span(-5.4, DOOR - 1.2, 5, 7, 0, 8.6, pale);
+  k.span(DOOR + 1.2, 2.2, 5, 7, 0, 8.6, pale);
+  k.span(DOOR - 1.2, DOOR + 1.2, 5, 7, 2.95, 8.6, pale, { high: true });
   k.battlements(-5.4, 6.9, 2.2, 6.9, 8.6, pale);
-  k.door(7, DOOR, 3, 3.4, DARKWOOD, dark);
   for (let i = 0; i < 9; i++) {
     const t = (i / 8 - 0.5) * Math.PI;
     k.box(DOOR + Math.sin(t) * 2.1, 7.15, 0.62, 0.3, 3.2 + Math.cos(t) * 1.7, 3.8 + Math.cos(t) * 1.7, i % 2 ? dark : WHITE, { solid: false });
   }
-  for (const c of [-3.3, -1.1, 1.1, 3.3]) for (const y of [0.7, 1.6, 2.5]) k.box(DOOR + c * 0.4, 7.26, 0.12, 0.1, y, y + 0.12, GOLD, { fine: true });
   k.windows('front', 7, -4.6, 1.4, 3, 0.9, 6, 1.5, WHITE, 0);
   for (const c of [-10, -7.4, 4.6]) for (const y of [1, 4.6]) k.window('front', 5, c, 1.1, y, 1.9, WHITE);
   k.windows('back', -7.5, -11, 6, 5, 1.2, 1, 1.9, WHITE);
@@ -264,8 +281,8 @@ function fort(k: Kit, low: number): void {
 }
 
 /** 5. Round house: white rings, glass all round, and a helicopter on the roof. */
-function roundHouse(k: Kit, low: number): void {
-  const white = 0xf8f8f6, grey = 0xc4ccd2, CA = -3, CB = -0.6, BLUE = 0x66c8ff;
+function roundHouse(k: Kit, low: number, inside: Kit): void {
+  const white = 0xf8f8f6, grey = 0xc4ccd2, { a: CA, b: CB } = ROUND, BLUE = 0x66c8ff;
   const slab = (r: number, y0: number, y1: number, c: number): void => k.cyl(CA, CB, r, r, y0, y1, c, { solid: false, seg: 28 });
   slab(11.6, -low - 0.5, 0, grey);
   // A square walking floor inside the round one, and the way in.
@@ -273,16 +290,18 @@ function roundHouse(k: Kit, low: number): void {
   plinth(k, low, -4.4, 1.2, 7.4, 12, grey);
   k.steps(-4, 0.8, 12, 2, low, white, grey);
   const storey = (r: number, y: number, h: number, wall: number): void => {
-    k.cyl(CA, CB, r - 0.12, r - 0.12, y, y + h, wall, { seg: 28 });
+    if (y > 0) k.cyl(CA, CB, r - 0.12, r - 0.12, y, y + h, wall, { seg: 28, high: true });
     const n = Math.round(r * 2.4);
     for (let i = 0; i < n; i++) {
       const t = ((i + 0.5) / n) * Math.PI * 2;
       const w = ((Math.PI * 2 * r) / n) * 0.84;
+      if (y === 0 && Math.cos(t) > 0 && Math.abs(CA + Math.sin(t) * r - DOOR) < 1.8 + w / 2) continue; // the front door
       k.box(CA + Math.sin(t) * (r - 0.02), CB + Math.cos(t) * (r - 0.02), w, 0.12, y + 0.5, y + h - 0.35, 0xffffff, { mat: 'glass', solid: false, rot: t });
     }
   };
   /** A light strip round a slab's edge. */
   const halo = (r: number, y: number): void => k.cyl(CA, CB, r, r, y, y + 0.12, BLUE, { mat: 'lamp', seg: 28 });
+  skyHome(k, inside);
   storey(8.8, 0, 3.4, grey);
   slab(11.2, 3.4, 3.85, white);
   halo(11.05, 3.3);
@@ -302,8 +321,6 @@ function roundHouse(k: Kit, low: number): void {
     k.box(CA + Math.sin(t) * r, CB + Math.cos(t) * r, w, 0.06, y, y + 0.9, 0xffffff, { mat: 'glass', solid: false, rot: t });
     k.box(CA + Math.sin(t) * r, CB + Math.cos(t) * r, w, 0.12, y + 0.9, y + 0.98, IRON, { fine: true, rot: t });
   }
-  k.span(-3.4, 0.2, 7.4, 8.9, 0, 3.4, white);
-  k.door(8.9, DOOR, 2.2, 2.8, 0x2b5d7a, white);
   // Helipad: a ring, an H and lights round the edge.
   k.cyl(CA, CB, 6.6, 6.6, 10.6, 10.66, 0xf2c21b, { solid: false, seg: 28 });
   k.cyl(CA, CB, 6.1, 6.1, 10.6, 10.69, 0x4b5560, { solid: false, seg: 28 });
@@ -339,13 +356,13 @@ function helicopter(k: Kit): void {
 }
 
 /** 6. Garden terraces: plants over every edge, a waterfall and a glass top. */
-function terraces(k: Kit, low: number): void {
+function terraces(k: Kit, low: number, inside: Kit): void {
   const wall = 0x3b3f45, warm = 0xcaa16b, pale = 0xefe9dc;
   plinth(k, low, -17, 11.5, -9, 9.6, 0xb9ad98);
   k.steps(-4.2, 1, 9.6, 3, low, pale, wall);
   /** One storey, its planted edge and hanging plants. */
   const floor = (a0: number, a1: number, b0: number, b1: number, y: number, h: number, c: number): void => {
-    k.span(a0, a1, b0, b1, y, y + h, c);
+    if (y > 0) k.span(a0, a1, b0, b1, y, y + h, c, { high: true });
     k.span(a0 - 0.6, a1 + 0.6, b0 - 0.6, b1 + 0.6, y + h, y + h + 0.3, pale, { solid: false });
     k.span(a0 - 0.62, a1 + 0.62, b1 + 0.6, b1 + 0.66, y + h + 0.05, y + h + 0.2, GOLD, { solid: false });
     const edge = (n: number, at: (t: number) => [number, number]): void => {
@@ -360,6 +377,9 @@ function terraces(k: Kit, low: number): void {
     edge(Math.round((b1 - b0) / 1.6), (t) => [a0 - 0.35, b0 + (b1 - b0) * t]);
     edge(Math.round((b1 - b0) / 1.6), (t) => [a1 + 0.35, b0 + (b1 - b0) * t]);
   };
+  gardenHome(k, inside);
+  k.span(-16, HOMES[5].body[0], -8.2, 5.6, 0, 3.5, wall);
+  k.span(HOMES[5].body[1], 10.6, -8.2, 5.6, 0, 3.5, wall);
   floor(-16, 10.6, -8.2, 5.6, 0, 3.5, wall);
   floor(-13, 7.6, -7.6, 2.8, 3.8, 3.2, warm);
   floor(-9.6, 4.4, -7, 0, 7.3, 3, wall);
@@ -372,7 +392,6 @@ function terraces(k: Kit, low: number): void {
   k.windows('left', -16, -7.4, 4.6, 3, 2.4, 0.7, 2.1, GOLD);
   k.windows('left', -13, -6.8, 2, 2, 2.6, 4.4, 2, GOLD);
   k.windows('right', 7.6, -6.8, 2, 2, 2.6, 4.4, 2, GOLD);
-  k.door(5.6, DOOR, 2.6, 2.9, WOOD, GOLD);
   for (const a of [-3.6, 0.4]) {
     k.box(a, 7.6, 0.5, 0.5, 0, 3.5, warm);
     k.lantern(a, 7.95, 2.2);
@@ -396,5 +415,5 @@ function terraces(k: Kit, low: number): void {
   roofKit(k, 5, -6, 7.3);
 }
 
-/** `inside` takes the rooms you only see from within (the first house has them). */
+/** `inside` takes the rooms you only see from within. */
 export const HOUSES: readonly ((k: Kit, low: number, inside: Kit) => void)[] = [palace, glassHouse, haveli, fort, roundHouse, terraces];

@@ -154,41 +154,26 @@ function fortModel(pin: Landmark, b: Building) {
   return group;
 }
 
+// The older public places that still stand on the map's own buildings. The hospitals, offices,
+// museum, schools and colleges have their own buildings in src/civic.
 const CIVIC_PINS = {
-  'college-library': [2110.8, -1302.1],
-  'collectorate': [2369.2, -971.2],
-  'municipal-office': [2219.4, -3071.7],
   'abdul-wahab-gumbaj': [2846.8, -2023.3],
-  'district-court': [2995.1, -3057.3],
   'indoor-stadium': [1671.1, 5542.6],
   'raj-vihar-hotel': [1940, -2186],
 } satisfies Record<string, Pt>;
 
 type CivicFacade = keyof typeof CIVIC_PINS;
-type FacadeId = 'station' | 'ggh' | 'museum' | CivicFacade;
+type FacadeId = 'station' | CivicFacade;
 
 const facadeCache = new WeakMap<MapData, Map<FacadeId, Building>>();
-
-function museumPlace(map: MapData) {
-  return map.cityPlaces?.find(place => place.kind === 'civic' && Math.hypot(place.x - 2067.4, place.z + 1727.1) < 10);
-}
 
 function facadeBuildings(map: MapData): Map<FacadeId, Building> {
   const cached = facadeCache.get(map);
   if (cached) return cached;
   const sites = new Map<FacadeId, Building>();
-  for (const [id, kind] of [['station', 'train_station'], ['ggh', 'hospital']] as const) {
-    const pin = map.landmarks.find((l) => l.id === id);
-    const building = pin && map.buildings.find((b) => b.kind === kind && pointInRing(pin.x, pin.z, b.pts));
-    if (building) sites.set(id, building);
-  }
-  const museum = museumPlace(map);
-  // This map pin is in the recessed courtyard. The east wing is part of the mapped outline.
-  const building = museum && map.buildings.find((b) =>
-    Math.abs(b.pts[0][0] - museum.x) < 30 && Math.abs(b.pts[0][1] - museum.z) < 30 &&
-    pointInRing(museum.x + 12, museum.z, b.pts)
-  );
-  if (building) sites.set('museum', building);
+  const pin = map.landmarks.find((l) => l.id === 'station');
+  const station = pin && map.buildings.find((b) => b.kind === 'train_station' && pointInRing(pin.x, pin.z, b.pts));
+  if (station) sites.set('station', station);
   for (const id of Object.keys(CIVIC_PINS) as CivicFacade[]) {
     const [x, z] = CIVIC_PINS[id];
     const shell = map.buildings.find((b) => Math.hypot(b.pts[0][0] - x, b.pts[0][1] - z) < 140 &&
@@ -202,24 +187,20 @@ function facadeBuildings(map: MapData): Map<FacadeId, Building> {
 /** Building colours for the modeled exteriors. Generic texture windows are omitted on these shells. */
 export function landmarkWallColours(map: MapData): Map<Building, number> {
   const colours: Record<FacadeId, number> = {
-    station: 0xe0d9c2, ggh: 0xf1d9aa, museum: 0xe6d49a,
-    'college-library': 0xe2d9bb, collectorate: 0xc9bb9b,
-    'municipal-office': 0x40576b, 'abdul-wahab-gumbaj': 0xa69b87,
-    'district-court': 0xe0d6c7, 'indoor-stadium': 0xe1d7c9,
-    'raj-vihar-hotel': 0xe4e0cf,
+    station: 0xe0d9c2, 'abdul-wahab-gumbaj': 0xa69b87,
+    'indoor-stadium': 0xe1d7c9, 'raj-vihar-hotel': 0xe4e0cf,
   };
   return new Map([...facadeBuildings(map)].map(([id, b]) => [b, colours[id]]));
 }
 
-function buildingFront(b: Building, direction: Pt, nearZ?: number) {
+function buildingFront(b: Building, direction: Pt) {
   const edges = b.pts.map((p, i) => {
     const q = b.pts[(i + 1) % b.pts.length];
     const dx = q[0] - p[0], dz = q[1] - p[1];
     const x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2;
     return { x, z, dx, dz, width: Math.hypot(dx, dz) };
   }).filter((edge) => edge.width > 8 && (direction[0] * edge.dz - direction[1] * edge.dx) / edge.width > 0.74);
-  const edge = edges.sort((a, b) => nearZ === undefined
-    ? b.width - a.width : Math.abs(a.z - nearZ) - Math.abs(b.z - nearZ))[0];
+  const edge = edges.sort((a, b) => b.width - a.width)[0];
   if (!edge) return null;
   const { x, z, dx, dz, width } = edge;
   const angle = Math.atan2(dz, -dx);
@@ -230,8 +211,8 @@ function buildingFront(b: Building, direction: Pt, nearZ?: number) {
   return { x, z, angle, width, point };
 }
 
-function eastFront(b: Building, nearZ?: number) {
-  return buildingFront(b, [1, 0], nearZ);
+function eastFront(b: Building) {
+  return buildingFront(b, [1, 0]);
 }
 
 type Front = NonNullable<ReturnType<typeof buildingFront>>;
@@ -245,7 +226,6 @@ function atFront(b: Building, front: Front): THREE.Group {
 
 // Keep the glass canopy on the station-facing side of the forecourt.
 const STATION_GATE = { setback: 4.4, halfSpan: 10.8, pier: 0.45 };
-const MUSEUM_PORTICO = { outset: 2.3, halfSpan: 1.85, pier: 0.56 };
 const COLLEGE_GATE = { halfSpan: 4.5, pier: 0.85, wingWidth: 3.5, wingDepth: 0.36 };
 
 export function collegeApproach(map: MapData) {
@@ -277,15 +257,13 @@ function pierWalls(front: Front, z: number, halfSpan: number, size: number): Pt[
 /** Ground-level entrance fixtures use the same transforms for rendering and collision. */
 export function landmarkPierWalls(map: MapData): Pt[][] {
   const sites = facadeBuildings(map);
-  const station = sites.get('station'), museum = sites.get('museum');
+  const station = sites.get('station');
   const stationFront = station && eastFront(station);
-  const museumFront = museum && eastFront(museum, museumPlace(map)?.z);
   const college = collegeApproach(map);
   const { halfSpan, pier, wingWidth, wingDepth } = COLLEGE_GATE;
   const wingCentre = halfSpan + (pier + wingWidth) / 2;
   return [
     ...(stationFront ? pierWalls(stationFront, STATION_GATE.setback, STATION_GATE.halfSpan, STATION_GATE.pier) : []),
-    ...(museumFront ? pierWalls(museumFront, MUSEUM_PORTICO.outset, MUSEUM_PORTICO.halfSpan, MUSEUM_PORTICO.pier) : []),
     ...(college ? [-1, 1].flatMap((side) => [
       fixtureOutline(college, side * halfSpan, 0, pier, pier),
       fixtureOutline(college, side * wingCentre, 0, wingWidth, wingDepth),
@@ -360,60 +338,6 @@ function stationModel(b: Building): THREE.Group | null {
     board(group, '', name, 5.6, 1.04, x, b.h + 1.18, -0.285, '#285070', '#fff8e8');
   });
   stone.attach(group);
-  return group;
-}
-
-function hospitalModel(b: Building, pin: Landmark): THREE.Group | null {
-  const front = eastFront(b, pin.z);
-  if (!front) return null;
-  const group = atFront(b, front);
-  const concrete = new Masonry();
-  const width = Math.min(front.width - 0.6, 24);
-  const floorY = Math.max(0, groundY(...front.point(0, 0.6)) - group.position.y);
-  const rose = 0xb8745f;
-  const navy = 0x164c79;
-  concrete.box(0, b.h * 0.56, 0.11, width * 0.48, b.h * 0.64, 0.23, rose);
-  for (const floor of [0.41, 0.65]) {
-    const y = b.h * floor;
-    for (const [x, w] of [[-width * 0.36, width * 0.17], [0, width * 0.38], [width * 0.36, width * 0.17]]) {
-      concrete.box(x, y, 0.19, w + 0.46, 2.13, 0.25, rose);
-      concrete.box(x, y, 0.34, w, 1.79, 0.14, 0x444846);
-      for (const fraction of [-0.25, 0, 0.25]) concrete.box(x + w * fraction, y, 0.44, 0.09, 1.79, 0.12, 0xe0d8bd);
-      concrete.box(x, y + 0.53, 0.44, w, 0.09, 0.12, 0xe0d8bd);
-    }
-  }
-  const canopyY = floorY + 3.7;
-  concrete.box(0, floorY + 1.55, 0.21, width * 0.34, 3.1, 0.16, 0x382f32);
-  concrete.box(0, canopyY, 1.2, width * 0.62, 0.85, 2.4, navy);
-  concrete.box(0, canopyY - 0.48, 1.2, width * 0.63, 0.18, 2.42, rose);
-  concrete.attach(group);
-  board(group, pin.nameEn, pin.nameTe, width * 0.87, 1.6, 0, b.h - 1.72, 0.15, '#ead4ac', '#4d453e');
-  board(group, 'ADMINISTRATIVE & OUT PATIENT BLOCK', 'పరిపాలన మరియు బయటి రోగుల విభాగం', width * 0.58, 0.72, 0, canopyY, 2.41, '#164c79', '#ffffff');
-  return group;
-}
-
-function museumModel(b: Building, name: string, nameTe: string, z: number): THREE.Group | null {
-  const front = eastFront(b, z);
-  if (!front) return null;
-  const group = atFront(b, front);
-  const stone = new Masonry();
-  const cream = 0xe1cd94;
-  const basalt = 0x333635;
-  const { outset, halfSpan, pier } = MUSEUM_PORTICO;
-  const floor = Math.max(...[-halfSpan, halfSpan].map((x) => groundY(...front.point(x, outset)))) - group.position.y + 0.24;
-  const porticoY = floor + 3.6;
-  stone.box(0, floor - 0.12, 1.37, 6.1, 0.24, 2.9, 0x72746e);
-  stone.box(0, porticoY, 1.42, 6.0, 0.42, 3.15, cream);
-  stone.box(0, floor + 1.25, 0.12, 1.55, 2.5, 0.18, 0x332f27);
-  for (const x of [-halfSpan, halfSpan]) {
-    const foot = groundY(...front.point(x, outset)) - group.position.y;
-    stone.box(x, (foot + porticoY) / 2, outset, pier, porticoY - foot, pier, basalt);
-    for (const [dy, w] of [[0.12, 0.88], [0.28, 0.74], [0.52, 0.64], [3.25, 0.73]]) {
-      stone.box(x, floor + dy, outset, w, 0.17, w, basalt);
-    }
-  }
-  stone.attach(group);
-  board(group, name, nameTe, 6.3, 1.03, 0, porticoY + 0.77, 0.15, '#e8d9ab', '#185a79');
   return group;
 }
 
@@ -646,9 +570,7 @@ function tombModel(b: Building): THREE.Group {
 function civicFacadeModel(id: CivicFacade, b: Building): THREE.Group | null {
   if (id === 'abdul-wahab-gumbaj') return tombModel(b);
   const label = placeSigns.civic[id];
-  const front = id === 'college-library' || id === 'raj-vihar-hotel' ? buildingFront(b, [0, 1]) :
-    id === 'indoor-stadium' ? buildingFront(b, [1, 1]) :
-    eastFront(b, id === 'district-court' ? -3047 : id === 'collectorate' ? -968 : undefined);
+  const front = buildingFront(b, id === 'raj-vihar-hotel' ? [0, 1] : [1, 1]);
   if (!front) return null;
   const group = atFront(b, front);
   const m = new Masonry();
@@ -673,45 +595,7 @@ function civicFacadeModel(id: CivicFacade, b: Building): THREE.Group | null {
     for (const u of [-6, 0, 6]) m.box(u, h + 0.8, -0.75, 0.14, 1.85, 0.14, 0x44404a);
     m.box(0, h + 1.6, -0.6, 14.3, 2.15, 0.18, 0x452e2a);
     board(group, label.name, label.nameTe, 14, 2, 0, h + 1.6, -0.49, '#862e28', '#fff2d5');
-  } else if (id === 'district-court') {
-    for (const x of [-width * 0.29, 0, width * 0.29]) {
-      arch(m, x, 0.48, width * 0.23, 3.45, 0xb37865, 0x55483f);
-      arch(m, x, 5.10, width * 0.23, 2.70, 0xdac9b6, 0x5d544b);
-    }
-    m.box(0, 4.87, 0.25, width, 0.31, 0.55, 0xd8c9bc);
-    m.box(0, 5.87, 0.48, width, 0.12, 0.18, 0xf0e4d4);
-    for (let x = -width / 2 + 0.25; x < width / 2; x += 0.55)
-      m.box(x, 5.38, 0.48, 0.13, 0.94, 0.18, 0xe1d2bf);
-    m.box(0, h - 0.27, 0.15, width, 0.24, 0.31, 0xeadac5);
-    board(group, label.name, label.nameTe, Math.min(width - 1, 9.8), 1.18, 0, h - 1.28, 0.20, '#35536b', '#fff9e8');
-  } else if (id === 'college-library') {
-    for (const floor of [0.34, 0.65]) {
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 6; i++) {
-          const x = side * width * (0.18 + i * 0.052);
-          m.box(x, h * floor, 0.10, width * 0.035, 1.2, 0.16, 0x696a5c);
-        }
-      }
-    }
-    m.box(0, 1.5, 0.11, 3.2, 2.6, 0.18, glass);
-    m.box(0, 3.09, 0.68, 5.1, 0.28, 1.42, 0xc6b891);
-    board(group, label.name, label.nameTe, Math.min(11.3, width - 1), 1.24, 0, h - 1.16, 0.19, '#3e5a6e', '#fff8e8');
-  } else if (id === 'municipal-office') {
-    for (const y of [2.5, 5.13, h - 0.82]) m.box(0, y, 0.17, width, 0.22, 0.49, 0xddd7c9);
-    m.box(0, h - 0.28, 0.11, width, 0.55, 0.34, 0x758798);
-    for (const x of [-0.42, -0.28, -0.14, 0.15, 0.29, 0.42]) {
-      m.box(x * width, 3.73, 0.09, width * 0.10, 1.67, 0.15, 0x2b3943);
-      m.box(x * width, 6.23, 0.09, width * 0.10, 1.44, 0.15, 0x293942);
-    }
-    m.box(0, 1.38, 0.11, 4.25, 2.7, 0.19, glass);
-    m.box(0, 3.17, 1.0, 8.8, 0.48, 2.0, 0xd3cdbe);
-    board(group, label.name, label.nameTe, 8.8, 0.84, 0, 3.53, 2.04, '#385e70', '#fffbe9');
-  } else if (id === 'collectorate') {
-    m.box(0, h - 0.21, 0.10, width, 0.27, 0.24, 0xd2c1a1);
-    for (const x of [-0.36, -0.22, 0.22, 0.36]) m.box(width * x, 2.24, 0.12, 2.2, 1.5, 0.12, glass);
-    m.box(0, 1.58, 0.11, width * 0.28, 2.85, 0.18, 0x51483d);
-    board(group, label.name, label.nameTe, 7.6, 0.83, 0, 3.93, 0.24, '#525e58', '#fff8e6');
-  } else {
+  } else { // the indoor stadium
     m.box(0, h - 0.75, 0.17, width, 1.54, 0.36, 0x344e69);
     for (let x = 1 - width / 2; x < width / 2 - 0.5; x += 2.7) {
       m.box(x, h * 0.66, 0.10, 1.77, 1.28, 0.12, 0x60777e);
@@ -965,19 +849,12 @@ export function buildLandmarkModels(map: MapData) {
       all.add(facade);
     }
   }
-  const museum = museumPlace(map);
-  const museumBuilding = sites.get('museum');
-  const modeledMuseum = museum && museumBuilding && museumModel(museumBuilding, museum.name, museum.nameTe ?? '', museum.z);
-  if (modeledMuseum) {
-    modeledMuseum.name = 'museum';
-    all.add(modeledMuseum);
-  }
   for(const pin of map.landmarks) {
     let model: THREE.Group | null = null;
     if(pin.id==='fort' && fort) model=fortModel(pin,fort);
-    if (pin.id === 'station' || pin.id === 'ggh') {
-      const b = sites.get(pin.id);
-      if (b) model = pin.id === 'station' ? stationModel(b) : hospitalModel(b, pin);
+    if (pin.id === 'station') {
+      const b = sites.get('station');
+      if (b) model = stationModel(b);
     }
     if (pin.id === 'kmc') model = collegeModel(map, pin);
     if (pin.id === 'busstand') model = busTerminalModel(map);

@@ -1,13 +1,17 @@
 import type { Game } from '../game';
 import { MAX_HP } from '../combat/health';
 import type { WeaponId } from '../combat/weapons';
-import { homeBays, homeSpot } from '../map/villas';
+import { HOME_LOT } from '../map/villaHome';
+import { HOUSE_NAMES } from '../map/villaHouses';
+import { LOTS, homeBays, homeSpot } from '../map/villas';
 import { Vehicle } from '../vehicles/vehicle';
 import { setDamageLook } from '../vehicles/models';
-import { fits, parkIn, putAway, readHome, takeOut, writeHome, type HomeSave } from './homeSave';
+import { emptyHome, fits, parkIn, putAway, readHome, takeOut, writeHome, type Cupboard, type HomeSave } from './homeSave';
 
-// Your home, tied to the game (task A.7b): the bed, the weapon cupboard and the garage of Raja
-// Bhavanam. What it keeps and how is in homeSave.ts; the cards you see are in ui/homeCard.ts.
+// Your home, tied to the game (task A.7b): the bed, the weapon cupboard and the garage of your villa.
+// Alone that is Raja Bhavanam, and it keeps things when you close the game (homeSave.ts). In a room
+// each player has the villa of their number: its cupboard keeps weapons until you leave the room and
+// its garage repairs. The cards you see are in ui/homeCard.ts.
 
 /** How near to the middle of a bay a vehicle counts as parked in it (across, along). */
 const IN_BAY_A = 1.1, IN_BAY_B = 2.2;
@@ -16,18 +20,22 @@ const GARAGE_NEAR = 9;
 /** Changes are written at most this often (s), and when you leave. */
 const SAVE_EVERY = 1;
 
-export type HomeSpot = 'bed' | 'cupboard' | 'garage';
+/** `guest`: at the bed or the cupboard of a villa that is not yours. */
+export type HomeSpot = 'bed' | 'cupboard' | 'garage' | 'guest';
 
 export class Home {
   /** Playing alone: the home keeps things, and the bed changes the time of day. */
   alone = false;
   /** Set by main.ts when you play alone: jump to a time of day. */
   skipTo: (phase: number) => void = () => {};
+  private slot = HOME_LOT;
   private save: HomeSave | null = null;
+  /** the cupboard in a room: only until you leave */
+  private readonly roomCupboard: Cupboard = emptyHome().cupboard;
   /** the vehicle of each bay, wherever it is now */
   private cars: (Vehicle | null)[] = [];
-  private readonly bays: { x: number; z: number; a: number }[];
-  private readonly spots: { id: HomeSpot; x: number; y: number; z: number; r: number }[] = [];
+  private bays: { x: number; z: number; a: number }[];
+  private readonly spots: { id: 'bed' | 'cupboard'; slot: number; x: number; y: number; z: number; r: number }[] = [];
   private dirty = false;
   private savedMoney = 0;
   private t = 0;
@@ -35,7 +43,18 @@ export class Home {
 
   constructor(private readonly game: Game) {
     this.bays = homeBays(game.map);
-    if (this.bays.length) for (const id of ['bed', 'cupboard'] as const) this.spots.push({ id, ...homeSpot(game.map, id) });
+    if (this.bays.length) LOTS.forEach((_, slot) => (['bed', 'cupboard'] as const).forEach((id) => this.spots.push({ id, slot, ...homeSpot(game.map, id, slot) })));
+  }
+
+  /** You are in a room: the villa of your number is yours. */
+  inRoom(slot: number): void {
+    this.slot = slot % LOTS.length;
+    this.bays = homeBays(this.game.map, this.slot);
+  }
+
+  /** Your villa's number on its gate and its name. */
+  get name(): string {
+    return `villa ${this.slot + 1}, ${HOUSE_NAMES[this.slot]}`;
   }
 
   /** You play alone: bring back your money, your cupboard and your vehicles, and keep them from now on. */
@@ -66,7 +85,7 @@ export class Home {
   spot(): HomeSpot | null {
     const g = this.game, me = g.car ?? g.player;
     if (!this.bays.length || g.ride || g.combat.down) return null;
-    if (!g.car) for (const s of this.spots) if (Math.hypot(me.x - s.x, me.z - s.z) < s.r && Math.abs(g.player.y - s.y) < 1) return s.id;
+    if (!g.car) for (const s of this.spots) if (Math.hypot(me.x - s.x, me.z - s.z) < s.r && Math.abs(g.player.y - s.y) < 1) return s.slot === this.slot || (this.alone && s.id === 'bed') ? s.id : 'guest';
     const mid = this.bays[1], dx = me.x - mid.x, dz = me.z - mid.z, s = Math.sin(mid.a), c = Math.cos(mid.a);
     const across = dx * c - dz * s, ahead = dx * s + dz * c;
     return Math.abs(across) < 5.4 && ahead > -4 && ahead < GARAGE_NEAR ? 'garage' : null;
@@ -77,17 +96,16 @@ export class Home {
     return this.cars.flatMap((v, i) => (v ? [{ name: v.t.name, here: this.inBay(v, i) }] : []));
   }
 
-  get cupboard(): HomeSave['cupboard'] | null {
-    return this.save?.cupboard ?? null;
+  get cupboard(): Cupboard {
+    return this.save?.cupboard ?? this.roomCupboard;
   }
 
   put(id: WeaponId): void {
-    if (this.save && putAway(this.game.combat.own, this.save.cupboard, id)) this.dirty = true;
+    if (putAway(this.game.combat.own, this.cupboard, id)) this.dirty = true;
   }
 
   take(id: WeaponId): void {
-    if (!this.save) return;
-    if (takeOut(this.game.combat.own, this.save.cupboard, id)) this.dirty = true;
+    if (takeOut(this.game.combat.own, this.cupboard, id)) this.dirty = true;
     else this.game.toast('You cannot carry more of those');
   }
 
@@ -107,8 +125,8 @@ export class Home {
 
   /** Per frame. */
   update(dt: number): void {
-    if (!this.save) return;
     const g = this.game;
+    if (!this.save) return this.repairInRoom();
     for (let i = 0; i < this.cars.length; i++) {
       const v = this.cars[i];
       if (!v?.blown) continue;
@@ -126,6 +144,15 @@ export class Home {
     if (this.t < SAVE_EVERY) return;
     this.t = 0;
     if (this.dirty || g.econ.wallet.own !== this.savedMoney) this.write();
+  }
+
+  /** In a room a vehicle is repaired while you still sit in it: that way everyone sees it. */
+  private repairInRoom(): void {
+    const v = this.game.car;
+    if (this.alone || !v || v.blown || v.wreck > 0 || v.hp >= 100 || Math.abs(v.speed) > 0.3 || !this.bays.some((_, i) => this.inBay(v, i))) return;
+    v.hp = 100;
+    setDamageLook(v.mesh, 100);
+    this.game.toast(`Your ${v.t.name} is repaired`);
   }
 
   /** Left standing in a bay: repaired, and yours to keep. */

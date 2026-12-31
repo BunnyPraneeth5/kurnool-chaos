@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-01 | Ten hospitals instead of 84; an auto or a bike always waits where you get up | Bunny: 84 are too many; the ride makes up for the longer way back |
+| 2027-01-01 | Each public building gets its own plot and design; one that did not fit its old spot stands a little away from it | Bunny asked for designs by work; real outlines were too tight |
+| 2027-01-01 | In a room every player has their own villa; its cupboard empties when you leave | Six villas for six players; your saved things stay in your own game |
+| 2027-01-01 | Work in one session, no parallel agents unless Bunny asks | They used up too much of the usage limit |
 | 2027-01-01 | Phone shop is called Chitikelo: one bag, one rider; a robber gets the whole bag; 10 Kasulu tip for double speed; one thing at half price for 4 minutes | Proposed with pictures; Bunny said to build it |
 | 2027-01-01 | The shop's pictures are one ready-made image, not drawn on the phone | No second 3D view on phones, no stutter when the shop opens |
 | 2026-12-31 | City events left: weapon drop, most wanted, festival. Convoy, rice lorry, cows and the race to the station are gone | Bunny |

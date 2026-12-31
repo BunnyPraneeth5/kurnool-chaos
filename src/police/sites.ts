@@ -48,17 +48,20 @@ export interface StationSite extends Pick<Place, 'style' | 'plot' | 'look' | 'ki
   a: number;
 }
 
+/** A piece of ground with its front at a road: a station's, or one of the public buildings' (src/civic). */
+export type Plot = Pick<StationSite, 'x' | 'z' | 'a' | 'plot'>;
+
 /** From the plot (x to its left as it looks at the road, z towards the road) to the map. */
-export function fromPlot(s: StationSite, x: number, z: number): Pt {
+export function fromPlot(s: Plot, x: number, z: number): Pt {
   const c = Math.cos(s.a), n = Math.sin(s.a);
   return [s.x + x * c + z * n, s.z - x * n + z * c];
 }
-export function toPlot(s: StationSite, X: number, Z: number): Pt {
+export function toPlot(s: Plot, X: number, Z: number): Pt {
   const dx = X - s.x, dz = Z - s.z, c = Math.cos(s.a), n = Math.sin(s.a);
   return [dx * c - dz * n, dx * n + dz * c];
 }
 /** Is a place on the plot, or within `margin` m of it? */
-export function onPlot(s: StationSite, X: number, Z: number, margin = 0): boolean {
+export function onPlot(s: Plot, X: number, Z: number, margin = 0): boolean {
   const [x, z] = toPlot(s, X, Z);
   return Math.abs(x) < s.plot[0] / 2 + margin && z < margin && z > -s.plot[1] - margin;
 }
@@ -71,9 +74,9 @@ function doorstep(s: StationSite): Pt {
   return s.style === 'town' ? fromPlot(s, townGate(s)[0], -1) : s.style === 'bungalow' ? fromPlot(s, 0, -1) : fromPlot(s, -1.5, -1.6);
 }
 
-function touches(b: Building, s: StationSite): boolean {
-  const [w, d] = s.plot;
-  if (Math.abs(b.pts[0][0] - s.x) > 120 || Math.abs(b.pts[0][1] - s.z) > 120) return false;
+function touches(b: Building, s: Plot): boolean {
+  const [w, d] = s.plot, far = 120 + w + d;
+  if (Math.abs(b.pts[0][0] - s.x) > far || Math.abs(b.pts[0][1] - s.z) > far) return false;
   if ([[0, -d / 2], [w / 2, 0], [-w / 2, 0], [w / 2, -d], [-w / 2, -d]].some(([x, z]) => pointInRing(...fromPlot(s, x, z), b.pts))) return true;
   return b.pts.some((p, i) => {
     const q = b.pts[(i + 1) % b.pts.length], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.4);
@@ -98,6 +101,11 @@ export function placeStations(map: MapData): void {
   }
   if (!sites.length) return;
   map.stations = sites;
+  clearPlots(map, sites);
+}
+
+/** Takes the houses and trees off these plots. */
+export function clearPlots(map: MapData, sites: readonly Plot[]): void {
   // The last house takes the place of one that goes: every other house keeps its number, and with
   // it its colour.
   for (let i = map.buildings.length - 1; i >= 0; i--) {

@@ -1,4 +1,5 @@
 import type { StationSite } from '../police/sites';
+import type { CivicSite } from '../civic/sites';
 // Shape of public/map/kurnool.json. Keep in sync with docs/ARCHITECTURE.md and scripts/osm/build.mjs.
 // Units are metres. X = east, Z = south. Polygons are open rings.
 import type { TerrainMeta } from './terrain';
@@ -169,7 +170,9 @@ export interface MapData {
   police?: { name: string; nameTe?: string; x: number; z: number; a: number }[];
   /** Where their buildings stand (A.15b); made when the map is loaded (src/police/sites.ts). */
   stations?: StationSite[];
-  /** OSM hospitals (task M.7): where players get up when their health runs out */
+  /** Where the hospitals, government buildings, schools and colleges stand; made when the map is loaded (src/civic/sites.ts). */
+  civic?: CivicSite[];
+  /** the ten hospitals (task M.7): where players get up when their health runs out */
   hospitals?: { name: string; nameTe?: string; x: number; z: number; a: number }[];
   spawn: { x: number; z: number; heading: number };
   meta: { osmBase: string; overtureRelease?: string; credit: string };

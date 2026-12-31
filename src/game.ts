@@ -36,6 +36,8 @@ import { FreeCamera } from './player/freeCamera';
 import { Vehicle } from './vehicles/vehicle';
 import { inVillas } from './map/villas';
 import { inPalace } from './map/palace';
+import { RIDE_NEAR_M, hospitalRide } from './vehicles/hospitalRide';
+import type { ComebackSpot } from './map/hospitals';
 import { spawnParkedVehicles } from './vehicles/parked';
 import { setCopBody, setCopLamps, setRider } from './vehicles/models';
 import { Cop } from './ai/cops';
@@ -709,6 +711,15 @@ export class Game {
     this.chase.snap(this.player, this.world);
     this.combat.hurt(45, null);
     this.refreshLabels();
+  }
+
+  /** You got up at a hospital: an auto or a bike waits there, unless something you can drive already does. */
+  rideWaiting(at: ComebackSpot): void {
+    if (this.vehicles.some((v) => v.mesh.visible && !v.blown && v.wreck <= 0 && Math.hypot(v.x - at.x, v.z - at.z) < RIDE_NEAR_M)) return;
+    const v = hospitalRide(this.map, this.world, at, this.vehicles);
+    if (!v) return;
+    this.scene.add(v.mesh);
+    this.vehicles.push(v);
   }
 
   /** A wrecked shared vehicle is back where it lives, good as new (2 minutes after the wreck). */

@@ -1,15 +1,16 @@
 import type { MapData, Pt } from './types';
 import { groundY } from './terrain';
 import { Kit, outline, type Ground, type Part, type Plate, type Walk } from './villaKit';
-import { HOUSES } from './villaHouses';
-import { BACK_B, BAYS, BAY_B, GARAGE, GARAGE_CEILING, HOME_BODY, HOME_CEILING, HOME_LOT, HOME_SPOTS, PORCH, PORCH_B, PORCH_CEILING, SIDE_A, garage, type Rect } from './villaHome';
+import { GARAGE_PAINT, HOUSES } from './villaHouses';
+import { BAYS, BAY_B, GARAGE, GARAGE_CEILING, HOME_LOT, garage, type Rect } from './villaHome';
+import { HOMES } from './villaInteriors';
 import type { Room } from './palace';
 
 // The villas (task N.2, Bunny 2026-12-28): a walled colony of six on the empty point where the
 // Handri meets the Tungabhadra, just outside the old city. An invented place; the map file only
 // says where its gate is. This file is the plan: where everything stands, as one list of parts
 // (villaKit.ts) that villasMesh.ts draws and the collision world makes its walls from. The houses
-// are in villaHouses.ts, the rooms of the first one in villaHome.ts. Solo players start at a front
+// are in villaHouses.ts, their rooms in villaHome.ts and villaInteriors.ts. Solo players start at a front
 // door here.
 //
 // The plan's own axes: u goes in from the gate towards the river (east), v goes south.
@@ -76,11 +77,11 @@ export function villaDoor(map: MapData, slot: number): { x: number; z: number; h
   return { x, z, heading: l.side < 0 ? 0 : Math.PI };
 }
 
-/** Where each villa's own vehicle stands: on the drive in front of the porch (your home: under it), nose out. */
+/** Where each villa's own vehicle stands: under the car porch, nose out, so the drive to the garage is free. */
 export function villaDrives(map: MapData): { x: number; z: number; a: number }[] {
   if (!map.villas) return [];
-  return LOTS.map((l, i) => {
-    const [x, z] = villaAt(map, ...lotPoint(l, 7, i === HOME_LOT ? PORCH_B : 20));
+  return LOTS.map((l) => {
+    const [x, z] = villaAt(map, ...lotPoint(l, 7, HOMES[l.look].porchB));
     return { x, z, a: l.side < 0 ? 0 : Math.PI };
   });
 }
@@ -145,9 +146,8 @@ export function villaPlan(map: MapData): VillaPlan {
     const { top, low } = lotGround(ground, l, HOUSE);
     HOUSES[l.look](k.at(0, 0, top + FLOOR), top + FLOOR - low, inside.at(0, 0, top + FLOOR));
     garden(k, l);
-    if (l !== LOTS[HOME_LOT]) continue;
     const g = lotGround(ground, l, GARAGE);
-    garage(k.at(0, 0, g.top), inside.at(0, 0, g.top), g.top - g.low);
+    garage(k.at(0, 0, g.top), inside.at(0, 0, g.top), g.top - g.low, ...GARAGE_PAINT[l.look]);
   }
   // Hedges between the lots.
   for (const u of [FIRST_U + LOT / 2, FIRST_U + LOT * 1.5]) for (const s of [-1, 1]) for (let v = 9; v < HALF - 1; v += 6) {
@@ -331,7 +331,7 @@ function garden(k: Kit, l: VillaLot): void {
     } else p.cyl(0, 0, 0.5, 0.05, 0.4, 2, HEDGE, { solid: false, seg: 8 });
     k.at(a, 19.7 + i * 4.4).lantern(0, 0, 0.12, 0.2);
   }
-  k.at(11.4, 24).flowerBed(-0.5, 0.5, l === LOTS[HOME_LOT] ? -3 : -8, 8, FLOWERS); // your home: room to turn into the garage
+  k.at(11.4, 24).flowerBed(-0.5, 0.5, -3, 8, FLOWERS); // room to turn into the garage
   // Pool, deck, sunbeds, umbrellas and a thatched bar.
   const p = k.at(POOL.a, POOL.b);
   p.box(0, 0, (POOL.w + 0.5) * 2, (POOL.d + 0.5) * 2, -0.6, 0.45, PALE);
@@ -358,7 +358,7 @@ function garden(k: Kit, l: VillaLot): void {
   for (const t of [-1, 0, 1]) bar.cyl(2.2, t, 0.12, 0.24, 0, 0.75, METAL, { seg: 6 });
   for (let i = 0; i < 5; i++) bar.box(0.9, -1.1 + i * 0.5, 0.12, 0.12, 1.15, 1.5, [0x2f9e5b, 0xd13b32, 0xf2b33d][i % 3], { fine: true });
   for (const [a, b] of [[-9, -12.6], [9.4, -12.6], [-9.2, -27], [9.2, -27]]) k.at(a, b).pot(0, 0, TERRACOTTA, LEAF, FLOWERS[l.look % 4]);
-  corner(l === LOTS[HOME_LOT] ? k.at(-12.5, 23) : k.at(17.5, 6), l.look);
+  corner(l.look === 2 ? k.at(-12.8, 27) : k.at(-12.5, 23), l.look);
 }
 
 /** Something different in the side garden of each house. */
@@ -580,35 +580,50 @@ export function villaFloors(map: MapData): Walk[] {
   return villaPlan(map).walks.map(({ ring, y }) => ({ ring: ring.map(([u, v]) => villaAt(map, u, v)), y }));
 }
 
-/** The rooms of your home and its garage: rings, the heights of people in them, and the ceiling. */
+/** The rooms of every home, its garage and its car porch: rings, the heights of people in them, and the ceiling. */
 export function villaRooms(map: MapData): Room[] {
   if (!map.villas) return [];
-  const ground: Ground = (u, v) => groundY(...villaAt(map, u, v)), l = LOTS[HOME_LOT];
-  const y = lotGround(ground, l, HOUSE).top + FLOOR, g = lotGround(ground, l, GARAGE), [a0, a1, b0, b1] = HOME_BODY;
-  const room = ([p0, p1, q0, q1]: Rect, from: number, to: number, ceiling: number): Room => ({
-    ring: ([[p0, q0], [p1, q0], [p1, q1], [p0, q1]] as Pt[]).map(([a, b]) => villaAt(map, ...lotPoint(l, a, b))), y0: from, y1: to, ceiling,
+  const ground: Ground = (u, v) => groundY(...villaAt(map, u, v));
+  return LOTS.flatMap((l) => {
+    const h = HOMES[l.look], y = lotGround(ground, l, HOUSE).top + FLOOR, g = lotGround(ground, l, GARAGE);
+    const room = (pts: readonly Pt[], from: number, to: number, ceiling: number): Room => ({ ring: pts.map(([a, b]) => villaAt(map, ...lotPoint(l, a, b))), y0: from, y1: to, ceiling });
+    const ring = ([a0, a1, b0, b1]: Rect): Pt[] => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
+    return [
+      ...h.rooms.map((r) => room(r, y - 0.6, y + h.ceiling - 0.7, y + h.ceiling)),
+      room(ring(h.porch), g.low - 1, y + h.porchCeiling - 0.7, y + h.porchCeiling),
+      room(ring(GARAGE), g.low - 1, g.top + GARAGE_CEILING - 0.7, g.top + GARAGE_CEILING),
+    ];
   });
-  const down = ([[a0, a1, BACK_B, b1], [a0, SIDE_A, b0, BACK_B], [SIDE_A, a1, b0, BACK_B]] as Rect[]).map((r) => room(r, y - 0.6, y + HOME_CEILING - 0.7, y + HOME_CEILING));
-  return [...down, room(PORCH, g.low - 1, y + PORCH_CEILING - 0.7, y + PORCH_CEILING), room(GARAGE, g.low - 1, g.top + GARAGE_CEILING - 0.7, g.top + GARAGE_CEILING)];
 }
 
-/** Your home and its garage, or right beside them. */
+/** In a home or its garage, or right beside them. */
 export function nearHome(map: MapData, x: number, z: number): boolean {
   if (!map.villas) return false;
-  const l = LOTS[HOME_LOT], a = (x - map.villas.x - l.u) * l.hand, b = HOUSE_V - (z - map.villas.z) * l.side;
-  return a > HOME_BODY[0] - 9 && a < GARAGE[1] + 3 && b > HOME_BODY[2] - 4 && b < HOME_BODY[3] + 6;
+  const u = x - map.villas.x, v = z - map.villas.z;
+  if (u < 0 || u > DEPTH || Math.abs(v) > HALF) return false;
+  return LOTS.some((l) => {
+    const a = (u - l.u) * l.hand, b = HOUSE_V - v * l.side, [a0, , b0, b1] = HOMES[l.look].body;
+    return a > a0 - 9 && a < GARAGE[1] + 3 && b > b0 - 4 && b < b1 + 6;
+  });
 }
 
-/** Where you use the bed and the cupboard, and from how far (m); the floor's height with it. */
-export function homeSpot(map: MapData, id: keyof typeof HOME_SPOTS): { x: number; y: number; z: number; r: number } {
-  const l = LOTS[HOME_LOT], s = HOME_SPOTS[id], [x, z] = villaAt(map, ...lotPoint(l, s.a, s.b));
+/** Which villa's lot this is, or -1. */
+export function villaNumber(map: MapData, x: number, z: number): number {
+  if (!map.villas) return -1;
+  const u = x - map.villas.x, v = z - map.villas.z;
+  return LOTS.findIndex((l) => Math.abs(u - l.u) < LOT / 2 && v * l.side > 5 && v * l.side < HALF);
+}
+
+/** Where you use the bed and the cupboard of a villa, and from how far (m); the floor's height with it. */
+export function homeSpot(map: MapData, id: 'bed' | 'cupboard', slot = HOME_LOT): { x: number; y: number; z: number; r: number } {
+  const l = LOTS[slot], s = HOMES[l.look].spots[id], [x, z] = villaAt(map, ...lotPoint(l, s.a, s.b));
   return { x, y: lotGround((u, v) => groundY(...villaAt(map, u, v)), l, HOUSE).top + FLOOR, z, r: s.r };
 }
 
-/** The bays of your garage: where a vehicle stands in each, nose out. */
-export function homeBays(map: MapData): { x: number; z: number; a: number }[] {
+/** The bays of a villa's garage: where a vehicle stands in each, nose out. */
+export function homeBays(map: MapData, slot = HOME_LOT): { x: number; z: number; a: number }[] {
   if (!map.villas) return [];
-  const l = LOTS[HOME_LOT];
+  const l = LOTS[slot];
   return BAYS.map((a) => {
     const [x, z] = villaAt(map, ...lotPoint(l, a, BAY_B));
     return { x, z, a: l.side < 0 ? 0 : Math.PI };

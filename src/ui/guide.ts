@@ -149,7 +149,7 @@ const SECTIONS: Section[] = [
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
           'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',
-          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a hospital bill and get up at the nearest hospital (white HOSPITAL signs) with full health. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
+          'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a hospital bill and get up at the nearest hospital (white HOSPITAL signs) with full health. There are ten hospitals, and an auto or a bike always waits where you get up. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',
           'Police stars (up to 5): 1 star is one bike cop, at 2 a jeep joins and officers get out with lathis, at 3 they have pistols and block the road ahead, at 4 the black team comes, at 5 their armoured van too. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',
           'Police: hurting people, shooting at vehicles or wrecking them gives a star only if someone sees it (Other has the rules). At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
@@ -173,7 +173,9 @@ const SECTIONS: Section[] = [
         return out;
       }
       const list = h('div', 'places');
+      const listed = new Set<string>();
       const place = (en: string, note: string, x: number, z: number): void => {
+        listed.add(en);
         const b = h(d.showPlace ? 'button' : 'div', 'place');
         if (b instanceof HTMLButtonElement) {
           b.type = 'button';
@@ -187,15 +189,19 @@ const SECTIONS: Section[] = [
         const gate = l.id === 'kmc' ? collegeApproach(map) : null;
         place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
-      if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Go into villa 1, Raja Bhavanam: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Your money is saved too, on this phone, when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
+      if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. All six villas are open, each in its own style. Yours is villa 1, Raja Bhavanam, and in a room each player has their own: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Alone, your money, weapons and vehicles are saved on this phone; in a room the cupboard keeps weapons until you leave and the garage repairs. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
       if (map.palace) place(PALACE_NAME, 'The old palace by the river, in the Old City. The gate is open: walk in and go up to the balcony.', ...palaceAt(map, 0, HALF_B - 4));
       if (hasPlaces(map)) for (const p of REAL_PLACES) place(p.name, p.note, ...p.gate);
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
       for (const s of map.police ?? []) place(s.name, 'Police station: after an arrest you come out at its gate.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
       for (const p of map.cityPlaces ?? []) place(p.name, placeNotes[p.kind], p.x, p.z);
+      // Public buildings with no pin of their own: the way there ends in front of them.
+      const civicNotes = { hospital: 'Hospital', office: 'Government office', school: 'Government school or college' };
+      for (const s of map.civic ?? []) if (s.group !== 'hospital' && !listed.has(s.name)) place(s.name, civicNotes[s.group], s.x, s.z);
       for (const s of map.busStops ?? []) place(s.name, 'Bus stop', s.x, s.z);
-      for (const s of map.hospitals ?? []) place(s.name, 'Hospital', s.x, s.z);
+      // The government hospital is a landmark already.
+      for (const s of map.hospitals ?? []) if (!listed.has(s.name)) place(s.name, 'Hospital: if you are knocked out near it you get up here, and an auto or a bike is always waiting.', s.x, s.z);
       out.push(list);
       return out;
     },

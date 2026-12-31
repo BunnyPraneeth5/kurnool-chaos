@@ -13,6 +13,7 @@ import { CityBoardPictures } from './ui/cityBoards';
 import { ShadeMeshes } from './map/shade';
 import { buildRail } from './map/rail';
 import { buildWaterways } from './map/waterways';
+import { CivicMeshes } from './civic/meshes';
 import { PoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
 import { VillaMeshes } from './map/villasMesh';
@@ -186,6 +187,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let palace: PalaceMeshes | undefined;
   let villas: VillaMeshes | undefined;
   let realPlaces: RealPlaceMeshes | undefined;
+  let civic: CivicMeshes | undefined;
   let oldCityBoards: CityBoardMeshes | undefined;
   const cityP = (async () => {
     const map = await mapP;
@@ -224,6 +226,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         const p = new PoliceStations(map);
         sky.onLook((l) => p.setGlow(l.windows));
         return p;
+      },
+      () => {
+        const c = (civic = new CivicMeshes(map, (b) => sky.shadow && SunShadow.city(b)));
+        sky.onLook((l) => c.setGlow(l.windows));
+        return c;
       },
       () => buildHospitals(map),
       () => {
@@ -275,6 +282,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         cityCull.update(camera);
         palace?.update(camera);
         villas?.update(camera);
+        civic?.update(camera);
         realPlaces?.update(camera, performance.now());
         paint();
         if (first) {
@@ -461,6 +469,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     cityCull.update(camera);
     palace?.update(camera);
     villas?.update(camera);
+    civic?.update(camera);
     realPlaces?.update(camera, performance.now());
     borderCull.update(camera);
     headlights.update(camera, !!painter?.glow, (x, z, near) => game.world.heightAt(x, z, near));

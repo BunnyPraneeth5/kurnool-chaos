@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { civicShells } from '../civic/plans';
 import { stationShells } from './stationPlans';
 import type { MapData, Pt } from './types';
 import { groundY } from './terrain';
@@ -126,7 +127,7 @@ export class ShadeMeshes extends THREE.Group {
       return b;
     };
 
-    for (const b of [...map.buildings, ...stationShells(map)]) {
+    for (const b of [...map.buildings, ...stationShells(map), ...civicShells(map)]) {
       const n = b.pts.length;
       if (n < 3) continue;
       const mb = at(b.pts[0][0], b.pts[0][1]);

@@ -3,6 +3,7 @@ import { DEPTH, VILLAS_NAME, villaAt } from '../map/villas';
 import { DRIVE_END, PALACE_NAME, palaceAt } from '../map/palace';
 import { REAL_PLACES, hasPlaces } from '../map/realPlaces';
 import { collegeApproach } from '../map/landmarkModels';
+import { fromPlot } from '../police/sites';
 import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 
 // Named places for the full map's labels and the "you are entering" popup (Bunny 2026-12-05).
@@ -86,6 +87,12 @@ export function buildPlaces(map: MapData): Place[] {
   // The government hospital is a landmark already.
   (map.hospitals ?? []).forEach((h, i) => map.landmarks.some((l) => l.nameEn === h.name) || out.push({ id: `h${i}`, en: h.name, kind: 'hospital', x: h.x, z: h.z, prio: 4, r: 0 }));
   (map.cityPlaces ?? []).forEach((p, i) => out.push({ id: `city-${i}`, en: p.name, te: p.nameTe, kind: 'landmark', x: p.x, z: p.z, prio: 3, r: 0 }));
+  // Public buildings that have no pin yet (src/civic): the way there ends at the front of the plot.
+  for (const s of map.civic ?? []) {
+    if (out.some((p) => p.en === s.name)) continue;
+    const [x, z] = fromPlot(s, 0, -s.plot[1] / 2);
+    out.push({ id: `civic-${s.id}`, en: s.name, kind: 'landmark', x, z, prio: 3, r: Math.max(...s.plot), gate: { x: s.x, z: s.z } });
+  }
   (map.busStops ?? []).forEach((s, i) => out.push({ id: `bus-${i}`, en: s.name, te: s.nameTe, kind: 'landmark', x: s.x, z: s.z, prio: 4, r: 0 }));
   return out;
 }

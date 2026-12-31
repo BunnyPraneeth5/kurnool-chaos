@@ -38,16 +38,17 @@ export class HomeCard {
     this.shown = now;
     this.el.hidden = !this.spot;
     this.el.className = `standcard ${this.spot ?? ''}`;
-    this.el.replaceChildren(...(this.spot === 'bed' ? this.bed() : this.spot === 'cupboard' ? this.cupboard() : this.spot === 'garage' ? this.garage() : []));
+    this.el.replaceChildren(...(this.spot === 'bed' ? this.bed() : this.spot === 'cupboard' ? this.cupboard() : this.spot === 'garage' ? this.garage() : this.spot === 'guest' ? [h('div', 'stallname', 'Not your villa'), h('div', 'cardnote', `Yours is ${this.game.home.name}`)] : []));
   }
 
   /** Everything the card depends on. */
   private key(): string {
     const g = this.game, home = g.home;
     if (!this.spot) return '';
+    if (this.spot === 'guest') return 'guest';
     if (this.spot === 'bed') return `bed|${home.cannotSleep()}`;
     if (this.spot === 'garage') return `garage|${home.garage().map((c) => `${c.name}${c.here}`)}`;
-    const list = (x: { have: readonly WeaponId[]; ammo: Partial<Record<WeaponId, number>> } | null): string => (x ? x.have.map((id) => `${id}${x.ammo[id] ?? ''}`).join() : '-');
+    const list = (x: { have: readonly WeaponId[]; ammo: Partial<Record<WeaponId, number>> }): string => x.have.map((id) => `${id}${x.ammo[id] ?? ''}`).join();
     return `cupboard|${list(g.combat.own)}|${list(home.cupboard)}`;
   }
 
@@ -88,7 +89,6 @@ export class HomeCard {
   private cupboard(): HTMLElement[] {
     const { home, combat } = this.game, cup = home.cupboard;
     const title = h('div', 'stallname', 'Weapon cupboard');
-    if (!cup) return [title, h('div', 'cardnote', 'It keeps your weapons when you play alone, not in a room')];
     const row = (name: string, from: { have: readonly WeaponId[]; ammo: Partial<Record<WeaponId, number>> }, none: string, run: (id: WeaponId) => void): HTMLElement => {
       const r = h('div', 'cardrow'), ids = from.have.filter((id) => id !== 'fists');
       r.append(h('span', 'cardnote', ids.length ? name : none));
@@ -101,14 +101,14 @@ export class HomeCard {
     return [
       title,
       row('Put in:', combat.own, 'You carry no weapons', (id) => home.put(id)),
-      row('Take out:', cup, 'Empty. What you put in stays here, even when you close the game', (id) => home.take(id)),
+      row('Take out:', cup, home.alone ? 'Empty. What you put in stays here, even when you close the game' : 'Empty. What you put in stays here until you leave the room', (id) => home.take(id)),
     ];
   }
 
   private garage(): HTMLElement[] {
     const { home } = this.game, cars = home.garage();
     const title = h('div', 'stallname', home.alone ? `Garage ${cars.length}/${GARAGE_SPOTS}` : 'Garage');
-    if (!home.alone) return [title, h('div', 'cardnote', 'It keeps your vehicles when you play alone, not in a room')];
+    if (!home.alone) return [title, h('div', 'cardnote', 'Drive in and stop: your vehicle is repaired')];
     const out: HTMLElement[] = [title];
     if (cars.length) out.push(h('div', 'cardnote', cars.map((c) => (c.here ? c.name : `${c.name} (out)`)).join(' · ')));
     out.push(h('div', 'cardnote', 'Park inside and get out: repaired, and still here next time you play'));
