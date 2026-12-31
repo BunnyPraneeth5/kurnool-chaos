@@ -4,7 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2027-01-01 — Villas, ten hospitals, government buildings, start here
 
-On `bunny/characters`, **not merged, not live**: waits for Bunny's yes. Pictures: `docs/design/places/pictures/`. Tasks T.1 to T.4 in `TASKS.md`.
+Live, merged into `main` after Bunny said yes. Pictures: `docs/design/places/pictures/`. Tasks T.1 to T.4 in `TASKS.md`.
 
 - **Villas** (`src/map/villaInteriors.ts`, `villaHome.ts`, `villasMesh.ts`): all six open, each in its own style. In a room everybody gets their own (`src/economy/home.ts`); there the cupboard keeps weapons only until you leave.
 - **Hospitals 84 to 10** (`HOSPITALS_KEPT` in `scripts/osm/build.mjs`); an auto or a bike always waits where you get up (`src/vehicles/hospitalRide.ts`).
@@ -15,7 +15,7 @@ On `bunny/characters`, **not merged, not live**: waits for Bunny's yes. Pictures
 
 **Known:** the buildings are closed, and verandas and high steps are solid. The Government Hospital has about 29,000 triangles, the others at most 15,000.
 
-**Next:** Bunny looks; then step 4, normal house types (not approved yet). Brawl and Team Deathmatch less confusing: ask what confused them.
+**Next:** Bunny tries it on a phone; then step 4, normal house types (not approved yet). Brawl and Team Deathmatch less confusing: ask what confused them.
 
 ## 2027-01-01 — Chitikelo, the new phone shop
 
