@@ -7,6 +7,7 @@ import { RoadIndex } from '../src/map/roadIndex';
 import grounds from '../src/map/transportGrounds.json';
 import type { Pt } from '../src/map/types';
 import { compoundWall } from '../src/map/buildingStyle';
+import { onPlot } from '../src/police/sites';
 import { pointInRing } from '../src/util/rng';
 import { CollisionWorld } from '../src/map/collision';
 import { spawnParkedVehicles } from '../src/vehicles/parked';
@@ -99,13 +100,11 @@ it('uses the mapped landmark buildings and keeps the modeled entrance piers off 
   const map = await loadRealMapWithTerrain();
   const facades = [...landmarkWallColours(map).keys()];
   expect(facades.length).toBeGreaterThanOrEqual(3);
-  for (const [id, buildingKind] of [['station', 'train_station'], ['ggh', 'hospital']]) {
-    const pin = map.landmarks.find((l) => l.id === id)!;
-    expect(facades.some((b) => b.kind === buildingKind && pointInRing(pin.x, pin.z, b.pts))).toBe(true);
-  }
+  const station = map.landmarks.find((l) => l.id === 'station')!;
+  expect(facades.some((b) => b.kind === 'train_station' && pointInRing(station.x, station.z, b.pts))).toBe(true);
   const roads = new RoadIndex(map);
   const piers = landmarkPierWalls(map);
-  expect(piers).toHaveLength(8);
+  expect(piers).toHaveLength(6);
   const localBuildings = map.buildings.filter((b) => piers.some((rim) =>
     Math.hypot(b.pts[0][0] - rim[0][0], b.pts[0][1] - rim[0][1]) < 100
   ));
@@ -130,10 +129,6 @@ it('uses the mapped landmark buildings and keeps the modeled entrance piers off 
 it('builds the civic landmarks and keeps the surveyed fixtures off the roads', async () => {
   const map = await loadRealMapWithTerrain();
   const roads = new RoadIndex(map);
-  const court = map.cityPlaces?.find((place) => place.kind === 'civic' && place.x === 2995.1 && place.z === -3057.3);
-  expect(court).toBeDefined();
-  const collectorate = map.buildings.find((b) => b.holes?.length === 2);
-  expect(collectorate).toBeDefined();
   for (const ring of civicFixtureWalls(map)) {
     for (const [x, z] of ring) {
       const edge = roads.nearest(x, z)!;
@@ -145,8 +140,7 @@ it('builds the civic landmarks and keeps the surveyed fixtures off the roads', a
   vi.stubGlobal('FontFace', class { load() { return Promise.resolve(this); } });
   try {
     const scene = buildLandmarkModels(map);
-    for (const id of ['ggh-gate', 'college-library', 'raj-vihar-stop', 'collectorate',
-      'municipal-office', 'abdul-wahab-gumbaj', 'district-court', 'indoor-stadium', 'outdoor-stadium']) {
+    for (const id of ['ggh-gate', 'raj-vihar-stop', 'raj-vihar-hotel', 'abdul-wahab-gumbaj', 'indoor-stadium', 'outdoor-stadium']) {
       const model = scene.getObjectByName(id);
       expect(model, id).toBeDefined();
       expect(new Box3().setFromObject(model!).isEmpty(), id).toBe(false);
@@ -154,5 +148,15 @@ it('builds the civic landmarks and keeps the surveyed fixtures off the roads', a
     await Promise.resolve();
   } finally {
     vi.unstubAllGlobals();
+  }
+}, 30000);
+
+it('keeps every kept landmark wall off the public buildings’ plots', async () => {
+  const map = await loadRealMapWithTerrain();
+  expect(map.civic?.length).toBeGreaterThan(0);
+  for (const ring of [...civicFixtureWalls(map), ...landmarkPierWalls(map)]) {
+    for (const [x, z] of ring) {
+      for (const site of map.civic!) expect(onPlot(site, x, z), `${site.name} at ${x}, ${z}`).toBe(false);
+    }
   }
 }, 30000);

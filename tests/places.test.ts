@@ -44,4 +44,11 @@ describe('names on the map', () => {
     expect(names.filter((n) => /Police Station$/.test(n) && !n.startsWith('Kurnool '))).toEqual([]);
     expect(names.filter((n) => /Rayala|Vaidya/.test(n))).toEqual([]);
   }, 30000);
+
+  it('pins every public building once', async () => {
+    const map = await loadRealMapWithTerrain();
+    const places = buildPlaces(map);
+    expect(map.civic?.length).toBeGreaterThan(0);
+    for (const s of map.civic!) expect(places.filter((p) => p.en === s.name), s.name).toHaveLength(1);
+  }, 30000);
 });
