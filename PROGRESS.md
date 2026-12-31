@@ -4,7 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2026-12-31 — The other vehicles in the game, start here
 
-On `bunny/characters`, **not live**: merge and push only when Bunny says so. Pictures from the game: `docs/design/vehicles/in-game/`. Page: `docs/design/vehicles/game.html` (dev server, `?low` for the phone version).
+Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures from the game: `docs/design/vehicles/in-game/`. Page: `docs/design/vehicles/game.html` (dev server, `?low` for the phone version).
 
 **New bodies** (`src/vehicles/looks/`): 14, light versions of the samples (the SUV has a second, white one for the boss). One mesh each, 2,200 to 4,600 triangles, fewer with low graphics. Red, yellow, green and orange cars are the small car, the others the family car. The old garage models are used only for the police car of the game rounds.
 
@@ -16,9 +16,9 @@ On `bunny/characters`, **not live**: merge and push only when Bunny says so. Pic
 
 **Checked:** day and night, high and low graphics, every vehicle driven in a room of two. All tests, build and typecheck pass. **Not checked:** a real phone.
 
-**Found, not fixed:** a shared vehicle a friend leaves on another height (a hill) stands at its old height on the other screens. Older than this work: `setCar` in `src/net/remotePlayers.ts` copies x and z, not y. Waiting for Bunny's say.
+**Older bug fixed:** a shared vehicle a friend left on a hill stood at its old height on the other screens. `standAt` in `src/net/remotePlayers.ts` now puts it on the ground there, or on the bridge they were on, tilted with the slope. Checked in a room of two with five vehicles on Jagannatha Gattu.
 
-**Next:** Bunny's say on going live, then weapons (pictures first).
+**Next:** Bunny's phone check, then weapons (talk first, then pictures).
 
 ## 2026-12-31 — Pictures of the other vehicles
 
