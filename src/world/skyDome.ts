@@ -14,12 +14,12 @@ const DRIFT_S = 1500;
 export const SUN_R = 0.05;
 export const MOON_R = 0.043;
 
-/** Smooth noise that repeats without a seam, 0..1, in `size` x `size` values. */
-export function cloudNoise(size = NOISE): Float32Array {
+/** Smooth noise that repeats without a seam, 0..1, in `size` x `size` values. `from`: how many of its largest lumps fit across; `keep`: how strong each finer layer is. */
+export function cloudNoise(size = NOISE, from = 4, keep = 0.55): Float32Array {
   const out = new Float32Array(size * size);
   let seed = 11, sum = 0;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let cells = 4, amp = 1; cells <= size / 4; cells *= 2, amp *= 0.55) {
+  for (let cells = from, amp = 1; cells <= size / 4; cells *= 2, amp *= keep) {
     const grid = Float32Array.from({ length: cells * cells }, rnd), step = cells / size;
     sum += amp;
     for (let y = 0; y < size; y++) {

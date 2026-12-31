@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import { mapCanopies } from './pilotDistrict';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData, Pt, Worship } from './types';
@@ -907,7 +908,7 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
   }
 
   // Meshes.
-  const propMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: propAtlas(anisotropy, map) });
+  const propMat = surface(new THREE.MeshLambertMaterial({ vertexColors: true, map: propAtlas(anisotropy, map) }), 'wall');
   shineBoards(propMat);
   for (const [k, mb] of props) {
     if (mb.empty) continue;
@@ -915,7 +916,7 @@ export function buildProps(map: MapData, quality: QualitySettings, anisotropy: n
     m.name = `props ${k}`;
     group.add(m);
   }
-  const kerbMat = new THREE.MeshLambertMaterial({ map: stripeTexture() });
+  const kerbMat = surface(new THREE.MeshLambertMaterial({ map: stripeTexture() }), 'wall');
   for (const [k, mb] of kerbs) {
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), kerbMat);

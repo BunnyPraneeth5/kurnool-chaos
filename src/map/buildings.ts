@@ -1,5 +1,6 @@
 import { fortBuilding, landmarkWallColours } from './landmarkModels';
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import type { Building, MapData, Pt } from './types';
 import type { QualitySettings } from '../world/quality';
 import { SolidMeshBuilder } from './meshBuilder';
@@ -619,6 +620,7 @@ export function buildBuildings(map: MapData, quality: QualitySettings, anisotrop
     emissiveIntensity: 0.85,
   });
   patchAtlas(mat);
+  surface(mat, 'wall');
 
   const group = new BuildingMeshes();
   group.name = 'buildings';

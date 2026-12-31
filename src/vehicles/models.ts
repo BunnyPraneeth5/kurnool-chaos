@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { solid, surface } from '../world/surfaces';
 import { hdrUniform } from '../world/hdr';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
@@ -163,7 +164,7 @@ if (vLamp > 0.5) {
 
 /** One vehicle's own material: shares the shader with every other vehicle, holds its paint and damage. */
 function bodyMaterial(colour: number): THREE.MeshLambertMaterial {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas });
+  const mat = surface(new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas }), 'vehicle');
   const uPaint = { value: new THREE.Color(colour) };
   const uDent = { value: 0 };
   const uDentSide = { value: new THREE.Vector4() };
@@ -216,7 +217,7 @@ function applyBody(mesh: THREE.Mesh): void {
 
 function vehicleBody(type: VehicleType, colour: number, model?: GarageId): THREE.Mesh {
   // Made with its body right away (no throwaway geometry and material); applyBody gives it its own paint.
-  const mesh = new THREE.Mesh(bodyGeometry(type, bodyId(type, false, model)), bodyMat);
+  const mesh = solid(new THREE.Mesh(bodyGeometry(type, bodyId(type, false, model)), bodyMat));
   mesh.rotation.order = 'YXZ';
   mesh.userData.vehicle = type;
   mesh.userData.colour = colour;
@@ -504,7 +505,7 @@ export function buildCowMesh(): { mesh: THREE.SkinnedMesh; walk: (phase: number,
     geos.forEach(geo => geo.dispose());
     if (!cowGeometry) throw new Error('Could not build cow geometry');
   }
-  const mesh = new THREE.SkinnedMesh(cowGeometry, bodyMat);
+  const mesh = solid(new THREE.SkinnedMesh(cowGeometry, bodyMat));
   mesh.add(root);
   mesh.bind(new THREE.Skeleton([root, ...joints]));
   mesh.computeBoundingSphere();

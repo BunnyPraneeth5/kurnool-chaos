@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData } from './types';
 import { groundY } from './terrain';
@@ -57,7 +58,7 @@ function drawBoard(c: HTMLCanvasElement, station: Station, telugu = false): void
 export function buildPoliceStations(map: MapData): THREE.Group {
   const group = new THREE.Group();
   group.name = 'police-stations';
-  const frameMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const frameMaterial = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
   const frameParts = [
     new THREE.BoxGeometry(4.2, 1.64, 0.15).translate(0, 3.3, 0),
     ...[-1.8, 1.8].map((x) => new THREE.BoxGeometry(0.2, 3.4, 0.2).translate(x, 1.7, -0.05)),

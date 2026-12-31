@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import type { MapData, Pt } from './types';
 import { FlatMeshBuilder, SolidMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
@@ -33,7 +34,7 @@ export class VillaMeshes extends THREE.Group {
   private readonly glass = new THREE.MeshLambertMaterial({ color: 0x3a6074, emissive: GLASS_LIT, emissiveIntensity: 0 });
   private readonly lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
   private readonly water = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1f9ec0, emissiveIntensity: 0 });
-  private readonly rooms = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private readonly rooms = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
   private readonly pool = new THREE.MeshBasicMaterial({
     vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
@@ -109,13 +110,13 @@ export class VillaMeshes extends THREE.Group {
       this.add(m);
       return m;
     };
-    const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const paint = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
     for (const mb of painted) add(mb, paint, 'villa walls and houses');
     this.inside = add(rooms, this.rooms, 'villa rooms');
     add(builders.glass, this.glass, 'villa windows');
     add(builders.lamp, this.lamp, 'villa lamps');
     add(builders.water, this.water, 'villa water');
-    add(this.ground(map, low), new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3 }), 'villa ground');
+    add(this.ground(map, low), surface(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3 }), 'ground'), 'villa ground');
     this.boards(map, plates);
     this.pools = this.lightPools(map);
     this.halos = glowPoints(LAMPS.flatMap(([u, v]) => {

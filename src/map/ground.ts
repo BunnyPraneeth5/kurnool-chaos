@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import type { MapData } from './types';
 import { terrain } from './terrain';
 
@@ -31,7 +32,7 @@ export function buildGround(map: MapData): THREE.Group {
   const m = t.meta;
   const group = new THREE.Group();
   group.name = 'ground';
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mat = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground');
   const c = new THREE.Color();
 
   for (let cj = 0; cj < m.h - 1; cj += CHUNK_CELLS) {

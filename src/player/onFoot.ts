@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { solid } from '../world/surfaces';
 import { softRound } from '../world/soft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CollisionWorld } from '../map/collision';
@@ -136,7 +137,7 @@ function weaponModel(id: WeaponId, material: THREE.Material): THREE.Object3D | n
   const key = `weapon:${id}`;
   const cached = geoCache.get(key);
   if (cached) for (const p of parts) p.dispose();
-  return new THREE.Mesh(cached ?? merged(key, () => parts), material);
+  return solid(new THREE.Mesh(cached ?? merged(key, () => parts), material));
 }
 
 export interface FootExtras {
@@ -196,12 +197,12 @@ export class OnFootPlayer {
     const b = this.body;
     b.position.y = HIP;
     this.figure.add(b);
-    this.torso = new THREE.Mesh(standingTorso(shirt, HIP), vertexMat);
+    this.torso = solid(new THREE.Mesh(standingTorso(shirt, HIP), vertexMat));
     b.add(this.torso);
     const limb = (x0: number, y0: number, geometry: THREE.BufferGeometry): Limb => {
       const g = new THREE.Group();
       g.position.set(x0, y0 - HIP, 0);
-      g.add(new THREE.Mesh(geometry, vertexMat));
+      g.add(solid(new THREE.Mesh(geometry, vertexMat)));
       b.add(g);
       return g;
     };

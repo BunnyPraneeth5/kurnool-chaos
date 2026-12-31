@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import type { MapData } from './types';
 import { FlatMeshBuilder, SolidMeshBuilder, drapePolygon } from './meshBuilder';
 import { groundY } from './terrain';
@@ -22,7 +23,7 @@ const FUN = [0xc8402f, 0xf2b93b, 0x2f78b7, 0x3f9a58, 0xd9608f] as const;
 export class RealPlaceMeshes extends THREE.Group {
   private readonly lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
   private readonly glass = new THREE.MeshLambertMaterial({ color: 0x3a6074, emissive: 0xffc36b, emissiveIntensity: 0 });
-  private readonly paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private readonly paint = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
   private wheel: THREE.Mesh | null = null;
   private cabins: THREE.InstancedMesh | null = null;
   private carousel: THREE.Mesh | null = null;
@@ -34,7 +35,7 @@ export class RealPlaceMeshes extends THREE.Group {
     if (!hasPlaces(map)) return;
     const low = quality.level === 'low';
     const lamps = new SolidMeshBuilder(), glass = new SolidMeshBuilder(), signs = new SolidMeshBuilder();
-    const ground = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const ground = surface(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'wall');
     const place = new THREE.Matrix4(), colour = new THREE.Color(), white = new THREE.Color(0xffffff);
     const onRoad = roadInBox(map);
     for (const { id, parts, plates, patches } of placePlans(map)) {

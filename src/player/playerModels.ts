@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { solid } from '../world/surfaces';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const skin = 0xbc825d;
@@ -308,5 +309,5 @@ export function seatedAvatar(shirt: number, pose: SeatedPose): THREE.Mesh {
     g = merge(parts);
     seats.set(key, g);
   }
-  return new THREE.Mesh(g, playerMaterial);
+  return solid(new THREE.Mesh(g, playerMaterial));
 }

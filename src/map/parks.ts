@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData, Pt } from './types';
 import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
@@ -108,13 +109,15 @@ export function buildParks(map: MapData): THREE.Group {
   });
 
   if (!mb.empty) {
-    const mat = new THREE.MeshLambertMaterial({
+    const mat = surface(new THREE.MeshLambertMaterial({
       vertexColors: true,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
-    });
-    group.add(new THREE.Mesh(mb.build(), mat));
+    }), 'ground');
+    const grass = new THREE.Mesh(mb.build(), mat);
+    grass.name = 'park ground';
+    group.add(grass);
   }
 
   // One instanced mesh per 500 m chunk, so trees out of view are culled.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import type { MapData, Pt, RailRun } from './types';
 import { SolidMeshBuilder } from './meshBuilder';
 import { box, boxRing, offsetLine } from './props';
@@ -346,7 +347,7 @@ export function buildRail(map: MapData): THREE.Group {
     }
   }
 
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: trackTexture() });
+  const mat = surface(new THREE.MeshLambertMaterial({ vertexColors: true, map: trackTexture() }), 'ground');
   for (const [k, mb] of chunks) {
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), mat);

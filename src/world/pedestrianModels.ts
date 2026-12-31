@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { solid } from './surfaces';
 import { softRound } from './soft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -123,7 +124,7 @@ export function createPedestrianMeshes(capacity: number): THREE.InstancedMesh[] 
     const instanceGeometry = geometry.clone();
     const skin = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     instanceGeometry.setAttribute('instanceSkin', skin.setUsage(THREE.DynamicDrawUsage));
-    const mesh = new THREE.InstancedMesh(instanceGeometry, material, capacity);
+    const mesh = solid(new THREE.InstancedMesh(instanceGeometry, material, capacity));
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.name = 'pedestrians: ' + PEDESTRIAN_OUTFITS[index];
