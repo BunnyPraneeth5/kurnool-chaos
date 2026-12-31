@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type GarageId =
@@ -478,10 +479,10 @@ function createVehicleAtlas(): THREE.Texture {
 
 const vehicleAtlas = createVehicleAtlas();
 
-export const garageMaterial: THREE.Material = new THREE.MeshLambertMaterial({
+export const garageMaterial: THREE.Material = surface(new THREE.MeshLambertMaterial({
   vertexColors: true,
   map: vehicleAtlas,
-});
+}), 'vehicle');
 
 // =========================================================================
 // 2. MERGED GEOMETRY BUILDER

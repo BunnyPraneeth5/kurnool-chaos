@@ -41,6 +41,8 @@ export interface CollideResult {
 
 /** A vehicle's speed (m/s) and weight class: kerbs stop slow vehicles, hard hits break things. */
 export interface VehicleHit {
+  /** a corner of the body: hangs over kerbs and ramp edges, which only stop the wheels */
+  corner?: boolean;
   speed: number;
   heavy: boolean;
 }
@@ -501,7 +503,7 @@ export class CollisionWorld {
     let hit = false;
     const r2 = r * r;
     // Kerbs only stop vehicles going slowly; people and fast vehicles go over them.
-    const kerbs = !!veh && veh.speed < KERB_MOUNT;
+    const kerbs = !!veh && !veh.corner && veh.speed < KERB_MOUNT;
     this.out.broke.length = 0;
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
@@ -517,7 +519,7 @@ export class CollisionWorld {
             this.stamp[e] = q;
             if (y !== undefined && (y < this.ylo[e] || y > this.yhi[e])) continue;
             const edge = this.kerb[e];
-            if ((edge === 1 && !kerbs) || (edge === STEP && !veh) || (edge === RAMP_SIDE && !veh) || (edge === PEOPLE_ONLY && veh)) continue;
+            if ((edge === 1 && !kerbs) || (edge === STEP && !veh) || (edge === RAMP_SIDE && (!veh || veh.corner)) || (edge === PEOPLE_ONLY && veh)) continue;
             if (clear > 0 && clear >= this.top[e]) continue; // jumped over it
             const ax = this.ax[e], az = this.az[e];
             const dx = this.bx[e] - ax, dz = this.bz[e] - az;

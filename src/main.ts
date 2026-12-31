@@ -28,6 +28,8 @@ import { canGlow, GlowPainter, keepDistance } from './world/glow';
 import { setHdr } from './world/hdr';
 import { Headlights } from './vehicles/headlights';
 import { useGrade } from './world/grade';
+import { SunShadow } from './world/sunShadow';
+import { usePbr } from './world/surfaces';
 import { detectQuality } from './world/quality';
 import { FogCull } from './world/fogCull';
 import { frameSteps } from './world/frameSteps';
@@ -112,6 +114,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     holdPlayer(); // nobody drives blind
   });
   useGrade(renderer);
+  if (quality.level === 'high') usePbr(renderer.capabilities.getMaxAnisotropy());
   // The glow's buffer costs most on ordinary 1.5x laptop screens; 1.25 looks the same there and pays for it.
   if (glows && quality.pixelRatio > 1.25 && quality.pixelRatio <= 1.5) quality.pixelRatio = 1.25;
   renderer.setPixelRatio(quality.pixelRatio);
@@ -226,6 +229,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     for (const build of parts) {
       await pause();
       const part = build();
+      if (sky.shadow) SunShadow.city(part);
       fixed.push(part);
       scene.add(part);
     }
@@ -233,6 +237,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     const cityCull = new FogCull(fixed);
     const junctionScene = new JunctionScenery(map);
     scene.add(junctionScene.group);
+    if (sky.shadow) SunShadow.city(junctionScene.group);
     flyover = new Flyover(map, camera);
     if (lobbyOpen) {
       // The fly-over behind the start screen.
@@ -332,6 +337,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // Roads and borders (Phase R): drawn from the same data as the collision world's borders.
   const borderMeshes = new BorderMeshes(map, game.world, quality);
   scene.add(borderMeshes.group);
+  if (sky.shadow) SunShadow.city(borderMeshes.group);
   const borderCull = new FogCull([borderMeshes.group]);
   headlights.setStreetLamps(borderMeshes.bulbs);
   sky.onLook((l) => borderMeshes.setLamps(l.lamps)); // street lamps glow at night
@@ -461,9 +467,10 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   let fewer = false;
   const startedAt = performance.now();
   const stepDown = (): void => {
-    const step = nextStep({ pixelRatio: renderer.getPixelRatio(), glow: !!painter?.glow, fewer });
+    const step = nextStep({ shadow: !!sky.shadow?.on, pixelRatio: renderer.getPixelRatio(), glow: !!painter?.glow, fewer });
     if (!step) return;
-    if (step === 'ratio1') renderer.setPixelRatio(1);
+    if (step === 'noShadow') sky.dropShadow();
+    else if (step === 'ratio1') renderer.setPixelRatio(1);
     else if (step === 'noGlow') {
       painter!.glow = false;
       setHdr(false);
@@ -474,8 +481,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       game.life.peds.count = Math.ceil(game.life.peds.count / 2);
     }
     resize();
-    // Next time it loads on low (only if it was Auto).
-    if (currentSettings().quality === null && quality.level === 'high') saveSettings({ quality: 'low' });
+    // Next time it loads on low (only if it was Auto, and going without shadows was not enough).
+    if (step !== 'noShadow' && currentSettings().quality === null && quality.level === 'high') saveSettings({ quality: 'low' });
     game.toast('Running slowly: graphics lowered. Phone → Settings → Graphics quality to change');
   };
   renderer.setAnimationLoop((ts) => {

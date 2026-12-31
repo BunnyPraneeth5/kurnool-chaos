@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import type { MapData, Pt } from './types';
 import { FlatMeshBuilder, SolidMeshBuilder } from './meshBuilder';
 import type { QualitySettings } from '../world/quality';
@@ -22,7 +23,7 @@ export class PalaceMeshes extends THREE.Group {
   private readonly glass = new THREE.MeshLambertMaterial({ color: 0x3a6074, emissive: 0xffc36b, emissiveIntensity: 0 });
   private readonly lamp = new THREE.MeshBasicMaterial({ vertexColors: true });
   private readonly water = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1f9ec0, emissiveIntensity: 0 });
-  private readonly rooms = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private readonly rooms = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
   private readonly pool = new THREE.MeshBasicMaterial({
     vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
@@ -75,12 +76,12 @@ export class PalaceMeshes extends THREE.Group {
       this.add(m);
       return m;
     };
-    add(walls, new THREE.MeshLambertMaterial({ vertexColors: true }), 'palace walls');
+    add(walls, surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'), 'palace walls');
     this.inside = add(rooms, this.rooms, 'palace rooms');
     add(lit.glass, this.glass, 'palace windows');
     add(lit.lamp, this.lamp, 'palace lamps');
     add(lit.water, this.water, 'palace water');
-    add(this.paving(map), new THREE.MeshLambertMaterial({ vertexColors: true }), 'palace yard');
+    add(this.paving(map), surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'), 'palace yard');
     for (const q of plates) this.board(map, q.u, q.v, q.y, q.w, q.h);
 
     const y = yardY(map), posts = LAMP_POSTS.flatMap(([a, b]): Pt[] => [[a, b], [-a, b]]);

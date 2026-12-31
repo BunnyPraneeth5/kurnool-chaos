@@ -123,7 +123,9 @@ describe('solid city', () => {
         const v = new Vehicle(type, 0xffffff, r.x - ux * 7 + uz * side, r.z - uz * 7 - ux * side, r.heading);
         v.kind = 'player';
         v.y = world.heightAt(v.x, v.z);
-        if (v.pushOut(bare)) continue; // no room for the run-up
+        // No room for the run-up: something else stands along it.
+        const room = Array.from({ length: 57 }, (_, k) => k / 8).every((d) => !new Vehicle(type, 0xffffff, v.x + ux * d, v.z + uz * d, r.heading).pushOut(bare, true));
+        if (!room) continue;
         v.speed = speed;
         drives++;
         let hit = false, air = false;

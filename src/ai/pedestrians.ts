@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPedestrianMeshes, createPedestrianShade, PEDESTRIAN_PROFILES } from '../world/pedestrianModels';
+import { groundY } from '../map/terrain';
 import type { CollisionWorld } from '../map/collision';
 import { VEHICLES } from '../vehicles/params';
 import { hullDistance, type Bumper } from '../vehicles/hull';
@@ -511,25 +512,27 @@ export class Pedestrians {
       const hip = PED_HIP * profile.height;
       this.modelScale.set(profile.width, profile.height, profile.width);
       const bob = Math.abs(Math.sin(phase)) * 0.06;
+      // Roads are drawn a little above the ground; footpaths, decks and floors are walked at their drawn height.
+      const lift = y - groundY(x, z) > 0.1 ? 0.01 : 0.12;
       this.q.setFromAxisAngle(this.up, a);
       if (tum?.active) {
         // F.2: tumbling round the hip, across the way they were thrown.
         this.q2.setFromAxisAngle(this.axis.set(Math.cos(tum.heading), 0, -Math.sin(tum.heading)), tum.flip);
         this.q.setFromAxisAngle(this.up, a + tum.twist).premultiply(this.q2);
         this.hipOff.set(0, -hip, 0).applyQuaternion(this.q);
-        this.m.compose(this.p.set(x + this.hipOff.x, y + 0.12 + tum.hipHeight(hip) + this.hipOff.y, z + this.hipOff.z), this.q, this.modelScale);
+        this.m.compose(this.p.set(x + this.hipOff.x, y + lift + tum.hipHeight(hip) + this.hipOff.y, z + this.hipOff.z), this.q, this.modelScale);
       } else if (down) {
         // Lying on their back: tip over round the feet.
         this.q.multiply(this.lie);
-        this.m.compose(this.p.set(x, y + 0.3, z), this.q, this.modelScale);
-      } else this.m.compose(this.p.set(x, y + 0.12 + bob, z), this.q, this.modelScale);
+        this.m.compose(this.p.set(x, y + lift + 0.18, z), this.q, this.modelScale);
+      } else this.m.compose(this.p.set(x, y + lift + bob, z), this.q, this.modelScale);
       const model = this.models[profile.outfit];
       const slot = this.modelCounts[profile.outfit]++;
       model.setMatrixAt(slot, this.m);
       model.setColorAt(slot, this.modelTint.setHex(profile.cloth));
       const skin = this.modelTint.setHex(profile.skin);
       model.geometry.getAttribute('instanceSkin').setXYZ(slot, skin.r, skin.g, skin.b);
-      this.shade.setMatrixAt(k, this.m.makeTranslation(x, y + 0.22, z));
+      this.shade.setMatrixAt(k, this.m.makeTranslation(x, y + lift + 0.1, z));
       k++;
     };
     for (let i = 0; i < n && k < cap; i++) {

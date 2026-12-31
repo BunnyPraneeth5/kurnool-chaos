@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import type { MapData, Pt, Waterway } from './types';
 import { FlatMeshBuilder, SolidMeshBuilder } from './meshBuilder';
 import { box, clipRuns, offsetLine } from './props';
@@ -303,14 +304,14 @@ export function buildWaterways(map: MapData): THREE.Group {
     }
   }
 
-  const wallMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const wallMat = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
   for (const [k, mb] of solids) {
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), wallMat);
     m.name = `canal walls ${k}`;
     group.add(m);
   }
-  const sandMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1 });
+  const sandMat = surface(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1 }), 'ground');
   for (const [k, mb] of sands) {
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), sandMat);

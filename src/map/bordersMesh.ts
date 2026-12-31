@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData, Pt } from './types';
 import type { CollisionWorld } from './collision';
@@ -354,7 +355,7 @@ export class BorderMeshes {
       box(mb, bt.x, bt.z, bt.a, 2.4, 2.4, g + 2.3, g + 2.5, BOOTH_ROOF);
     }
 
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: dividerAtlas() });
+    const mat = surface(new THREE.MeshLambertMaterial({ vertexColors: true, map: dividerAtlas() }), 'wall');
     for (const mb of chunks.values()) if (!mb.empty) this.group.add(new THREE.Mesh(mb.build(), mat));
     this.buildBreakables(b.breakables);
   }
@@ -464,13 +465,14 @@ export class BorderMeshes {
     const head = new THREE.BoxGeometry(0.3, 0.25, 0.6);
     const heads = new THREE.InstancedMesh(head, this.lampMat, lights.length * 2);
     heads.name = 'street lamps';
-    const pool = new THREE.RingGeometry(0, POOL_R, 18, fine ? 3 : 1).rotateX(-Math.PI / 2);
+    const pool = new THREE.RingGeometry(0, POOL_R, 18, fine ? 5 : 1).rotateX(-Math.PI / 2);
     // Bright in the middle, nothing at the rim: a soft pool with no texture.
     const pos = pool.attributes.position;
     const cols: number[] = [];
     for (let i = 0; i < pos.count; i++) {
       const r = Math.hypot(pos.getX(i), pos.getZ(i)) / POOL_R;
-      const k = Math.max(0, 1 - r) ** 1.5;
+      // Fine: falls off like real light, with the square of the distance to the lamp, eased to nothing at the rim.
+      const k = fine ? (1 / (1 + 6 * r * r)) * (1 - r * r) : Math.max(0, 1 - r) ** 1.5;
       cols.push(1 * k, 0.72 * k, 0.38 * k);
     }
     pool.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));

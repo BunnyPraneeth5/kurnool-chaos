@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { groundY } from '../map/terrain';
 import { lampBoost, whenHdr } from './hdr';
+import { SunShadow, shadowStrength } from './sunShadow';
+import { setSurfaceSky } from './surfaces';
 import { SkyDome } from './skyDome';
 import { CYCLE_MS, dayPhase, fixedPhase, lookAt, sunAt, type Look } from './daytime';
 
@@ -27,6 +29,10 @@ export interface Sky {
   hold(phase: number | null): void;
   /** Where in the day the sky is now, 0..1. */
   readonly phase: number;
+  /** No more sun shadows, on a device that turned out slow. */
+  dropShadow(): void;
+  /** Shadows from the sun and moon (high graphics only). */
+  readonly shadow: SunShadow | null;
   /** Jump to a time of day; the clock runs on from there (sleeping at home, only when you play alone). */
   skipTo(phase: number): void;
 }
@@ -41,6 +47,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1);
   scene.add(sun);
+  const shadow = fine ? new SunShadow(renderer, scene, sun) : null;
 
   const group = new THREE.Group();
   scene.add(group);
@@ -60,11 +67,15 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     renderer.setClearColor(look.fog);
     hemi.color.setHex(look.hemiSky);
     hemi.groundColor.setHex(look.hemiGround);
-    hemi.intensity = look.hemi;
-    sun.color.setHex(look.sunColour);
-    sun.intensity = look.sun;
     const s = sunAt(p);
+    // With real shadows more of the light comes from the sun itself, or they would hardly show.
+    const deep = shadow?.on ? shadowStrength(s.height, s.isSun) * (s.isSun ? 1 : 0.4) : 0;
+    hemi.intensity = look.hemi * (1 - 0.42 * deep);
+    sun.color.setHex(look.sunColour);
+    sun.intensity = look.sun * (1 + 0.42 * deep);
     sun.position.set(s.dir[0], s.dir[1], s.dir[2]);
+    shadow?.setSun(s.dir, s.height, s.isSun);
+    setSurfaceSky(look);
     // The disc sits lower than the light so the dusk sun still touches the horizon
     // as it always did; the moon stands where its light comes from.
     const dy = s.isSun ? s.dir[1] - 0.22 : s.dir[1] - 0.05;
@@ -78,6 +89,11 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   whenHdr(() => phase >= 0 && setTime(phase));
 
   return {
+    shadow,
+    dropShadow() {
+      shadow?.off();
+      setTime(phase);
+    },
     get look() {
       return look;
     },
@@ -101,7 +117,9 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
       dome.tick(nowMs, renderer.getPixelRatio());
       group.position.copy(camera.position);
       // Height above the ground under the camera (hills included), not above sea level.
-      const h = Math.max(0, camera.position.y - groundY(camera.position.x, camera.position.z));
+      const ground = groundY(camera.position.x, camera.position.z);
+      const h = Math.max(0, camera.position.y - ground);
+      shadow?.update(camera, ground);
       fog.near = FOG_NEAR + h * 1.5;
       fog.far = FOG_FAR + h * 3;
       // Near plane grows with height so road layers stay crisp from high up.

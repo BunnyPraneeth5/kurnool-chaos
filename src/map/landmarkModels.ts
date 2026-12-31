@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../world/surfaces';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Building, Landmark, MapData, Pt } from './types';
 import { groundY, lowestGround } from './terrain';
@@ -66,7 +67,7 @@ class Masonry {
   }
   attach(group: THREE.Group, map: THREE.Texture | null = null) {
     const geometry = mergeGeometries(this.pieces);
-    group.add(new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({vertexColors:true, map})));
+    group.add(new THREE.Mesh(geometry,surface(new THREE.MeshLambertMaterial({vertexColors:true, map}), 'wall')));
   }
 }
 
@@ -591,11 +592,11 @@ function entranceModel(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop'): THREE
     }
     const apron = new FlatMeshBuilder();
     drapePolygon(() => apron, grounds.rajViharApron as Pt[], [], (px, pz) => groundY(px, pz) + 0.045, new THREE.Color(0x746861), 4);
-    const surface = new THREE.Mesh(apron.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    surface.position.set(-x, -group.position.y, -z);
+    const apronMesh = new THREE.Mesh(apron.build(), surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'));
+    apronMesh.position.set(-x, -group.position.y, -z);
     const paving = new THREE.Group();
     paving.rotation.y = -angle;
-    paving.add(surface);
+    paving.add(apronMesh);
     group.add(paving);
     const label = placeSigns.civic['raj-vihar-stop'];
     board(group, label.name, label.nameTe, 5.8, 0.58,
@@ -759,7 +760,7 @@ function stationConnections(map: MapData): THREE.Group {
   const paving = new FlatMeshBuilder();
   const forecourt = grounds.stationForecourt as Pt[];
   drapePolygon(() => paving, forecourt, [], (x,z) => groundY(x,z)+0.055, new THREE.Color(0xb8ac97), 4);
-  group.add(new THREE.Mesh(paving.build(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  group.add(new THREE.Mesh(paving.build(), surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall')));
 
   const masonry = new Masonry();
   const blue = 0x47768d, steel = 0xb8c0bd;
@@ -965,7 +966,7 @@ function busTerminalModel(map: MapData): THREE.Group | null {
   signsTex.colorSpace = THREE.SRGBColorSpace;
   const signMesh = mergeGeometries(signs);
   if (signMesh) group.add(new THREE.Mesh(signMesh, new THREE.MeshBasicMaterial({ map: signsTex, side: THREE.DoubleSide })));
-  group.add(new THREE.Mesh(apron.build(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  group.add(new THREE.Mesh(apron.build(), surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall')));
   slab.attach(group);
   return group;
 }

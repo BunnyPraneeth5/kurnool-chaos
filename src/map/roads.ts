@@ -1,5 +1,6 @@
 import { roadOffsets, roadSectionCount } from './roadRibbon.mjs';
 import * as THREE from 'three';
+import { surface as made } from '../world/surfaces';
 import { junctionsOf, ZEBRA } from '../ai/junctions';
 import type { MapData, Pt } from './types';
 import { hasRajStreet, rajPoint } from './rajStreet';
@@ -335,7 +336,7 @@ function addFlyovers(map: MapData, group: THREE.Group): void {
       quad(mb, p, q, band, band, top - 0.35, top - 0.35, ez / l, -ex / l);
     }
   }
-  const material = new THREE.MeshLambertMaterial({ map: bridgePaint(), vertexColors: true });
+  const material = made(new THREE.MeshLambertMaterial({ map: bridgePaint(), vertexColors: true }), 'wall');
   for (const [key, mb] of chunks) {
     const mesh = new THREE.Mesh(mb.build(), material);
     mesh.name = `bridge structures ${key}`;
@@ -714,12 +715,12 @@ export function buildRoads(map: MapData): THREE.Group {
     for (let s = 0; s < DISC_SEGMENTS; s++) mb.tri(c, ring[s], ring[(s + 1) % DISC_SEGMENTS]);
   }
 
-  const mat = new THREE.MeshLambertMaterial({
+  const mat = made(new THREE.MeshLambertMaterial({
     vertexColors: true,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
-  });
+  }), 'road');
   const group = new THREE.Group();
   group.userData.humps = humps;
   group.name = 'roads';

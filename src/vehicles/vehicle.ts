@@ -4,7 +4,7 @@ import type { MoveInput } from '../player/input';
 import { REVERSE_ACC, REVERSE_TOP, VEHICLES, type VehicleParams, type VehicleType } from './params';
 import { addDent, buildVehicleMesh, hitSide, setBrakeLight } from './models';
 import { bump, flingDir } from './ram';
-import { overlap, type Bumper } from './hull';
+import { crash as touching, type Bumper } from './hull';
 
 // Arcade driving model ported from the demo's updPlayer() car branch.
 // Runs in fixed 1/120 s sub-steps so fast vehicles never pass through walls.
@@ -12,6 +12,7 @@ import { overlap, type Bumper } from './hull';
 const SUBSTEP = 1 / 120;
 const HARD_HIT = 9; // m/s; faster wall hits lose half their speed
 const HARD_BUMP = 10; // m/s; faster vehicle hits are crashes
+const GRAZE = 0.25; // a hit along the side costs at least this share of a full one
 const RAM_ONCE_S = 0.8; // a vehicle we rammed counts again after this
 const RIDE_Y = 0.12; // wheels sit on the road layers
 // Jumps (F.13): when the ground falls away faster than this in one frame while we were going
@@ -236,15 +237,15 @@ export class Vehicle implements Bumper {
     this.kvz -= this.kvz * 2.2 * h;
 
     // Walls: push the collision circles out.
-    const hit = this.pushOut(world);
+    const hit = this.pushOut(world, true);
     if (hit) {
       if (!this.wasHit && Math.abs(this.speed) > HARD_HIT) {
         // The wall is the way opposite to how it pushed us out. Along it is a scrape, straight on the full hit.
         const pl = Math.hypot(this.pushX, this.pushZ);
         const square = pl > 1e-6 ? Math.abs(Math.sin(this.va) * this.pushX + Math.cos(this.va) * this.pushZ) / pl : 1;
         this.impact = Math.max(this.impact, Math.abs(this.speed) * 0.55 * Math.max(0.3, square));
-        this.speed *= 0.45;
-        crash = 0.5;
+        this.speed *= 1 - 0.55 * Math.max(GRAZE, square); // along a wall you keep most of it
+        crash = 0.5 * Math.max(0.4, square);
         if (pl > 1e-6) this.dentFrom(this.x - (this.pushX / pl) * 2.5, this.z - (this.pushZ / pl) * 2.5);
         else this.dentFrom(this.x + Math.sin(this.va) * Math.sign(this.speed || 1) * 2.5, this.z + Math.cos(this.va) * Math.sign(this.speed || 1) * 2.5);
       } else {
@@ -258,7 +259,7 @@ export class Vehicle implements Bumper {
     // friend's does too, on their own screen, so each of us moves our own part.
     for (const o of others) {
       if (o === this) continue;
-      const push = overlap(this, o);
+      const push = touching(this, o);
       if (!push) continue;
       const movable = !!o.shove || !!o.id;
       const b = movable ? bump(t.mass, VEHICLES[o.type].mass, this.speed) : { mine: 1, kept: 0.45, fling: 0 };
@@ -299,8 +300,11 @@ export class Vehicle implements Bumper {
       this.x += push.x * mine;
       this.z += push.z * mine;
       if (Math.abs(this.speed) > HARD_BUMP) {
-        this.impact = Math.max(this.impact, Math.abs(this.speed) * (1 - b.kept));
-        this.speed *= b.kept;
+        // Side by side it is a scrape, nose on it is the full hit.
+        const square = Math.abs(Math.sin(this.va) * push.x + Math.cos(this.va) * push.z) / (Math.hypot(push.x, push.z) || 1);
+        const kept = 1 - (1 - b.kept) * Math.max(GRAZE, square);
+        this.impact = Math.max(this.impact, Math.abs(this.speed) * (1 - kept));
+        this.speed *= kept;
         crash = Math.max(crash, 0.55);
         this.bumped = o;
         this.dentFrom(o.x, o.z);
@@ -319,17 +323,22 @@ export class Vehicle implements Bumper {
     return this.rams.some((r) => r.o === o || (!!o.id && r.o.id === o.id));
   }
 
-  /** Push every collision circle out of walls; true if anything was hit. */
-  pushOut(world: CollisionWorld): boolean {
+  /** Push every collision circle out of walls (with `corners` the body's four corners too); true if anything was hit. */
+  pushOut(world: CollisionWorld, corners = false): boolean {
     const t = this.t;
     let hit = false;
     // Kerbs stop slow vehicles; hard hits break railings, fences and barricades (Phase R).
-    const veh = { speed: Math.abs(this.speed), heavy: t.mass >= 4 };
+    const veh = { speed: Math.abs(this.speed), heavy: t.mass >= 4, corner: false };
     const x0 = this.x, z0 = this.z;
-    for (const off of t.circles) {
-      const fx = Math.sin(this.a) * off;
-      const fz = Math.cos(this.a) * off;
-      const r = world.collide(this.x + fx, this.z + fz, t.radius, this.y, veh);
+    const s = Math.sin(this.a), c = Math.cos(this.a), n = t.circles.length;
+    const cr = Math.min(0.3, t.w / 2), cl = t.len / 2 - cr, cw = t.w / 2 - cr;
+    for (let i = 0; i < (corners ? n + 4 : n); i++) {
+      const k = i - n; // from 0: the corners
+      const off = k < 0 ? t.circles[i] : k < 2 ? cl : -cl, side = k < 0 ? 0 : k % 2 ? cw : -cw;
+      veh.corner = k >= 0;
+      const fx = s * off + c * side;
+      const fz = c * off - s * side;
+      const r = world.collide(this.x + fx, this.z + fz, k < 0 ? t.radius : cr, this.y, veh);
       for (const id of r.broke) {
         if (this.broke.includes(id) || world.broken[id]) continue;
         this.broke.push(id);
