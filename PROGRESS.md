@@ -4,7 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2026-12-31 — People in open vehicles, messages lower, small names, motion blur, start here
 
-On `bunny/characters`, not merged: waiting for Bunny's yes. Pictures: `docs/design/riding-popups-blur/`.
+Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures: `docs/design/riding-popups-blur/`.
 
 **People in open vehicles** (bicycle, bike, scooter, bullock cart, auto): everyone sees everyone, also yourself, as driver and as passenger. Before, a passenger never saw their own body, and nobody saw an auto's driver. The auto's back window is open now and its windscreen is clear, so people can be seen from the chase camera. City autos have drivers in khaki. Closed vehicles are as before. Checked with three players in one auto and one bullock cart, and two on a bike.
 
