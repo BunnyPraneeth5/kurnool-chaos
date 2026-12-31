@@ -4,7 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2026-12-31 — The new weapons in the game, start here
 
-On `bunny/characters`, **not live**: waiting for Bunny's yes to merge. Pictures from the game: `docs/design/weapons/in-game/`.
+Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures from the game: `docs/design/weapons/in-game/`.
 
 **One source** (`src/combat/arms.ts`): all 14 weapons, plus the rocket's own shape once it is fired. One mesh each, one shared writing picture. The sample page (`docs/design/weapons/`) shows the same shapes.
 
