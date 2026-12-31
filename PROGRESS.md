@@ -2,7 +2,19 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Police stars need a witness and a call, start here
+## 2026-12-31 — Pictures of the police and the 8 stations, start here
+
+On `bunny/characters`. **Samples only, the game is unchanged.** Page: `docs/design/police/index.html` (dev server), pictures: `docs/design/police/looks/`. Waiting for Bunny to say yes to the looks.
+
+**Drawn:** police bike with a helmeted rider, open white jeep, black SUV, armoured van (its back doors open), STOP barricade, cones; constable with lathi, inspector with pistol, black team with a real helmet, a black team officer with a clear shield. "Kurnool Police" is on all of them.
+
+**Stations, three styles fitted to the real ground** (roads and houses from the map file, measured in `sites.ts`): big town station (One, Two, Four Town), old tiled bungalow (Rural, Taluk), narrow lane station (Three Town, Traffic with a roof cabin, Women with flowers). They replace four outlines: Two Town's and Rural's own buildings, one house at Taluk (56917) and one at Three Town (34069). Trees, poles and parked things near the plots are not checked yet.
+
+**Before they go in the game:** lighter shapes for phones (now jeep 17,000 and van 22,000 triangles, SUV 15,000, bike 11,000; aim for the size of today's), collision, seats, siren lights, where busted players come out, and Two Town's look today follows a real photograph, so ask before replacing it.
+
+**Bunny also asked:** redesign the other vehicles in this style too, after the police. Pictures first.
+
+## 2026-12-31 — Police stars need a witness and a call
 
 On `bunny/characters`, **not merged**: waiting for Bunny to try it. Pictures: `docs/design/police/`.
 

@@ -48,6 +48,9 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - [x] A.15b After Bunny's test with friends: people seen in open vehicles, messages and mission lines small in the lower middle, smaller names, motion blur at speed. Live 2026-12-31; phone check open.
   - [x] A.15b Star rules (Bunny, 2026-12-31): a witness rings the police for 10 seconds, stars one at a time, no star for a red light. Built on `bunny/characters`; waiting for Bunny to try it, not merged.
   - [ ] A.15b Police vehicles, and the black team from level 4.
+    - Pictures of vehicles, officers and all 8 stations made 2026-12-31 (`docs/design/police/looks/`); waiting for Bunny's yes.
+  - [ ] A.15b Police stations: three styles over the 8 spots, after the same yes.
+  - [ ] A.15f The other vehicles in the same style (Bunny, 2026-12-31). Pictures first.
   - [ ] A.15c Weapons, also the ones lying around.
   - [ ] A.15d Phone shop.
   - [ ] A.15e Buildings by type.
