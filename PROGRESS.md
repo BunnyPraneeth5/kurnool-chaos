@@ -2,9 +2,9 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — The police and the 8 stations are in the game on the branch, start here
+## 2026-12-31 — The police and the 8 stations are live, start here
 
-On `bunny/characters`, **not merged, not live**: waiting for Bunny's yes. It goes together with the star rules below. Pictures from the game: `docs/design/police/in-game/`.
+Live, merged into `main` from `bunny/characters` after Bunny said yes, together with the star rules below. Pictures from the game: `docs/design/police/in-game/`.
 
 **Police by stars** (`src/police/`, `src/ai/ladder.ts`, `src/ai/cops.ts`, `src/combat/officers.ts`): 1 an officer on a bike; 2 a white jeep too, officers get out with lathis; 3 jeeps, an inspector with a pistol, STOP boards and cones at roadblocks; 4 the black team in two SUVs and no normal police; 5 their armoured van too, with four officers at the back. The black team has its own siren, one SUV stays behind and one comes in ahead, on foot two come from the front and one from the side. Their SUV can be taken when they are out of it (lamps off, stars stay at 4 or more). Getting away from them pays 100 more.
 
@@ -14,7 +14,7 @@ On `bunny/characters`, **not merged, not live**: waiting for Bunny's yes. It goe
 
 **Not checked:** a real phone, and how the black siren sounds. **Left out:** the clear shield from the pictures.
 
-**Next:** Bunny tries it; then merge the star rules and the police together. After that the other vehicles in this style, pictures first.
+**Next:** Bunny's phone check, then the other vehicles (auto, bus, lorry, cars) in this style, pictures first.
 
 ## 2026-12-31 — Pictures of the police and the 8 stations
 
@@ -30,7 +30,7 @@ On `bunny/characters`. **Samples only, the game is unchanged.** Page: `docs/desi
 
 ## 2026-12-31 — Police stars need a witness and a call
 
-On `bunny/characters`, **not merged**: waiting for Bunny to try it. Pictures: `docs/design/police/`.
+Live since 2026-12-31. Pictures: `docs/design/police/`.
 
 **What changed** (`src/ai/policeCase.ts`, `Life.crime`): no star comes straight away any more. A person within 45 m who saw the crime rings the police for 10 seconds (phone sign over them, one small line in the dock). Knock them down and the call is cut; anyone who saw that rings next. When the call ends you get one star, or, if you are more than 70 m away, one cop on a bike searches the place for 45 seconds. Police who see it react after 2 seconds. Nobody saw it: nothing happens. Red lights, bumps, near misses, tomatoes and water balloons never count; a crash counts only when the other vehicle is wrecked.
 
