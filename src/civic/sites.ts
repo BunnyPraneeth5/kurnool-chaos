@@ -1,0 +1,78 @@
+import type { MapData } from '../map/types';
+import { clearPlots, fromPlot, type Plot } from '../police/sites';
+
+// Where the hospitals, the government buildings and the government schools and colleges stand
+// (Bunny, 2027-01-01). Like the police stations (police/sites.ts) each has a plot: the middle of its
+// front edge and the way it looks at the road. The plots were measured on the map: no road, pole or
+// place of worship is on them. When the map is loaded the houses and trees there make room, once.
+
+export type CivicGroup = 'hospital' | 'office' | 'school';
+
+interface Place {
+  id: string;
+  group: CivicGroup;
+  name: string;
+  /** the middle of the front edge, and the way it looks: forward = (sin a, cos a) */
+  at: readonly [x: number, z: number, a: number];
+  /** along the road, and back from it (m) */
+  plot: [number, number];
+}
+
+export const PLACES = [
+  { id: 'general', group: 'hospital', name: 'Kurnool Government Hospital', at: [2086.7, -1076.5, -0.159], plot: [124, 62] },
+  { id: 'policeHospital', group: 'hospital', name: 'Kurnool Police Hospital', at: [2660.9, -2888.2, 2.961], plot: [32, 26] },
+  { id: 'southTown', group: 'hospital', name: 'Tolakari Veedhi Hospital', at: [2892.7, 881.9, 2.757], plot: [28, 24] },
+  { id: 'glass', group: 'hospital', name: 'Chukkala Veedhi Hospital', at: [-587.1, -1739.9, 1.553], plot: [44, 40] },
+  { id: 'urbanClinic', group: 'hospital', name: 'Kurnool Urban Health Centre 2', at: [1109.2, 490.2, 2.962], plot: [20, 18] },
+  { id: 'eye', group: 'hospital', name: 'Velugu Chavadi Eye Hospital', at: [4506.8, 2404.8, -0.311], plot: [28, 24] },
+  { id: 'multi', group: 'hospital', name: 'Tolakari Thodu Multispecialty Hospital', at: [3297.9, -1805.4, -1.578], plot: [24, 20] },
+  { id: 'family', group: 'hospital', name: 'Malle Veedhi Hospital', at: [625.4, -3148.3, -1.457], plot: [46, 30] },
+  { id: 'highway', group: 'hospital', name: 'Merupu Chavadi Hospital', at: [-1835.1, -5506.1, -2.236], plot: [38, 28] },
+  { id: 'bones', group: 'hospital', name: 'Vennela Veedhi Orthopaedic Hospital', at: [1767.8, -2064, -2.649], plot: [24, 18] },
+
+  { id: 'collectorate', group: 'office', name: 'Kurnool District Collectorate', at: [2322.3, -982.4, -1.684], plot: [120, 80] },
+  { id: 'municipal', group: 'office', name: 'Kurnool Municipal Corporation', at: [2218.1, -3096.6, 2.954], plot: [78, 52] },
+  { id: 'court', group: 'office', name: 'Kurnool District Court', at: [2998.2, -3085.5, 3.029], plot: [62, 50] },
+  { id: 'post', group: 'office', name: 'Kurnool Post Office', at: [2971, -2652.5, -2.583], plot: [38, 32] },
+  { id: 'parishad', group: 'office', name: 'Kurnool Zilla Parishad', at: [2134.6, -2160.5, 1.556], plot: [52, 38] },
+  { id: 'museum', group: 'office', name: 'Kurnool Archaeological Museum', at: [2026.6, -1698.9, 0.065], plot: [44, 40] },
+  { id: 'science', group: 'office', name: 'Kurnool Science Museum', at: [2391.2, -2614, 2.802], plot: [34, 28] },
+  { id: 'library', group: 'office', name: 'Kurnool Medical College Library', at: [2124, -1312.3, 2.132], plot: [42, 30] },
+
+  { id: 'highSchool', group: 'school', name: 'Kurnool High School', at: [2757, -2512, 0.152], plot: [46, 20] },
+  { id: 'juniorCollege', group: 'school', name: 'Kurnool Junior College', at: [2750, -2622, -2.543], plot: [46, 22] },
+  { id: 'degreeCollege', group: 'school', name: 'Kurnool Degree College', at: [2829, -2718, -2.543], plot: [54, 26] },
+  { id: 'medicalCollege', group: 'school', name: 'Kurnool Medical College', at: [1919.4, -1251.8, 2.953], plot: [70, 40] },
+  { id: 'nursingCollege', group: 'school', name: 'Kurnool Nursing College', at: [1899, -1645.1, -2.66], plot: [46, 34] },
+  { id: 'girlsSchool', group: 'school', name: 'Kurnool Girls High School', at: [2195.6, 664.4, -2.064], plot: [56, 40] },
+  { id: 'jubileeCollege', group: 'school', name: 'Kurnool Jubilee College', at: [2112.8, 715.2, -0.466], plot: [90, 54] },
+  { id: 'mensCollege', group: 'school', name: 'Kurnool Men’s College', at: [2517.4, 1349, 2.853], plot: [84, 54] },
+  { id: 'womensCollege', group: 'school', name: 'Kurnool Women’s College', at: [1333.7, -2419.3, -1.73], plot: [70, 46] },
+] as const satisfies readonly (Omit<Place, 'plot'> & { plot: readonly [number, number] })[];
+
+export type CivicId = (typeof PLACES)[number]['id'];
+
+export interface CivicSite extends Plot {
+  id: CivicId;
+  group: CivicGroup;
+  name: string;
+}
+
+/** Every plot is on the real map only: a small test map has none of these places. */
+const onMap = (map: MapData, name: string): boolean => !!map.hospitals?.some((h) => h.name === name) || !!map.cityPlaces?.some((p) => p.name === name);
+
+/** Makes room for these buildings on a map just loaded, and moves their pins to them. */
+export function placeCivic(map: MapData): void {
+  if (!onMap(map, 'Kurnool Government Hospital') || !onMap(map, 'Kurnool District Collectorate')) return; // a small test map
+  const sites = PLACES.map((p): CivicSite => ({ id: p.id, group: p.group, name: p.name, x: p.at[0], z: p.at[1], a: p.at[2], plot: [p.plot[0], p.plot[1]] }));
+  for (const s of sites) {
+    const hospital = map.hospitals!.find((h) => h.name === s.name);
+    if (s.group === 'hospital' && !hospital) throw new Error(`${s.name} is not on the map`);
+    // Where a player gets up is looked for from the hospital's front (map/hospitals.ts).
+    if (hospital) [[hospital.x, hospital.z], hospital.a] = [fromPlot(s, 0, 1), s.a];
+    const pin = map.cityPlaces!.find((c) => c.name === s.name);
+    if (pin) [pin.x, pin.z] = fromPlot(s, 0, -s.plot[1] / 2);
+  }
+  map.civic = sites;
+  clearPlots(map, sites);
+}

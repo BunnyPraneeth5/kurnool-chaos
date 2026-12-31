@@ -242,7 +242,7 @@ class Context {
       this.buildings.add(b.pts, x0, z0, x1, z1);
     }
     // The police stations' plots stay free too.
-    for (const s of map.stations ?? []) {
+    for (const s of [...(map.stations ?? []), ...(map.civic ?? [])]) {
       const [w, d] = s.plot, ring = [fromPlot(s, -w / 2, 0), fromPlot(s, w / 2, 0), fromPlot(s, w / 2, -d), fromPlot(s, -w / 2, -d)];
       const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
       this.buildings.add(ring, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
