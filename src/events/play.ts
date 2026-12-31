@@ -13,6 +13,7 @@ import { sound } from '../audio/sound';
 import { h } from '../ui/menu';
 import { mmss } from '../ui/phoneWidgets';
 import { CONVOY_SIZE, EVENT_PAY, dropNode, TAKEN, type EventDirector, type EventKind, type LiveEvent, type Payout, type PayWhy, type Player } from './events';
+import { dock } from '../ui/dock';
 
 // Random city events on screen (task F.10): the crate (anywhere near the players), the convoy and the rice
 // lorry driving their route, festival crackers in the sky, the banner, the event bar with the
@@ -213,7 +214,7 @@ export class EventPlay {
     this.banner.setAttribute('role', 'status');
     this.bar.id = 'eventbar';
     this.bar.hidden = true;
-    document.body.append(this.banner, this.bar);
+    dock().append(this.banner, this.bar);
 
     const ev = this.ev;
     ev.players = () => [{ id: ev.self, ...this.myPos() }];

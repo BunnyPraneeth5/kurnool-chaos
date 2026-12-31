@@ -535,12 +535,15 @@ export function setDamageLook(mesh: THREE.Object3D, hp: number, blown = false): 
 
 const RIDER = 'rider';
 
-/** Show (a look, or the player's in a shirt colour) or remove the person on a bike, bicycle or cart. Other vehicles hide their driver. */
+/** Vehicles without walls: the people in them can be seen (the others hide their driver, and you as a passenger). */
+export const isOpen = (type: VehicleType): boolean => type === 'bike' || type === 'bicycle' || type === 'bullockCart' || type === 'auto';
+
+/** Show (a look, or the player's in a shirt colour) or remove the person driving an open vehicle. */
 export function setRider(mesh: THREE.Object3D, who: Look | number | null): void {
   const old = mesh.getObjectByName(RIDER);
   if (old) mesh.remove(old);
   const type = mesh.userData.vehicle as VehicleType;
-  if (who === null || (type !== 'bike' && type !== 'bicycle' && type !== 'bullockCart')) return;
+  if (who === null || !isOpen(type)) return;
   const rider = seatedFigure(type, 0, who, mesh.userData.model as GarageId | undefined);
   rider.name = RIDER;
   mesh.add(rider);

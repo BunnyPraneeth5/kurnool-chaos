@@ -16,6 +16,8 @@ export interface Settings {
   music: 'off' | 'low' | 'normal';
   /** Kaburulu FM, the news in vehicles (src/audio/radio.ts) */
   radio: boolean;
+  /** motion blur when driving fast (src/world/speedBlur.ts) */
+  blur: boolean;
   /** short buzz on button presses, hits and crashes (task M.1) */
   vibration: boolean;
   /** how fast a swipe turns the camera (task M.3) */
@@ -29,7 +31,7 @@ export interface Settings {
 export type SteerMode = 'stick' | 'arrows' | 'tilt';
 
 const KEY = 'kc.settings';
-const DEFAULTS: Settings = { quality: null, camera: 'normal', steering: 'normal', minimap: true, sound: true, volume: 'normal', music: 'normal', radio: true, vibration: true, look: 'normal', steerMode: 'stick', ctlOpacity: 0.85 };
+const DEFAULTS: Settings = { quality: null, camera: 'normal', steering: 'normal', minimap: true, sound: true, volume: 'normal', music: 'normal', radio: true, blur: true, vibration: true, look: 'normal', steerMode: 'stick', ctlOpacity: 0.85 };
 
 let current: Settings = load();
 const listeners: ((s: Settings) => void)[] = [];
@@ -46,6 +48,7 @@ function load(): Settings {
       volume: raw.volume === 'low' || raw.volume === 'high' ? raw.volume : 'normal',
       music: raw.music === 'off' || raw.music === 'low' ? raw.music : 'normal',
       radio: raw.radio !== false,
+      blur: raw.blur !== false,
       vibration: raw.vibration !== false,
       look: raw.look === 'low' || raw.look === 'high' ? raw.look : 'normal',
       steerMode: raw.steerMode === 'arrows' || raw.steerMode === 'tilt' ? raw.steerMode : 'stick',

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BLUR_GLSL, blurUniforms } from './speedBlur';
 
 // The picture with high graphics (Bunny, 2026-12-30): HDR bloom and lit beams.
 //  1. The scene goes into a buffer that keeps light brighter than white. The materials' own colour
@@ -73,9 +74,17 @@ uniform sampler2D tBeams;
 uniform float uGlow;
 uniform float uBeams;
 uniform vec2 uTexelB;
+uniform bool uBlur;
+#define LOOKS 8
+vec4 look( vec2 uv ) {
+	vec4 c = texture2D( tMap, uv );
+	return vec4( clamp( c.rgb, 0.0, 4.0 ), c.a );
+}
+${BLUR_GLSL}
 ${TO_LINEAR}
 void main() {
 	vec3 shown = max( texture2D( tMap, vUv ).rgb, 0.0 );
+	if ( uBlur ) shown = blurred( vUv, texture2D( tMap, vUv ).a ).rgb; // speedBlur.ts
 	// Brighter than white: a red lamp stays red instead of turning orange, with a little white in its middle.
 	shown = min( mix( shown, shown / max( max( shown.r, max( shown.g, shown.b ) ), 1.0 ), 0.85 ), 1.0 );
 	vec3 light = texture2D( tGlow, vUv ).rgb * uGlow;
@@ -158,7 +167,7 @@ export class GlowPainter {
   private readonly pick = pass(PICK, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uFrom: { value: 1 } });
   private readonly down = pass(DOWN, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() } });
   private readonly up = pass(UP, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uFrom: { value: 1 } }, true);
-  private readonly final = pass(FINAL, { tMap: { value: null }, tGlow: { value: null }, tBeams: { value: null }, uGlow: { value: 1 }, uBeams: { value: 0 }, uTexelB: { value: new THREE.Vector2() } });
+  private readonly final = pass(FINAL, { tMap: { value: null }, tGlow: { value: null }, tBeams: { value: null }, uGlow: { value: 1 }, uBeams: { value: 0 }, uTexelB: { value: new THREE.Vector2() }, uBlur: { value: false }, ...blurUniforms });
   private readonly quad: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly size = new THREE.Vector2();
@@ -178,8 +187,8 @@ export class GlowPainter {
     this.quad.frustumCulled = false;
   }
 
-  /** `night`: 0 by day to 1 at night (the street lamps). */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, night: number, beams: BeamPass): void {
+  /** `night`: 0 by day to 1 at night (the street lamps). `blur`: smear with speed (speedBlur.ts). */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, night: number, beams: BeamPass, blur = false): void {
     const r = this.renderer;
     this.fit();
     r.setRenderTarget(this.scene);
@@ -208,6 +217,7 @@ export class GlowPainter {
     f.tBeams.value = this.beams.texture;
     f.uGlow.value = this.glow ? 0.16 + 0.1 * k : 0;
     f.uBeams.value = lit ? 1 : 0;
+    f.uBlur.value = blur;
     f.uTexelB.value.set(1 / this.beams.width, 1 / this.beams.height);
     this.blit(this.final, this.scene, null);
     r.setClearColor(this.clear, alpha);

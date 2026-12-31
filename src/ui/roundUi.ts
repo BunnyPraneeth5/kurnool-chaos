@@ -8,6 +8,7 @@ import { KO_POINTS, ROUND_MINUTES, type RoundResults } from '../modes/freeRoam';
 import { EARN } from '../economy/rules';
 import { mmss } from './phoneWidgets';
 import { sound } from '../audio/sound';
+import { dock } from './dock';
 
 const BANNER_MS = 4000;
 
@@ -17,7 +18,7 @@ export function wireFreeRoam(game: Game, menu: Menu): void {
   banner.id = 'rampage';
   banner.hidden = true;
   banner.setAttribute('role', 'status');
-  document.body.append(banner);
+  dock().append(banner);
   let bannerTimer = 0;
   /** The last round's results, for the Scoreboard app (no pop-up over the game: Bunny, 2026-12-15). */
   let last: RoundResults | null = null;

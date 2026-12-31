@@ -817,7 +817,8 @@ function buildAuto(bodyColour: number): { geometry: THREE.BufferGeometry; shift:
   // Windshield frame, glass, wiper & side mirrors
   b.add(new THREE.BoxGeometry(0.07, 0.66, 0.07), bodyColour, [-0.58, 1.40, 0.80], [-0.26, 0, 0], undefined, GARAGE_PART.paint);
   b.add(new THREE.BoxGeometry(0.07, 0.66, 0.07), bodyColour, [0.58, 1.40, 0.80], [-0.26, 0, 0], undefined, GARAGE_PART.paint);
-  b.add(new THREE.BoxGeometry(1.10, 0.60, 0.04), glass, [0, 1.40, 0.81], [-0.26, 0, 0]);
+  // Clear glass: only its tinted top edge is drawn, so the driver can be seen.
+  b.add(new THREE.BoxGeometry(1.10, 0.10, 0.04), glass, [0, 1.65, 0.743], [-0.26, 0, 0]);
   b.add(new THREE.BoxGeometry(0.025, 0.36, 0.025), dark, [0.10, 1.28, 0.87], [-0.26, 0, -0.45]);
   for (const s of [-1, 1]) {
     b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), COL_CHROME, [s * 0.68, 1.48, 0.78], [0, 0, Math.PI / 2]);
@@ -838,13 +839,14 @@ function buildAuto(bodyColour: number): { geometry: THREE.BufferGeometry; shift:
   b.add(new THREE.BoxGeometry(1.14, 0.13, 0.46), brown, [0, 0.72, -0.74]);
   b.add(new THREE.BoxGeometry(1.14, 0.48, 0.12), brown, [0, 1.00, -0.96], [-0.12, 0, 0]);
 
-  // Tarpaulin canopy & oval rear window
+  // Tarpaulin canopy; its rear window is open, so whoever sits inside can be seen from behind
   b.add(new THREE.BoxGeometry(1.26, 0.18, 1.94), canopy, [0, 1.76, -0.26]);
   b.add(new THREE.BoxGeometry(1.12, 0.10, 1.78), canopy, [0, 1.88, -0.26]);
-  b.add(new THREE.BoxGeometry(1.26, 0.64, 0.10), canopy, [0, 1.40, -1.26]);
+  b.add(new THREE.BoxGeometry(1.26, 0.16, 0.10), canopy, [0, 1.16, -1.26]);
+  b.add(new THREE.BoxGeometry(1.26, 0.08, 0.10), canopy, [0, 1.68, -1.26]);
+  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.16, 0.40, 0.10), canopy, [s * 0.55, 1.44, -1.26]);
   b.add(new THREE.BoxGeometry(0.10, 0.64, 0.56), canopy, [-0.59, 1.40, -0.98]);
   b.add(new THREE.BoxGeometry(0.10, 0.64, 0.56), canopy, [0.59, 1.40, -0.98]);
-  b.add(new THREE.BoxGeometry(0.68, 0.30, 0.12), glass, [0, 1.44, -1.26]);
 
   // Tubular chrome roof luggage rack
   const rY = 1.99;

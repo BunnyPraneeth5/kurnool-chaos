@@ -44,7 +44,8 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [x] **A.14 Light PBR, sun shadows, better collisions** (Bunny, 2026-12-31): done and live 2026-12-31, High only for the looks. Phone check on High open.
 - [ ] **A.15 Redesigns, talk first** (Bunny, 2026-12-31): characters (player, people, police), weapons, phone shop, buildings by type, police levels with "Kurnool Police" and black from level 4. Nothing is built before we agree.
   - [x] A.15a Characters: 16 new people, live since 2026-12-31.
-    - **Bunny check:** look at them on a phone; school kid: cannot be hurt, or left out?
+    - **Bunny check:** phone and a room with friends: smooth, animations great (Bunny, 2026-12-31). Open: school kid: cannot be hurt, or left out?
+  - [ ] A.15b After Bunny's test with friends: people seen in open vehicles, messages and mission lines small in the lower middle, smaller names, motion blur at speed. Built 2026-12-31 on `bunny/characters`; waiting for Bunny's yes and phone check.
   - [ ] A.15b Police vehicles, and the black team from level 4.
   - [ ] A.15c Weapons, also the ones lying around.
   - [ ] A.15d Phone shop.

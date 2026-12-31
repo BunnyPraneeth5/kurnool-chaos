@@ -2,6 +2,11 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | People are drawn only in open vehicles (bicycle, bike, scooter, bullock cart, auto) | Bunny: the others hide them anyway |
+| 2026-12-31 | The auto's back window is open and its windscreen clear | Otherwise the driver could never see himself from the camera behind |
+| 2026-12-31 | All messages, cards and mission lines share one stack in the lower middle of the screen | Bunny: they covered the road. One stack cannot overlap itself |
+| 2026-12-31 | No names over people in the same vehicle as you | They stood right in front of the road |
+| 2026-12-31 | Motion blur on both graphics levels, with a switch; the slow-down drops it after shadows | Bunny asked for it; phones guess distances instead of keeping them, which is cheap |
 | 2026-12-31 | People: "smooth cartoon" look (rounder bodies, real faces and hands, slightly big heads), 16 designs, made in code (no model files) | Bunny's choice from pictures; no download, and clothes can change colour |
 | 2026-12-31 | One module for all people (`src/people/`), full shape near and simple shape far, street people drawn as instances with poses in a texture | One look everywhere, and a crowd stays cheap on phones |
 | 2026-12-31 | No school child among the street people until Bunny decides | People there can be hit by vehicles and weapons |

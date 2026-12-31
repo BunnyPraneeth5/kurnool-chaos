@@ -54,6 +54,7 @@ export function settingsPage(qualityNow: 'low' | 'high', controls: ControlHooks)
         choice('Graphics quality', 'quality', [[null, 'Auto'], ['low', 'Low (phones)'], ['high', 'High (laptops)']], `Now: ${qualityNow}. Low has less traffic, shorter view and no lit windows. Auto and Low lower the graphics by themselves when the game runs slowly.`, () => (reload.hidden = false)),
         reload,
         choice('Camera distance', 'camera', [['near', 'Near'], ['normal', 'Normal'], ['far', 'Far']]),
+        choice('Motion blur', 'blur', [[true, 'On'], [false, 'Off']], 'The road smears past when you drive fast.'),
         choice('Steering', 'steering', [['low', 'Gentle'], ['normal', 'Normal'], ['high', 'Quick']], 'How fast vehicles and you turn for the same stick or key.'),
         ...steeringRows(controls),
         ...fullScreenRow(),

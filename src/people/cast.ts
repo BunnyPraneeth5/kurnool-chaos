@@ -1,5 +1,6 @@
 // Who plays whom in the game. Everything chosen by a number is the same on every screen in a room.
 import * as THREE from 'three';
+import type { VehicleType } from '../vehicles/params';
 import { Person, playerLook, seated, shapesOf, type Look } from './figure';
 
 /** Officers on foot at 2 and 3 stars, by their id: every third one is the inspector. (The black team waits for the police redesign.) */
@@ -7,14 +8,16 @@ export const officerLook = (nid: number): Look => ({ who: nid % 3 === 2 ? 'inspe
 export const GANG_LOOK: Look = { who: 'gangMan', dress: { armed: true } };
 export const BOSS_LOOK: Look = { who: 'boss', dress: { armed: true } };
 
-/** Riders in traffic, by the colour of their vehicle. */
+/** Drivers in traffic, by their vehicle: khaki shirts in autos and on carts, bike riders by its colour. */
 const RIDERS: readonly Look[] = [
   { who: 'player', dress: { shirt: 0x6c7a99, trousers: 0x4a4038, skin: 0x9a6442, shaved: true, armed: true } },
   { who: 'player', dress: { shirt: 0xb4512e, trousers: 0x2c3440, skin: 0xa8704a, armed: true } },
   { who: 'player', dress: { shirt: 0xd8cfb8, trousers: 0x5a4a3a, skin: 0x7c4c30, shaved: true, armed: true } },
 ];
+export const AUTO_DRIVER: Look = { who: 'driver' };
 const CART: Look = { who: 'driver', dress: {} };
-export const riderLook = (colour: number, cart = false): Look => (cart ? CART : RIDERS[colour % RIDERS.length]);
+export const riderLook = (colour: number, type: VehicleType): Look =>
+  type === 'bullockCart' ? CART : type === 'auto' ? AUTO_DRIVER : RIDERS[colour % RIDERS.length];
 /** People on the back of a bike or in an auto. */
 const PASSENGERS: readonly Look[] = [{ who: 'student' }, RIDERS[1], { who: 'doctor' }, RIDERS[2]];
 export const passengerLook = (k: number): Look => PASSENGERS[k % PASSENGERS.length];
@@ -23,7 +26,6 @@ export const DELIVERY_LOOK = playerLook(0xffd21f);
 /** Who opens the door for a meal. */
 const CUSTOMERS: readonly Look[] = [{ who: 'shopkeeper' }, { who: 'student' }, { who: 'uncle' }];
 export const customerLook = (k: number): Look => CUSTOMERS[k % CUSTOMERS.length];
-export const AUTO_DRIVER: Look = { who: 'driver' };
 export const THIEF: Look = { who: 'thief' };
 
 /**

@@ -4,6 +4,7 @@ import type { HomeSpot } from '../economy/home';
 import { GARAGE_SPOTS } from '../economy/homeSave';
 import { sound } from '../audio/sound';
 import { h } from './menu';
+import { dock } from './dock';
 
 // The cards of your home (task A.7b): stand at the bed, the weapon cupboard or the garage and it
 // shows what you can do there. What happens is in src/economy/home.ts.
@@ -25,7 +26,8 @@ export class HomeCard {
     this.el.id = 'homecard';
     this.el.hidden = true;
     this.dark.id = 'sleepdark';
-    document.body.append(this.el, this.dark);
+    dock().append(this.el);
+    document.body.append(this.dark);
   }
 
   /** Per frame. */

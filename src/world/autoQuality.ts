@@ -1,17 +1,19 @@
 // Automatic slow-down handling (task M.13). When the game runs under 25 fps for 10 seconds
-// it steps down one level, with a message: no sun shadows, resolution 1x, no lamp glow, then 0.75x, then half the traffic
+// it steps down one level, with a message: no sun shadows, no motion blur, resolution 1x, no lamp glow, then 0.75x, then half the traffic
 // and pedestrians. Only when graphics quality is Auto or Low (a player who picked High keeps
 // it). Seconds hidden, in the menu or loading do not count. Pure logic, tested.
 
 export const SLOW_FPS = 25;
 export const SLOW_S = 10;
 
-export type Step = 'noShadow' | 'ratio1' | 'noGlow' | 'ratio075' | 'fewer';
+export type Step = 'noShadow' | 'noBlur' | 'ratio1' | 'noGlow' | 'ratio075' | 'fewer';
 
 export interface QualityNow {
   pixelRatio: number;
   /** real shadows from the sun and moon (high graphics, sunShadow.ts) */
   shadow?: boolean;
+  /** motion blur is being drawn (speedBlur.ts) */
+  blur?: boolean;
   /** lamps glow (high graphics, glow.ts) */
   glow: boolean;
   /** traffic already halved */
@@ -21,6 +23,7 @@ export interface QualityNow {
 /** The next step down from where we are, or null when there is nothing left to lower. */
 export function nextStep(q: QualityNow): Step | null {
   if (q.shadow) return 'noShadow';
+  if (q.blur) return 'noBlur';
   if (q.pixelRatio > 1) return 'ratio1';
   if (q.glow) return 'noGlow';
   if (q.pixelRatio > 0.75) return 'ratio075';

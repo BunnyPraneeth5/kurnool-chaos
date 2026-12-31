@@ -579,15 +579,19 @@ body.mapview #room {
   align-items: center;
   gap: 3px;
   color: #fff;
-  font: 700 12px var(--font-ui);
+  font: 600 10px / 1.2 var(--font-ui);
   white-space: nowrap;
   pointer-events: none;
+  transform-origin: 50% 100%;
   will-change: transform;
 }
 .nametag .nick {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgb(var(--ink-rgb) / 0.6);
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(var(--ink-rgb) / 0.42);
 }
 .nametag .bubble {
   max-width: 200px;
@@ -595,17 +599,18 @@ body.mapview #room {
   border-radius: 10px;
   background: var(--cream);
   color: var(--on-yellow);
-  font-size: 14px;
+  font-size: 12px;
   white-space: normal;
   text-align: center;
 }
 .nametag .stars {
   color: var(--yellow);
-  font-size: 14px;
+  font-size: 10px;
   letter-spacing: 1px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 .nametag[hidden],
+.nametag .nick[hidden],
 .nametag .stars[hidden],
 .nametag .bubble[hidden] {
   display: none;
@@ -715,7 +720,7 @@ body.mapview #chatfeed {
 }
 .nametag .nick.police {
   background: #1b2a6b;
-  box-shadow: 0 0 0 2px var(--red);
+  box-shadow: 0 0 0 1px var(--red);
 }
 #gamecard {
   position: fixed;
@@ -1373,10 +1378,6 @@ body.mapview #hpbar {
 /* Laptops: the weapon box and its ammo are up there. */
 body:not(.touch) #bossbar {
   top: 116px;
-}
-/* On phones the place name comes up in the same spot. */
-body.touch:has(#bossbar:not([hidden])) #place {
-  display: none;
 }
 #bossbar[hidden],
 body.mapview #bossbar {
@@ -4407,8 +4408,11 @@ body.mapview #bill {
 }
 
 /* ---- Camera and gallery (F.12). Photo mode hides the HUD; the map credit stays. ---- */
-body.photomode > :not(#gl, #photobar, #photoflash, #credit, #toast) {
+body.photomode > :not(#gl, #photobar, #photoflash, #credit) {
   visibility: hidden !important;
+}
+body.photomode #toast {
+  visibility: visible;
 }
 #photobar {
   position: fixed;
@@ -4637,7 +4641,7 @@ body.touch.ctlmore #heat,
 body.touch.menuopen #heat {
   visibility: hidden !important;
 }
-/* Top row on a mobile held sideways: stars clear of More, the round bar where the game card was. */
+/* Top row on a mobile held sideways: stars clear of More. */
 @media (max-height: 520px) and (orientation: landscape) {
   body.touch #heat {
     margin-right: 46px;
@@ -4646,17 +4650,6 @@ body.touch.menuopen #heat {
   body.touch #heat i {
     width: 14px;
     height: 14px;
-  }
-  body.touch #gamebar {
-    top: calc(max(6px, env(safe-area-inset-top)) + 46px);
-    left: calc(max(8px, env(safe-area-inset-left)) + 222px);
-    width: min(320px, calc(100vw - 510px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-    box-sizing: border-box;
-    padding: 4px 10px 5px;
-    transform: none;
-  }
-  body.touch #gamebar .timer {
-    font-size: 20px;
   }
   body.touch #spd {
     bottom: max(18px, env(safe-area-inset-bottom));
@@ -4904,31 +4897,11 @@ body.mapview #eventbar {
   font: 700 10px var(--font-ui);
   opacity: 0.7;
 }
-/* On a laptop: above what the vehicle radio says. */
-body.driving:not(.touch) #missioncard {
-  bottom: max(190px, calc(env(safe-area-inset-bottom) + 180px));
-}
 body.touch #missioncard kbd {
   display: none;
 }
 #missionbar {
   border-color: #38b6ff;
-}
-/* Phones: under the money, short, and what the radio says goes one line lower. */
-body.touch #missionbar {
-  top: calc(max(6px, env(safe-area-inset-top)) + 38px);
-}
-body.touch #missionbar b {
-  display: none;
-}
-body.touch #missionbanner {
-  top: calc(max(6px, env(safe-area-inset-top)) + 80px);
-}
-body.touch:has(#missionbar:not([hidden])) #radiowords {
-  top: calc(max(6px, env(safe-area-inset-top)) + 78px);
-}
-body.touch:has(#missionbanner:not([hidden])) #radiowords {
-  visibility: hidden;
 }
 #missionbar .missiontext {
   display: flex;
@@ -5016,7 +4989,7 @@ body.touch:has(#missionbanner:not([hidden])) #radiowords {
   color: var(--yellow);
   font: 800 13px var(--font-display);
 }
-/* Phones: at the top, clear of your vehicle and the buttons; the place name waits. */
+/* Phones: at the top, clear of your vehicle and the buttons. */
 body.touch #radiowords {
   top: calc(max(6px, env(safe-area-inset-top)) + 40px);
   bottom: auto;
@@ -5026,11 +4999,267 @@ body.touch #radiowords {
 body.touch #radiowords b {
   font-size: 11px;
 }
-body.touch:has(#radiowords:not([hidden])) #place {
-  display: none;
-}
 #radiowords[hidden],
 body.mapview #radiowords,
 body.ctledit #radiowords {
   display: none;
+}
+
+/* ---- The dock (Bunny, 2026-12-31): messages, places, mission lines and cards in the lower middle,
+   small, one above the other, so the road ahead stays free. Order from the top: what passes by
+   (count-down, names, banners, messages), cards you answer, speed, and the line of what is on. ---- */
+#dock {
+  position: fixed;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 64px);
+  left: 0;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0 300px;
+  pointer-events: none;
+}
+#dock > [hidden] {
+  display: none !important;
+}
+#dock > :is(#toast, #place, #countdown, #evbanner, #missionbanner, #rampage, #gamecard, #eventbar, #missionbar, #gamebar, #missioncard, #stallcard, #homecard) {
+  position: static;
+  box-sizing: border-box;
+  max-width: min(100%, 400px);
+  margin: 0;
+  transform: none;
+}
+#dock > #countdown {
+  order: 1;
+  font-size: 52px;
+  text-shadow: 0 3px 0 #000, 0 0 18px rgb(0 0 0 / 0.6);
+}
+#dock > #place {
+  order: 2;
+  align-items: center;
+  text-align: center;
+  transition: opacity 0.45s;
+}
+#dock > #place b {
+  font-size: 19px;
+  text-shadow: 0 2px 0 #000, 0 0 12px rgb(0 0 0 / 0.7);
+}
+#dock > #place span {
+  margin: 0;
+  font-size: 12px;
+}
+#dock > :is(#evbanner, #missionbanner, #rampage) {
+  order: 3;
+  gap: 0;
+  padding: 4px 14px 5px;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  animation-name: dock-in;
+}
+#dock > :is(#evbanner, #missionbanner, #rampage) b {
+  font-size: 15px;
+}
+#dock > :is(#evbanner, #missionbanner, #rampage) span {
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+@keyframes dock-in {
+  from { transform: translateY(12px); opacity: 0; }
+}
+#dock > #toast {
+  order: 4;
+  padding: 0;
+  font-size: 17px;
+  text-shadow: 0 2px 0 #000, 0 0 10px rgb(0 0 0 / 0.7);
+}
+#dock > :is(#gamecard, #missioncard, #stallcard, #homecard) {
+  order: 5;
+  pointer-events: auto;
+}
+#dock > #gamecard {
+  width: 340px;
+  max-height: 46vh;
+  padding: 7px 11px;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+#dock > #gamecard button.cardhead {
+  min-height: 0;
+  padding: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+#dock > #gamecard .actions button {
+  min-height: 32px;
+}
+body #dock > #gamecard .readyrow {
+  bottom: 0;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+}
+#dock > #radiowords {
+  order: 6;
+}
+body:not(.touch) #dock > #radiowords {
+  position: static;
+  max-width: min(100%, 400px);
+  padding: 3px 12px 4px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  transform: none;
+}
+body:not(.touch) #dock > #radiowords b {
+  font-size: 11px;
+}
+#dock > #spd {
+  order: 7;
+}
+/* The line of what is on: time, goal, which way and how far. */
+#dock > :is(#eventbar, #missionbar) {
+  order: 8;
+  padding: 3px 10px;
+  border-radius: 10px;
+}
+#dock > #gamebar {
+  order: 9;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 3px 10px 4px;
+  border-radius: 10px;
+  text-align: left;
+}
+#dock > #gamebar .timer {
+  font-size: 16px;
+}
+#dock > #gamebar .role {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#dock > #gamebar .goal {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 11px;
+  line-height: 1.2;
+}
+#dock > #gamebar .arrowbox {
+  grid-row: 1;
+  grid-column: 3;
+  gap: 5px;
+  margin: 0;
+}
+#dock > #gamebar .arrow {
+  border-right-width: 6px;
+  border-bottom-width: 13px;
+  border-left-width: 6px;
+}
+#dock > #gamebar .dist {
+  font-size: 12px;
+}
+
+/* A small window on a laptop: over the list of keys. */
+@media (max-width: 1000px) {
+  body:not(.touch) #dock {
+    bottom: 170px;
+    padding: 0 200px;
+  }
+}
+
+/* Phones: between the joystick and the buttons. */
+body.touch #dock {
+  bottom: calc(env(safe-area-inset-bottom) + 17px);
+  gap: 3px;
+  padding: 0 calc(env(safe-area-inset-right) + 290px) 0 calc(env(safe-area-inset-left) + 178px);
+}
+body.touch.driving #dock {
+  padding: 0 calc(env(safe-area-inset-right) + 212px) 0 calc(env(safe-area-inset-left) + 212px);
+}
+body.touch #dock > #countdown {
+  font-size: 40px;
+}
+body.touch #dock > #place b {
+  font-size: 16px;
+}
+body.touch #dock > #toast {
+  font-size: 14px;
+}
+body.touch #dock > :is(#evbanner, #missionbanner, #rampage) {
+  padding: 3px 11px 4px;
+}
+body.touch #dock > :is(#evbanner, #missionbanner, #rampage) b {
+  font-size: 13px;
+}
+body.touch #dock > :is(#evbanner, #missionbanner, #rampage) span {
+  font-size: 10.5px;
+}
+body.touch #dock > #spd {
+  position: static;
+  transform: none;
+}
+/* The speed in one row while there is a line under it. */
+body.touch:has(#gamebar:not([hidden]), #missionbar:not([hidden]), #eventbar:not([hidden])) #dock > #spd {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 1px 9px 2px;
+  border-radius: 9px;
+}
+body.touch:has(#gamebar:not([hidden]), #missionbar:not([hidden]), #eventbar:not([hidden])) #dock > #spd :is(#kmh) {
+  font-size: 17px;
+}
+body.touch:has(#gamebar:not([hidden]), #missionbar:not([hidden]), #eventbar:not([hidden])) #dock > #spd #drive-label {
+  display: none;
+}
+body.touch #dock > #gamecard {
+  width: 300px;
+  min-width: 0;
+  max-height: 52vh;
+  padding: 7px 10px;
+}
+body.touch #dock > :is(#missioncard, #stallcard) {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+body.touch #dock > #missioncard .cardnote {
+  max-width: 100%;
+  flex-basis: 100%;
+  font-size: 11px;
+  line-height: 1.2;
+}
+body.touch #dock > :is(#missioncard, #stallcard) .stallname {
+  font-size: 12px;
+}
+body.touch #dock > :is(#missioncard, #stallcard) .stallbuy {
+  min-height: 34px;
+  padding: 4px 12px;
+}
+body.touch #missionbar b {
+  display: none;
+}
+@media (orientation: portrait) {
+  body.touch #dock,
+  body.touch.driving #dock {
+    bottom: calc(env(safe-area-inset-bottom) + 330px);
+    padding: 0 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dock > :is(#evbanner, #missionbanner, #rampage) {
+    animation: none;
+  }
 }

@@ -36,6 +36,7 @@ import { inVillas } from './map/villas';
 import { inPalace } from './map/palace';
 import { spawnParkedVehicles } from './vehicles/parked';
 import { setRider } from './vehicles/models';
+import type { Moving } from './world/speedBlur';
 import { hullDistance, type Bumper } from './vehicles/hull';
 import { VEHICLES, vehicleColour, type VehicleType } from './vehicles/params';
 import { GhostCar } from './net/sharedWorld';
@@ -1124,6 +1125,14 @@ export class Game {
     this.hud.toast(this.life.calm ? what : `${what} Cops noticed`, this.life.calm ? undefined : 'bad');
     c.va = c.a;
     this.sit(c);
+  }
+
+  /** The vehicle we are in, for the blur at speed (src/world/speedBlur.ts); null on foot and on the map. */
+  moving(): Moving | null {
+    if (this.mapView) return null;
+    const c = this.car, r = this.ride, p = this.rideLast;
+    if (c) return { type: c.type, x: c.x, y: c.y, z: c.z, a: c.a, way: c.va, speed: c.speed };
+    return r && p ? { type: r.type, x: p.x, y: p.y, z: p.z, a: p.h, way: p.h, speed: p.v } : null;
   }
 
   /** Riding: follow the friend's vehicle; get out when they do or when they are gone. */
