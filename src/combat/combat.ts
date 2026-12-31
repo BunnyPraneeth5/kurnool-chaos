@@ -533,6 +533,7 @@ export class Combat {
     if (!this.street.staged) this.street.clear();
     if (h) {
       g.toFoot(h.x, h.z, h.a);
+      g.rideWaiting(h);
       sound.radio.news.note('hospital');
     }
     refill(this.inv);

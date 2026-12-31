@@ -4,10 +4,10 @@ import type { CollisionWorld } from './collision';
 import { groundY } from './terrain';
 import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
 
-// Hospitals (task M.7): the map build exports the OSM hospitals (84) with a spot at the road
+// Hospitals (task M.7): the map build exports ten hospitals from OSM (84 until 2027-01-01) with a spot at the road
 // in front of each. A player whose health runs out gets up there. Each spot has a small
 // white HOSPITAL signboard (English + Telugu, a red cross); all signs share one texture and
-// are two instanced meshes, so 84 signs cost two draw calls.
+// are two instanced meshes, so they cost two draw calls.
 
 /** Telugu for "hospital" (Bunny check). */
 export const HOSPITAL_TE = 'ఆసుపత్రి';

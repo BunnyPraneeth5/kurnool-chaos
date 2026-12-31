@@ -2241,6 +2241,18 @@ for (const el of [...detailEls, ...main].filter((e) => e.tags?.amenity === 'hosp
   const label = parodies.get(`${sourceName} (OSM ${el.type} ${el.id})`) ?? parody(sourceName);
   hospitals.push({ ...label, x: r1(px + (ox / ol) * k), z: r1(pz + (oz / ol) * k), a: Math.round(Math.atan2(-ox, -oz) * 1000) / 1000 });
 }
+// Only ten stay in the game (Bunny, 2027-01-01), spread over the city, each with its own hospital
+// building (src/map/hospitalPlans.ts). The others keep their buildings, without a board or an icon.
+const HOSPITALS_KEPT = [
+  'Kurnool Government Hospital', 'Kurnool Police Hospital', 'Tolakari Veedhi Hospital', 'Chukkala Veedhi Hospital',
+  'Kurnool Urban Health Centre 2', 'Velugu Chavadi Eye Hospital', 'Tolakari Thodu Multispecialty Hospital',
+  'Malle Veedhi Hospital', 'Merupu Chavadi Hospital', 'Vennela Veedhi Orthopaedic Hospital',
+];
+for (const name of HOSPITALS_KEPT) {
+  const n = hospitals.filter((h) => h.name === name).length;
+  if (n !== 1) throw new Error(`Hospital "${name}": expected one on the map, found ${n}`);
+}
+hospitals.splice(0, hospitals.length, ...hospitals.filter((h) => HOSPITALS_KEPT.includes(h.name)));
 hospitals.sort((p, q) => p.x - q.x || p.z - q.z);
 
 // Prefer a clear verge near each location. The discs enclose the full models including
