@@ -2,7 +2,30 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — The new weapons in the game, start here
+## 2027-01-01 — Chitikelo, the new phone shop, start here
+
+Live, merged into `main` with the game modes below after Bunny said "Join and go live". Bunny asked for less testing because of usage limits, and tests it live.
+
+- **Shop** (`src/ui/chitikelo.ts`): tabs, picture cards, a bag, one order. Rows for low ammo or health, the rider on the way, and the last bag again. Vehicles skip the bag.
+- **Rules** (`src/economy/shop.ts`): up to 8 different things in a bag; tip of 10 makes the rider twice as fast; one thing at half price, changing every 4 minutes by the clock, so the same for everyone.
+- **Rider** (`src/economy/delivery.ts`): one parcel holds many things. Whoever knocks the rider off takes all of it, also in rooms (`gv` has one entry a thing, at most 24).
+- **Pictures**: one image, `public/shop/pictures.webp` (156 kB), made from the game's models by `docs/design/shop/index.html`. Make it again when the shop sells something new.
+
+**Checked:** typecheck, build, 648 tests (one robs a whole bag between two pretend phones). One order with a tip, played alone at sideways phone size: arrived. **Not checked:** a real phone, a phone held upright, a real room, buying a vehicle.
+
+## 2027-01-01 — Brawl, Team Deathmatch, race vehicle
+
+Live, merged into `main` together with the shop. Tasks Q.1 to Q.5 in `TASKS.md`.
+
+**Built:** four city events removed; Brawl and Team Deathmatch with bots (`src/modes/fight.ts` rules, `fightPlaces.ts` spots, `fightPlay.ts` ties them to the game, `src/combat/bots.ts` the bots, `src/net/botWire.ts` their rows, `src/modes/solo.ts` games when alone); the race starter picks the vehicle; Bunny's own cheat (`src/modes/god.ts`).
+
+**Checked:** typecheck, tests, build. Brawl was played alone in the browser for about a minute (High level, Old City): bots fought each other and us, knock-outs counted, the bar and map were right, no errors.
+
+**Checked after joining with the shop** (673 tests; one Brawl alone, by script, low graphics): knocked out three times and back each time, no freeze; the fight ended and place, weapons and money came back; the shop is closed during it. **Not checked** (Bunny plays it): Team Deathmatch, any of it in a room, the race vehicle, the cheat, low graphics and phones.
+
+**Known:** a full room of 6 sends about 2 messages a second each, so hits on bots land late for friends of the host; the bot falls at once on your screen and comes back up if the host's phone disagrees. Bots do not use the rocket launcher or anything thrown, and do not drive.
+
+## 2026-12-31 — The new weapons in the game
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures from the game: `docs/design/weapons/in-game/`.
 
@@ -16,7 +39,7 @@ Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures 
 
 **Checked:** day and night, high and low graphics, and a room of two: the friend saw all 14 in the hand and everything thrown. A low graphics view with six lying around: 117 draw calls, 8 more than without. Officers and gang men looked at close up in a posed picture. **Not checked:** a real phone, or a real chase with them.
 
-**Next:** game modes (event removals, Brawl, Team Deathmatch, race vehicle) are being built by an agent on its own branch. The god mode cheat waits for Bunny's answers. Then the phone shop, buildings by type.
+**Next:** buildings by type.
 
 ## 2026-12-31 — The other vehicles in the game
 

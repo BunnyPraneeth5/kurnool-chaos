@@ -35,6 +35,22 @@ export function tagLook(dist: number): { scale: number; alpha: number } {
   return { scale: 1 - 0.22 * k, alpha: 0.95 - 0.35 * k };
 }
 
+const at = new THREE.Vector3();
+/** A name over somebody's head, `up` px higher for people sharing a vehicle; hidden when out of the picture. */
+export function placeNameTag(tag: HTMLElement, nick: HTMLElement, camera: THREE.Camera, p: { x: number; y: number; z: number }, w: number, h: number, range: number, up = 0): void {
+  at.set(p.x, p.y, p.z);
+  const dist = at.distanceTo(camera.position);
+  at.project(camera);
+  if (at.z > 1 || dist > range || Math.abs(at.x) > 1.2 || Math.abs(at.y) > 1.2) {
+    tag.hidden = true;
+    return;
+  }
+  tag.hidden = false;
+  const { scale, alpha } = tagLook(dist);
+  tag.style.transform = `translate(${(((at.x + 1) / 2) * w).toFixed(1)}px, ${(((1 - at.y) / 2) * h - up * scale).toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(2)})`;
+  nick.style.opacity = alpha.toFixed(2);
+}
+
 /** The colour parked vehicle `index` was built with (see spawnParkedVehicles). */
 function sharedColour(parked: readonly Vehicle[], index: number): number {
   const type = parked[index].type;
@@ -193,6 +209,15 @@ export class RemotePlayers {
     v.police = on;
     setPoliceLook(v.car, on);
     v.nick.classList.toggle('police', on);
+  }
+
+  /** Team games: their name on their team's colour (null: as always). */
+  setTeam(id: string, colour: string | null): void {
+    const v = this.views.get(id);
+    if (v && v.nick.dataset.team !== (colour ?? '')) {
+      v.nick.dataset.team = colour ?? '';
+      v.nick.style.background = colour ?? '';
+    }
   }
 
   /** Where a friend is (even if blocked), for game rules; null if not seen for a while. */
@@ -435,12 +460,15 @@ export class RemotePlayers {
     v.tag.hidden = true;
   }
 
+  /** An ambulance comes for a knocked-out friend (not in a fight mode: they are back at once). */
+  ambulances = true;
+
   /** Knock-out start and end of a friend: runs the pick-up ambulance on this phone. */
   private trackDown(v: View, down: boolean, pose: Pose): void {
     const edge = pickupEdge(v.down, down);
     if (!edge) return;
     v.down = down;
-    if (edge === 'start') startPickup(v.info.id, pose.x, pose.z, this.camera.position);
+    if (edge === 'start' && this.ambulances) startPickup(v.info.id, pose.x, pose.z, this.camera.position);
     else stopPickup(v.info.id);
   }
 
@@ -462,18 +490,6 @@ export class RemotePlayers {
   /** `row`: how many names up, for the people riding in one vehicle. */
   private placeTag(v: View, pose: Pose, w: number, h: number, above?: number, row = 0): void {
     const lift = above ?? (pose.mode === 'foot' || pose.mode === 'ride' ? TAG_HEIGHT_FOOT : VEHICLES[pose.mode].roof + TAG_ABOVE_ROOF);
-    const p = this.v3.set(pose.x, pose.y + lift, pose.z);
-    const dist = p.distanceTo(this.camera.position);
-    p.project(this.camera);
-    if (p.z > 1 || dist > TAG_RANGE || Math.abs(p.x) > 1.2 || Math.abs(p.y) > 1.2) {
-      v.tag.hidden = true;
-      return;
-    }
-    v.tag.hidden = false;
-    const sx = ((p.x + 1) / 2) * w;
-    const sy = ((1 - p.y) / 2) * h;
-    const { scale, alpha } = tagLook(dist);
-    v.tag.style.transform = `translate(${sx.toFixed(1)}px, ${(sy - row * TAG_ROW * scale).toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(2)})`;
-    v.nick.style.opacity = alpha.toFixed(2);
+    placeNameTag(v.tag, v.nick, this.camera, { x: pose.x, y: pose.y + lift, z: pose.z }, w, h, TAG_RANGE, row * TAG_ROW);
   }
 }

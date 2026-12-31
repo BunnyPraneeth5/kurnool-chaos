@@ -1,8 +1,10 @@
 import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
 import type { EconomyFields } from '../economy/economy';
+import { GIVE_MAX } from '../economy/shop';
 import { parseFreeRoam, type FreeRoamFields } from '../modes/freeRoam';
 import { parseEvents, type EventFields } from '../events/events';
 import { parseWorld, type WorldFields } from './worldWire';
+import { parseBots, type BotFields } from './botWire';
 
 // Send rate and interpolation of remote players (ARCHITECTURE: Multiplayer).
 //
@@ -74,6 +76,8 @@ export interface NetState {
   fround?: FreeRoamFields;
   /** Random city events (F.10). */
   events?: EventFields;
+  /** the bots of a fight mode, from the host */
+  bots?: BotFields;
 }
 
 export interface Pose {
@@ -197,8 +201,10 @@ export class SnapshotBuffer {
 }
 
 /** The optional fighting and shared-world fields of a state message, checked (tasks M.6 to M.12, Phase S). */
-function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> {
-  const out: Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events'> = {};
+function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> {
+  const out: Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> = {};
+  const bots = parseBots(o);
+  if (bots) out.bots = bots;
   const econ = parseEconomy(o);
   if (Object.keys(econ).length) out.econ = econ;
   const fround = parseFreeRoam(o);
@@ -237,7 +243,7 @@ export function parseEconomy(o: Record<string, unknown>): EconomyFields {
   if (Array.isArray(o.rob) && typeof o.rob[0] === 'string' && fin(o.rob[1], 1e9)) out.rob = [o.rob[0].slice(0, 32), o.rob[1]];
   if (Array.isArray(o.gv)) {
     const gv: [string, number, string, number][] = [];
-    for (const r of o.gv.slice(0, 4)) {
+    for (const r of o.gv.slice(0, GIVE_MAX)) {
       if (Array.isArray(r) && typeof r[0] === 'string' && fin(r[1], 1e9) && typeof r[2] === 'string' && fin(r[3], 99) && r[3] >= 0) gv.push([r[0].slice(0, 32), r[1], r[2].slice(0, 12), Math.round(r[3])]);
     }
     if (gv.length) out.gv = gv;

@@ -14,6 +14,8 @@ export interface MenuPage {
   render(): HTMLElement | HTMLElement[];
   /** A dot on the app icon (news waiting, such as the garage after a knock-out). */
   badge?(): boolean;
+  /** Fills the whole app with its own look and its own Back and Close (the shop). */
+  full?: boolean;
 }
 
 /** An app that does something instead of showing a page (the city map, chat). */
@@ -43,7 +45,7 @@ export function btn(text: string, cls = '', onClick?: () => void): HTMLButtonEle
  * English (Bunny, 2026-12-08). Without `te` the English name stands alone.
  */
 export const APP_INFO: Record<string, { icon: IconName; te?: string; en: string; tint: string }> = {
-  shop: { icon: 'bag', te: 'Angadi', en: 'Shop', tint: 'red' },
+  shop: { icon: 'bag', te: 'Chitikelo', en: 'Shop', tint: 'red' },
   chat: { icon: 'chat', te: 'Kaburulu', en: 'Chat', tint: 'green' },
   map: { icon: 'map', te: 'Ekkada', en: 'Map', tint: 'green' },
   scores: { icon: 'trophy', te: 'Evadu top', en: 'Scores', tint: 'yellow' },
@@ -97,6 +99,7 @@ export class Menu {
   private readonly main = h('div', 'mmain');
   private readonly title = h('h2', 'mtitle');
   private readonly titleTe = h('span', 'mte');
+  private readonly bar = h('div', 'mbar');
   private readonly body = h('div', 'mbody');
   private readonly pages: MenuPage[] = [];
   private readonly actions: PhoneAction[] = [];
@@ -141,7 +144,6 @@ export class Menu {
     this.tabs.setAttribute('aria-label', 'Apps');
     this.homeEl.append(top, this.widgetsEl, this.tabs);
 
-    const bar = h('div', 'mbar');
     const back = btn('', 'back', () => this.back());
     back.append(iconEl('back'));
     back.setAttribute('aria-label', 'Back');
@@ -150,8 +152,8 @@ export class Menu {
     x.setAttribute('aria-label', 'Put the phone away (Esc)');
     const titles = h('div', 'mt');
     titles.append(this.title, this.titleTe);
-    bar.append(back, titles, x);
-    this.main.append(bar, this.body);
+    this.bar.append(back, titles, x);
+    this.main.append(this.bar, this.body);
 
     const nav = h('div', 'pnav');
     const homeBtn = btn('', 'phomebtn', () => (this.root.classList.contains('home') || !this.leave ? this.close() : this.home()));
@@ -234,7 +236,7 @@ export class Menu {
     else this.home();
     if (!wasOpen) {
       this.onToggle(true);
-      this.root.querySelector<HTMLElement>(id ? 'button.back' : 'button.app')?.focus({ preventScroll: true });
+      this.root.querySelector<HTMLElement>(id ? '.mmain button' : 'button.app')?.focus({ preventScroll: true });
     }
   }
 
@@ -266,7 +268,7 @@ export class Menu {
   }
 
   /** Out of a page: to the app it was opened from, else the home screen (start screen: close). */
-  private back(): void {
+  back(): void {
     if (!this.leave) return this.close();
     const parent = SUB_PAGES[this.current];
     if (this.pages.some((p) => p.id === parent)) this.show(parent);
@@ -307,7 +309,11 @@ export class Menu {
       }
       list.push(nav);
     }
-    this.body.replaceChildren(...list);
+    if (page.full) this.main.replaceChildren(...list);
+    else {
+      this.body.replaceChildren(...list);
+      if (this.body.parentElement !== this.main) this.main.replaceChildren(this.bar, this.body);
+    }
     if (was) {
       this.body.scrollTop = 0;
       // Opening an app: a short zoom in (none with reduced motion, see the CSS).

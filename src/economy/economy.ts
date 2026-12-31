@@ -3,13 +3,14 @@ import type { Vehicle } from '../vehicles/vehicle';
 import { WEAPON_IDS, type WeaponId } from '../combat/weapons';
 import type { ExtraTarget } from '../combat/combat';
 import { Wallet, price } from './wallet';
-import { cannotBuy, giveItem, priceFor, rollCount, type ShopItem } from './shop';
+import { bagTotal, cannotBuy, cannotOrder, giveItem, offerAt, packBag, GIVE_MAX, type Bag, type ShopItem } from './shop';
 import { FOODS, type FoodId } from '../combat/food';
-import { Deliveries, GhostRiders, type Parcel } from './delivery';
+import { Deliveries, GhostRiders, type Parcel, type Rider, type Thing } from './delivery';
 
 // Money, the shop, delivery riders and the garage (task F.5), tied to the game. In a room the
 // state message carries our money (m), our riders on the way (dl), a rider of a friend we
-// knocked off (rob) and parcels we hand to whoever robbed ours (gv): see roomSession.
+// knocked off (rob) and what was in a bag we hand to whoever robbed it (gv, one entry a thing):
+// see roomSession.
 
 /** How long a rob or a hand-over keeps riding on our messages (it may be missed once). */
 const KEEP_MS = 3000;
@@ -35,7 +36,9 @@ export class Economy {
   /** The phone's Garage has news (a vehicle survived your knock-out). */
   garageNews = false;
   private rob: { owner: string; id: number; at: number } | null = null;
-  private gives: { to: string; id: number; item: string; count: number; at: number }[] = [];
+  private gives: { to: string; id: number; things: Thing[]; at: number }[] = [];
+  /** What was in the last bag, for ordering the same again. */
+  lastBag: [string, number][] = [];
   private readonly taken = new Set<string>();
 
   constructor(private readonly game: Game) {
@@ -44,30 +47,38 @@ export class Economy {
     this.deliveries.onDelivered = (p, how) => this.receiveParcel(p, how === 'rider' ? 'Delivery!' : 'Picked up');
   }
 
-  /** Buy from the shop: what to tell the player. */
+  /** Buy a vehicle, left on a road near you: what to tell the player. */
   buy(item: ShopItem): { ok: boolean; msg: string } {
     const g = this.game;
+    if (g.combat.fight) return { ok: false, msg: 'The shop is closed during a fight' };
     const why = cannotBuy(item, this.wallet.money, g.combat.inv);
-    if (item.kind === 'food' && !why && this.deliveries.busy) return { ok: false, msg: 'Three riders are already on the way' };
     if (why) return { ok: false, msg: why };
-    if (item.kind === 'vehicle') {
-      const v = g.spawnBought(item.vehicle!);
-      if (!v) return { ok: false, msg: 'No road near you to leave it on' };
-      this.wallet.spend(item.price);
-      this.garage.push(v);
-      return { ok: true, msg: `${item.name} is waiting on the road near you. Paid ${price(item.price)}` };
-    }
-    if (this.deliveries.busy) return { ok: false, msg: 'Three riders are already on the way' };
+    const v = g.spawnBought(item.vehicle!);
+    if (!v) return { ok: false, msg: 'No road near you to leave it on' };
+    this.wallet.spend(item.price);
+    this.garage.push(v);
+    return { ok: true, msg: `${item.name} is waiting on the road near you. Paid ${price(item.price)}` };
+  }
+
+  /** Order everything in the bag: one rider brings it all. The rider, or why not. */
+  order(bag: Bag, tip: boolean): Rider | string {
+    const g = this.game;
+    if (g.combat.fight) return 'The shop is closed during a fight';
+    if (this.deliveries.busy) return 'Three riders are already on the way';
+    const offer = offerAt(Date.now()).id;
+    const why = cannotOrder(bag, this.wallet.money, g.combat.inv, offer, tip);
+    if (why) return why;
     const me = g.car ?? g.player;
-    const cost = priceFor(item, g.combat.inv);
-    const parcel: Parcel = { weapon: item.weapon, food: item.food, count: rollCount(item), label: item.name };
-    if (!this.deliveries.order(parcel, me.x, me.z)) return { ok: false, msg: 'No rider can reach you here' };
-    this.wallet.spend(cost);
-    return { ok: true, msg: `${cost ? `Paid ${price(cost)}` : 'Free'}. A rider is on the way with your ${item.name}` };
+    const things = packBag(bag);
+    const rider = this.deliveries.order({ things, label: things.length === 1 ? things[0].label : `bag (${things.length} things)` }, me.x, me.z, tip);
+    if (!rider) return 'No rider can reach you here';
+    this.wallet.spend(bagTotal(bag, g.combat.inv, offer, tip));
+    this.lastBag = [...bag];
+    return rider;
   }
 
   private receiveParcel(p: Parcel, what: string): void {
-    this.game.toast(`${what} ${this.unpack(p.weapon ?? p.food!, p.count)}`);
+    this.game.toast(`${what} ${p.things.map((t) => this.unpack(t.weapon ?? t.food!, t.count)).join(', ')}`);
   }
 
   /** Hand over a weapon (or eat food) from a parcel: what to say. */
@@ -76,7 +87,7 @@ export class Economy {
       this.game.combat.eat(item as FoodId);
       return `${FOODS[item as FoodId].name}: ${item === 'ragi' ? 'healing' : 'spicy! You feel strong'}`;
     }
-    return giveItem(this.game.combat.inv, item as WeaponId, count);
+    return giveItem(this.game.combat.own, item as WeaponId, count);
   }
 
   /** Per frame. */
@@ -140,11 +151,11 @@ export class Economy {
 
   /** What our state message carries. */
   pack(): EconomyFields {
-    const out: EconomyFields = { m: this.wallet.money };
+    const out: EconomyFields = { m: this.wallet.own };
     const dl = this.deliveries.pack();
     if (dl.length) out.dl = dl;
     if (this.rob) out.rob = [this.rob.owner, this.rob.id];
-    if (this.gives.length) out.gv = this.gives.slice(0, 4).map((x) => [x.to, x.id, x.item, x.count]);
+    if (this.gives.length) out.gv = this.gives.flatMap((x) => x.things.map((t): [string, number, string, number] => [x.to, x.id, t.weapon ?? t.food!, t.count])).slice(0, GIVE_MAX);
     return out;
   }
 
@@ -160,15 +171,18 @@ export class Economy {
     if (f.rob && f.rob[0] === this.myId) {
       const p = this.deliveries.knockId(f.rob[1], fromPos?.x ?? 0, fromPos?.z ?? 0, 8, true);
       if (p) {
-        this.gives.push({ to: from, id: f.rob[1], item: p.weapon ?? p.food!, count: p.count, at: performance.now() });
+        this.gives.push({ to: from, id: f.rob[1], things: p.things, at: performance.now() });
         this.game.toast(`${this.nickOf(from)} nee parcel kottesaru! They robbed your ${p.label}`, 'bad');
       }
     }
-    for (const [to, id, weapon, count] of f.gv ?? []) {
+    // A bag we robbed: all of it, once (their message repeats it for a while).
+    const mine = (f.gv ?? []).filter(([to, , item]) => to === this.myId && ((WEAPON_IDS as readonly string[]).includes(item) || item in FOODS));
+    for (const id of new Set(mine.map((x) => x[1]))) {
       const key = `${from}:${id}`;
-      if (to !== this.myId || this.taken.has(key) || !((WEAPON_IDS as readonly string[]).includes(weapon) || weapon in FOODS)) continue;
+      if (this.taken.has(key)) continue;
       this.taken.add(key);
-      this.game.toast(`Robbed ${this.nickOf(from)}'s delivery: ${this.unpack(weapon, count)}`);
+      const got = mine.filter((x) => x[1] === id).map(([, , item, count]) => this.unpack(item, count));
+      this.game.toast(`Robbed ${this.nickOf(from)}'s delivery: ${got.join(', ')}`);
     }
   }
 

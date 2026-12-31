@@ -82,12 +82,12 @@ export class Home {
   }
 
   put(id: WeaponId): void {
-    if (this.save && putAway(this.game.combat.inv, this.save.cupboard, id)) this.dirty = true;
+    if (this.save && putAway(this.game.combat.own, this.save.cupboard, id)) this.dirty = true;
   }
 
   take(id: WeaponId): void {
     if (!this.save) return;
-    if (takeOut(this.game.combat.inv, this.save.cupboard, id)) this.dirty = true;
+    if (takeOut(this.game.combat.own, this.save.cupboard, id)) this.dirty = true;
     else this.game.toast('You cannot carry more of those');
   }
 
@@ -125,7 +125,7 @@ export class Home {
     this.t += dt;
     if (this.t < SAVE_EVERY) return;
     this.t = 0;
-    if (this.dirty || g.econ.wallet.money !== this.savedMoney) this.write();
+    if (this.dirty || g.econ.wallet.own !== this.savedMoney) this.write();
   }
 
   /** Left standing in a bay: repaired, and yours to keep. */
@@ -146,7 +146,7 @@ export class Home {
   private write(): void {
     if (!this.save) return;
     this.dirty = false;
-    this.save.money = this.savedMoney = this.game.econ.wallet.money;
+    this.save.money = this.savedMoney = this.game.econ.wallet.own;
     this.save.cars = this.cars.map((v) => v && { type: v.type, colour: v.colour });
     if (writeHome(this.save) || this.told) return;
     this.told = true;

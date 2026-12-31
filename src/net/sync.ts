@@ -29,6 +29,11 @@ export class NetSync {
   /** Messages sent, for checks in dev tools. */
   sent = 0;
 
+  /** More that rides on our message (the bots of a fight we run): null while there is nothing. */
+  extra: (() => Record<string, unknown>) | null = null;
+  /** That message went out. */
+  onSent: () => void = () => {};
+
   /** Bytes of the last message sent (task S.8: checked in dev tools). */
   lastBytes = 0;
   /** Bytes sent since the page opened. */
@@ -76,11 +81,12 @@ export class NetSync {
       busy ||
       this.wasBusy ||
       this.game.econ.busy ||
-      l.m !== this.game.econ.wallet.money ||
+      l.m !== this.game.econ.wallet.own ||
       l.fr !== this.game.freeRound.sig ||
       this.game.freeRound.busy ||
       l.ev !== this.game.events.sig ||
       this.game.events.busy ||
+      !!this.extra ||
       this.game.combat.pendingHits.length > 0;
     const since = nowMs - this.lastAt;
     let send = false;
@@ -119,7 +125,7 @@ export class NetSync {
     const fround = this.game.freeRound.pack();
     // Random city events (F.10): the host's event, its payouts, our claims.
     const events = this.game.events.pack();
-    const payload = fields ? { ...msg, ...econ, ...fround, ...events, ...packWorld(fields) } : { ...msg, ...econ, ...fround, ...events };
+    const payload = { ...msg, ...econ, ...fround, ...events, ...this.extra?.(), ...(fields ? packWorld(fields) : {}) };
     if (!this.room.send(payload)) {
       if (fields) this.world!.unpack(fields); // reconnecting: keep reports for the next try
       return;
@@ -129,6 +135,7 @@ export class NetSync {
     this.wasBusy = busy;
     if (pending.length) pending.splice(0, 8);
     this.sent++;
+    this.onSent();
     this.force = false;
     this.idle = !changed;
     this.last = { ...s, m: econ.m, fr: this.game.freeRound.sig, ev: this.game.events.sig };

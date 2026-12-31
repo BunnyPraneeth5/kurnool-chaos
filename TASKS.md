@@ -52,7 +52,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - [x] A.15b Police stations: three styles over the 8 spots. Live 2026-12-31.
   - [x] A.15f The other vehicles in the same style (Bunny, 2026-12-31). With light lines, the auto's spoiler and funny lines behind autos. Live 2026-12-31; phone check open.
   - [x] A.15c Weapons, also the ones lying around. All 14 in the game: in the hand, lying around, in the air (`docs/design/weapons/in-game/`). Live 2026-12-31; phone check open.
-  - [ ] A.15d Phone shop.
+  - [x] A.15d Phone shop: Chitikelo (bag, one rider, tip, half price, tracking map, whole bag robbed). Live 2027-01-01; phone and two-player check open.
   - [ ] A.15e Buildings by type.
 - [x] **A.16 Night lights:** beams in the air, glowing lamps, better headlights; radio also in chases and room games. Done and live 2026-12-30; phone and two-player check open.
 - [x] **A.17 Tougher vehicles:** friends said they blow up within 2 hits. Done and live 2026-12-30; friends' verdict open.
@@ -367,6 +367,16 @@ Codex (world, realism and models; hand over these):
   - Moving: friends on foot walk through each other; the camera can end up with a wall between it and you.
   - Already solid: buildings, temples, mosques, street trees, electric poles, hoardings, vehicles, cows.
 - Proposed after that, not agreed yet: gang areas in the open map (Old City first), then the rest.
+
+## Phase Q: Fights with bots (Bunny, 2026-12-31; live 2027-01-01)
+- [x] **Q.1 City events out.** Gang convoy, rice lorry, cows and the race to the railway station are gone; left: weapon drop, most wanted, festival.
+- [ ] **Q.2 Brawl.** Up to 10, everyone for themselves, 5 minutes; bots fill the empty places; alone or in a room; place, level, weapons and ammo by whoever starts it.
+  - Built, tests pass, played alone for about a minute on a laptop. **Bunny check:** alone, then in a room; is each level right; the end of the game.
+- [ ] **Q.3 Team Deathmatch.** 4 against 4, first to 30 or 8 minutes, same choices.
+  - Built, tests pass, never played. **Bunny check:** the same.
+- [ ] **Q.4 Race vehicle.** Whoever starts a race also picks the vehicle for everyone.
+  - Built, tests pass, never played. **Bunny check:** a race of two in autos.
+- [ ] **Q.5 Bunny's own cheat.** Built, tests pass, never played.
 
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.

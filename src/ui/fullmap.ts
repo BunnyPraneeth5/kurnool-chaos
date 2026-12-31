@@ -87,6 +87,8 @@ export class FullMap {
   /** Back in the game with a new way (`arrived`: we are there). */
   onWay: (what: 'go' | 'arrived', name: string, metres: number) => void = () => {};
   onToggle: (open: boolean) => void = () => {};
+  /** Takes a tap instead of the pin; false: the tap sets the pin as always. */
+  onTap: ((x: number, z: number) => boolean) | null = null;
 
   constructor(
     private readonly map: MapData,
@@ -354,6 +356,12 @@ export class FullMap {
       const r = this.canvas.getBoundingClientRect();
       const sx = e.clientX - r.left;
       const sy = e.clientY - r.top;
+      if (this.onTap?.(this.cx + (sx - this.w / 2) / this.k, this.cz + (sy - this.ht / 2) / this.k)) {
+        this.drag = null;
+        this.canvas.classList.remove('dragging');
+        this.close();
+        return;
+      }
       const wp = this.waypoint;
       if (wp) {
         const [px, py] = this.toScreen(wp.x, wp.z);

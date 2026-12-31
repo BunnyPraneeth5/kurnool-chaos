@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { solid, surface } from '../world/surfaces';
 import { hdrUniform } from '../world/hdr';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, type VehicleType } from './params';
 import { playerLook, seated, type Look, type SeatPose } from '../people/figure';
 import { softBox } from '../world/soft';
@@ -11,51 +10,9 @@ import { GARAGE_SIZE, garageBaseGeometry, garageMaterial } from '../assets/garag
 import { isLook, LOOKS, lookShape, lookWriting, type LookId } from './looks';
 
 // Vehicles wear the smooth looks of vehicles/looks (A.15f); only the police car of the game rounds is
-// still a garage model. The little box-part builder here is left for the cow. Noses point along +z.
-
-type Shape = 'taper' | 'ring';
-type Part = [w: number, h: number, d: number, x: number, y: number, z: number, color: number, shape?: Shape, pitch?: number, roll?: number];
+// still a garage model. Noses point along +z.
 
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-const TYRE = 0x121217;
-const TAPER_X = 0.87;
-const TAPER_Z = 0.84;
-
-function mergeParts(parts: Part[]): THREE.BufferGeometry {
-  const c = new THREE.Color();
-  const geos = parts.map(([w, h, d, x, y, z, col, shape, pitch = 0, roll = 0]) => {
-    let g: THREE.BufferGeometry;
-    if (shape === 'ring') {
-      g = new THREE.TorusGeometry(0.90, 0.10, 4, 8).rotateY(Math.PI / 2).scale(w * 5, h / 2, d / 2);
-    } else if (col === TYRE) {
-      g = new THREE.CylinderGeometry(1, 1, 1, 8).rotateZ(Math.PI / 2).scale(w, h / 2, d / 2);
-    } else {
-      g = new THREE.BoxGeometry(w, h, d);
-      if (shape === 'taper') {
-        const points = g.attributes.position;
-        for (let i = 0; i < points.count; i++) {
-          if (points.getY(i) > 0) points.setXYZ(i, points.getX(i) * TAPER_X, points.getY(i), points.getZ(i) * TAPER_Z);
-        }
-        g.computeVertexNormals();
-      }
-    }
-    g.rotateX(pitch).rotateZ(roll).translate(x, y, z);
-    c.setHex(col);
-    const n = g.attributes.position.count;
-    const cols = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      cols[i * 3] = c.r;
-      cols[i * 3 + 1] = c.g;
-      cols[i * 3 + 2] = c.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    return g;
-  });
-  const merged = mergeGeometries(geos);
-  if (!merged) throw new Error('Could not build a vehicle model');
-  for (const g of geos) g.dispose();
-  return merged;
-}
 
 /** How far the panels are bent at each damage stage (F.13), in m. */
 const BENT = [0, 0.03, 0.08, 0.15];
@@ -538,64 +495,6 @@ function ambulanceBar(): THREE.Object3D {
   const bar = new THREE.Mesh(lamps, barMat);
   bar.name = AMBULANCE_BAR;
   return bar;
-}
-
-let cowGeometry: THREE.BufferGeometry | undefined;
-
-/** A standalone cow facing +Z. Phase is in radians and amount is 0 at rest. */
-export function buildCowMesh(): { mesh: THREE.SkinnedMesh; walk: (phase: number, amount?: number) => void } {
-  const coat = 0xdfc6a2, patch = 0x82533a, hoof = 0x392b28;
-  const root = new THREE.Bone();
-  const pivots = [[0, 1.14, 0.47], [-0.24, 0.69, 0.47], [0.24, 0.69, 0.47],
-    [-0.24, 0.69, -0.48], [0.24, 0.69, -0.48]];
-  const joints = pivots.map(([x, y, z]) => {
-    const b = new THREE.Bone();
-    b.position.set(x, y, z);
-    root.add(b);
-    return b;
-  });
-  if (!cowGeometry) {
-    const pieces: Part[][] = [[
-      [0.68, 0.69, 1.55, 0, 0.96, 0, coat, 'taper'],
-      [0.52, 0.46, 0.65, 0, 1.24, 0.41, patch, 'taper'],
-      [0.36, 0.22, 0.42, 0, 0.64, -0.33, 0xc99880, 'taper'],
-      [0.085, 0.6, 0.09, 0, 0.9, -0.83, patch, 'taper', -0.22],
-    ], [
-      [0.29, 0.46, 0.42, 0, 1.08, 0.66, coat, 'taper', 0.25],
-      [0.34, 0.35, 0.47, 0, 1.28, 0.91, coat, 'taper'],
-      [0.29, 0.19, 0.23, 0, 1.17, 1.16, 0xac8071, 'taper'],
-      [0.52, 0.1, 0.14, 0, 1.37, 0.86, patch],
-      ...[-1, 1].map((s): Part => [0.08, 0.18, 0.08, s * 0.14, 1.48, 0.88, 0xf1e7c5, 'taper']),
-    ], ...pivots.slice(1).map(([x, , z]): Part[] => [
-      [0.14, 0.68, 0.16, x, 0.38, z, coat, 'taper'],
-      [0.15, 0.12, 0.19, x, 0.06, z, hoof],
-    ])];
-    const geos = pieces.map((parts, joint) => {
-      const geo = mergeParts(parts);
-      const count = geo.attributes.position.count;
-      const indices = new Uint16Array(count * 4), weights = new Float32Array(count * 4);
-      for (let i = 0; i < count; i++) {
-        indices[i * 4] = joint;
-        weights[i * 4] = 1;
-      }
-      geo.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4));
-      geo.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
-      return geo;
-    });
-    cowGeometry = mergeGeometries(geos) ?? undefined;
-    geos.forEach(geo => geo.dispose());
-    if (!cowGeometry) throw new Error('Could not build cow geometry');
-  }
-  const mesh = solid(new THREE.SkinnedMesh(cowGeometry, bodyMat));
-  mesh.add(root);
-  mesh.bind(new THREE.Skeleton([root, ...joints]));
-  mesh.computeBoundingSphere();
-  return { mesh, walk(phase, amount = 1) {
-    const swing = Math.sin(phase) * 0.33 * amount;
-    joints[0].rotation.x = Math.sin(phase * 2) * 0.09 * amount;
-    joints[1].rotation.x = joints[4].rotation.x = swing;
-    joints[2].rotation.x = joints[3].rotation.x = -swing;
-  } };
 }
 
 // Damage looks (tasks M.12, F.13): the same model, duller at each stage and more bent (BENT).

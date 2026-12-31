@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { START_MONEY, Wallet, moneyName, price } from '../src/economy/wallet';
-import { CARRY_MAX, SHOP, cannotBuy, giveItem, rollCount, shopItem } from '../src/economy/shop';
+import { BAG_KINDS, CARRY_MAX, SHOP, TIP, bagMost, bagTotal, cannotBuy, cannotOrder, giveItem, offerAt, packBag, priceFor, rollCount, runningLow, shopItem } from '../src/economy/shop';
+import { PICTURES } from '../src/ui/shopPictures';
 import { startInventory } from '../src/combat/weapons';
 import { parseEconomy } from '../src/net/interp';
 
@@ -83,5 +84,68 @@ describe('Shop (F.5)', () => {
       gv: [['abc', 3, 'lathi', 0]],
     });
     expect(parseEconomy({ m: -5, rob: [1, 2], gv: [['a', 1, 'x', 500]] })).toEqual({});
+  });
+});
+
+describe('Chitikelo bag (A.15d)', () => {
+  const inv = startInventory();
+
+  it('has a picture of everything it sells', () => {
+    for (const i of SHOP) expect(PICTURES).toContain(i.id);
+    expect(PICTURES.length % 6).toBe(0);
+  });
+
+  it('halves one price, for four minutes, never the same twice in a row', () => {
+    const seen = new Set<string>();
+    for (let k = 0; k < 40; k++) {
+      const a = offerAt(k * 240_000);
+      expect(a.left).toBe(240);
+      expect(offerAt(k * 240_000 + 239_000)).toEqual({ id: a.id, left: 1 });
+      expect(offerAt((k + 1) * 240_000).id).not.toBe(a.id);
+      expect(shopItem(a.id)!.kind).not.toBe('vehicle');
+      seen.add(a.id);
+    }
+    expect(seen.size).toBeGreaterThan(10);
+    expect(priceFor(shopItem('tomato')!, inv, 'tomato')).toBe(8);
+    expect(priceFor(shopItem('tomato')!, inv, 'coconut')).toBe(15);
+  });
+
+  it('adds everything up, with the offer and the tip', () => {
+    const bag = new Map([['balloon', 2], ['coconut', 1], ['ragi', 1]]);
+    expect(bagTotal(bag, inv, '')).toBe(95);
+    expect(bagTotal(bag, inv, 'coconut')).toBe(80);
+    expect(bagTotal(bag, inv, '', true)).toBe(95 + TIP);
+    expect(cannotOrder(bag, 95, inv, '')).toBeNull();
+    expect(cannotOrder(bag, 95, inv, '', true)).toMatch(/money/);
+  });
+
+  it('says why a bag cannot go out', () => {
+    expect(cannotOrder(new Map(), 500, inv, '')).toMatch(/empty/);
+    expect(cannotOrder(new Map([['bat', 1]]), 500, inv, '')).toMatch(/You have one/);
+    expect(cannotOrder(new Map([['ammo-rifle', 1]]), 500, inv, '')).toMatch(/first/);
+    expect(cannotOrder(new Map([['ammo-rifle', 1], ['rifle', 1]]), 500, inv, '')).toBeNull();
+    expect(cannotOrder(new Map([['ragi', 2]]), 500, inv, '')).toMatch(/that many/);
+    expect(bagMost(shopItem('car')!, inv)).toBe(0);
+    expect(bagMost(shopItem('tomato')!, inv)).toBe(9);
+  });
+
+  it('packs a gun and its bullets as one thing', () => {
+    expect(packBag(new Map([['rifle', 1], ['ammo-rifle', 1], ['pulusu', 1]]))).toEqual([
+      { weapon: 'rifle', food: undefined, count: CARRY_MAX, label: 'Rifle + 60' },
+      { weapon: undefined, food: 'pulusu', count: 0, label: 'Natukodi pulusu' },
+    ]);
+  });
+
+  it('offers what you need most', () => {
+    const me = startInventory();
+    expect(runningLow(me, 100)).toBeNull();
+    me.ammo.pistol = 3;
+    expect(runningLow(me, 100)).toMatchObject({ item: { id: 'ammo-pistol' }, left: 3 });
+    expect(runningLow(me, 20)).toMatchObject({ item: { id: 'ragi' } });
+  });
+
+  it('three full bags fit in one room message', () => {
+    const gv = Array.from({ length: 3 * BAG_KINDS + 5 }, (_, i) => ['abc', i, 'lathi', 0]);
+    expect(parseEconomy({ gv }).gv).toHaveLength(3 * BAG_KINDS);
   });
 });

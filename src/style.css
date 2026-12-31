@@ -5289,3 +5289,170 @@ body.touch #missionbar b {
     animation: none;
   }
 }
+
+/* Chitikelo, the shop (A.15d). It fills an open app of the phone (.mmain).
+   Chilli red on paper: its own look, away from the dark phone round it. Sizes follow the phone's width (cqw). */
+.ck { --ck-red: #d8351f; --ck-deep: #a82412; --ck-paper: #fbf3e2; --ck-card: #fffdf7; --ck-ink: #221a12; --ck-soft: #75654f; --ck-line: #e6d8bb;
+  flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--ck-paper); color: var(--ck-ink); font: 500 12px/1.3 var(--font-ui); }
+#menu .ck button { color: inherit; padding: 0; background: none; font: inherit; }
+.ck b { font-family: var(--font-display); font-weight: 800; }
+.ck-head { flex: none; display: flex; align-items: center; gap: 1.8cqw; padding: 4px 2.4cqw 5px; background: var(--ck-red); color: #fff8ea; }
+.ck-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ck-name b { font-size: clamp(16px, 6.6cqw, 23px); line-height: 1; white-space: nowrap; }
+.ck-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.35; font-weight: 600; color: #ffe3b8; }
+#menu .ck .ck-round { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgb(0 0 0 / 0.2); }
+.ck-money { flex: none; padding: 3px 8px; border-radius: 99px; background: var(--ck-deep); font: 800 13px/1.3 var(--font-display); font-variant-numeric: tabular-nums; }
+.ck-mid { flex: 1; min-height: 0; display: flex; }
+.ck-rail { flex: none; width: 23cqw; display: flex; flex-direction: column; background: #f1e4c8; overflow-y: auto; scrollbar-width: none; }
+#menu .ck-rail button { flex: 1 1 0; max-height: 104px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 0; color: var(--ck-soft); line-height: 1.1; }
+#menu .ck-rail button b { font: 700 clamp(11px, 3.6cqw, 13px)/1.1 var(--font-ui); }
+.ck-rail button span:last-child { font-size: 11px; }
+#menu .ck-rail button.on { background: var(--ck-paper); color: var(--ck-ink); box-shadow: inset 4px 0 var(--ck-red); }
+.ck-rail .ck-ri { width: 11cqw; height: 11cqw; margin-bottom: 2px; }
+.ck-im { display: block; height: 100%; max-width: 100%; aspect-ratio: 1; margin: 0 auto; background: url('/shop/pictures.webp') 0 0 / 600% 500% no-repeat; }
+.ck-scroll { flex: 1; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; padding: 2.4cqw; scrollbar-width: none; }
+.ck-words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.ck-words b { font-size: clamp(12.5px, 4.2cqw, 15px); line-height: 1.15; }
+.ck-words span { font-size: 11px; color: var(--ck-soft); }
+.ck-need, #menu .ck .ck-again { display: flex; align-items: center; gap: 6px; width: 100%; margin-bottom: 2cqw; padding: 5px 7px; border-radius: 10px; }
+.ck-need { box-sizing: border-box; background: #ffe08a; }
+.ck-need .ck-words span { color: #5d4a10; }
+.ck-ni { flex: none; width: 34px; height: 34px; }
+#menu .ck .ck-again { min-height: 36px; border: 1.5px dashed #c9b48a; text-align: left; }
+.ck-again b { font-size: 13px; white-space: nowrap; }
+.ck-minis { flex: 1; display: flex; }
+.ck-mini { width: 26px; height: 26px; }
+.ck-ac { font: 800 14px var(--font-display); }
+.ck-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2cqw; }
+.ck-card { display: flex; flex-direction: column; padding: 4px; border-radius: 12px; background: var(--ck-card); box-shadow: 0 0 0 1px var(--ck-line); }
+.ck-card.offer { box-shadow: 0 0 0 2px var(--ck-red); }
+.ck-pic { position: relative; height: 24cqw; padding: 1.2cqw; box-sizing: border-box; border-radius: 9px; background: #f7ecd3; }
+.k-ammo .ck-pic { background: #e4eef0; }
+.k-food .ck-pic { background: #e3efd6; }
+.k-vehicle .ck-pic { background: #f6e3b0; }
+.ck-tag { position: absolute; left: 0; bottom: 0; padding: 1px 6px; border-radius: 0 7px 0 9px; background: var(--ck-red); color: #fff8ea; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.ck-title { flex: 1; margin: 4px 3px 3px; font-size: clamp(11.5px, 3.8cqw, 13px); font-weight: 600; line-height: 1.18; overflow-wrap: break-word; }
+.ck-why { margin: -2px 3px 3px; font-size: 11px; line-height: 1.15; color: var(--ck-deep); }
+.ck-foot { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-height: 32px; padding-left: 3px; }
+.ck-cost { line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ck-cost b { font-size: clamp(14px, 5cqw, 18px); }
+.ck-cost s { margin-right: 3px; font-size: 11px; color: var(--ck-soft); }
+#menu .ck .ck-add, #menu .ck .ck-in { flex: none; min-width: 15cqw; min-height: 32px; padding: 0 8px; border-radius: 9px; background: var(--yellow); color: var(--on-yellow); font: 800 13px var(--font-display); }
+#menu .ck .ck-in { background: var(--ck-ink); color: var(--yellow); }
+#menu .ck .ck-add:disabled { background: #eee2c8; color: #8b7a5e; }
+.ck-have { padding: 0 6px; font-size: 12px; font-weight: 700; color: #1b7a42; }
+.ck-step { flex: none; display: flex; align-items: center; border-radius: 9px; background: var(--ck-ink); color: var(--yellow); }
+.ck-step b { min-width: 13px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+#menu .ck .ck-step button { width: clamp(21px, 7.4cqw, 32px); height: 32px; font: 800 17px var(--font-display); }
+#menu .ck .ck-bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; margin: 0 2cqw 3px; padding: 0 12px; border-radius: 13px; background: var(--ck-red); color: #fff8ea; box-shadow: 0 -8px 14px var(--ck-paper); }
+.ck-bar b { flex: 1; text-align: left; font-size: clamp(14px, 4.8cqw, 17px); white-space: nowrap; }
+.ck-dot { min-width: 21px; border-radius: 99px; background: #fff8ea; color: var(--ck-red); font: 800 13px/21px var(--font-display); text-align: center; }
+.ck-sum { font: 800 clamp(13px, 4.6cqw, 16px) var(--font-display); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ck-msg { margin: 0 0 2cqw; padding: 6px 9px; border-radius: 10px; background: #dff0d2; color: #1b5e33; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.ck-msg.bad { background: #fbd9cf; color: var(--ck-deep); }
+.ck-about { margin: -1px 3px 4px; font-size: 11px; line-height: 1.2; color: var(--ck-soft); }
+.ck .ck-ride { background: #cfe9c6; }
+.ck .ck-ride .ck-words span { color: #1b5e33; }
+#menu .ck .ck-step button:disabled { color: #8b7a5e; }
+#menu .ck .ck-bar:disabled { background: #cdbd9c; color: #6b5c44; }
+.ck-note { margin: 0 2px 2.4cqw; font-size: 11.5px; color: var(--ck-soft); }
+.ck-lines { border-radius: 12px; background: var(--ck-card); box-shadow: 0 0 0 1px var(--ck-line); }
+.ck-line { display: flex; align-items: center; gap: 7px; padding: 6px 7px; }
+.ck-line + .ck-line { border-top: 1px solid var(--ck-line); }
+.ck-li { flex: none; width: clamp(34px, 14cqw, 52px); height: clamp(34px, 14cqw, 52px); }
+#menu .ck .ck-tip { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: #ffe08a; text-align: left; }
+.ck-tip .ck-words span { color: #5d4a10; }
+.ck-sw { flex: none; position: relative; width: 38px; height: 22px; border-radius: 99px; background: #b79b54; }
+.ck-sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.ck-tip.on .ck-sw { background: #1e8f4e; }
+.ck-tip.on .ck-sw::after { left: 19px; }
+.ck-risk { margin: 9px 3px; font-size: 11.5px; color: var(--ck-soft); }
+.ck-risk b { color: var(--ck-red); }
+.ck-map { flex: 0 0 46%; position: relative; overflow: hidden; }
+.ck-map canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ck-left { position: absolute; left: 2.4cqw; top: 2.4cqw; display: flex; align-items: baseline; gap: 5px; padding: 2px 11px; border-radius: 12px; background: var(--ck-ink); color: #fff8ea; }
+.ck-left b { font-size: clamp(24px, 10cqw, 36px); line-height: 1.15; color: var(--yellow); font-variant-numeric: tabular-nums; }
+.ck-steps { display: flex; margin: 0 0 8px; padding: 0; list-style: none; }
+.ck-steps li { flex: 1; padding-top: 5px; border-top: 4px solid var(--ck-line); font-size: 11px; font-weight: 600; color: var(--ck-soft); }
+.ck-steps li.ok { border-color: #1e8f4e; }
+.ck-steps li.now { border-color: var(--ck-red); color: var(--ck-ink); font-weight: 700; }
+.ck-who { display: flex; align-items: center; gap: 8px; }
+.ck-face { flex: none; width: clamp(56px, 25cqw, 92px); height: clamp(56px, 25cqw, 92px); }
+.ck-bag { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ck-bi { position: relative; width: clamp(34px, 15cqw, 56px); height: clamp(34px, 15cqw, 56px); border-radius: 10px; background: #f7ecd3; }
+.ck-bi .ck-n { position: absolute; right: -3px; bottom: -3px; padding: 0 5px; border-radius: 99px; background: var(--ck-ink); color: var(--yellow); font-size: 11px; font-weight: 700; }
+
+/* A mobile held sideways: the phone is only about 200 px wide. */
+@container (max-width: 260px) {
+  .ck-w, .ck-shop .ck-name span, .ck-rail button b, .ck-ni { display: none; }
+  .ck-shop .ck-name b { font-size: 16px; }
+  .ck-money { padding: 2px 6px; }
+  .ck-cart .ck-money { display: none; }
+  .ck-rail { width: 25cqw; }
+  #menu .ck-rail button { min-height: 44px; }
+  .ck-rail button span:last-child { font-weight: 600; letter-spacing: -0.02em; }
+  .ck-rail .ck-ri { width: 13cqw; height: 13cqw; margin: 0; }
+  .ck-shop .ck-scroll { padding: 5px; }
+  .ck-need { padding: 4px 5px 4px 7px; }
+  .ck-need .ck-words b { font-size: 12px; }
+  .ck-need .ck-words span { display: none; }
+  .ck .ck-ride .ck-words span { display: inline; }
+  #menu .ck .ck-again { gap: 3px; min-height: 32px; padding: 2px 6px; }
+  .ck-again b { font-size: 12px; }
+  .ck-mini { width: 20px; height: 20px; }
+  .ck-grid { gap: 5px; }
+  .ck-card { position: relative; padding: 3px; }
+  .ck-pic { height: 25cqw; }
+  .ck-title { margin: 3px 2px; font-size: 11.5px; }
+  .ck-foot { padding: 0; }
+  .ck-foot > :not(.ck-cost) { flex: 1; justify-content: space-between; text-align: center; }
+  #menu .ck .ck-foot button { flex: 1; min-width: 0; padding: 0; }
+  .ck-cost { position: absolute; top: 3px; right: 3px; padding: 1px 6px 2px; border-radius: 0 9px 0 9px; background: var(--ck-ink); color: #fff8ea; }
+  .ck-cost b { font-size: 13px; }
+  .ck-cost s { color: #cbb88f; }
+  .ck-tag { padding: 0 5px; }
+  .ck-map { flex-basis: 40%; }
+  .ck-steps { margin-bottom: 4px; }
+  .ck-bag { margin-top: 3px; }
+}
+
+/* Brawl and Team Deathmatch: ten names fit a mobile held sideways, in two columns. */
+#results.fight {
+  width: min(520px, 92vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+#results.fight ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+#results.fight li {
+  min-width: 0;
+  padding: 2px 8px;
+  line-height: 1.5;
+}
+#results.fight li .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#results.fight li b {
+  white-space: nowrap;
+}
+#results.fight li.me {
+  background: rgb(255 210 31 / 0.24);
+}
+@media (max-width: 420px) {
+  #results.fight ul {
+    grid-template-columns: 1fr;
+  }
+}
+#menu .gparms button {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+#menu button.gpmode:disabled {
+  opacity: 0.45;
+}

@@ -110,8 +110,6 @@ export class Game {
   extraCops: () => readonly { x: number; z: number; type: VehicleType }[] = () => [];
   /** Friends' cars (set by the room code each frame): solid, cannot be pushed. */
   extraCars: readonly Bumper[] = [];
-  /** Things an event puts on the road that do not move when hit (the cows on Bellary Road). */
-  readonly eventSolids: Bumper[] = [];
   /** Friends' traffic we can borrow or carjack (Phase S): their phone lets go when we take it. */
   ghostTraffic: () => readonly GhostCar[] = () => [];
   /** Tell friends we took one of their vehicles (set by the room). */
@@ -729,8 +727,8 @@ export class Game {
     v.sync();
   }
 
-  /** In a race now, for the music: a room's round or the Station race event. */
-  readonly racing = { round: false, event: false };
+  /** In a race now, for the music: a room's round. */
+  readonly racing = { round: false };
   /** Live places of the room's race, best first: name and how far (set by the room session). */
   roomRace: () => readonly (readonly [string, string])[] = () => [];
   private readonly rajvihar: { x: number; z: number } | undefined;
@@ -760,7 +758,7 @@ export class Game {
       black = cop.type === 'suv' || cop.type === 'lorry';
     }
     sound.siren(near, black);
-    sound.music.moment({ race: this.racing.round || this.racing.event || this.missions.racing, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
+    sound.music.moment({ race: this.racing.round || this.missions.racing, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
     const type = c && c.wreck <= 0 && !c.blown ? c.type : this.ride?.type;
     const ev = this.events.running, raj = this.rajvihar;
     sound.radio.update({
@@ -849,7 +847,7 @@ export class Game {
   private updateLife(dt: number, last: boolean): void {
     const me = this.car ?? this.player;
     const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle', home: this.combat.home };
-    const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible), ...this.eventSolids];
+    const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible)];
     const moving: Bumper[] = [...this.extraCars, ...this.bossCars(), this.car ?? this.onFootBody];
     this.seen.setFromProjectionMatrix(this.seenM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     // Standing still on foot flags down a bus coming your way.
@@ -1016,6 +1014,39 @@ export class Game {
     this.nearCar = null;
     this.teleport(x, z, heading);
     this.refreshLabels();
+  }
+
+  /** The vehicle a round gave us (a race where the starter picked one for everybody). */
+  private roundCar: Vehicle | null = null;
+
+  /** Round start: a new vehicle of this type, in our slot's colour. */
+  driveRoundCar(type: VehicleType, slot: number, x: number, z: number, heading: number): void {
+    this.endRide();
+    this.life.traffic.clearNear(x, z, 25);
+    if (this.car) this.leave(this.car);
+    this.dropRoundCar();
+    const c = new Vehicle(type, vehicleColour(type, slot), x, z, heading);
+    this.roundCar = c;
+    this.vehicles.push(c);
+    this.scene.add(c.mesh);
+    this.sit(c);
+    this.nearCar = null;
+    this.teleport(x, z, heading);
+    this.refreshLabels();
+  }
+
+  /** The round is over: its vehicle goes. */
+  dropRoundCar(): void {
+    const c = this.roundCar;
+    this.roundCar = null;
+    if (!c || !this.vehicles.includes(c)) return;
+    if (this.car === c) {
+      this.leave(c);
+      this.car = null;
+      this.player.figure.visible = true;
+    }
+    this.scene.remove(c.mesh);
+    this.vehicles.splice(this.vehicles.indexOf(c), 1);
   }
 
   /** Put the player on foot at a spot; a car they were in stays parked where it is. */
@@ -1381,7 +1412,7 @@ export class Game {
   /** Visible parked cars (a friend may be driving our copy of one) and friends' cars. */
   private solidCars(): Bumper[] {
     const list: Bumper[] = this.vehicles.filter((v) => v !== this.car && v.mesh.visible);
-    return list.concat(this.extraCars, this.eventSolids, this.life.solid(), this.bossCars());
+    return list.concat(this.extraCars, this.life.solid(), this.bossCars());
   }
 
   /** Vehicles of the Old City's story that this phone runs: the boss's SUV, a mission's racer or thief. */

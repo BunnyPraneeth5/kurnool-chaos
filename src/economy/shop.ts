@@ -5,6 +5,7 @@
 import { WEAPONS, type Inventory, type WeaponId } from '../combat/weapons';
 import type { VehicleType } from '../vehicles/params';
 import type { FoodId } from '../combat/food';
+import type { Thing } from './delivery';
 
 export type ShopKind = 'weapon' | 'ammo' | 'food' | 'vehicle';
 
@@ -59,6 +60,85 @@ export const SHOP: readonly ShopItem[] = [
   { id: 'sports', name: 'Sports car', kind: 'vehicle', price: 450, vehicle: 'sports', about: 'Fastest car. Two seats, drifts long.' },
 ];
 
+const NO_MONEY = 'Dabbul levu ra! Not enough money';
+
+// --- the bag (task A.15d): one order, one rider, one bag -------------------------------------
+
+/** Item id and how many of it. */
+export type Bag = Map<string, number>;
+/** Different things one bag holds (a robbed bag travels in one room message). */
+export const BAG_KINDS = 8;
+/** Most things handed over in one message: three riders with full bags. */
+export const GIVE_MAX = 3 * BAG_KINDS;
+/** What the rider wants for coming twice as fast. */
+export const TIP = 10;
+/** The half price offer changes this often, for everyone at the same time. */
+const OFFER_MS = 4 * 60_000;
+const OFFERS = SHOP.filter((i) => i.kind === 'food' || (i.kind === 'weapon' && i.count !== undefined && !i.freeBack));
+
+/** The half price thing at this time, and the seconds it has left. */
+export function offerAt(now: number): { id: string; left: number } {
+  const slot = Math.floor(now / OFFER_MS);
+  return { id: OFFERS[(slot * 5) % OFFERS.length].id, left: Math.ceil((OFFER_MS - (now % OFFER_MS)) / 1000) };
+}
+
+function gunInBag(weapon: WeaponId, bag?: Bag): boolean {
+  return SHOP.some((i) => i.kind === 'weapon' && i.weapon === weapon && bag?.has(i.id));
+}
+
+/** How many of it a bag may hold: food, slippers and sticks once, the rest until your hands are full. */
+export function bagMost(item: ShopItem, inv: Inventory, bag?: Bag): number {
+  if (item.kind === 'vehicle' || cannotHave(item, inv, bag)) return 0;
+  if (item.food || item.freeBack || item.count === undefined) return 1;
+  const each = typeof item.count === 'number' ? item.count : item.count[1];
+  return Math.max(1, Math.floor((CARRY_MAX - (inv.ammo[item.weapon!] ?? 0)) / each));
+}
+
+export function bagTotal(bag: Bag, inv: Inventory, offer: string, tip = false): number {
+  let sum = tip ? TIP : 0;
+  for (const [id, n] of bag) sum += priceFor(shopItem(id)!, inv, offer) * n;
+  return sum;
+}
+
+/** Why this bag cannot be ordered now, or null. */
+export function cannotOrder(bag: Bag, money: number, inv: Inventory, offer: string, tip = false): string | null {
+  if (!bag.size) return 'Your bag is empty';
+  if (bag.size > BAG_KINDS) return `One bag holds ${BAG_KINDS} different things`;
+  for (const [id, n] of bag) {
+    const item = shopItem(id)!;
+    const why = cannotHave(item, inv, bag);
+    if (why) return `${item.name}: ${why}`;
+    if (n > bagMost(item, inv, bag)) return `${item.name}: you cannot carry that many`;
+  }
+  return money < bagTotal(bag, inv, offer, tip) ? NO_MONEY : null;
+}
+
+/** What the rider carries: a gun and its extra bullets become one thing. */
+export function packBag(bag: Bag, rnd: () => number = Math.random): Thing[] {
+  const out: Thing[] = [];
+  for (const [id, n] of bag) {
+    const item = shopItem(id)!;
+    let count = 0;
+    for (let i = 0; i < n; i++) count += rollCount(item, rnd);
+    const same = item.weapon && out.find((t) => t.weapon === item.weapon);
+    if (same) same.count = Math.min(CARRY_MAX, same.count + count);
+    else out.push({ weapon: item.weapon, food: item.food, count: Math.min(CARRY_MAX, count), label: item.name });
+  }
+  return out;
+}
+
+/** What you need most: food when badly hurt, else bullets for a gun that is nearly empty (the held one first). */
+export function runningLow(inv: Inventory, hp: number, held?: WeaponId): { item: ShopItem; left: number } | null {
+  if (hp < 40) return { item: shopItem('ragi')!, left: Math.ceil(hp) };
+  let found: { item: ShopItem; left: number } | null = null;
+  for (const item of SHOP) {
+    if (item.kind !== 'ammo' || !inv.have.includes(item.weapon!)) continue;
+    const left = inv.ammo[item.weapon!] ?? 0;
+    if (left <= Math.ceil((item.count as number) * 0.2) && (!found || item.weapon === held)) found = { item, left };
+  }
+  return found;
+}
+
 export function shopItem(id: string): ShopItem | undefined {
   return SHOP.find((i) => i.id === id);
 }
@@ -71,17 +151,21 @@ export function rollCount(item: ShopItem, rnd: () => number = Math.random): numb
   return c[0] + Math.floor(rnd() * (c[1] - c[0] + 1));
 }
 
-/** What it costs you now: a slipper you already threw comes back free. */
-export function priceFor(item: ShopItem, inv: Inventory): number {
+/** What it costs you now: a slipper you already threw comes back free, the offer is half price. */
+export function priceFor(item: ShopItem, inv: Inventory, offer = ''): number {
   if (item.freeBack && item.weapon && inv.have.includes(item.weapon) && (inv.ammo[item.weapon] ?? 0) === 0) return 0;
-  return item.price;
+  return item.id === offer ? Math.ceil(item.price / 2) : item.price;
 }
 
 /** Why it cannot be bought now, or null. */
 export function cannotBuy(item: ShopItem, money: number, inv: Inventory): string | null {
-  if (money < priceFor(item, inv)) return 'Dabbul levu ra! Not enough money';
+  return money < priceFor(item, inv) ? NO_MONEY : cannotHave(item, inv);
+}
+
+/** Why you cannot have it, whatever it costs, or null. Ammo is fine once its gun is in the same bag. */
+export function cannotHave(item: ShopItem, inv: Inventory, bag?: Bag): string | null {
   if (item.freeBack && item.weapon && (inv.ammo[item.weapon] ?? 0) > 0) return 'You have one';
-  if (item.kind === 'ammo' && item.weapon && !inv.have.includes(item.weapon)) return `Buy the ${WEAPONS[item.weapon].name} first`;
+  if (item.kind === 'ammo' && item.weapon && !inv.have.includes(item.weapon) && !gunInBag(item.weapon, bag)) return `Buy the ${WEAPONS[item.weapon].name} first`;
   if (item.weapon && item.count !== undefined && (inv.ammo[item.weapon] ?? 0) >= CARRY_MAX) return 'You cannot carry more';
   if (item.weapon && item.count === undefined && inv.have.includes(item.weapon)) return 'You have one';
   return null;

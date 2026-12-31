@@ -1,5 +1,6 @@
 import type { Arc, EdgePoint, RoadGraph } from '../ai/graph';
 import type { MapData, Pt } from '../map/types';
+import { VEHICLES, VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
 import { ROUND_MINUTES, type GameMode, type ModeCtx, type RoundState, type Spot } from './types';
 
 // Race (Bunny, 2026-12-11): one race mode; the player who proposes it picks where it starts
@@ -185,9 +186,15 @@ export function streetCourse(map: MapData, graph: RoadGraph, from: string, to: s
 
 export type Course = NonNullable<ReturnType<typeof streetCourse>>;
 
-/** Minutes a race gets: enough at about 35 km/h; it ends sooner once everyone has finished. */
-export function raceMinutes(distance: number): number {
-  return ROUND_MINUTES.find((m) => m * 60 >= distance / 9.7) ?? ROUND_MINUTES[ROUND_MINUTES.length - 1];
+/** Minutes a race gets: enough at about 35 km/h (slower for a bicycle or a bullock cart); it ends sooner once everyone has finished. */
+const pace = (type: VehicleType): number => Math.min(9.7, VEHICLES[type].top * 0.75);
+export function raceMinutes(distance: number, type: VehicleType = 'car'): number {
+  return ROUND_MINUTES.find((m) => m * 60 >= distance / pace(type)) ?? ROUND_MINUTES[ROUND_MINUTES.length - 1];
+}
+
+/** Can this vehicle make it in the longest race time? */
+export function canRace(distance: number, type: VehicleType): boolean {
+  return distance / pace(type) <= ROUND_MINUTES[ROUND_MINUTES.length - 1] * 60 || pace(type) >= 9.7;
 }
 
 export function finishTime(s: RoundState, id: string): number | undefined {
@@ -226,6 +233,8 @@ export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor
   const nameOf = (id: string): string => map.landmarks.find((l) => l.id === id)?.nameEn ?? id;
   const ends = (d: Record<string, unknown>): RacePick | null =>
     typeof d.from === 'string' && typeof d.to === 'string' ? { from: d.from, to: d.to, way: d.way === 'long' ? 'long' : 'main' } : null;
+  /** The picked vehicle, or undefined: everyone their own room car. */
+  const typeOf = (d: Record<string, unknown>): VehicleType | undefined => VEHICLE_TYPES.find((t) => t === d.vehicle);
   const course = (s: RoundState): Course | null => {
     const e = ends(s.data);
     return e ? courseFor(e) : null;
@@ -252,13 +261,14 @@ export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor
     blurb: 'Pick a start, a finish and the way. Follow the blue line through the checkpoints; fastest wins.',
     cleanPick(raw) {
       const p = raw && typeof raw === 'object' ? ends(raw as Record<string, unknown>) : null;
-      return p && courseFor(p) ? { ...p } : null;
+      const c = p && courseFor(p), type = typeOf((raw ?? {}) as Record<string, unknown>);
+      return p && c ? { ...p, ...(type && canRace(c.distance, type) ? { vehicle: type } : {}) } : null;
     },
     pickText(pick) {
       const p = ends(pick);
       if (!p) return '';
-      const c = courseFor(p);
-      return `${nameOf(p.from)} to ${nameOf(p.to)} · ${WAY_NAME[p.way]}${c ? ` · ${(c.distance / 1000).toFixed(1)} km` : ''}`;
+      const c = courseFor(p), type = typeOf(pick);
+      return `${type ? `${VEHICLES[type].name} race · ` : ''}${nameOf(p.from)} to ${nameOf(p.to)} · ${WAY_NAME[p.way]}${c ? ` · ${(c.distance / 1000).toFixed(1)} km` : ''}`;
     },
     setup(players, _mins, _ctx, pick) {
       let p = pick ? ends(pick) : null;
@@ -268,7 +278,7 @@ export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor
         p = null;
         for (const a of spots) for (const b of spots) if (!p && courseFor({ from: a, to: b, way: 'main' })) p = { from: a, to: b, way: 'main' };
       }
-      return { roles: {}, scores: Object.fromEntries(players.map(id => [id, 0])), data: { ...(p ?? {}), times: {} } };
+      return { roles: {}, scores: Object.fromEntries(players.map(id => [id, 0])), data: { ...(p ?? {}), ...(pick && typeOf(pick) ? { vehicle: typeOf(pick) } : {}), times: {} } };
     },
     startSpot(player, s, ctx) {
       retryAt = 0;
@@ -277,6 +287,7 @@ export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor
       if (!c) throw new Error('Race: no course between the picked places');
       return c.starts[ctx.slotOf(player) % c.starts.length];
     },
+    vehicle: (s) => typeOf(s.data),
     holdMs: () => 0,
     tick(s, ctx, claim) {
       const index = s.scores[ctx.myId];

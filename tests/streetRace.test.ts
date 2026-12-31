@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../src/ai/graph';
-import { finishTime, raceClock, raceMinutes, raceMode, raceSpots, streetCourse } from '../src/modes/streetRace';
+import { canRace, finishTime, raceClock, raceMinutes, raceMode, raceSpots, streetCourse } from '../src/modes/streetRace';
 import { ctx, state } from './helpers';
 import { loadRealMap } from './realMap';
 
@@ -90,6 +90,21 @@ describe('race ways', () => {
     }
     expect(raceMinutes(main.distance)).toBe(10);
     expect([10, 15]).toContain(raceMinutes(long.distance)); // 5.8 km is right on the limit between the two
+  });
+
+  it('takes the picked vehicle for everyone, but not an unknown one or one too slow for the way', async () => {
+    const map = await loadRealMap();
+    const mode = raceMode(map, new RoadGraph(map)), pick = (vehicle: unknown) => mode.cleanPick!({ from: 'rajvihar', to: 'fort', way: 'main', vehicle }, null as never);
+    const p = pick('auto')!;
+    expect(p.vehicle).toBe('auto');
+    expect(mode.pickText!(p, map)).toMatch(/^Auto race · /);
+    const s = state({ mode: 'race', data: mode.setup(['a', 'b'], 5, null as never, p).data });
+    expect(mode.vehicle!(s)).toBe('auto');
+    expect(pick('tank')).not.toHaveProperty('vehicle');
+    expect(mode.vehicle!(state({ data: { vehicle: 7 } }))).toBeUndefined();
+    expect(canRace(9000, 'bullockCart')).toBe(false);
+    expect(canRace(2000, 'bullockCart')).toBe(true);
+    expect(raceMinutes(2500, 'bullockCart')).toBeGreaterThan(raceMinutes(2500, 'car'));
   });
 
   it('refuses a long way where there is none', async () => {

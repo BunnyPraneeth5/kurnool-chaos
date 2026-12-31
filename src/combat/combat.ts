@@ -36,7 +36,7 @@ import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
 import { knockForce } from './tumble';
 import {
   WEAPONS, armed, loseCurrent, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
-  type Weapon, type WeaponId,
+  type Inventory, type Weapon, type WeaponId,
 } from './weapons';
 
 // Fighting (tasks M.7 to M.12): your weapons and health, attacks with aim assist, thrown
@@ -116,8 +116,22 @@ export interface HitOut {
   to: string;
   /** damage (0 for splashes) */
   d: number;
-  k: WeaponId | 'blast';
+  k: WeaponId | 'blast' | 'car';
 }
+
+/** A fight mode is on for us (src/modes/fightPlay.ts): its own weapons and its own way of coming back. */
+export interface FightRules {
+  /** seconds on the ground, and safe after getting up */
+  downS: number;
+  safeS: number;
+  /** what everyone carries, fresh in every life */
+  weapons: () => Inventory;
+  comeback: () => { x: number; z: number; heading: number };
+  /** we were knocked out by this fighter ('' = nobody) */
+  out: (by: string) => void;
+}
+/** In a fight, a knock-out belongs to whoever hurt us in this time. */
+const FIGHT_CREDIT_MS = 10000;
 
 /** Something else that can be hit, such as a delivery rider (F.5). */
 export interface ExtraTarget {
@@ -175,6 +189,49 @@ interface Thrown {
 
 export class Combat {
   readonly inv = startInventory();
+  /** The rules of the fight we are in, or null. */
+  fight: FightRules | null = null;
+  /** Our own weapons while a fight lends us others. */
+  private kept: Inventory | null = null;
+  private fightHurt: { by: string; at: number } | null = null;
+  /** A hit on a bot: true if it was one (set by the fight). */
+  hitBot: (id: string, damage: number, kind: WeaponId | 'blast' | 'car', from: { x: number; z: number }, force: number) => boolean = () => false;
+  /** Our own weapons, also during a fight: parcels, gifts and the cupboard are about these. */
+  get own(): Inventory {
+    return this.kept ?? this.inv;
+  }
+
+  /** A fight starts: our own weapons wait until it is over. */
+  beginFight(rules: FightRules): void {
+    if (!this.fight) this.kept = structuredClone(this.inv);
+    if (this.down) stopPickup('me');
+    this.fight = rules;
+    this.fightHurt = null;
+    this.food.clear();
+    this.freshStart(rules.weapons());
+  }
+
+  /** The fight is over (or we left it): everything as it was. */
+  endFight(): void {
+    if (!this.fight) return;
+    this.fight = null;
+    const own = this.kept ?? startInventory();
+    this.kept = null;
+    this.freshStart(own);
+  }
+
+  private freshStart(inv: Inventory): void {
+    Object.assign(this.inv, structuredClone(inv));
+    this.game.player.setWeapon(this.inv.current);
+    this.game.player.setDown(false);
+    this.health.reset();
+    this.health.safe = this.health.shield = 0;
+    this.pendingHits.length = 0;
+    this.holdT = -1;
+    this.effects.showArc(null);
+    this.effects.showLanding(null);
+  }
+
   readonly health = new Health();
   readonly effects: Effects;
   readonly officers: Officers;
@@ -304,7 +361,7 @@ export class Combat {
     const onFoot = !g.car && !g.ride;
     const me = g.car ?? g.player;
     // Pickups and ammo at police stations.
-    const took = this.pickups.update(dt, me.x, me.z, g.player.y, onFoot && !this.down);
+    const took = this.pickups.update(dt, me.x, me.z, g.player.y, onFoot && !this.down && !this.fight);
     if (took) {
       const got = pickUp(this.inv, took);
       if (got) {
@@ -314,7 +371,7 @@ export class Combat {
       }
     }
     this.refillCd = Math.max(0, this.refillCd - dt);
-    const st = this.refillCd <= 0 && onFoot ? nearestStation(g.map, me.x, me.z) : null;
+    const st = this.refillCd <= 0 && onFoot && !this.fight ? nearestStation(g.map, me.x, me.z) : null;
     if (st && Math.hypot(st.x - me.x, st.z - me.z) < STATION_REFILL_M) {
       this.refillCd = 30;
       if (refill(this.inv)) g.toast('Ammo refilled at the police station');
@@ -322,7 +379,7 @@ export class Combat {
     this.dotsT -= dt;
     if (this.dotsT <= 0 || took) {
       this.dotsT = 1;
-      g.minimap.pickups = this.pickups.dots();
+      g.minimap.pickups = this.fight ? [] : this.pickups.dots();
     }
 
     // Attacks.
@@ -387,7 +444,7 @@ export class Combat {
    */
   hurt(damage: number, from: { x: number; z: number } | null, splash: WeaponId | null = null, knock = 0): void {
     const g = this.game;
-    if (this.health.safe > 0) return; // just respawned (F.3)
+    if (this.health.safe > 0 || this.health.never) return; // just respawned (F.3)
     const me = g.car ?? g.player;
     const ang = from ? Math.atan2(from.x - me.x, from.z - me.z) : null;
     this.onHurt(ang, splash);
@@ -411,7 +468,9 @@ export class Combat {
 
   /** F.3: this friend, or the police, hurt us or made us crash ('' is ourselves: nobody to blame). */
   blame(by: string): void {
-    if (by && !this.down && this.health.safe <= 0) this.game.freeRound.hurtBy(by);
+    if (!by || this.down || this.health.safe > 0) return;
+    if (this.fight) this.fightHurt = { by, at: performance.now() };
+    else this.game.freeRound.hurtBy(by);
   }
 
   private knockedOut(): void {
@@ -424,6 +483,7 @@ export class Combat {
     }
     g.bigHit(0.8);
     g.player.setDown(true);
+    if (this.fight) return this.outOfFight(this.fight);
     startPickup('me', p.x, p.z, p);
     g.chaos.knockedOut();
     sound.cue('busted');
@@ -441,8 +501,29 @@ export class Combat {
     this.effects.showLanding(null);
   }
 
+  /** Knocked out in a fight: no bill, no hospital; back in the picked place soon. */
+  private outOfFight(rules: FightRules): void {
+    const h = this.fightHurt;
+    this.fightHurt = null;
+    this.health.down = rules.downS;
+    sound.cue('busted');
+    this.holdT = -1;
+    this.effects.showArc(null);
+    this.effects.showLanding(null);
+    rules.out(h && performance.now() - h.at < FIGHT_CREDIT_MS ? h.by : '');
+  }
+
   private getUp(): void {
     const g = this.game;
+    if (this.fight) {
+      const at = this.fight.comeback(), safe = this.fight.safeS;
+      const held = this.inv.current;
+      this.freshStart(this.fight.weapons());
+      this.select(held);
+      this.health.safe = safe;
+      g.toFoot(at.x, at.z, at.heading);
+      return;
+    }
     stopPickup('me'); // shows the figure again; an ambulance still on the road drives off
     g.player.setDown(false);
     this.health.safe = SAFE_S;
@@ -556,6 +637,7 @@ export class Combat {
     sound.cue('getOut');
     let hits = 0;
     for (const t of list) {
+      if (t.kind === 'friend' && !this.canHitFriend(t.friend!.id)) continue; // your own team
       const d = this.reach(t, p.x, p.z);
       if (d > w.reach) continue;
       const da = Math.abs(angDiff(Math.atan2(t.x - p.x, t.z - p.z), p.a));
@@ -971,7 +1053,7 @@ export class Combat {
     if (t.remote) return;
     for (const f of this.friends()) {
       if (f.type === 'foot' && Math.hypot(f.x - t.x, f.z - t.z) < r && this.canHitFriend(f.id)) {
-        this.pendingHits.push({ to: f.id, d: 0, k: t.w.id });
+        if (!f.id.startsWith('bot:')) this.pendingHits.push({ to: f.id, d: 0, k: t.w.id });
         this.onHitMark();
       }
     }
@@ -1089,6 +1171,10 @@ export class Combat {
         break;
       case 'friend': {
         const f = t.friend!;
+        if (this.hitBot(f.id, damage, kind, from, force)) {
+          if (damage > 0) this.onHitMark();
+          break;
+        }
         this.pendingHits.push({ to: f.id, d: Math.round(damage), k: kind });
         this.onHitMark();
         this.onStun(f.id);
@@ -1299,6 +1385,7 @@ export class Combat {
   private foes(): Foe[] {
     const me = this.meFoe(), out: Foe[] = me ? [me] : [];
     for (const f of this.friends()) {
+      if (f.id.startsWith('bot:')) continue; // the gang leaves a fight alone
       const v = Math.abs(f.v ?? 0), driving = f.type !== 'foot';
       out.push({ id: f.id, x: f.x, y: f.y, z: f.z, crouched: !!f.crouched, rolling: !!f.rolling, driving, loud: driving ? v > 5 : v > 7 });
     }
@@ -1316,7 +1403,7 @@ export class Combat {
     const g = this.game, gang = this.gang;
     if (!gang) return;
     const me = g.car ?? g.player, away = gang.away(me.x, me.z);
-    this.gangEvents(gang.decide(dt, away, this.friends().some((f) => gang.away(f.x, f.z) < gang.reach), performance.now()));
+    this.gangEvents(gang.decide(dt, away, this.friends().some((f) => !f.id.startsWith('bot:') && gang.away(f.x, f.z) < gang.reach), performance.now()));
     const on = gang.suvHp !== null && away < WATCH_SUV_M;
     g.minimap.chase = on ? this.bossSuv : null;
     if (gang.mode === 'off') return;
@@ -1329,7 +1416,7 @@ export class Combat {
   }
 
   /** Our vehicle into one of the gang. */
-  private runInto(f: OnFootPlayer, hit: (damage: number, from: { x: number; z: number }, force: number) => void): void {
+  runInto(f: OnFootPlayer, hit: (damage: number, from: { x: number; z: number }, force: number) => void): void {
     const c = this.game.car;
     if (!c || Math.abs(c.speed) < 5) return;
     const back = c.speed < 0 ? -1 : 1;
@@ -1343,7 +1430,7 @@ export class Combat {
   /** Take the gun of one you put down: walk up to him. */
   private takeGun(o: { fig: OnFootPlayer; looted: boolean }): void {
     const g = this.game, p = g.player;
-    if (g.car || g.ride || this.down || o.looted || Math.hypot(o.fig.x - p.x, o.fig.z - p.z) > 1.7 || Math.abs(o.fig.y - p.y) > 1.5) return;
+    if (g.car || g.ride || this.down || this.fight || o.looted || Math.hypot(o.fig.x - p.x, o.fig.z - p.z) > 1.7 || Math.abs(o.fig.y - p.y) > 1.5) return;
     o.looted = true;
     const gun = o.fig.acts().weapon;
     const got = gun === 'pistol' || gun === 'shotgun' ? pickUp(this.inv, gun) : null;

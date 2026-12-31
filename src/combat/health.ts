@@ -23,6 +23,9 @@ export class Health {
   /** F.3: seconds left untouchable after a respawn; attacking ends it */
   safe = 0;
 
+  /** nothing hurts while this is set (src/modes/god.ts) */
+  never = false;
+
   constructor(private readonly regen = true) {}
 
   /** Seconds until home protects again after we attacked. */
@@ -49,7 +52,7 @@ export class Health {
 
   /** Take damage. Returns true when this hit put them down. */
   damage(n: number): boolean {
-    if (n <= 0 || this.down > 0 || this.shield > 0 || this.safe > 0) return false;
+    if (n <= 0 || this.never || this.down > 0 || this.shield > 0 || this.safe > 0) return false;
     this.hp = Math.max(0, this.hp - n);
     this.since = 0;
     if (this.hp > 0) return false;

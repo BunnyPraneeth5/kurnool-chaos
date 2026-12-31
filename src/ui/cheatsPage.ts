@@ -6,6 +6,7 @@ import type { Game } from '../game';
 import { btn, h, type MenuPage } from './menu';
 import { CHEATS } from '../modes/cheats';
 import { price } from '../economy/wallet';
+import { VEHICLES, VEHICLE_TYPES } from '../vehicles/params';
 
 export function cheatsPage(game: Game, refresh: () => void): MenuPage {
   let msg = '';
@@ -37,7 +38,7 @@ export function cheatsPage(game: Game, refresh: () => void): MenuPage {
 
       const form = h('form', 'chform');
       const input = h('input');
-      Object.assign(input, { type: 'text', value: typed, placeholder: 'Type a code', autocomplete: 'off', spellcheck: false, maxLength: 20, enterKeyHint: 'go' });
+      Object.assign(input, { type: 'text', value: typed, placeholder: 'Type a code', autocomplete: 'off', spellcheck: false, maxLength: 40, enterKeyHint: 'go' });
       input.setAttribute('autocapitalize', 'characters');
       input.setAttribute('aria-label', 'Cheat code');
       input.addEventListener('input', () => (typed = input.value));
@@ -55,6 +56,27 @@ export function cheatsPage(game: Game, refresh: () => void): MenuPage {
       });
       out.push(form);
       if (msg) out.push(h('p', bad ? 'shopmsg bad' : 'shopmsg', msg));
+
+      const { god } = game.cheats;
+      if (god.active) {
+        const tell = (text: string, wrong = false): void => {
+          msg = text;
+          bad = wrong;
+          refresh();
+        };
+        const row = h('div', 'choices');
+        row.append(btn('No police', '', () => {
+          god.noPolice();
+          tell('Police poyaru! Gone');
+        }));
+        for (const t of VEHICLE_TYPES) {
+          row.append(btn(VEHICLES[t].name, '', () => {
+            if (god.call(t)) tell(`${VEHICLES[t].name} vachindi! On the road near you`);
+            else tell('No road near you', true);
+          }));
+        }
+        out.push(row, h('p', 'note', 'Tap the city map to go there.'));
+      }
 
       out.push(h('h3', '', 'Codes'));
       const list = h('ul', 'shoplist');

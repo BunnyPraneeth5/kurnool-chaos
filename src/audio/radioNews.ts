@@ -21,11 +21,7 @@ export const LINES = {
   escaped: { text: 'Police inka vethukutunnaru. Aa driver matram ekkado tea taagutunnaru.', s: 4.7 },
   hospital: { text: 'Doctor rest teesukomannaru. Patient bandi taalam adigaru.', s: 4.1 },
   // City events
-  cows: { text: 'Bellary Road meeda aavulu vachayi. Horn kottina kadalavu, vaatiki chala time undi.', s: 5 },
-  convoy: { text: 'Tella SUV gang city loki vachindi. Moodu bandlu, okka indicator kuda ledu!', s: 6 },
-  rice: { text: 'Sona Masuri biyyam lorry bayaluderindi. Daani venaka sagam Kurnool kuda bayaluderindi!', s: 6 },
   drop: { text: 'Evaro road meeda pedda box padesaru. Adi courier kaadu, jagratha!', s: 4.8 },
-  race: { text: 'Station ki race start ayyindi. Train kosam kaadu, Kasula kosam!', s: 3.9 },
   festival: { text: 'Aakasham choodandi, pandaga modalayyindi! Driver garu, meeru maatram road choodandi.', s: 5.5 },
   // How you drive
   blast: { text: 'Road meeda oka bandi pelipoyindi. Insurance vaallu phone switch off chesukunnaru.', s: 4.5 },
@@ -49,7 +45,7 @@ export const LINE_IDS = Object.keys(LINES) as LineId[];
 
 const FUN: readonly LineId[] = ['weather', 'auto', 'rajvihar', 'bus', 'pothole'];
 /** The city events with a line (Most Wanted has none: that player hears nothing in a chase). */
-const EVENTS: readonly LineId[] = ['cows', 'convoy', 'rice', 'drop', 'race', 'festival'];
+const EVENTS: readonly LineId[] = ['drop', 'festival'];
 /** Newer news that makes older news wrong. */
 const UNDOES: Partial<Record<LineId, LineId>> = { caught: 'escaped', escaped: 'caught', crashes: 'calm', 'red-light': 'calm', 'boss-beaten': 'boss-away', 'boss-away': 'boss-beaten' };
 
