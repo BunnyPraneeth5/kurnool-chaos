@@ -81,7 +81,7 @@ export class NetSync {
       busy ||
       this.wasBusy ||
       this.game.econ.busy ||
-      l.m !== this.game.econ.wallet.money ||
+      l.m !== this.game.econ.wallet.own ||
       l.fr !== this.game.freeRound.sig ||
       this.game.freeRound.busy ||
       l.ev !== this.game.events.sig ||

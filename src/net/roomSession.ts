@@ -145,7 +145,7 @@ export function startRoomSession(
     openChat: () => chat.open(),
     openRoom: () => exits.menu.open('room'),
     toast: (m) => game.toast(m),
-    moneyOf: (id) => (id === r.myId ? game.econ.wallet.money : (moneyOf.get(id) ?? null)),
+    moneyOf: (id) => (id === r.myId ? game.econ.wallet.own : (moneyOf.get(id) ?? null)),
   });
   // Money, delivery riders and robbing them (F.5).
   const moneyOf = new Map<string, number>();
@@ -278,14 +278,19 @@ export function startRoomSession(
     }
     return out;
   };
-  let savedRound = -1, toldRound = -1;
+  let savedRound = -1, toldRound = -1, freshRound = -1;
   rounds.onChange = () => {
     const s = rounds.state;
+    if (s.phase === 'countdown' && s.round !== freshRound) {
+      freshRound = s.round;
+      game.cheats.god.used = false;
+    }
     if (isRace(s.mode) && s.phase !== 'lobby' && s.round !== savedRound) {
       const ms = finishTime(s, r.myId);
       if (ms !== undefined) {
         savedRound = s.round;
-        void r.saveRace(`${String(s.data.from)}-${String(s.data.to)}`, game.car?.type ?? game.ride?.type ?? 'foot', ms)
+        if (game.cheats.god.used || game.cheats.god.on) game.toast('This time is not saved online');
+        else void r.saveRace(`${String(s.data.from)}-${String(s.data.to)}`, game.car?.type ?? game.ride?.type ?? 'foot', ms)
           .catch(() => chat.notice('Your finish time could not be saved online.'));
       }
     }

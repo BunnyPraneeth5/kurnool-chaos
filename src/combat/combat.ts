@@ -444,7 +444,7 @@ export class Combat {
    */
   hurt(damage: number, from: { x: number; z: number } | null, splash: WeaponId | null = null, knock = 0): void {
     const g = this.game;
-    if (this.health.safe > 0) return; // just respawned (F.3)
+    if (this.health.safe > 0 || this.health.never) return; // just respawned (F.3)
     const me = g.car ?? g.player;
     const ang = from ? Math.atan2(from.x - me.x, from.z - me.z) : null;
     this.onHurt(ang, splash);

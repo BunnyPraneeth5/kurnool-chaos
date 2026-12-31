@@ -141,7 +141,7 @@ export class Economy {
 
   /** What our state message carries. */
   pack(): EconomyFields {
-    const out: EconomyFields = { m: this.wallet.money };
+    const out: EconomyFields = { m: this.wallet.own };
     const dl = this.deliveries.pack();
     if (dl.length) out.dl = dl;
     if (this.rob) out.rob = [this.rob.owner, this.rob.id];
