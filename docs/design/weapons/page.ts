@@ -5,12 +5,14 @@ import { WEAPONS } from '../../../src/combat/weapons';
 import { Person, playerLook } from '../../../src/people/figure';
 import type { Hold } from '../../../src/people/motion';
 import { place, save, shots, take } from '../vehicles/stage';
-import { arm, ARMS, self, shapeOf, shine, triangles, type ArmId } from './models';
+import { ARMS, heldArm, lyingPose, setWeaponLamps, shapeOf, SHAPES, triangles, type ArmId } from '../../../src/combat/arms';
 
-/** In the hand the small things are drawn bigger, as today. */
-const HAND: Partial<Record<ArmId, number>> = { slipper: 1.25, balloon: 1.35, tomato: 1.35, coconut: 1.15, grease: 1.15, karam: 1.25, cracker: 1.25, grenade: 1.25 };
-/** Lying around: everything about as big as a person's arm is long, so a tomato is not lost on the road. */
-const GROUND: Record<ArmId, number> = { bat: 1.35, lathi: 1.15, pistol: 2.6, shotgun: 1.3, rifle: 1.2, rocket: 1.05, slipper: 2.6, balloon: 3, tomato: 3.2, coconut: 2.9, grease: 2.7, karam: 2.7, cracker: 2.6, grenade: 3 };
+/** The game's own models (src/combat/arms.ts). */
+const arm = (id: ArmId): THREE.Mesh => {
+  const m = heldArm(id, false)!;
+  m.scale.setScalar(1);
+  return m;
+};
 const holdOf = (id: ArmId): Hold => (id === 'bat' ? 'bat' : id === 'lathi' ? 'stick' : id === 'pistol' || id === 'rocket' ? id : WEAPONS[id].kind === 'gun' ? 'long' : 'throw');
 /** The glow says what kind it is: gold to hit with, blue guns, pink to throw. */
 const KIND = { melee: 0xffc23a, gun: 0x25d3ff, throw: 0xff5fc0 } as const;
@@ -26,16 +28,10 @@ const softMap = ((): THREE.Texture => {
 })();
 /** One lying around: it floats, leaning so that its long side shows, over a soft light on the ground. */
 function lying(id: ArmId, turn = 0.5): THREE.Object3D {
-  const all = new THREE.Group(), m = arm(id), box = new THREE.Box3(), long = id === 'lathi' || WEAPONS[id].kind !== 'throw';
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softMap, color: KIND[WEAPONS[id].kind], transparent: true, depthWrite: false, opacity: 0.85 }));
+  const all = new THREE.Group(), m = arm(id), glow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softMap, color: KIND[WEAPONS[id].kind], transparent: true, depthWrite: false, opacity: 0.85 }));
   glow.position.y = 0.03;
-  m.scale.setScalar(GROUND[id]);
-  // The bat shows its face, the slipper its top.
-  if (long) m.rotation.set(-0.42, Math.PI / 2 - turn, id === 'bat' ? 1.35 : 0, 'YXZ');
-  else m.rotation.set(id === 'slipper' ? -1 : id === 'cracker' ? -0.5 : 0, id === 'slipper' ? 2.5 : id === 'cracker' ? 0.9 : id === 'grenade' ? turn : 0, 0, 'YXZ');
-  box.setFromObject(m);
-  const mid = box.getCenter(new THREE.Vector3());
-  m.position.set(-mid.x, 0.75 - mid.y, -mid.z);
+  m.matrixAutoUpdate = false;
+  m.matrix.makeRotationY(WEAPONS[id].kind === 'throw' ? turn : Math.PI / 2 - turn).setPosition(0, 0.75, 0).multiply(lyingPose(id));
   all.add(glow, m);
   return all;
 }
@@ -48,8 +44,7 @@ function crate(id: ArmId, i: number): THREE.Object3D {
   return all;
 }
 function holding(id: ArmId, moment: 'rest' | 'use' = 'rest'): THREE.Object3D {
-  const p = new Person(playerLook(0x1f8f94), true), hold = holdOf(id), m = arm(id), doing = { speed: 0, hold };
-  m.scale.setScalar(HAND[id] ?? 1);
+  const p = new Person(playerLook(0x1f8f94), true), hold = holdOf(id), m = heldArm(id, false)!, doing = { speed: 0, hold };
   p.rig.right.item.add(m);
   for (let i = 0; i < 60; i++) p.motion.update(1 / 60, doing);
   if (moment === 'use' && WEAPONS[id].kind !== 'gun') { p.motion.hit('swing', -1); for (let i = 0; i < 7; i++) p.motion.update(1 / 60, doing); }
@@ -87,7 +82,7 @@ for (const [n, from] of [['a', 0], ['b', 7]] as const) for (const [kind, make] o
 const ROWS: ArmId[][] = [['bat', 'lathi', 'shotgun', 'rifle', 'rocket'], ['pistol', 'balloon', 'coconut', 'karam', 'slipper'], ['tomato', 'grease', 'cracker', 'grenade']];
 shots.all = { eye: [0, 3.1, 7.4], look: [0, 0.72, -0.35], size: 6, fov: 31, put: () => ROWS.flatMap((row, j) => row.map((id, i) => place(lying(id, 0.3), (i - (row.length - 1) / 2) * [1.75, 1.6, 1.45][j], [-3, -0.75, 1.1][j]))) };
 
-const night = (on: boolean): void => { shine.value = on ? 1.6 : 0.35; self.value = on ? 0.3 : 0; };
+const night = (on: boolean): void => setWeaponLamps(on ? 1 : 0);
 /** The middle strip of a wide picture from far away, as it is on the screen and three times as big. */
 function strip(names: [string, string][], title: string): HTMLCanvasElement {
   const cv = document.createElement('canvas'), g = cv.getContext('2d')!, w = 1920, cutW = 1120, cutH = 200, h = (w * cutH) / cutW;
@@ -140,5 +135,5 @@ const SHEETS: Record<string, () => HTMLCanvasElement> = {
   use: () => sheet(cells('use-'), 5, 'In use'),
 };
 const draw = (name: string): HTMLCanvasElement => { if (!SHEETS[name]) throw new Error(`No sheet called ${name}`); return SHEETS[name](); };
-Object.assign(window, { __take: take, __sheet: draw, __save: (name: string) => save(draw(name), name), __triangles: () => Object.fromEntries(ARMS.map((id) => [id, triangles(id)])) });
+Object.assign(window, { __take: take, __sheet: draw, __save: (name: string) => save(draw(name), name), __triangles: () => Object.fromEntries(SHAPES.map((id) => [id, triangles(id)])) });
 take('all');

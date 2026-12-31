@@ -1,11 +1,15 @@
-// Samples only (A.15c): the 14 weapons in the smooth style of the people and vehicles. One mesh each, light enough for the game.
-// The hand is at the origin, +z is where the weapon points, y up: the same as the ones in the game today (src/player/onFoot.ts).
+// The 14 weapons in the smooth style of the people and vehicles (A.15c): in the hand, lying around and in the air.
+// One mesh each. The hand is at the origin, +z is where the weapon points, y up.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, PART_NEON, Sheet, text, type Tint, type V } from '../../../src/police/kit';
-import type { WeaponId } from '../../../src/combat/weapons';
+import { Kit, PART_NEON, Sheet, text, type Tint, type V } from '../police/kit';
+import { solid } from '../world/surfaces';
+import { hdrUniform } from '../world/hdr';
+import { WEAPONS, type WeaponId } from './weapons';
 
 export type ArmId = Exclude<WeaponId, 'fists'>;
+/** What the rocket launcher fires is a shape of its own. */
+export type ShapeId = ArmId | 'missile';
 const sheet = new Sheet(1024, 512);
 const WOOD = 0xc98d4f, STEEL = 0x8f98a5, GUN = 0x343a46, BLACK = 0x1d1e24, GOLD = 0xf0b32e, RED = 0xd8322a, CREAM = 0xf5e6c2, ROPE = 0xd9b67c, GREEN = 0x3f9a3c;
 const UP: V = [-Math.PI / 2, 0, 0];
@@ -40,7 +44,14 @@ function dab(k: Kit, skin: (y: number, a: number) => number, a: number, y: numbe
 }
 const word = (s: string, ink: string, fill = 0.9): ReturnType<typeof text> => text(s, ink, { fill });
 
-const MAKE: Record<ArmId, (k: Kit) => void> = {
+/** The festival rocket: in the launcher's mouth, and on its way. */
+function warhead(k: Kit, at: V): void {
+  turned(k, [[0.05, 0.56], [0.052, 0.66], [0.088, 0.7], [0.09, 0.8]], RED, { seg: 11, at });
+  turned(k, [[0.09, 0.8], [0.09, 0.835]], 0xffffff, { seg: 11, at });
+  turned(k, [[0.09, 0.835], [0.075, 0.9], [0.045, 0.96], [0.012, 0.995], [0, 0.998]], 0xffc62e, { seg: 11, at, sharp: 1 });
+}
+
+const MAKE: Record<ShapeId, (k: Kit) => void> = {
   // A street cricket bat: taped where it cracked, with a loud sticker.
   bat(k) {
     turned(k, [[0, -0.155], [0.03, -0.15], [0.032, -0.135], [0.024, -0.125], [0.024, 0.2], [0.02, 0.22]], 0x1f9aa8, { seg: 8 });
@@ -120,9 +131,7 @@ const MAKE: Record<ArmId, (k: Kit) => void> = {
     turned(k, [[0.055, -0.5], [0.12, -0.5], [0.118, -0.48], [0.078, -0.36], [0.074, -0.3], [0.074, 0.55], [0.086, 0.555], [0.086, 0.61], [0.066, 0.612]], 0x5d7a45, { seg: 11, at: [0, 0.1, 0] });
     k.add(new THREE.CircleGeometry(0.105, 12).rotateY(Math.PI), 0x17181c, [0, 0.1, -0.496]);
     for (const z of [-0.22, 0.16, 0.42]) turned(k, [[0.0795, z - 0.02], [0.0795, z + 0.02]], GOLD, { seg: 11, at: [0, 0.1, 0] });
-    turned(k, [[0.05, 0.56], [0.052, 0.66], [0.088, 0.7], [0.09, 0.8]], RED, { seg: 11, at: [0, 0.1, 0] });
-    turned(k, [[0.09, 0.8], [0.09, 0.835]], 0xffffff, { seg: 11, at: [0, 0.1, 0] });
-    turned(k, [[0.09, 0.835], [0.075, 0.9], [0.045, 0.96], [0.012, 0.995], [0, 0.998]], 0xffc62e, { seg: 11, at: [0, 0.1, 0], sharp: 1 });
+    warhead(k, [0, 0.1, 0]);
     cut(k, [[0.045, 0.05], [0.03, -0.1], [-0.035, -0.095], [-0.02, 0.05]], 0.046, GUN, { bevel: 0.01 });
     cut(k, [[0.32, 0.05], [0.31, -0.06], [0.265, -0.06], [0.265, 0.05]], 0.042, GUN, { bevel: 0.01 });
     k.box(0.1, 0.05, 0.2, 0x8c3a22, [0, 0.02, -0.19], undefined, 0.018);
@@ -130,6 +139,15 @@ const MAKE: Record<ArmId, (k: Kit) => void> = {
     k.add(new THREE.CircleGeometry(0.02, 8).rotateY(Math.PI), 'cyan', [-0.075, 0.225, 0.2085]);
     turned(k, [[0.078, 0.53], [0.0895, 0.54], [0.078, 0.55]], 'pink', { seg: 11, at: [0, 0.1, 0] });
     k.signs(0.26, 0.07, 0.078, 0.1, 0.0, 0x5d7a45, word('BYE BYE', '#ffe08a', 0.95));
+  },
+  // Out of the pipe: the same rocket with its stick, four fins and fire behind. Its middle is at the origin.
+  missile(k) {
+    const at: V = [0, 0, -0.7];
+    warhead(k, at);
+    turned(k, [[0, 0.3], [0.05, 0.3], [0.05, 0.57]], 0xf6f1e4, { seg: 9, at });
+    for (let i = 0; i < 4; i++) cut(k, [[-0.42, 0.05], [-0.36, 0.15], [-0.28, 0.15], [-0.2, 0.05]], 0.012, 0x2f7fd6, { bevel: 0, turn: [0, 0, (i / 4) * Math.PI * 2] });
+    turned(k, [[0, 0.02], [0.03, 0.14], [0.045, 0.3]], 'orange', { seg: 7, at });
+    turned(k, [[0.0505, 0.44], [0.054, 0.455], [0.0505, 0.47]], 'pink', { seg: 9, at });
   },
   // The one every mother throws.
   slipper(k) {
@@ -234,30 +252,98 @@ function label(k: Kit, s: string, r: number, high: number, wide: number, turn: n
   k.add(g, 0xffffff, at, undefined, out);
 }
 
-export const ARMS = Object.keys(MAKE) as ArmId[];
-/** How strong the thin light lines are: a little by day, brighter at night. */
-export const shine = { value: 0.35 };
-/** Things lying around are never quite dark. */
-export const self = { value: 0 };
-const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-material.onBeforeCompile = (s) => {
-  s.uniforms.uShine = shine;
-  s.uniforms.uSelf = self;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part;\nvarying float vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPart;\nuniform float uShine, uSelf;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uSelf;\nif (abs(vPart - ${PART_NEON}.0) < 0.5) totalEmissiveRadiance += vColor.rgb * uShine;`);
-};
-const shapes = new Map<ArmId, THREE.BufferGeometry>();
-export function shapeOf(id: ArmId): THREE.BufferGeometry {
+export const SHAPES = Object.keys(MAKE) as ShapeId[];
+export const ARMS = SHAPES.filter((id): id is ArmId => id !== 'missile');
+
+/** The street lamps: the thin light lines are a little bright by day, more at night. */
+const lamps = { value: 0 };
+export function setWeaponLamps(k: number): void {
+  lamps.value = k;
+}
+
+/** `self`: how much of its own colour it shows in the dark. */
+function material(self: number): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), uSelf = { value: self };
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uLamps = lamps;
+    s.uniforms.uHdr = hdrUniform;
+    s.uniforms.uSelf = uSelf;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part;\nvarying float vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vPart;\nuniform float uLamps, uHdr, uSelf;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * uSelf * uLamps;
+if (abs(vPart - ${PART_NEON}.0) < 0.5) totalEmissiveRadiance += vColor.rgb * (0.35 + uLamps * mix(0.7, 2.0, uHdr));`);
+  };
+  mat.customProgramCacheKey = () => 'weapon';
+  return mat;
+}
+const held = material(0.05), loose = material(0.45), red = material(0.05);
+/** F.6 natukodi pulusu: the weapon goes red with whoever holds it. */
+red.color.setHex(0xff5a46);
+red.emissive.setHex(0x3a0800);
+export const heldMaterial = (isRed: boolean): THREE.Material => (isRed ? red : held);
+
+const shapes = new Map<ShapeId, THREE.BufferGeometry>();
+export function shapeOf(id: ShapeId): THREE.BufferGeometry {
   if (!shapes.size) {
     // All at once: their writing shares one picture.
-    for (const a of ARMS) { const k = new Kit(sheet, false, 760); MAKE[a](k); shapes.set(a, k.body()); }
-    material.map = sheet.texture();
+    for (const a of SHAPES) {
+      const k = new Kit(sheet, false, 760);
+      MAKE[a](k);
+      const g = k.body();
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+      shapes.set(a, g);
+    }
+    for (const m of [held, loose, red]) m.map = sheet.texture();
   }
   return shapes.get(id)!;
 }
-export function arm(id: ArmId): THREE.Mesh {
-  const m = new THREE.Mesh(shapeOf(id), material);
-  m.castShadow = true;
+
+/** Small things are drawn bigger in the hand, so you see what you are about to throw (P.1). */
+const HAND: Partial<Record<ArmId, number>> = { slipper: 1.25, balloon: 1.35, tomato: 1.35, coconut: 1.15, grease: 1.15, karam: 1.25, cracker: 1.25, grenade: 1.25 };
+/** The weapon in the right hand (null for fists). */
+export function heldArm(id: WeaponId, isRed: boolean): THREE.Mesh | null {
+  if (id === 'fists') return null;
+  const m = solid(new THREE.Mesh(shapeOf(id), heldMaterial(isRed)));
+  m.scale.setScalar(HAND[id] ?? 1);
   return m;
 }
-export const triangles = (id: ArmId): number => shapeOf(id).attributes.position.count / 3;
+
+/** Lying around or in the air: any shape, changed from frame to frame. */
+export function looseArm(): THREE.Mesh {
+  const m = solid(new THREE.Mesh(shapeOf('bat'), loose));
+  m.visible = false;
+  return m;
+}
+
+/** Lying around: everything about as big as an arm is long, so a tomato is not lost on the road. */
+const GROUND: Record<ArmId, number> = { bat: 1.35, lathi: 1.15, pistol: 2.6, shotgun: 1.3, rifle: 1.2, rocket: 1.05, slipper: 2.6, balloon: 3, tomato: 3.2, coconut: 2.9, grease: 2.7, karam: 2.7, cracker: 2.6, grenade: 3 };
+const poses = new Map<ArmId, THREE.Matrix4>();
+/** How it floats over its spot, its middle at the origin: long ones lean, the bat shows its face, the slipper its top. */
+export function lyingPose(id: ArmId): THREE.Matrix4 {
+  let pose = poses.get(id);
+  if (!pose) {
+    const long = WEAPONS[id].kind !== 'throw';
+    const e = long ? new THREE.Euler(-0.42, 0, id === 'bat' ? 1.35 : 0, 'YXZ') : new THREE.Euler(id === 'slipper' ? -1 : id === 'cracker' ? -0.5 : 0, 0, 0, 'YXZ');
+    pose = new THREE.Matrix4().makeRotationFromEuler(e).scale(new THREE.Vector3().setScalar(GROUND[id]));
+    const mid = shapeOf(id).boundingBox!.clone().applyMatrix4(pose).getCenter(new THREE.Vector3());
+    pose.premultiply(new THREE.Matrix4().makeTranslation(-mid.x, -mid.y, -mid.z));
+    poses.set(id, pose);
+  }
+  return pose;
+}
+
+/** Every weapon under the ground for two frames, so taking one out never stutters. */
+export function weaponWarmup(): THREE.Object3D {
+  const group = new THREE.Group();
+  group.name = 'weapon warm-up';
+  group.position.y = -200;
+  for (const id of SHAPES) group.add(solid(new THREE.Mesh(shapeOf(id), id === 'bat' ? red : id === 'missile' ? loose : held)));
+  for (const o of group.children) o.frustumCulled = false;
+  let frames = 0;
+  group.children[0].onAfterRender = () => { if (++frames >= 2) group.removeFromParent(); };
+  return group;
+}
+export const triangles = (id: ShapeId): number => shapeOf(id).attributes.position.count / 3;

@@ -21,6 +21,7 @@ import { RealPlaceMeshes } from './map/realPlacesMesh';
 import { baseFov } from './player/chaseCamera';
 import { setDriveLight } from './vehicles/driveFx';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
+import { setWeaponLamps, weaponWarmup } from './combat/arms';
 import { peopleToBuild, peopleWarmup } from './people/cast';
 import { setPeopleDetail } from './people/figure';
 import { setPoliceDetail } from './police/fleet';
@@ -253,6 +254,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       build();
     }
     scene.add(peopleWarmup());
+    await pause();
+    scene.add(weaponWarmup());
     const cityCull = new FogCull(fixed);
     const junctionScene = new JunctionScenery(map);
     scene.add(junctionScene.group);
@@ -362,6 +365,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   sky.onLook((l) => borderMeshes.setLamps(l.lamps)); // street lamps glow at night
   sky.onLook((l) => setDriveLight(1 - l.lamps * 0.88)); // dust and smoke are dimmer at night
   sky.onLook((l) => setVehicleLamps(l.lamps)); // and so do vehicle head and tail lights
+  sky.onLook((l) => setWeaponLamps(l.lamps)); // and the light lines on weapons
   menu.add(
     settingsPage(quality.level, {
       editControls: () => {

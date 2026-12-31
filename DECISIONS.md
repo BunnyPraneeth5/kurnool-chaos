@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Weapons lie around as themselves over a soft light coloured by kind (gold hit, blue guns, pink throw), small ones about 3 times bigger. Slipper and coconut lie around too | Easier to see what you are about to take; shown to Bunny with the pictures |
 | 2026-12-31 | Vehicles are slightly futuristic: a spoiler on the auto, thin light lines, wheel rings, a soft light on the road under some. No full sci-fi; ordinary cars and the bullock cart stay plain | Bunny: "only slightly" |
 | 2026-12-31 | Five funny lines behind autos, picked at random on each phone, not shared in a room | Simplest; nothing in the game depends on them |
 | 2026-12-31 | One picture holds the writing of all vehicles; an auto's line is a shift on it, not another model | No extra memory or draw calls on phones |

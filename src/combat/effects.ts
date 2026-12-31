@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lampBoost } from '../world/hdr';
+import { looseArm, shapeOf, type ShapeId } from './arms';
 
 // Fighting effects (tasks M.8 to M.12): tracers, muzzle and hit flashes, splats, blasts,
 // smoke and fire puffs, thrown things and the throw arc. Everything comes from fixed pools
@@ -16,6 +17,16 @@ interface Live {
   vz: number;
   grow: number;
   base: number;
+}
+
+/** Something in the air: where it is and how it flies. */
+export interface Flying {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
 }
 
 const BLOOD = 0x8a1414;
@@ -75,11 +86,9 @@ export class Effects {
     this.arc.visible = false;
     this.arc.frustumCulled = false;
     this.group.add(this.arc);
-    // Thrown things in the air (balloons, tomatoes, firecrackers): 8 small balls.
+    // Thrown things and rockets in the air: 8 of them, each in the shape of what it is.
     for (let i = 0; i < 8; i++) {
-      const m = new THREE.Mesh(dot, new THREE.MeshLambertMaterial({ color: 0xffffff }));
-      m.visible = false;
-      m.scale.setScalar(0.14);
+      const m = looseArm();
       this.group.add(m);
       this.things.push(m);
     }
@@ -248,15 +257,22 @@ export class Effects {
     this.arc.computeLineDistances();
   }
 
-  /** Show thrown thing number i at a point (or hide it). */
-  thing(i: number, at: { x: number; y: number; z: number } | null, colour = 0xffffff, size = 0.14): void {
+  /** Show thrown thing number i (or hide it), about `size` round: it turns over as it flies, a rocket points where it goes. */
+  thing(i: number, at: Flying | null, id: ShapeId = 'missile', size = 0.14): void {
     const m = this.things[i];
     if (!m) return;
     m.visible = !!at;
     if (!at) return;
-    m.position.set(at.x, at.y, at.z);
-    m.scale.setScalar(size);
-    (m.material as THREE.MeshLambertMaterial).color.setHex(colour);
+    const ball = (m.geometry = shapeOf(id)).boundingSphere!, k = size / ball.radius;
+    m.scale.setScalar(k);
+    const along = Math.atan2(at.vx, at.vz);
+    if (id === 'missile') m.rotation.set(-Math.atan2(at.vy, Math.hypot(at.vx, at.vz)), along, this.spin * 9, 'YXZ');
+    else m.rotation.set(this.spin * 11, along, 0, 'YXZ');
+    // It turns about its own middle, not about where the hand was.
+    m.position.copy(ball.center).multiplyScalar(-k).applyEuler(m.rotation);
+    m.position.x += at.x;
+    m.position.y += at.y;
+    m.position.z += at.z;
   }
 
   update(dt: number): void {
