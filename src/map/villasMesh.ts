@@ -8,7 +8,7 @@ import { lampBoost } from '../world/hdr';
 import { glowPoints, setGlow } from '../world/soft';
 import type { Mat, Part, Plate } from './villaKit';
 import { HOUSE_NAMES } from './villaHouses';
-import { GARAGE, HOME_LOT, YARD } from './villaHome';
+import { GARAGE, YARD } from './villaHome';
 import {
   AVENUE_HALF, CIRCLE, COURT, DEPTH, GATE_HALF, HALF, HOUSE_V, LAMPS, LOTS, PALMS, POND, VILLAS_NAME, WALK_U,
   lotPoint, palmHeight, villaAt, villaPlan,
@@ -17,7 +17,7 @@ import {
 // Draws the villas (plan in villas.ts, houses in villaHouses.ts): one mesh each for everything
 // painted (cut in six, a lot each, so the ones behind you are skipped), the glass (lit at night),
 // the lamps, the water, the ground, the name boards and the light pools at night: at most fourteen
-// draw calls for the whole colony. The rooms of your home (villaHome.ts) are drawn when you are near.
+// draw calls for the whole colony. The rooms of a house are one more mesh, drawn when you are near it.
 
 const PALM = 0x4f9a3e;
 const LAWN = 0x5f9a48, LAWN_B = 0x6aa650, SHADE = 0x4b7f3b, ROAD = 0x625f64, LINE = 0xe9e6dc, PAVE = 0xc9b48f, PAVE_B = 0xb7a07a, DRIVE = 0xa89a86, DECK = 0xb98d5f;
@@ -27,8 +27,8 @@ const LAMP_DAY = new THREE.Color(0.86, 0.86, 0.84), LAMP_NIGHT = new THREE.Color
 const POOL_OPACITY = 0.5;
 /** The light in rooms (here and in the palace) by day and with the lamps on: warm, and much brighter than the night outside. */
 export const ROOM_DAY = new THREE.Color(1.05, 1.02, 0.96), ROOM_NIGHT = new THREE.Color(7.4, 4.5, 2.1);
-/** The rooms are only drawn this near to the house (m). */
-const INSIDE_M = 70;
+/** The rooms of a house are only drawn this near to its middle (m): the ones you are in or next to. */
+const INSIDE_M = 46;
 
 export class VillaMeshes extends THREE.Group {
   private readonly glass = new THREE.MeshLambertMaterial({ color: 0x3a6074, emissive: GLASS_LIT, emissiveIntensity: 0 });
@@ -40,8 +40,8 @@ export class VillaMeshes extends THREE.Group {
   });
   private pools: THREE.Mesh | null = null;
   private halos: THREE.Points | null = null;
-  private inside: THREE.Mesh | null = null;
-  private home: Pt = [0, 0];
+  /** the rooms of each house, and its middle */
+  private readonly insides: { mesh: THREE.Mesh; x: number; z: number }[] = [];
 
   /** Day and night: lit windows, pools and street lamps, 0 to 1. */
   setGlow(windows: number, lamps: number): void {
@@ -56,7 +56,7 @@ export class VillaMeshes extends THREE.Group {
 
   /** Once a frame: the rooms are left out when the camera is far away. */
   update(camera: THREE.Camera): void {
-    if (this.inside) this.inside.visible = Math.hypot(camera.position.x - this.home[0], camera.position.z - this.home[1]) < INSIDE_M;
+    for (const { mesh, x, z } of this.insides) mesh.visible = Math.hypot(camera.position.x - x, camera.position.z - z) < INSIDE_M;
   }
 
   constructor(map: MapData, quality: QualitySettings) {
@@ -65,8 +65,7 @@ export class VillaMeshes extends THREE.Group {
     if (!map.villas) return;
     const low = quality.level === 'low';
     const { parts, inner, plates } = villaPlan(map);
-    this.home = villaAt(map, ...lotPoint(LOTS[HOME_LOT], 0, 0));
-    const rooms = new SolidMeshBuilder();
+    const rooms = LOTS.map(() => new SolidMeshBuilder());
     const builders: Record<Exclude<Mat, 'solid'>, SolidMeshBuilder> = { glass: new SolidMeshBuilder(), lamp: new SolidMeshBuilder(), water: new SolidMeshBuilder() };
     const painted = Array.from({ length: 6 }, () => new SolidMeshBuilder());
     const paintedAt = (u: number, v: number): SolidMeshBuilder => painted[(u < 56 ? 0 : u < 104 ? 2 : 4) + (v < 0 ? 0 : 1)];
@@ -89,7 +88,7 @@ export class VillaMeshes extends THREE.Group {
       put(q.mat === 'solid' ? painted(q.u, q.v) : builders[q.mat], shape(q, low), q.u, q.v, q.y0, q.c, q.rot, show);
     };
     for (const q of parts) draw(q, paintedAt);
-    for (const q of inner) draw(q, () => rooms);
+    for (const q of inner) draw(q, (u, v) => rooms[LOTS.findIndex((l) => Math.abs(u - l.u) < 24.1 && v * l.side > 0)]);
 
     PALMS.forEach(([u, v], i) => {
       const y = groundY(...villaAt(map, u, v)) + palmHeight(i);
@@ -112,7 +111,10 @@ export class VillaMeshes extends THREE.Group {
     };
     const paint = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
     for (const mb of painted) add(mb, paint, 'villa walls and houses');
-    this.inside = add(rooms, this.rooms, 'villa rooms');
+    LOTS.forEach((l, i) => {
+      const [x, z] = villaAt(map, ...lotPoint(l, 0, 0));
+      this.insides.push({ mesh: add(rooms[i], this.rooms, 'villa rooms'), x, z });
+    });
     add(builders.glass, this.glass, 'villa windows');
     add(builders.lamp, this.lamp, 'villa lamps');
     add(builders.water, this.water, 'villa water');
@@ -159,11 +161,13 @@ export class VillaMeshes extends THREE.Group {
       lay(PAVE, 0.17, at(-2.8, -0.4, 9, HOUSE_V - AVENUE_HALF - 2));
       if (!low) for (let b = 14; b < 39; b += 1.6) lay(PAVE_B, 0.18, at(-2.8, -0.4, b, b + 0.25));
     }
-    // Your home: the yard and the floor of the garage.
-    const home = (c: number, lift: number, [a0, a1, b0, b1]: readonly [number, number, number, number]): void => lay(c, lift, rect(...pair(lotPoint(LOTS[HOME_LOT], a0, b0), lotPoint(LOTS[HOME_LOT], a1, b1))));
-    home(DRIVE, 0.16, YARD);
-    if (!low) for (let b = 1; b < YARD[3]; b += 3) home(0x968874, 0.175, [12, YARD[1], b, b + 0.3]);
-    home(0x8e8a84, 0.19, GARAGE);
+    // The yard and the floor of each garage.
+    for (const l of LOTS) {
+      const home = (c: number, lift: number, [a0, a1, b0, b1]: readonly [number, number, number, number]): void => lay(c, lift, rect(...pair(lotPoint(l, a0, b0), lotPoint(l, a1, b1))));
+      home(DRIVE, 0.18, YARD);
+      if (!low) for (let b = 1; b < YARD[3]; b += 3) home(0x968874, 0.185, [12, YARD[1], b, b + 0.3]);
+      home(0x8e8a84, 0.19, GARAGE);
+    }
     // The badminton court, the play area's sand and the paths to them.
     lay(PAVE, 0.15, rect(163.5, 168.5, -80, -13));
     lay(PAVE, 0.15, rect(164.5, 167.5, 13, 72));

@@ -187,7 +187,7 @@ const SECTIONS: Section[] = [
         const gate = l.id === 'kmc' ? collegeApproach(map) : null;
         place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
-      if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. Go into villa 1, Raja Bhavanam: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Your money is saved too, on this phone, when you play alone. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
+      if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. All six villas are open, each in its own style. Yours is villa 1, Raja Bhavanam, and in a room each player has their own: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Alone, your money, weapons and vehicles are saved on this phone; in a room the cupboard keeps weapons until you leave and the garage repairs. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
       if (map.palace) place(PALACE_NAME, 'The old palace by the river, in the Old City. The gate is open: walk in and go up to the balcony.', ...palaceAt(map, 0, HALF_B - 4));
       if (hasPlaces(map)) for (const p of REAL_PLACES) place(p.name, p.note, ...p.gate);
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));

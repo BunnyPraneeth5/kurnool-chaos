@@ -2,14 +2,14 @@ import type { Kit } from './villaKit';
 import { carpet, crates, lay, sofa, swords, tiles } from './palaceFurniture';
 import { roomWall } from './roomWall';
 
-// Raja Bhavanam from the inside (task A.7b): the first villa you can walk into. A hall behind the
-// front door, a bedroom and a weapon room behind it, and a garage with three bays in the side
-// garden. The outside of the house is in villaHouses.ts; what the bed, the cupboard and the garage
+// Raja Bhavanam from the inside (task A.7b), and what all six homes share: the front door, the bed,
+// the weapon cupboard, the fan, and a garage with three bays in the side garden. A hall behind the
+// front door, a bedroom and a weapon room behind it. The other five are in villaInteriors.ts. The outside of the house is in villaHouses.ts; what the bed, the cupboard and the garage
 // do is in economy/home.ts. Axes as there: `a` across the lot, `b` forward to the avenue.
 
 export type Rect = readonly [number, number, number, number];
 
-/** Which lot: the first one, where solo players start. */
+/** Which lot is yours when you play alone: the first one. In a room it is your number in the room. */
 export const HOME_LOT = 0;
 /** The middle of the front door, and of the garden path that leads to it. */
 export const DOOR = -1.6;
@@ -18,7 +18,8 @@ export const HOME_BODY: Rect = [-10, 6.8, -8, 6];
 export const HOME_CEILING = 3.5;
 /** The top of the ground floor's walls, where the closed upper floor begins. */
 export const HOME_WALL = 3.6;
-const T = 0.4;
+/** How thick the outside walls are. */
+export const T = 0.4;
 /** Walls between the hall and the rooms behind it, and between those two. */
 export const BACK_B = 0, SIDE_A = -1.4;
 
@@ -37,9 +38,6 @@ export const BAY_B = -4.6;
 export const BAY_HALF = 1.6;
 /** The paved yard between the drive and the garage. */
 export const YARD: Rect = [9.7, 23.3, -8.4, 20];
-/** The house's own vehicle stands under the car porch, so the drive is free for yours. */
-export const PORCH_B = 9.9;
-export const PORCH: Rect = [3.7, 10.9, 6, 12.5], PORCH_CEILING = 3.3;
 
 const WALL = 0xfaf5e9, GOLD = 0xe0b64c, DARKWOOD = 0x54321f, WOOD = 0x7a4a2c, IRON = 0x3a3d44, WHITE = 0xf6f3ec;
 const MARBLE = 0xd2c8b6, TILE = 0xb9a583, PAINT = 0xe9dcc0, SKY = 0xbcd0cf, OLIVE = 0xb9b48c, CEILING = 0xe6dcc6, TEAL = 0x2f6a62, MAROON = 0x7c2d28, LEAF = 0x4c9a45, LINEN = 0xf4efe4;
@@ -57,35 +55,68 @@ export function homeRooms(k: Kit, inside: Kit): void {
   wall('a', BACK_B, a0 + T, a1 - T, lo, c, 0, PAINT, [{ c: -5.4, w: 2, h: 2.75 }, { c: 2.6, w: 2, h: 2.75 }]);
   wall('b', SIDE_A, b0 + T, BACK_B - T / 2, lo, c, 0, PAINT);
   inside.span(a0 + T / 2, a1 - T / 2, b0 + T / 2, b1 - T / 2, c, HOME_WALL, CEILING, { solid: false });
-  frontDoor(k, inside);
+  frontDoor(k, inside, b1, b1 - T, 2.95, GOLD, DARKWOOD);
   hall(inside);
   bedroom(inside);
   weaponRoom(inside);
 }
 
-/** Two leaves folded back into the hall, a gold frame, and mango leaves over it. */
-function frontDoor(k: Kit, inside: Kit): void {
-  const b = HOME_BODY[3];
+/** Two leaves folded back into the hall (whose wall ends at `inner`), a frame at `b`, and mango leaves over it. */
+export function frontDoor(k: Kit, inside: Kit, b: number, inner: number, h: number, frame: number, wood: number): void {
   for (const s of [-1, 1]) {
-    k.box(DOOR + s * 1.33, b, 0.26, 0.26, 0, 3.1, GOLD, { solid: false });
+    k.box(DOOR + s * 1.33, b, 0.26, 0.26, 0, h + 0.15, frame, { solid: false });
     const a = DOOR + s * 1.27;
-    inside.box(a, b - T - 0.62, 0.1, 1.2, 0.03, 2.85, DARKWOOD);
-    for (const y of [0.3, 1.5]) inside.box(a - s * 0.06, b - T - 0.62, 0.04, 0.8, y, y + 1, GOLD, { fine: true });
+    inside.box(a, inner - 0.62, 0.1, 1.2, 0.03, h - 0.1, wood);
+    for (const y of [0.3, 1.5]) inside.box(a - s * 0.06, inner - 0.62, 0.04, 0.8, y, y + 1, frame, { fine: true });
   }
-  k.box(DOOR, b, 2.92, 0.26, 2.9, 3.16, GOLD, { solid: false });
-  for (let i = 0; i < 11; i++) k.box(DOOR - 1.15 + i * 0.23, b + 0.16, 0.13, 0.03, i % 2 ? 2.62 : 2.72, 2.92, i % 2 ? LEAF : 0xf2a02c, { fine: true });
+  k.box(DOOR, b, 2.92, 0.26, h - 0.05, h + 0.21, frame, { solid: false });
+  for (let i = 0; i < 11; i++) k.box(DOOR - 1.15 + i * 0.23, b + 0.16, 0.13, 0.03, h - (i % 2 ? 0.33 : 0.23), h - 0.03, i % 2 ? LEAF : 0xf2a02c, { fine: true });
 }
 
 /** A ceiling fan with a round lamp under it. */
-function fan(k: Kit, a: number, b: number): void {
-  const c = HOME_CEILING;
+export function fan(k: Kit, a: number, b: number, c = HOME_CEILING, wood = WOOD): void {
   k.cyl(a, b, 0.04, 0.04, c - 0.45, c, IRON, { solid: false, seg: 5 });
-  k.cyl(a, b, 0.17, 0.17, c - 0.55, c - 0.42, WOOD, { solid: false, seg: 8 });
+  k.cyl(a, b, 0.17, 0.17, c - 0.55, c - 0.42, wood, { solid: false, seg: 8 });
   for (let i = 0; i < 3; i++) {
     const t = i * 2.094 + 0.4;
-    k.box(a + Math.sin(t) * 0.68, b + Math.cos(t) * 0.68, 0.2, 1.05, c - 0.5, c - 0.47, WOOD, { solid: false, rot: t });
+    k.box(a + Math.sin(t) * 0.68, b + Math.cos(t) * 0.68, 0.2, 1.05, c - 0.5, c - 0.47, wood, { solid: false, rot: t });
   }
   k.cyl(a, b, 0.12, 0.2, c - 0.72, c - 0.55, 0xfff0c0, { mat: 'lamp', seg: 8 });
+}
+
+/** A double bed with its head at the back wall (`back`), and a table with a lamp on each side. */
+export function bed(k: Kit, a: number, back: number, wood: number, head: number, linen: number, cover: number): void {
+  k.box(a, back + 1.5, 2.4, 2.7, 0, 0.42, wood);
+  k.box(a, back + 1.55, 2.25, 2.55, 0.42, 0.66, linen, { solid: false });
+  k.box(a, back + 2.1, 2.32, 1.5, 0.46, 0.7, cover, { solid: false });
+  k.box(a, back + 0.1, 2.7, 0.18, 0, 1.45, head);
+  for (const s of [-0.58, 0.58]) k.box(a + s, back + 0.55, 0.85, 0.5, 0.66, 0.84, WHITE, { solid: false });
+  for (const s of [-1.65, 1.65]) {
+    k.box(a + s, back + 0.4, 0.55, 0.6, 0, 0.55, wood);
+    k.cyl(a + s, back + 0.4, 0.05, 0.05, 0.55, 0.85, IRON, { solid: false, seg: 5 });
+    k.cyl(a + s, back + 0.4, 0.22, 0.13, 0.85, 1.15, 0xffe2a8, { mat: 'lamp', seg: 8 });
+  }
+}
+
+/** The open weapon cupboard at the back wall, with what lies on its shelves: guns, a bat, boxes of bullets. */
+export function cupboard(k: Kit, a: number, back: number, dark: number, wood: number, trim: number): void {
+  const b = back + 0.35;
+  k.box(a, back + 0.1, 3.8, 0.2, 0, 2.7, dark);
+  for (const s of [-1.9, 0, 1.9]) k.box(a + s, b, 0.12, 0.7, 0, 2.7, wood, { solid: s !== 0 });
+  k.box(a, b, 3.8, 0.7, 2.6, 2.72, trim, { solid: false });
+  k.box(a, b, 3.8, 0.7, 0, 0.55, wood);
+  for (const y of [1.15, 1.8]) k.box(a, b, 3.7, 0.55, y, y + 0.06, wood, { solid: false });
+  const gun = (c: number, y: number, w: number, col: number): void => {
+    k.box(a + c, b + 0.1, w, 0.09, y + 0.12, y + 0.22, col, { solid: false });
+    k.box(a + c - w * 0.32, b + 0.1, 0.12, 0.08, y, y + 0.13, WOOD, { solid: false });
+  };
+  gun(-0.95, 1.21, 0.95, IRON);
+  gun(1, 1.21, 1.1, IRON);
+  gun(-1.3, 1.86, 0.45, 0x565b64);
+  gun(-0.5, 1.86, 0.45, 0x565b64);
+  k.box(a + 1, b + 0.1, 1.2, 0.12, 1.9, 1.99, 0xd9b178, { solid: false });
+  for (let i = 0; i < 5; i++) k.box(a - 1.5 + i * 0.75, b + 0.08, 0.42, 0.32, 0.55, 0.78, i % 2 ? 0x6b7a4a : 0x9a6a3c, { solid: false });
+  for (const s of [-1, 1]) k.box(a + s * 2.35, back + 0.85, 0.85, 0.08, 0.1, 2.6, wood, { rot: s * 0.35, solid: false }); // its doors, open
 }
 
 function hall(k: Kit): void {
@@ -121,17 +152,7 @@ function bedroom(k: Kit): void {
   for (let a = -9; a < -1.7; a += 0.9) lay(k, a, a + 0.03, -7.6, -0.2, FL + 0.01, 0x8f6a45, true);
   carpet(k, -9, -4.6, -5.6, -2.6, FL, TEAL);
   fan(k, -5.6, -3.8);
-  // The bed, a table with a lamp on each side.
-  k.box(-7.6, -6.1, 2.4, 2.7, 0, 0.42, WOOD);
-  k.box(-7.6, -6.05, 2.25, 2.55, 0.42, 0.66, LINEN, { solid: false });
-  k.box(-7.6, -5.5, 2.32, 1.5, 0.46, 0.7, MAROON, { solid: false });
-  k.box(-7.6, -7.5, 2.7, 0.18, 0, 1.45, GOLD);
-  for (const s of [-0.58, 0.58]) k.box(-7.6 + s, -7.05, 0.85, 0.5, 0.66, 0.84, WHITE, { solid: false });
-  for (const a of [-9.25, -5.95]) {
-    k.box(a, -7.2, 0.55, 0.6, 0, 0.55, WOOD);
-    k.cyl(a, -7.2, 0.05, 0.05, 0.55, 0.85, IRON, { solid: false, seg: 5 });
-    k.cyl(a, -7.2, 0.22, 0.13, 0.85, 1.15, 0xffe2a8, { mat: 'lamp', seg: 8 });
-  }
+  bed(k, -7.6, -7.6, WOOD, GOLD, LINEN, MAROON);
   // Wardrobe, mirror and chair.
   k.box(-9.15, -1.7, 0.85, 2.4, 0, 2.4, DARKWOOD);
   for (const t of [-0.6, 0.6]) k.box(-8.71, -1.7 + t, 0.04, 1.05, 0.15, 2.25, WOOD, { solid: false });
@@ -146,24 +167,7 @@ function bedroom(k: Kit): void {
 function weaponRoom(k: Kit): void {
   tiles(k, -1.2, 6.4, -7.6, -0.2, FL, 0x8d8a78, 0x7b7968, 1.25);
   fan(k, 2.6, -3.6);
-  const a = 2.6, b = -7.25;
-  k.box(a, -7.5, 3.8, 0.2, 0, 2.7, DARKWOOD);
-  for (const s of [-1.9, 0, 1.9]) k.box(a + s, b, 0.12, 0.7, 0, 2.7, WOOD, { solid: s !== 0 });
-  k.box(a, b, 3.8, 0.7, 2.6, 2.72, GOLD, { solid: false });
-  k.box(a, b, 3.8, 0.7, 0, 0.55, WOOD);
-  for (const y of [1.15, 1.8]) k.box(a, b, 3.7, 0.55, y, y + 0.06, WOOD, { solid: false });
-  // What lies on its shelves: guns, a bat, a stick, boxes of bullets.
-  const gun = (c: number, y: number, w: number, col: number): void => {
-    k.box(c, b + 0.1, w, 0.09, y + 0.12, y + 0.22, col, { solid: false });
-    k.box(c - w * 0.32, b + 0.1, 0.12, 0.08, y, y + 0.13, WOOD, { solid: false });
-  };
-  gun(1.65, 1.21, 0.95, IRON);
-  gun(3.6, 1.21, 1.1, IRON);
-  gun(1.3, 1.86, 0.45, 0x565b64);
-  gun(2.1, 1.86, 0.45, 0x565b64);
-  k.box(3.6, b + 0.1, 1.2, 0.12, 1.9, 1.99, 0xd9b178, { solid: false });
-  for (let i = 0; i < 5; i++) k.box(1.1 + i * 0.75, b + 0.08, 0.42, 0.32, 0.55, 0.78, i % 2 ? 0x6b7a4a : 0x9a6a3c, { solid: false });
-  for (const s of [-1, 1]) k.box(a + s * 2.35, -6.75, 0.85, 0.08, 0.1, 2.6, WOOD, { rot: s * 0.35, solid: false }); // its doors, open
+  cupboard(k, 2.6, -7.6, DARKWOOD, WOOD, GOLD);
   crates(k, 5.7, -4.6, 0);
   k.cyl(-0.3, -2.2, 0.27, 0.27, 0.75, 1.9, 0xa8342c, { seg: 10 });
   k.box(-0.3, -2.2, 0.05, 0.05, 1.9, HOME_CEILING, IRON, { solid: false });
@@ -176,23 +180,23 @@ function weaponRoom(k: Kit): void {
 }
 
 /** Three bays side by side, open to the yard. `k` and `inside` stand level with the highest ground under it. */
-export function garage(k: Kit, inside: Kit, low: number): void {
+export function garage(k: Kit, inside: Kit, low: number, out = WALL, trim = GOLD): void {
   const [a0, a1, b0, b1] = GARAGE, t = 0.3, lo = -low - 0.6, c = GARAGE_CEILING;
-  const wall = roomWall(k, inside, t, WALL, GOLD);
+  const wall = roomWall(k, inside, t, out, trim);
   wall('a', b0, a0 - t / 2, a1 + t / 2, lo, c, -1, 0xd8d2c2);
   wall('b', a0, b0, b1, lo, c, -1, 0xd8d2c2);
   wall('b', a1, b0, b1, lo, c, 1, 0xd8d2c2);
   for (const a of [(BAYS[0] + BAYS[1]) / 2, (BAYS[1] + BAYS[2]) / 2]) wall('b', a, b0, b1, lo, c, 0, 0xd8d2c2);
   inside.span(a0, a1, b0, b1, c, c + 0.05, CEILING, { solid: false });
-  k.span(a0 - 0.4, a1 + 0.3, b0 - 0.3, b1 + 0.5, c + 0.05, c + 0.35, WALL, { solid: false });
-  k.span(a0 - 0.5, a1 + 0.35, b0 - 0.4, b1 + 0.6, c + 0.35, c + 0.5, GOLD, { solid: false });
-  k.span(a0 - 0.2, a1 + 0.2, b1 - 0.15, b1 + 0.15, c - 0.25, c + 0.05, WALL, { solid: false });
+  k.span(a0 - 0.4, a1 + 0.3, b0 - 0.3, b1 + 0.5, c + 0.05, c + 0.35, out, { solid: false });
+  k.span(a0 - 0.5, a1 + 0.35, b0 - 0.4, b1 + 0.6, c + 0.35, c + 0.5, trim, { solid: false });
+  k.span(a0 - 0.2, a1 + 0.2, b1 - 0.15, b1 + 0.15, c - 0.25, c + 0.05, out, { solid: false });
   k.balustrade(a0 - 0.2, b1 + 0.4, a1 + 0.1, b1 + 0.4, c + 0.5, WHITE, 0.7);
   k.plate((a0 + a1) / 2, b1 + 0.62, c + 0.95, 3.4, 0.8, 8);
   k.box((a0 + a1) / 2, b1 + 0.5, 3.6, 0.2, c + 0.5, c + 1.4, DARKWOOD, { solid: false });
   for (const a of [a0, (BAYS[0] + BAYS[1]) / 2, (BAYS[1] + BAYS[2]) / 2, a1]) {
-    k.box(a, b1, 0.5, 0.5, lo, c, WALL);
-    k.box(a, b1, 0.62, 0.62, lo, 0.5, GOLD, { solid: false });
+    k.box(a, b1, 0.5, 0.5, lo, c, out);
+    k.box(a, b1, 0.62, 0.62, lo, 0.5, trim, { solid: false });
   }
   for (const [i, a] of BAYS.entries()) {
     // The rolled-up shutter, a strip lamp, shelves with cans, a pile of tyres.
