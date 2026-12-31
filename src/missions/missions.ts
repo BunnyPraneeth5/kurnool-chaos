@@ -5,6 +5,7 @@ import { STAGE_R } from '../combat/streetGang';
 import { autoSpots } from '../map/props';
 import type { Pt } from '../map/types';
 import type { OnFootPlayer } from '../player/onFoot';
+import { AUTO_DRIVER } from '../people/cast';
 import { VEHICLES, vehicleColour } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import type { Stall } from '../economy/stalls';
@@ -294,7 +295,7 @@ export class Missions {
         this.wait.rescue = 5;
         return;
       }
-      this.driver = { fig: standing(g, p.x, p.z, 0, 0xb08a4a), mood: 'waits' }; // khaki, like every auto driver
+      this.driver = { fig: standing(g, p.x, p.z, 0, AUTO_DRIVER), mood: 'waits' };
       return;
     }
     const { fig, mood } = this.driver;

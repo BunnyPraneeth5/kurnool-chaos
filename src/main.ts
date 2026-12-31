@@ -21,6 +21,8 @@ import { RealPlaceMeshes } from './map/realPlacesMesh';
 import { baseFov } from './player/chaseCamera';
 import { setDriveLight } from './vehicles/driveFx';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
+import { peopleToBuild, peopleWarmup } from './people/cast';
+import { setPeopleDetail } from './people/figure';
 import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
@@ -96,6 +98,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
 
   // High graphics: lamps brighter than white, with a glow (glow.ts). Phones draw straight to the screen.
   const quality = detectQuality();
+  setPeopleDetail(quality.level);
   const glows = quality.level === 'high' && canGlow();
   if (quality.level === 'high' && !glows) console.warn('This graphics chip has no bright-light buffers: lamps are drawn without glow.');
   let renderer: THREE.WebGLRenderer;
@@ -234,6 +237,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       scene.add(part);
     }
     scene.add(vehicleWarmup()); // every vehicle model ready before play, no stutter on the road
+    for (const build of peopleToBuild()) {
+      await pause();
+      build();
+    }
+    scene.add(peopleWarmup());
     const cityCull = new FogCull(fixed);
     const junctionScene = new JunctionScenery(map);
     scene.add(junctionScene.group);

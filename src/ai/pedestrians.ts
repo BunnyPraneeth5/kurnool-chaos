@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { createPedestrianMeshes, createPedestrianShade, PEDESTRIAN_PROFILES } from '../world/pedestrianModels';
-import { groundY } from '../map/terrain';
+import { createPedestrianShade } from '../world/pedestrianModels';
+import { STREET } from '../people/cast';
+import { Crowd, type Clip } from '../people/crowd';
+import { shoeLift } from '../map/standing';
 import type { CollisionWorld } from '../map/collision';
 import { VEHICLES } from '../vehicles/params';
 import { hullDistance, type Bumper } from '../vehicles/hull';
@@ -32,12 +34,13 @@ const KERB_WAIT_S = 12; // then they give up and walk on
 const CHECK_S = 0.4; // how often someone waiting looks again
 const STUCK_S = 2;
 const DODGE_SPEED = 6;
-const SHIRTS = [0xf4efe4, 0x3d8fd6, 0xd13b32, 0x49b08c, 0xf2b33d, 0xb25fc4, 0xf08a5d, 0x7a5cc4, 0xe0c9a6, 0x2f9e5b];
+/** Faster than this (m/s) they are drawn running. */
+const RUN_FROM = 2.7;
 
 export interface Ped {
   /** network id in a room (Phase S) */
   nid: number;
-  /** shirt colour index (SHIRTS), the same on every screen */
+  /** who they are (an index in STREET, people/cast.ts), the same on every screen */
   shirt: number;
   /** the strip they walk on (null: none near, they stand where they are) */
   foot: Foot | null;
@@ -62,7 +65,6 @@ export interface Ped {
   z: number;
   y: number;
   a: number;
-  phase: number;
   /** seconds left lying down after a hit (task M.8); they are never hurt for good */
   down: number;
   /** seconds left running away, and which way */
@@ -83,27 +85,24 @@ export interface DrawnPed {
   y: number;
   z: number;
   a: number;
-  phase: number;
   down: boolean;
   shirt: number;
 }
 const KNOCK_DOWN_S = 2.5;
 /** F.2: the person's hip height in the model (they tumble round it). */
-const PED_HIP = 0.85;
+const PED_HIP = 0.9;
 /** F.2: the player's vehicle runs someone over at this speed or more (m/s). */
 const RUN_OVER_SPEED = 5;
 
 export class Pedestrians {
   readonly peds: Ped[] = [];
-  private readonly models: THREE.InstancedMesh[];
-  private readonly modelCounts: number[];
+  private readonly crowd: Crowd;
   private readonly shade: THREE.InstancedMesh;
   private readonly graph: RoadGraph;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
-  private readonly modelTint = new THREE.Color();
-  private readonly modelScale = new THREE.Vector3();
+  private readonly one = new THREE.Vector3(1, 1, 1);
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly lie = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   /** People on the road surface right now: traffic stops for them, and steers round those lying down. */
@@ -152,10 +151,9 @@ export class Pedestrians {
       this.mains.push({ edge, len: e.len, x, z });
       this.mainEdges.add(edge);
     });
-    this.models = createPedestrianMeshes(count + EXTRA_CAP);
-    this.modelCounts = this.models.map(() => 0);
+    this.crowd = new Crowd(STREET, count + EXTRA_CAP);
     this.shade = createPedestrianShade(count + EXTRA_CAP);
-    scene.add(...this.models, this.shade);
+    scene.add(...this.crowd.meshes, this.shade);
   }
 
   /**
@@ -180,7 +178,7 @@ export class Pedestrians {
       if (p.down <= 0) this.dodge(p, vehicles, player);
       if (player && Math.abs(player.speed) > 12 && hullDistance(player.b, p.x, p.z).d < 1.6 && !p.crossing) this.scared = true;
     }
-    this.draw(dt);
+    this.draw(dt, focus);
   }
 
   /** Stop running a person (a friend's phone runs it now, Phase S). */
@@ -220,7 +218,7 @@ export class Pedestrians {
   }
 
   private make(nid: number, shirt: number, x: number, z: number, y: number, a: number): Ped {
-    return { nid, shirt, foot: null, i: 0, dir: 1, speed: WALK * (0.8 + Math.random() * 0.4), crossing: false, wait: null, waited: 0, check: 0, stuck: 0, lost: true, vx: 0, vz: 0, x, z, y, a, phase: Math.random() * 6, down: 0, flee: 0, fx: 0, fz: 0 };
+    return { nid, shirt, foot: null, i: 0, dir: 1, speed: WALK * (0.8 + Math.random() * 0.4), crossing: false, wait: null, waited: 0, check: 0, stuck: 0, lost: true, vx: 0, vz: 0, x, z, y, a, down: 0, flee: 0, fx: 0, fz: 0 };
   }
 
   /** Everyone within r of (x, z) runs away from it (a blast, a splat, gunfire). */
@@ -230,7 +228,7 @@ export class Pedestrians {
 
   /** A driver pulled out of their vehicle (carjack, task M.8): a person at (x, z) running from (ax, az). */
   addRunner(x: number, z: number, ax: number, az: number): void {
-    const p = this.make(this.nextId(), Math.floor(Math.random() * SHIRTS.length), x, z, this.world.heightAt(x, z), 0);
+    const p = this.make(this.nextId(), Math.floor(Math.random() * STREET.length), x, z, this.world.heightAt(x, z), 0);
     this.runFrom(p, ax, az, 5);
     if (this.peds.length >= this.count) this.peds.shift();
     this.peds.push(p);
@@ -341,7 +339,6 @@ export class Pedestrians {
     p.x = r.x;
     p.z = r.z;
     p.y = this.world.heightAt(p.x, p.z, p.y);
-    p.phase += moving * (p.flee > 0 ? 9 : 6);
     if (inRoad) this.markInRoad(p);
   }
 
@@ -493,7 +490,7 @@ export class Pedestrians {
     const far = Math.hypot(x - focus.x, z - focus.z);
     // Not next to a friend either (Phase S): they would see them pop up.
     if (far < SPAWN_MIN || far > SPAWN_MAX + 20 || this.others.some((o) => Math.hypot(x - o.x, z - o.z) < SPAWN_MIN)) return;
-    const p = this.make(this.nextId(), Math.floor(Math.random() * SHIRTS.length), x, z, this.world.heightAt(x, z), Math.random() * Math.PI * 2);
+    const p = this.make(this.nextId(), Math.floor(Math.random() * STREET.length), x, z, this.world.heightAt(x, z), Math.random() * Math.PI * 2);
     p.foot = foot;
     p.i = i;
     p.dir = Math.random() < 0.5 ? 1 : -1;
@@ -501,57 +498,58 @@ export class Pedestrians {
     this.peds.push(p);
   }
 
-  private draw(dt: number): void {
+  /** How each drawn person moves: where they were, how fast they go and how far through a step they are. */
+  private readonly steps = new WeakMap<object, { x: number; z: number; v: number; t: number }>();
+
+  private draw(dt: number, focus: { x: number; z: number }): void {
     const n = this.peds.length;
-    const cap = this.models[0].instanceMatrix.count;
-    this.modelCounts.fill(0);
+    const cap = this.shade.instanceMatrix.count;
+    const crowd = this.crowd;
+    crowd.begin();
     let k = 0;
     // Both local and room copies use the same appearance code.
-    const put = (x: number, y: number, z: number, a: number, phase: number, down: boolean, shirt: number, tum?: Tumble): void => {
-      const profile = PEDESTRIAN_PROFILES[shirt % PEDESTRIAN_PROFILES.length];
-      const hip = PED_HIP * profile.height;
-      this.modelScale.set(profile.width, profile.height, profile.width);
-      const bob = Math.abs(Math.sin(phase)) * 0.06;
-      // Roads are drawn a little above the ground; footpaths, decks and floors are walked at their drawn height.
-      const lift = y - groundY(x, z) > 0.1 ? 0.01 : 0.12;
+    const put = (who: Ped | DrawnPed, down: boolean, tum?: Tumble): void => {
+      const { x, y, z, a } = who, look = who.shirt % STREET.length, hip = PED_HIP * crowd.tall(look);
+      let s = this.steps.get(who);
+      if (!s) this.steps.set(who, (s = { x, z, v: 0, t: Math.random() }));
+      const moved = Math.hypot(x - s.x, z - s.z);
+      s.x = x;
+      s.z = z;
+      if (dt > 0 && moved < 3) s.v += (moved / dt - s.v) * Math.min(1, dt * 8); // further is a jump, not a step
+      const lift = shoeLift(x, y, z);
+      let clip: Clip = s.v > RUN_FROM ? 'run' : s.v > 0.15 ? 'walk' : 'stand';
       this.q.setFromAxisAngle(this.up, a);
       if (tum?.active) {
         // F.2: tumbling round the hip, across the way they were thrown.
         this.q2.setFromAxisAngle(this.axis.set(Math.cos(tum.heading), 0, -Math.sin(tum.heading)), tum.flip);
         this.q.setFromAxisAngle(this.up, a + tum.twist).premultiply(this.q2);
         this.hipOff.set(0, -hip, 0).applyQuaternion(this.q);
-        this.m.compose(this.p.set(x + this.hipOff.x, y + lift + tum.hipHeight(hip) + this.hipOff.y, z + this.hipOff.z), this.q, this.modelScale);
+        this.p.set(x + this.hipOff.x, y + lift + tum.hipHeight(hip) + this.hipOff.y, z + this.hipOff.z);
+        clip = tum.rest > 0 ? 'lie' : 'fly';
+        s.t += dt / 0.8;
       } else if (down) {
         // Lying on their back: tip over round the feet.
         this.q.multiply(this.lie);
-        this.m.compose(this.p.set(x, y + lift + 0.18, z), this.q, this.modelScale);
-      } else this.m.compose(this.p.set(x, y + lift + bob, z), this.q, this.modelScale);
-      const model = this.models[profile.outfit];
-      const slot = this.modelCounts[profile.outfit]++;
-      model.setMatrixAt(slot, this.m);
-      model.setColorAt(slot, this.modelTint.setHex(profile.cloth));
-      const skin = this.modelTint.setHex(profile.skin);
-      model.geometry.getAttribute('instanceSkin').setXYZ(slot, skin.r, skin.g, skin.b);
+        this.p.set(x, y + lift + 0.18, z);
+        clip = 'lie';
+      } else {
+        this.p.set(x, y + lift, z);
+        if (moved < 3 && clip !== 'stand') s.t += moved / crowd.stride(look, clip);
+      }
+      crowd.put(look, this.m.compose(this.p, this.q, this.one), clip, s.t, Math.hypot(x - focus.x, z - focus.z));
       this.shade.setMatrixAt(k, this.m.makeTranslation(x, y + lift + 0.1, z));
       k++;
     };
     for (let i = 0; i < n && k < cap; i++) {
       const p = this.peds[i];
-      put(p.x, p.y, p.z, p.a, p.phase, p.down > 0, p.shirt, p.tum);
+      put(p, p.down > 0, p.tum);
     }
     for (const p of this.extra) {
       if (k >= cap) break;
-      put(p.x, p.y, p.z, p.a, p.phase, p.down, p.shirt);
+      put(p, p.down);
     }
+    crowd.end();
     this.shade.count = k;
     this.shade.instanceMatrix.needsUpdate = true;
-    for (const [i, mesh] of this.models.entries()) {
-      mesh.count = this.modelCounts[i];
-      if (!mesh.count) continue;
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor!.needsUpdate = true;
-      mesh.geometry.getAttribute('instanceSkin').needsUpdate = true;
-    }
-    void dt;
   }
 }

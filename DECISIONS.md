@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | People: "smooth cartoon" look (rounder bodies, real faces and hands, slightly big heads), 16 designs, made in code (no model files) | Bunny's choice from pictures; no download, and clothes can change colour |
+| 2026-12-31 | One module for all people (`src/people/`), full shape near and simple shape far, street people drawn as instances with poses in a texture | One look everywhere, and a crowd stays cheap on phones |
+| 2026-12-31 | No school child among the street people until Bunny decides | People there can be hit by vehicles and weapons |
+| 2026-12-31 | Shoes stand on the drawn height of the road or the ground (`src/map/standing.ts`) | Rounder shoes showed that people floated beside roads |
 | 2026-12-31 | Light PBR for road, ground, walls and vehicles by changing three's Lambert light sums in one place, High only. Relief, cracks and wear come from one noise picture made at the start | About 50 materials get it without a swap, nothing to download, Low is untouched. Bunny asked for PBR on everything |
 | 2026-12-31 | Real sun and moon shadows on High only (replaces "no real shadows" of 2026-12-29 there); the drawn soft shade stays on both | Bunny asked for shadow mapping; phones start on Low |
 | 2026-12-31 | The slow-down drops sun shadows first, and that step alone does not save Low for next time | One missing thing instead of the whole new look |

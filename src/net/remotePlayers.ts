@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OnFootPlayer } from '../player/onFoot';
+import { playerLook } from '../people/figure';
 import { buildVehicleMesh, seatedFigure, dentMask, setDamageLook, setDentMask, setRider } from '../vehicles/models';
 import { decodeActs } from './acts';
 import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
@@ -323,7 +324,7 @@ export class RemotePlayers {
   }
 
   private makeView(p: PlayerInfo): View {
-    const figure = new OnFootPlayer(0, 0, 0, playerColour(p.slot));
+    const figure = new OnFootPlayer(0, 0, 0, playerLook(playerColour(p.slot)));
     figure.figure.visible = false;
     this.scene.add(figure.figure);
     const tag = document.createElement('div');

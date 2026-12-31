@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addUnderfoot } from './standing';
 
 /**
  * Collects lit triangles with per-vertex normal, UV and colour into one geometry.
@@ -106,7 +107,7 @@ const ROAD_TOL = 0.015; // m
  * is split along its longest edge only where the ground bends away from it by more than `tol`
  * metres (down to minEdge), so flat water and parks stay a few big triangles. Every point sits
  * at heightAt(x, z). `pick` chooses the builder for each piece (by its middle), so big shapes can
- * be split into culled chunks.
+ * be split into culled chunks. Shapes without holes also carry people's shoes (standing.ts).
  */
 export function drapePolygon(
   pick: (x: number, z: number) => FlatMeshBuilder,
@@ -119,6 +120,7 @@ export function drapePolygon(
   /** where the shape crosses a road it hugs the ground closely, so it never covers the road */
   road?: (x0: number, z0: number, x1: number, z1: number) => boolean,
 ): void {
+  if (!holes.length) addUnderfoot(outer, heightAt); // people stand on it
   const contour = outer.map(([x, z]) => new THREE.Vector2(x, z));
   const hs = holes.map((h) => h.map(([x, z]) => new THREE.Vector2(x, z)));
   const all = [outer, ...holes].flat();

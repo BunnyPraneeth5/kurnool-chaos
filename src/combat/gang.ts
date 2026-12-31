@@ -7,10 +7,10 @@ import { hullDistance } from '../vehicles/hull';
 import { F0, F1, palaceAt, palacePlanAt, yardY } from '../map/palace';
 import { PalaceNav, type Level, type NavName } from '../map/palaceNav';
 import { OnFootPlayer } from '../player/onFoot';
+import { BOSS_LOOK, GANG_LOOK } from '../people/cast';
 import { NO_ACTS } from '../net/acts';
 import { Track } from '../net/track';
 import type { WireGang } from '../net/worldWire';
-import { dressBoss } from './bossLook';
 import { Getaway, LANDING, SUV_SPOT } from './getaway';
 
 // The boss's guards and his fight (task A.7a part 2): twelve guards and Sultan Bhai inside his
@@ -64,7 +64,6 @@ export const AWAY_S = 45;
 const WRECK_S = 90, WRECK_M = 150;
 /** His SUV can be damaged before he gets in, down to this. */
 const SPOILED_HP = 60;
-const SHIRT = 0x6b2026, BOSS_SHIRT = 0xefe4cb;
 
 type Mood = 'post' | 'look' | 'fight' | 'gone';
 type Gun = 'pistol' | 'lathi' | 'shotgun';
@@ -161,8 +160,8 @@ export class Guard {
   ) {
     this.boss = id === BOSS;
     this.hp = this.boss ? BOSS_HP : GUARD_HP;
-    this.fig = new OnFootPlayer(x, z, 0, this.boss ? BOSS_SHIRT : SHIRT);
-    if (this.boss) dressBoss(this.fig);
+    this.fig = new OnFootPlayer(x, z, 0, this.boss ? BOSS_LOOK : GANG_LOOK);
+    if (this.boss) this.fig.figure.scale.setScalar(1.06); // he towers over his men
     this.fig.setWeapon(POSTS[id].gun);
   }
 

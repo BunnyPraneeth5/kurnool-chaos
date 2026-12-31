@@ -3,6 +3,9 @@ import type { Agent } from '../ai/agent';
 import { Getaway, type Runaway } from '../combat/getaway';
 import type { Pt } from '../map/types';
 import { OnFootPlayer } from '../player/onFoot';
+import type { Look } from '../people/figure';
+import { customerLook, THIEF as THIEF_LOOK } from '../people/cast';
+import { setRider } from '../vehicles/models';
 import { VEHICLES, vehicleColour } from '../vehicles/params';
 import { price } from '../economy/wallet';
 import { sound } from '../audio/sound';
@@ -143,7 +146,7 @@ export class DeliveryQuest implements Quest {
   /** The next customer comes out and waves. */
   private call(): void {
     const s = this.stops[this.k], road = this.g.life.graph.nearest(s.x, s.z, 60);
-    this.who = standing(this.g, s.x, s.z, road ? Math.atan2(road.x - s.x, road.z - s.z) : 0, SHIRTS[this.k % SHIRTS.length]);
+    this.who = standing(this.g, s.x, s.z, road ? Math.atan2(road.x - s.x, road.z - s.z) : 0, customerLook(this.k));
     this.way = roadWay(this.g.life.graph, me(this.g).x, me(this.g).z, s.x, s.z);
   }
 
@@ -221,6 +224,7 @@ export class ThiefQuest implements Quest {
 
   private constructor(private readonly g: Game, private readonly run: Getaway) {
     this.cars = [run.car];
+    setRider(run.car.mesh, THIEF_LOOK);
     g.scene.add(run.car.mesh);
   }
 
@@ -261,11 +265,9 @@ export class ThiefQuest implements Quest {
   }
 }
 
-const SHIRTS = [0xc9702c, 0x7a5aa6, 0x3f8a4a];
-
 /** Somebody who stands there. */
-export function standing(g: Game, x: number, z: number, a: number, shirt: number): OnFootPlayer {
-  const f = new OnFootPlayer(x, z, a, shirt);
+export function standing(g: Game, x: number, z: number, a: number, look: Look): OnFootPlayer {
+  const f = new OnFootPlayer(x, z, a, look);
   f.y = g.world.heightAt(x, z);
   f.sync();
   g.scene.add(f.figure);
