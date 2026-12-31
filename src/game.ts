@@ -26,6 +26,7 @@ import { addDent, hitSide, setDamageLook, setLightsOn, updateVehicleShade } from
 import { setAmbulanceLights } from './modes/visuals';
 import { AMBU_SIREN_M, healInAmbulance, sirenActive, type Siren } from './vehicles/ambulance';
 import { pickupSiren } from './combat/pickup';
+import { bodyPush, type Body } from './player/crowd';
 import { DEFAULT_PLAYER_SHIRT, OnFootPlayer, PLAYER_RADIUS } from './player/onFoot';
 import { ChaseCamera } from './player/chaseCamera';
 import { FreeCamera } from './player/freeCamera';
@@ -514,6 +515,7 @@ export class Game {
         roofAt: (x, z, y) => this.roofAt(x, z, y),
       });
       if (!down) this.friendsRunOver();
+      this.keepOffPeople(dt);
       this.keepOffCars();
       this.chase.update(dt, this.player, this.world);
       this.player.showBody(!this.chase.tooClose);
@@ -1346,6 +1348,38 @@ export class Game {
   /** F.13: nitro works in free roam, in anything with an engine (rounds have their own boosts). */
   private hasNitro(): boolean {
     return !!this.car && !this.car.t.noEngine && !this.freeRound.quiet();
+  }
+
+  /** We do not walk through people: strangers step aside a little, everyone else we slide past. */
+  private keepOffPeople(dt: number): void {
+    const p = this.player, c = this.combat;
+    if (p.tumbling) return;
+    const x0 = p.x, z0 = p.z;
+    const off = (o: Body, share = 1): { x: number; z: number } | null => {
+      const push = bodyPush(p, o, dt);
+      if (!push) return null;
+      p.x += push.x * share;
+      p.z += push.z * share;
+      return push;
+    };
+    for (const o of this.life.peds.peds) {
+      if (o.down > 0) continue;
+      const push = off(o, 0.5);
+      if (!push) continue;
+      const r = this.world.collide(o.x - push.x * 0.5, o.z - push.z * 0.5, 0.35, o.y + 0.3);
+      o.x = r.x;
+      o.z = r.z;
+    }
+    for (const o of c.ghostPeds()) if (!o.down) off(o);
+    for (const o of c.officers.list) if (!o.hp.isDown) off(o.fig);
+    for (const o of c.ghostOfficers()) if (!o.info.down) off(o.fig);
+    if (c.gang && c.gang.mode !== 'off') for (const o of c.gang.list) if (o.up) off(o.fig);
+    for (const o of c.street.list) if (o.downT < 0) off(o.fig);
+    for (const f of c.friends()) if (f.type === 'foot') off(f);
+    if (p.x === x0 && p.z === z0) return;
+    const r = this.world.collide(p.x, p.z, PLAYER_RADIUS, p.y + 0.3);
+    p.x = r.x;
+    p.z = r.z;
   }
 
   private keepOffCars(): void {
