@@ -18,7 +18,7 @@ Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures 
 
 **Older bug fixed:** a shared vehicle a friend left on a hill stood at its old height on the other screens. `standAt` in `src/net/remotePlayers.ts` now puts it on the ground there, or on the bridge they were on, tilted with the slope. Checked in a room of two with five vehicles on Jagannatha Gattu.
 
-**Next:** Bunny's phone check, then weapons (talk first, then pictures).
+**Next:** Bunny's phone check. Weapon samples are drawn (`docs/design/weapons/`, 14 weapons, 310 to 604 triangles each, one mesh, one shared writing picture), waiting for Bunny's yes. Modes and city events (Brawl, Team Deathmatch, bots) are still being discussed.
 
 ## 2026-12-31 — Pictures of the other vehicles
 
