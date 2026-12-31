@@ -36,6 +36,30 @@ describe.each(PLACES.map((p, i) => [p.name, i] as const))('%s', (_, i) => {
     expect(faults).toEqual([]);
   });
 
+  it('can be driven into from the road', () => {
+    // Flood from the road over whatever is free for a car, until it is inside the plot.
+    const s = map.civic![i], [w] = s.plot, half = w / 2 + 12, seen = new Set<string>(), queue: [number, number][] = [];
+    const free = (x: number, z: number): boolean => { const [X, Z] = fromPlot(s, x, z), y = groundY(X, Z); return !world.collide(X, Z, 1.2, y).hit; };
+    for (let x = -Math.floor(half); x <= half; x++) for (let z = 0; z <= 30; z++) {
+      const r = roads.nearest(...fromPlot(s, x, z), 0, 40);
+      if (r && r.dist < r.hw && free(x, z)) { seen.add(`${x},${z}`); queue.push([x, z]); }
+    }
+    // These two stand inside a campus, behind its playground; the campus has its own gate.
+    if (['highSchool', 'juniorCollege'].includes(s.id)) return expect(queue).toEqual([]);
+    expect(queue.length, 'no road in front').toBeGreaterThan(0);
+    let inside = false;
+    for (let q = queue.pop(); q && !inside; q = queue.pop()) {
+      inside = Math.abs(q[0]) < w / 2 - 1 && q[1] <= -3;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = q[0] + dx, z = q[1] + dz, id = `${x},${z}`;
+        if (seen.has(id) || Math.abs(x) > half || z > 30 || z < -6) continue;
+        seen.add(id);
+        if (free(x, z)) queue.push([x, z]);
+      }
+    }
+    expect(inside).toBe(true);
+  });
+
   it('is solid, stays on its plot, and is light enough for phones', () => {
     const { site, solids } = civicOf(map)[i], [w, d] = site.plot;
     expect(solids.length).toBeGreaterThan(0);
