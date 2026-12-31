@@ -35,8 +35,8 @@ describe('the clips', () => {
     }
   });
 
-  it('has 25 lines in English letters', () => {
-    expect(LINE_IDS).toHaveLength(25);
+  it('has 22 lines in English letters', () => {
+    expect(LINE_IDS).toHaveLength(22);
     for (const id of LINE_IDS) expect(LINES[id].text).toMatch(/^[\x20-\x7e]+$/);
   });
 });
@@ -115,13 +115,13 @@ describe('when the radio talks', () => {
 describe('news about the city and you', () => {
   it('tells of an event while it is new, after its banner, once', () => {
     const n = opened();
-    const said = run(n, 100, { event: { kind: 'cows', n: 1 }, speed: 0 });
-    expect(said[0].id).toBe('cows');
+    const said = run(n, 100, { event: { kind: 'drop', n: 1 }, speed: 0 });
+    expect(said[0].id).toBe('drop');
     expect(said[0].at).toBeGreaterThanOrEqual(TIMES.banner - 0.2);
-    expect(ids(said).filter((x) => x === 'cows')).toHaveLength(1);
+    expect(ids(said).filter((x) => x === 'drop')).toHaveLength(1);
     const late = opened();
-    run(late, TIMES.eventNews, { event: { kind: 'cows', n: 1 }, inside: false });
-    expect(ids(run(late, 30, { event: { kind: 'cows', n: 1 } }))).not.toContain('cows');
+    run(late, TIMES.eventNews, { event: { kind: 'drop', n: 1 }, inside: false });
+    expect(ids(run(late, 30, { event: { kind: 'drop', n: 1 } }))).not.toContain('drop');
   });
 
   it('has nothing to say about Most Wanted', () => {

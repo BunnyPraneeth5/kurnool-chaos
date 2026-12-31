@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_MS, EVENT_PAY, EventDirector, FIRST_GAP_MS, SHOW_MS, SOLO_ID, TAKEN, parseEvents, type EventKind, type Payout } from '../src/events/events';
+import { EVENT_KINDS, EVENT_MS, EVENT_PAY, EventDirector, FIRST_GAP_MS, SHOW_MS, SOLO_ID, parseEvents, type EventKind, type Payout } from '../src/events/events';
 
 // Random city events (F.10): the host's schedule, first claim wins, payouts reach the right
 // phone once, and the wire is checked.
@@ -59,7 +59,7 @@ describe('events', () => {
     host.begin(0, 'drop');
     send(10);
     expect(guest.live?.kind).toBe('drop');
-    guest.claim('got', 0, 0, 0, 20);
+    guest.claim('got', 20);
     send(30);
     send(40); // repeated payouts are not paid twice
     expect(host.live?.winner).toBe('B');
@@ -68,14 +68,14 @@ describe('events', () => {
     expect(paid.host).toEqual([]);
     expect(guest.live?.over).toBe(true);
     // A late claim from the host does not pay again.
-    host.claim('got', 0, 0, 0, 50);
+    host.claim('got', 50);
     expect(paid.host).toEqual([]);
   });
 
   it('after the result the next gap starts', () => {
     const { host, send } = room();
     host.begin(0, 'race');
-    host.claim('got', 0, 0, 0, 100);
+    host.claim('got', 100);
     send(100 + SHOW_MS + 1);
     expect(host.live).toBeNull();
     expect(host.nextAt).toBeGreaterThan(100 + SHOW_MS);
@@ -113,43 +113,6 @@ describe('events', () => {
     expect(paid).toEqual([]);
   });
 
-  it('convoy: each vehicle pays once to whoever stopped it; all three end it', () => {
-    const { host, guest, paid, send } = room();
-    host.begin(0, 'convoy');
-    send(10);
-    guest.claim('stop', 1, 0, 0, 20);
-    send(25);
-    host.claim('stop', 1, 0, 0, 30); // too late for that one
-    send(35);
-    host.claim('stop', 0, 0, 0, 40);
-    host.claim('stop', 2, 0, 0, 41);
-    send(50);
-    expect(paid.guest.length).toBe(1);
-    expect(paid.host.length).toBe(2);
-    expect(host.live?.over).toBe(true);
-    expect(guest.live?.done).toBe(7);
-  });
-
-  it('rice lorry: taken, left, taken by the other, delivered only by who holds it', () => {
-    const { host, guest, paid, send } = room();
-    host.begin(0, 'rice');
-    send(10);
-    guest.claim('hold', 0, 5, 6, 20);
-    send(30);
-    expect(host.live?.holder).toBe('B');
-    expect(guest.live!.done & TAKEN).toBe(TAKEN);
-    host.claim('got', 0, 0, 0, 35); // the host does not have it
-    expect(host.live?.over).toBe(false);
-    guest.claim('free', 0, 100, 200, 40);
-    send(50);
-    expect(guest.live).toMatchObject({ holder: '', lx: 100, lz: 200 });
-    host.claim('hold', 0, 100, 200, 60);
-    host.claim('got', 0, 0, 0, 70);
-    send(80);
-    expect(paid.host.map((p) => p.money)).toEqual([EVENT_PAY.rice]);
-    expect(guest.live?.winner).toBe('A');
-  });
-
   it('a guest who joins late sees the running event, and drops bad fields', () => {
     const { host, guest } = room();
     host.begin(0, 'festival');
@@ -157,8 +120,14 @@ describe('events', () => {
     guest.receive('A', parseEvents(w), 6000);
     expect(guest.live?.kind).toBe('festival');
     expect(guest.left(6000)).toBe(EVENT_MS.festival - 5000);
-    expect(parseEvents({ ev: [1, 9, 0, 0, 0, '', '', 0, '', 0, 0, 0, 0] })).toEqual({});
-    expect(parseEvents({ evp: [[1, 1, 'B', 99999, 0]], evc: [[1, 1, 42, 0, 0, 0]] })).toEqual({});
+    expect(parseEvents({ ev: [1, 9, 0, 0, '', '', 0, 0] })).toEqual({});
+    expect(parseEvents({ evp: [[1, 1, 'B', 99999, 0]], evc: [[1, 1, 42]] })).toEqual({});
+  });
+
+  it('the gang convoy, the rice lorry and the cows are no city events any more', () => {
+    expect(EVENT_KINDS).toEqual(['drop', 'race', 'wanted', 'festival']);
+    // One from an old version is dropped, not shown as something else.
+    expect(parseEvents({ ev: [1, 4, 1000, 0, '', '', 0, 0] })).toEqual({});
   });
 
   it('only the host event counts', () => {

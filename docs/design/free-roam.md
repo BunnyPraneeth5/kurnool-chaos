@@ -166,11 +166,9 @@ Driving extras: handbrake drift, nitro, a few ramps and jumps, visible car damag
 
 - Weapon drop (e.g. on the fort): race for it.
 - Festival night: firecrackers everywhere.
-- Cows on Bellary Road.
 - Most Wanted: one player becomes the target.
-- Sona Masuri lorry: stop it and drive it to the market for big money.
-- Faction convoy: a made-up rival gang in white SUVs drives through; cartoonish, no real names, families or parties. Ordinary SUVs are never white; the gang gets its own SUV design later.
 - Race to the railway station.
+- Removed 2026-12-31 (Bunny): the cows on Bellary Road, the Sona Masuri lorry and the gang convoy.
 
 Events replace forced modes; the old modes stay available from SeemaFonu.
 

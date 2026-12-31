@@ -110,8 +110,6 @@ export class Game {
   extraCops: () => readonly { x: number; z: number; type: VehicleType }[] = () => [];
   /** Friends' cars (set by the room code each frame): solid, cannot be pushed. */
   extraCars: readonly Bumper[] = [];
-  /** Things an event puts on the road that do not move when hit (the cows on Bellary Road). */
-  readonly eventSolids: Bumper[] = [];
   /** Friends' traffic we can borrow or carjack (Phase S): their phone lets go when we take it. */
   ghostTraffic: () => readonly GhostCar[] = () => [];
   /** Tell friends we took one of their vehicles (set by the room). */
@@ -849,7 +847,7 @@ export class Game {
   private updateLife(dt: number, last: boolean): void {
     const me = this.car ?? this.player;
     const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle', home: this.combat.home };
-    const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible), ...this.eventSolids];
+    const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible)];
     const moving: Bumper[] = [...this.extraCars, ...this.bossCars(), this.car ?? this.onFootBody];
     this.seen.setFromProjectionMatrix(this.seenM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     // Standing still on foot flags down a bus coming your way.
@@ -1381,7 +1379,7 @@ export class Game {
   /** Visible parked cars (a friend may be driving our copy of one) and friends' cars. */
   private solidCars(): Bumper[] {
     const list: Bumper[] = this.vehicles.filter((v) => v !== this.car && v.mesh.visible);
-    return list.concat(this.extraCars, this.eventSolids, this.life.solid(), this.bossCars());
+    return list.concat(this.extraCars, this.life.solid(), this.bossCars());
   }
 
   /** Vehicles of the Old City's story that this phone runs: the boss's SUV, a mission's racer or thief. */
