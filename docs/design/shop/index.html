@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kurnool Chaos: the new shop, samples</title>
+<link rel="stylesheet" href="../../../src/style.css" />
+<link rel="stylesheet" href="./shop.css" />
+<style>
+  html, body { height: auto; overflow: auto; background: #35554a; }
+  #stage { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; padding: 28px; }
+  #stage figure { margin: 0; }
+  #stage figcaption { margin-bottom: 10px; color: #fff8ea; font: 800 19px 'Baloo 2', system-ui; text-align: center; }
+  #stage #menu { --ph-h: 640px; --ph-bezel: 8px; position: static; z-index: 0; }
+  #stage #menu .pframe { position: relative; top: 0; right: 0; width: 358px; height: 640px; border-radius: 48px; transform: none; animation: none; }
+</style>
+<div id="stage"></div>
+<script type="module" src="./page.ts"></script>

@@ -16,7 +16,9 @@ Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures 
 
 **Checked:** day and night, high and low graphics, and a room of two: the friend saw all 14 in the hand and everything thrown. A low graphics view with six lying around: 117 draw calls, 8 more than without. Officers and gang men looked at close up in a posed picture. **Not checked:** a real phone, or a real chase with them.
 
-**Next:** game modes (event removals, Brawl, Team Deathmatch, race vehicle) are being built by an agent on its own branch. The god mode cheat waits for Bunny's answers. Then the phone shop, buildings by type.
+**Next:** game modes (event removals, Brawl, Team Deathmatch, race vehicle) are being built by an agent on its own branch. The god mode cheat waits for Bunny's answers. Then buildings by type.
+
+**Phone shop, samples only** (`docs/design/shop/`): quick-delivery style with tabs, pictures from the real models, a cart, rider tracking. Name, robbing the whole bag, the tip and the offer are proposals; the game's shop is unchanged.
 
 ## 2026-12-31 — The other vehicles in the game
 

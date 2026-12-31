@@ -52,7 +52,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - [x] A.15b Police stations: three styles over the 8 spots. Live 2026-12-31.
   - [x] A.15f The other vehicles in the same style (Bunny, 2026-12-31). With light lines, the auto's spoiler and funny lines behind autos. Live 2026-12-31; phone check open.
   - [x] A.15c Weapons, also the ones lying around. All 14 in the game: in the hand, lying around, in the air (`docs/design/weapons/in-game/`). Live 2026-12-31; phone check open.
-  - [ ] A.15d Phone shop.
+  - [ ] A.15d Phone shop. Pictures made (`docs/design/shop/looks/`, page `docs/design/shop/index.html`), waiting for Bunny's yes; not in the game.
   - [ ] A.15e Buildings by type.
 - [x] **A.16 Night lights:** beams in the air, glowing lamps, better headlights; radio also in chases and room games. Done and live 2026-12-30; phone and two-player check open.
 - [x] **A.17 Tougher vehicles:** friends said they blow up within 2 hits. Done and live 2026-12-30; friends' verdict open.
