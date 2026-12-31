@@ -4,7 +4,7 @@ Newest entry on top. Each session ends with an entry: what got done, what is hal
 
 ## 2026-12-31 — Light PBR, sun shadows, better collisions, start here
 
-On branch `bunny/light-pbr`, **not live**: Bunny looks at the before and after pictures first.
+Live, merged into `main` from `bunny/light-pbr` after Bunny saw the before and after pictures and said yes. Build, typecheck and all 592 tests pass (one ran out of its 5 s under load and passed alone).
 
 **Surfaces** (`src/world/surfaces.ts`, High only): asphalt with small stones, patches, cracks and worn paint; soil; plaster walls with rain marks and shiny windows; lacquered vehicles. A shine from sun and moon and a weak mirror of the sky, small hollows are darker (ambient occlusion). One noise picture made at the start.
 

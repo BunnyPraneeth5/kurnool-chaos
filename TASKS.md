@@ -41,7 +41,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [x] **New sky:** clouds, sun, moon and stars. Done and live 2026-12-31; phone check open.
 - [x] **A.15 Music for the big moments:** Bunny's four Gemini tracks on the start screen, in races, at Sultan Mahal, and in SUV and 3-star police chases. Done and live 2026-12-30.
 - [x] **A.13 Vehicle radio:** news about traffic and the city, not songs (Bunny, 2026-12-30). 25 lines, all approved by Bunny: `docs/design/radio-lines.html`. Voice clips by Bunny (Sarvam AI). Built and live (2026-12-30), after Bunny listened and said yes.
-- [ ] **A.14 Light PBR, sun shadows, better collisions** (Bunny, 2026-12-31): built on `bunny/light-pbr`, High only for the looks. Open: Bunny looks at the pictures, then merge.
+- [x] **A.14 Light PBR, sun shadows, better collisions** (Bunny, 2026-12-31): done and live 2026-12-31, High only for the looks. Phone check on High open.
 - [ ] **A.15 Redesigns, talk first** (Bunny, 2026-12-31): characters (player, people, police), weapons, phone shop, buildings by type, police levels with "Kurnool Police" and black from level 4. Nothing is built before we agree.
 - [x] **A.16 Night lights:** beams in the air, glowing lamps, better headlights; radio also in chases and room games. Done and live 2026-12-30; phone and two-player check open.
 - [x] **A.17 Tougher vehicles:** friends said they blow up within 2 hits. Done and live 2026-12-30; friends' verdict open.
