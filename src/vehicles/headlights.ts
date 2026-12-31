@@ -33,28 +33,32 @@ export interface LampSpot {
   y: number;
   side: number;
 }
-const spots = new WeakMap<THREE.BufferGeometry, LampSpot>();
+const heads = new WeakMap<THREE.BufferGeometry, LampSpot>(), tails = new WeakMap<THREE.BufferGeometry, LampSpot>();
 
 /** Where a model's headlights are: the most forward of its lamp parts (else the front of the body). */
-export function headlightSpot(geo: THREE.BufferGeometry): LampSpot {
-  let s = spots.get(geo);
+export const headlightSpot = (geo: THREE.BufferGeometry): LampSpot => lampSpot(geo, 2, 1, heads);
+/** And its tail lamps, the furthest back. */
+export const tailSpot = (geo: THREE.BufferGeometry): LampSpot => lampSpot(geo, 3, -1, tails);
+
+function lampSpot(geo: THREE.BufferGeometry, kind: number, way: 1 | -1, known: WeakMap<THREE.BufferGeometry, LampSpot>): LampSpot {
+  let s = known.get(geo);
   if (s) return s;
   const part = geo.attributes.part, pos = geo.attributes.position;
-  let z = -Infinity;
-  for (let i = 0; i < part.count; i++) if (Math.round(part.getX(i)) === 2) z = Math.max(z, pos.getZ(i));
-  if (z === -Infinity) s = { z: bodyHalf(geo).len, y: 0.7, side: bodyHalf(geo).wid * 0.68 };
+  let far = -Infinity;
+  for (let i = 0; i < part.count; i++) if (Math.round(part.getX(i)) === kind) far = Math.max(far, pos.getZ(i) * way);
+  if (far === -Infinity) s = { z: bodyHalf(geo).len * way, y: 0.7, side: bodyHalf(geo).wid * 0.68 };
   else {
     let y = 0, side = 0, n = 0;
     for (let i = 0; i < part.count; i++) {
-      if (Math.round(part.getX(i)) !== 2 || pos.getZ(i) < z - 0.3) continue;
+      if (Math.round(part.getX(i)) !== kind || pos.getZ(i) * way < far - 0.3) continue;
       y += pos.getY(i);
       side += Math.abs(pos.getX(i));
       n++;
     }
     side /= n;
-    s = { z, y: y / n, side: side < 0.2 ? 0 : side };
+    s = { z: far * way, y: y / n, side: side < 0.2 ? 0 : side };
   }
-  spots.set(geo, s);
+  known.set(geo, s);
   return s;
 }
 
@@ -352,14 +356,14 @@ export class Headlights implements BeamPass {
         iRise.setXY(i, rise(PATCH_M / 2), rise(PATCH_M));
       }
       // The shine round a lamp is for whoever it points at.
-      const half = bodyHalf(m.geometry);
       const see = this.dir.dot(this.v.subVectors(this.cam, this.pos).normalize());
       const shine = (v: number): number => k * (0.12 + 0.88 * THREE.MathUtils.smoothstep(v, 0.1, 0.95));
       const front = shine(see) * (high ? 2.2 : 1), back = shine(-see);
       for (const nose of [true, false]) {
+        const at = nose ? spot : tailSpot(m.geometry);
         for (let s = -1; s <= 1; s += 2) {
-          if (!spot.side && s > 0) continue;
-          this.v.set(s * spot.side, spot.y, nose ? spot.z + 0.12 : -half.len - 0.12).applyQuaternion(this.quat).add(m.position);
+          if (!at.side && s > 0) continue;
+          this.v.set(s * at.side, at.y, at.z + (nose ? 0.12 : -0.12)).applyQuaternion(this.quat).add(m.position);
           this.glowPos.setXYZ(g, this.v.x, this.v.y, this.v.z);
           if (nose) this.glowCol.setXYZ(g, colour.r * front, colour.g * front, colour.b * front);
           else this.glowCol.setXYZ(g, 0.55 * back, 0.05 * back, 0.03 * back);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GARAGE_PART } from '../assets/garageVehicles';
 
-// Building blocks for the police vehicles and stations (A.15b). The shapes come from the sample
+// Building blocks for the vehicles (A.15f), the police vehicles and the stations (A.15b). The shapes come from the sample
 // pictures Bunny chose (docs/design/police), made light: a whole vehicle is one mesh, with its
 // writing on one shared sheet, and one small mesh for the red and blue lamps.
 // +z is the front, y up, +x the vehicle's left.
@@ -11,7 +11,9 @@ export type V = readonly [number, number, number];
 /** Lamps: red and blue flash; head and tail are lit by the game; amber and inside only have their colour. A pane is a station's window, lit at night. */
 export type Glow = 'red' | 'blue' | 'head' | 'tail' | 'amber' | 'inside' | 'pane';
 const LAMP: Record<Glow, number> = { red: 0xff2a34, blue: 0x3f86ff, head: 0xfff8e2, tail: 0xc8242a, amber: 0xf0981c, inside: 0x8a2c2c, pane: 0xffffff };
-type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
+/** A colour, a lamp, or the vehicle's own paint (white here; its material colours it). */
+export type Tint = number | Glow | 'paint';
+export type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 
 const ONE = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
@@ -34,11 +36,11 @@ export class Sheet {
 
   /** Room for a patch of `w` x `h` px: its corners [left, bottom, right, top] on the picture. */
   put(w: number, h: number, back: number, draw: Draw): [number, number, number, number] {
-    if (this.made) throw new Error('Police sheet: it is drawn already');
+    if (this.made) throw new Error('Writing sheet: it is drawn already');
     const W = w + GAP * 2, H = h + GAP * 2;
     let row = this.rows.find((r) => r.h >= H && r.h <= H * 1.5 + 8 && r.x + W <= this.w);
     if (!row) {
-      if (W > this.w || this.end + H > this.h) throw new Error(`Police sheet: no room for ${w} x ${h}`);
+      if (W > this.w || this.end + H > this.h) throw new Error(`Writing sheet: no room for ${w} x ${h}`);
       this.rows.push((row = { y: this.end, h: H, x: 0 }));
       this.end += H;
     }
@@ -54,7 +56,7 @@ export class Sheet {
     cv.width = this.w;
     cv.height = this.h;
     const g = cv.getContext('2d');
-    if (!g) throw new Error('2D canvas not available for the police writing');
+    if (!g) throw new Error('2D canvas not available for the writing');
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, this.w, this.h);
     for (const { x, y, w, h, back, draw } of this.jobs) {
@@ -96,15 +98,15 @@ export class Kit {
     return Math.max(least, Math.round(n * (this.fine ? 0.72 : 0.48)));
   }
 
-  add(g: THREE.BufferGeometry, tint: number | Glow, at: V = [0, 0, 0], turn: V = [0, 0, 0], uv?: readonly number[]): this {
+  add(g: THREE.BufferGeometry, tint: Tint, at: V = [0, 0, 0], turn: V = [0, 0, 0], uv?: readonly number[]): this {
     g = g.index ? g.toNonIndexed() : g;
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1], turn[2], uv ? 'YXZ' : 'XYZ')), ONE));
     const n = g.attributes.position.count, c = new Float32Array(n * 3), part = new Float32Array(n), t = new Float32Array(n * 2), flash = !this.house && (tint === 'red' || tint === 'blue');
-    col.setHex(typeof tint === 'string' ? LAMP[tint] : tint);
+    col.setHex(tint === 'paint' ? 0xffffff : typeof tint === 'string' ? LAMP[tint] : tint);
     const [bu, bv] = this.sheet.blank;
     for (let i = 0; i < n; i++) {
       col.toArray(c, i * 3);
-      part[i] = tint === 'head' ? GARAGE_PART.headlight : tint === 'tail' ? GARAGE_PART.tail : GARAGE_PART.fixed;
+      part[i] = tint === 'head' ? GARAGE_PART.headlight : tint === 'tail' ? GARAGE_PART.tail : tint === 'paint' ? GARAGE_PART.paint : GARAGE_PART.fixed;
       // The flashing lamps' little picture is red on its left half and blue on its right.
       t[i * 2] = flash ? (tint === 'red' ? 0.25 : 0.75) : uv ? uv[i * 2] : bu;
       t[i * 2 + 1] = flash ? 0.5 : uv ? uv[i * 2 + 1] : bv;
@@ -117,7 +119,7 @@ export class Kit {
   }
 
   /** A box; with `round` its edges are cut and shaded round (44 triangles, 12 without). */
-  box(w: number, h: number, d: number, tint: number | Glow, at: V, turn?: V, round = 0.03): this {
+  box(w: number, h: number, d: number, tint: Tint, at: V, turn?: V, round = 0.03): this {
     const small = Math.min(w, h, d);
     // Nobody sees the edges of thin things.
     if (round <= 0 || small < 0.05 || (!this.fine && Math.max(w, h, d) < 0.3)) return this.add(new THREE.BoxGeometry(w, h, d), tint, at, turn);
@@ -125,7 +127,7 @@ export class Kit {
   }
 
   /** A round bar between two points. */
-  bar(a: V, b: V, r: number, tint: number, seg = 8): this {
+  bar(a: V, b: V, r: number, tint: Tint, seg = 8): this {
     const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p);
     const g = new THREE.CylinderGeometry(r, r, d.length(), r < 0.02 ? 3 : Math.max(4, Math.round(seg * (this.fine ? 0.75 : 0.6))), 1, r < 0.05);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
@@ -134,20 +136,20 @@ export class Kit {
   }
 
   /** A round disc or drum; `axis` is the way it faces. */
-  drum(r: number, long: number, tint: number | Glow, at: V, axis: 'x' | 'y' | 'z' = 'x', r2 = r, seg = 18): this {
+  drum(r: number, long: number, tint: Tint, at: V, axis: 'x' | 'y' | 'z' = 'x', r2 = r, seg = 18): this {
     const g = new THREE.CylinderGeometry(r, r2, long, this.seg(seg, r < 0.06 ? 5 : 8));
     if (axis === 'x') g.rotateZ(-Math.PI / 2);
     if (axis === 'z') g.rotateX(Math.PI / 2);
     return this.add(g, tint, at);
   }
 
-  ball(size: V, tint: number | Glow, at: V, turn?: V, seg = 16): this {
+  ball(size: V, tint: Tint, at: V, turn?: V, seg = 16): this {
     const n = this.seg(seg, 6);
     return this.add(new THREE.SphereGeometry(0.5, n, Math.max(4, Math.round(n * 0.7))).scale(...size), tint, at, turn);
   }
 
   /** A ring standing upright, facing along x. */
-  ring(r: number, thick: number, tint: number, at: V, seg = 26, wide = 1): this {
+  ring(r: number, thick: number, tint: Tint, at: V, seg = 26, wide = 1): this {
     return this.add(new THREE.TorusGeometry(r, thick, this.fine ? 6 : 5, this.seg(seg, 10)).rotateY(Math.PI / 2).scale(wide, 1, 1), tint, at);
   }
 
@@ -208,24 +210,25 @@ export class Kit {
     return this.drum(r, long, kind, at, axis, r, 14);
   }
 
-  /** Writing (or anything drawn) on a flat patch, on the colour it stands on. `turn` 0 faces the front, a quarter turn the left. */
-  sign(w: number, h: number, at: V, turn: V, back: number, draw: Draw): this {
-    return this.patch(w, h, at, turn, this.room(w, h, back, draw));
+  /** Writing (or anything drawn) on a flat patch, on the colour it stands on. `turn` 0 faces the front, a quarter turn the left. On the vehicle's own paint: `tint` 'paint' and a white `back` (dark words only). */
+  sign(w: number, h: number, at: V, turn: V, back: number, draw: Draw, tint: Tint = 0xffffff): this {
+    return this.patch(w, h, at, turn, this.room(w, h, back, draw), tint);
   }
   /** The same writing on both sides, `x` from the middle (`mid`). */
-  signs(w: number, h: number, x: number, y: number, z: number, back: number, draw: Draw, tilt = 0, mid = 0): this {
+  signs(w: number, h: number, x: number, y: number, z: number, back: number, draw: Draw, tilt = 0, mid = 0, tint: Tint = 0xffffff): this {
     const uv = this.room(w, h, back, draw);
-    return this.patch(w, h, [mid + x, y, z], [-tilt, Math.PI / 2, 0], uv).patch(w, h, [mid - x, y, z], [-tilt, -Math.PI / 2, 0], uv);
+    return this.patch(w, h, [mid + x, y, z], [-tilt, Math.PI / 2, 0], uv, tint).patch(w, h, [mid - x, y, z], [-tilt, -Math.PI / 2, 0], uv, tint);
   }
-  private room(w: number, h: number, back: number, draw: Draw): [number, number, number, number] {
+  /** Room on the picture for a drawing `w` x `h` m: its corners there. */
+  room(w: number, h: number, back: number, draw: Draw): [number, number, number, number] {
     const k = Math.min(this.sharp, (this.sheet.w - GAP * 2 - 1) / w);
     return this.sheet.put(Math.max(16, Math.round(w * k)), Math.max(12, Math.round(h * k)), back, draw);
   }
-  private patch(w: number, h: number, at: V, turn: V, [u0, v0, u1, v1]: readonly number[]): this {
+  private patch(w: number, h: number, at: V, turn: V, [u0, v0, u1, v1]: readonly number[], tint: Tint): this {
     // A finger's width in front, so it never flickers through what it stands on.
     const g = new THREE.PlaneGeometry(w, h).translate(0, 0, 0.006).toNonIndexed(), uv = g.attributes.uv, out: number[] = [];
     for (let i = 0; i < uv.count; i++) out.push(uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
-    return this.add(g, 0xffffff, at, turn, out);
+    return this.add(g, tint, at, turn, out);
   }
 
   body(): THREE.BufferGeometry {
@@ -244,7 +247,7 @@ export class Kit {
 
 function one(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const g = mergeGeometries(list);
-  if (!g) throw new Error('Could not put the police shapes together');
+  if (!g) throw new Error('Could not put the shapes together');
   for (const q of list) q.dispose();
   g.computeBoundingBox();
   g.computeBoundingSphere();
