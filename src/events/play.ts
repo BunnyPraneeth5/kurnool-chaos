@@ -13,8 +13,6 @@ import { dock } from '../ui/dock';
 
 const BANNER_MS = 5000;
 const CRATE_TAKE_M = 4;
-const STATION_REACH_M = 25;
-const RACE_ALONG_M = 150; // this much closer to the station and you are racing (music)
 
 const SPARKS = [0xff4fa3, 0x4fe0ff, 0xffd23f, 0x7dff6a, 0xff6a3d, 0xc58bff];
 
@@ -32,14 +30,12 @@ interface Text {
 
 const TEXT: Record<EventKind, Text> = {
   drop: { icon: '📦', title: 'Weapon drop', big: 'Aayudham drop!', small: `A crate with a rocket launcher. First one there takes it and ${EVENT_PAY.drop} Kasulu` },
-  race: { icon: '🏁', title: 'Station race', big: 'Station ki race!', small: `First to the railway station gets ${EVENT_PAY.race} Kasulu` },
   wanted: { icon: '⭐', title: 'Most wanted', big: 'Most Wanted!', small: '' },
   festival: { icon: '🎆', title: 'Festival night', big: 'Pandaga raatri!', small: `Crackers in the sky for 2 minutes. A box of crackers now, ${EVENT_PAY.festival} Kasulu at the end` },
 };
 
 const PAY_LABEL: Record<PayWhy, string> = {
   drop: 'Weapon drop',
-  race: 'Station race',
   wanted: 'Most wanted bounty',
   survive: 'Most wanted: got away',
   festival: 'Pandaga bonus',
@@ -50,7 +46,6 @@ export class EventPlay {
   private drop: Spot | null = null;
   private dropAt = -1;
   private dropPlace = '';
-  private readonly station: Spot | null;
   private readonly beacon: Beacon;
   private readonly crate: THREE.Group;
   private readonly banner = h('div');
@@ -58,8 +53,6 @@ export class EventPlay {
   private bannerTimer = 0;
   private claimed = -1;
   private festSeen = false;
-  /** Station race: how far from the station you were when it started (or when you got in). */
-  private raceFrom = Infinity;
   private festT = 0;
   private barKey = '';
   private readonly look = new THREE.Vector3();
@@ -70,17 +63,6 @@ export class EventPlay {
     private readonly camera: THREE.Camera,
   ) {
     this.ev = game.events;
-    const map = game.map;
-    const road = (x: number, z: number): Spot | null => {
-      const p = game.roads.nearest(x, z);
-      return p ? { x: p.x, z: p.z } : null;
-    };
-    const lm = (id: string): Spot | null => {
-      const l = map.landmarks.find((m) => m.id === id);
-      return l ? road(l.x, l.z) : null;
-    };
-    this.station = lm('station');
-
     this.beacon = new Beacon(scene, 0xff8a1a);
     this.crate = new THREE.Group();
     const box = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.4), new THREE.MeshLambertMaterial({ color: 0x4f5f3c }));
@@ -117,16 +99,7 @@ export class EventPlay {
   /** Host: can this kind start here, and where. -1 = no. */
   private canStart(kind: EventKind, rand: () => number, players: Player[]): number {
     if (kind === 'drop') return (this.dropAt = dropNode(this.game.map, rand, players, this.dropAt));
-    if (kind === 'race') return this.station ? 0 : -1;
     return 0;
-  }
-
-  /** You take part in the Station race: in a vehicle, and closer to the station than you were. */
-  private racesAlong(): boolean {
-    if (!this.station || !this.game.car) return false;
-    const me = this.myPos(), d = Math.hypot(this.station.x - me.x, this.station.z - me.z);
-    if (this.raceFrom === Infinity) this.raceFrom = d;
-    return d < this.raceFrom - RACE_ALONG_M;
   }
 
   private get quiet(): boolean {
@@ -143,7 +116,6 @@ export class EventPlay {
   private started(e: LiveEvent): void {
     this.claimed = -1;
     this.festSeen = false;
-    this.raceFrom = Infinity;
     if (e.kind === 'drop') {
       const n = this.game.map.graph.nodes[e.at];
       this.drop = n ? { x: n[0], z: n[1] } : null;
@@ -197,7 +169,6 @@ export class EventPlay {
     if ((this.quiet || this.game.missions.active) && e.kind !== 'festival') return;
     const t = TEXT[e.kind];
     const me = this.ev.self;
-    if (e.kind === 'race' && e.winner === me) sound.radio.news.note('race-won');
     let big: string;
     let small = t.title;
     if (e.kind === 'festival') {
@@ -235,7 +206,6 @@ export class EventPlay {
     const quiet = this.quiet || !e;
     // A mission is on: the event goes on around you, but the map and the bar are the mission's.
     const busy = this.game.missions.active;
-    this.game.racing.event = !quiet && !busy && !!e && !e.over && e.kind === 'race' && this.racesAlong();
     this.crate.visible = !quiet && !!e && e.kind === 'drop' && !e.over && !!this.drop;
     if (this.crate.visible && this.drop) {
       this.crate.position.set(this.drop.x, this.game.world.heightAt(this.drop.x, this.drop.z, -1e9), this.drop.z);
@@ -250,7 +220,7 @@ export class EventPlay {
     if (e.kind === 'festival') this.fireworks(dt);
     const target = this.check(e);
     this.game.minimap.target = target;
-    this.beacon.set(target && (e.kind === 'drop' || e.kind === 'race') ? target : null, performance.now());
+    this.beacon.set(e.kind === 'drop' ? target : null, performance.now());
     this.drawBar(e, target, now);
   }
 
@@ -268,9 +238,6 @@ export class EventPlay {
       case 'drop':
         if (near(this.drop, CRATE_TAKE_M) && !this.game.player.down) got();
         return this.drop;
-      case 'race':
-        if (near(this.station, STATION_REACH_M)) got();
-        return this.station;
       case 'wanted':
         if (e.who === ev.self) return null;
         return ev.players().find((p) => p.id === e.who) ?? null;
@@ -322,8 +289,6 @@ export class EventPlay {
     switch (e.kind) {
       case 'drop':
         return this.dropPlace ? `Get to the crate near ${this.dropPlace}` : 'Get to the crate';
-      case 'race':
-        return 'Race to the railway station';
       case 'wanted':
         return e.who === self ? 'Three stars: stay standing' : `Knock out ${this.nick(e.who)}`;
       case 'festival':

@@ -727,8 +727,8 @@ export class Game {
     v.sync();
   }
 
-  /** In a race now, for the music: a room's round or the Station race event. */
-  readonly racing = { round: false, event: false };
+  /** In a race now, for the music: a room's round. */
+  readonly racing = { round: false };
   /** Live places of the room's race, best first: name and how far (set by the room session). */
   roomRace: () => readonly (readonly [string, string])[] = () => [];
   private readonly rajvihar: { x: number; z: number } | undefined;
@@ -758,7 +758,7 @@ export class Game {
       black = cop.type === 'suv' || cop.type === 'lorry';
     }
     sound.siren(near, black);
-    sound.music.moment({ race: this.racing.round || this.racing.event || this.missions.racing, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
+    sound.music.moment({ race: this.racing.round || this.missions.racing, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
     const type = c && c.wreck <= 0 && !c.blown ? c.type : this.ride?.type;
     const ev = this.events.running, raj = this.rajvihar;
     sound.radio.update({

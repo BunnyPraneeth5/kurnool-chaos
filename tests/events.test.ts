@@ -49,9 +49,9 @@ describe('events', () => {
   it('a kind that cannot start here lets another one go', () => {
     const d = new EventDirector();
     d.players = () => [{ id: SOLO_ID, x: 0, z: 0 }];
-    d.pickStart = (k) => (k === 'race' ? 0 : -1);
+    d.pickStart = (k) => (k === 'wanted' ? 0 : -1);
     expect(d.begin(0)).toBe(true);
-    expect(d.live?.kind).toBe('race');
+    expect(d.live?.kind).toBe('wanted');
   });
 
   it('the guest sees the event, claims the crate first and gets paid once', () => {
@@ -74,7 +74,7 @@ describe('events', () => {
 
   it('after the result the next gap starts', () => {
     const { host, send } = room();
-    host.begin(0, 'race');
+    host.begin(0, 'drop');
     host.claim('got', 100);
     send(100 + SHOW_MS + 1);
     expect(host.live).toBeNull();
@@ -124,10 +124,10 @@ describe('events', () => {
     expect(parseEvents({ evp: [[1, 1, 'B', 99999, 0]], evc: [[1, 1, 42]] })).toEqual({});
   });
 
-  it('the gang convoy, the rice lorry and the cows are no city events any more', () => {
-    expect(EVENT_KINDS).toEqual(['drop', 'race', 'wanted', 'festival']);
+  it('the station race, the gang convoy, the rice lorry and the cows are no city events any more', () => {
+    expect(EVENT_KINDS).toEqual(['drop', 'wanted', 'festival']);
     // One from an old version is dropped, not shown as something else.
-    expect(parseEvents({ ev: [1, 4, 1000, 0, '', '', 0, 0] })).toEqual({});
+    expect(parseEvents({ ev: [1, 3, 1000, 0, '', '', 0, 0] })).toEqual({});
   });
 
   it('only the host event counts', () => {

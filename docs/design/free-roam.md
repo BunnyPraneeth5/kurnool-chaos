@@ -167,8 +167,7 @@ Driving extras: handbrake drift, nitro, a few ramps and jumps, visible car damag
 - Weapon drop (e.g. on the fort): race for it.
 - Festival night: firecrackers everywhere.
 - Most Wanted: one player becomes the target.
-- Race to the railway station.
-- Removed 2026-12-31 (Bunny): the cows on Bellary Road, the Sona Masuri lorry and the gang convoy.
+- Removed 2026-12-31 (Bunny): the cows on Bellary Road, the Sona Masuri lorry, the gang convoy and the race to the railway station.
 
 Events replace forced modes; the old modes stay available from SeemaFonu.
 

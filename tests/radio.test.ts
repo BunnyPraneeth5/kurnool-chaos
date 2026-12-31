@@ -35,8 +35,8 @@ describe('the clips', () => {
     }
   });
 
-  it('has 22 lines in English letters', () => {
-    expect(LINE_IDS).toHaveLength(22);
+  it('has 21 lines in English letters', () => {
+    expect(LINE_IDS).toHaveLength(21);
     for (const id of LINE_IDS) expect(LINES[id].text).toMatch(/^[\x20-\x7e]+$/);
   });
 });

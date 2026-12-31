@@ -5,7 +5,7 @@ import { goToBlocked } from '../src/modes/goTo';
 it('Go to is off in a game and in city events, except the festival', () => {
   expect(goToBlocked(false, null)).toBeNull();
   expect(goToBlocked(true, null)).toMatch(/game/);
-  for (const kind of ['drop', 'race', 'wanted'] as const) {
+  for (const kind of ['drop', 'wanted'] as const) {
     expect(goToBlocked(false, { kind, over: false }), kind).toMatch(/event/);
     expect(goToBlocked(false, { kind, over: true }), kind).toBeNull();
   }
