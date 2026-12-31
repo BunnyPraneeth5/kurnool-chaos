@@ -62,7 +62,7 @@ export interface NetState {
   vd?: number;
   /** driving: dents by side, bitmask 0..15 (1 front, 2 back, 4 left, 8 right); missing = 0 */
   vm?: number;
-  /** driving an ambulance: siren on (only 1 is accepted; missing = off) */
+  /** driving an ambulance: siren on; an SUV: the police's black one (only 1 is accepted; missing = off) */
   sn?: 1;
   /** hits on friends since the last message: [victim id, damage, weapon] (task M.11) */
   hits?: [string, number, string][];

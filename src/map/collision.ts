@@ -1,4 +1,5 @@
 import type { MapData, Pt, Road } from './types';
+import { stationFloors, stationWalls } from './stationPlans';
 import { roadY, roadProfile, flyoverPiers, riverApproaches, SLAB } from './roads';
 import { groundY } from './terrain';
 import { pointInRing } from '../util/rng';
@@ -260,6 +261,13 @@ export class CollisionWorld {
 
     // The real places round the fort (A.7e): gates, walls, rides.
     for (const { pts, lo, hi, top: h } of placeWalls(map)) for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lo, hi, 0, h);
+
+    // The police stations (A.15b): the building, the wall and gate, what stands in the yard.
+    for (const { pts, lo, hi, h, step } of stationWalls(map)) for (let i = 1; i < pts.length; i++) addWall(...pts[i - 1], ...pts[i], lo, hi, step ? 2 : 0, h);
+    for (const { ring, y } of stationFloors(map)) {
+      const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+      this.walkablePlatforms.add({ ring, y }, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+    }
 
     // Park trees (N.4): the trunk.
     for (const t of parkTrees(map)) {

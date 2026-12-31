@@ -71,6 +71,8 @@ export interface Ped {
   flee: number;
   fx: number;
   fz: number;
+  /** they saw a crime and stand ringing the police (src/ai/policeCase.ts) */
+  calling?: boolean;
   /** F.2: thrown by a hit or a vehicle (floppy body), made on the first knock */
   tum?: Tumble;
 }
@@ -81,6 +83,7 @@ export const EXTRA_CAP = 64;
 
 /** A person a friend's phone runs, as drawn here (src/net/sharedWorld.ts). */
 export interface DrawnPed {
+  nid: number;
   x: number;
   y: number;
   z: number;
@@ -227,11 +230,12 @@ export class Pedestrians {
   }
 
   /** A driver pulled out of their vehicle (carjack, task M.8): a person at (x, z) running from (ax, az). */
-  addRunner(x: number, z: number, ax: number, az: number): void {
+  addRunner(x: number, z: number, ax: number, az: number): Ped {
     const p = this.make(this.nextId(), Math.floor(Math.random() * STREET.length), x, z, this.world.heightAt(x, z), 0);
     this.runFrom(p, ax, az, 5);
     if (this.peds.length >= this.count) this.peds.shift();
     this.peds.push(p);
+    return p;
   }
 
   /**
@@ -283,7 +287,7 @@ export class Pedestrians {
       p.flee -= dt;
       mx = p.fx * FLEE_SPEED;
       mz = p.fz * FLEE_SPEED;
-    } else {
+    } else if (!p.calling || inRoad) {
       if (p.lost && p.check <= 0) this.findFoot(p);
       if (p.wait) this.lookToCross(p, vehicles);
       const aim = p.foot && !p.wait ? p.foot.pts[p.i] : null;

@@ -12,18 +12,22 @@ export interface Rung {
   blocks: boolean;
   /** top speed multiplier */
   speed: number;
+  /** the black team instead of the usual police (A.15b): smarter, not stronger */
+  black: boolean;
+  /** of the chasers, armoured vans */
+  vans: number;
   /** seconds between roadblocks */
   blockGap: number;
 }
 
 /** The star ladder (F.9), index = stars. */
 export const LADDER: readonly Rung[] = [
-  { chasers: 0, bikes: 0, blocks: false, speed: 1, blockGap: 0 },
-  { chasers: 1, bikes: 1, blocks: false, speed: 1, blockGap: 0 },
-  { chasers: 2, bikes: 1, blocks: false, speed: 1, blockGap: 0 },
-  { chasers: 3, bikes: 0, blocks: true, speed: 1, blockGap: 75 },
-  { chasers: 4, bikes: 1, blocks: true, speed: 1.06, blockGap: 55 },
-  { chasers: 6, bikes: 2, blocks: true, speed: 1.15, blockGap: 35 },
+  { chasers: 0, bikes: 0, vans: 0, black: false, blocks: false, speed: 1, blockGap: 0 },
+  { chasers: 1, bikes: 1, vans: 0, black: false, blocks: false, speed: 1, blockGap: 0 },
+  { chasers: 2, bikes: 1, vans: 0, black: false, blocks: false, speed: 1, blockGap: 0 },
+  { chasers: 3, bikes: 0, vans: 0, black: false, blocks: true, speed: 1, blockGap: 75 },
+  { chasers: 2, bikes: 0, vans: 0, black: true, blocks: true, speed: 1.1, blockGap: 55 },
+  { chasers: 3, bikes: 0, vans: 1, black: true, blocks: true, speed: 1.15, blockGap: 35 },
 ];
 /** How far a chasing cop can see you (with a clear line). */
 export const SIGHT_M = 110;

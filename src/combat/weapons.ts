@@ -50,6 +50,9 @@ export interface Weapon {
   about: string;
 }
 
+/** Guns and things that blow up: using them on someone is shooting, not a fight. */
+export const armed = (w: Weapon): boolean => w.kind === 'gun' || w.lands === 'fuse';
+
 export const WEAPONS: Record<WeaponId, Weapon> = {
   fists: { id: 'fists', name: 'Fists', symbol: '👊', kind: 'melee', verb: 'Punch', icon: 'fist', damage: 12, carDamage: 1, reach: 1.6, arc: 0.9, cooldown: 0.38, knock: 4, start: true, about: 'Punch, punch, kick: every third hit is a kick for more.' },
   bat: { id: 'bat', name: 'Cricket bat', symbol: '🏏', kind: 'melee', verb: 'Swing', icon: 'bat', damage: 30, carDamage: 9, reach: 2.1, arc: 1.0, cooldown: 0.7, knock: 8, start: true, about: 'A big swing that knocks people over.' },

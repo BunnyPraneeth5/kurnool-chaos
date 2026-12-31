@@ -2,7 +2,47 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — People in open vehicles, messages lower, small names, motion blur, start here
+## 2026-12-31 — The police and the 8 stations are in the game on the branch, start here
+
+On `bunny/characters`, **not merged, not live**: waiting for Bunny's yes. It goes together with the star rules below. Pictures from the game: `docs/design/police/in-game/`.
+
+**Police by stars** (`src/police/`, `src/ai/ladder.ts`, `src/ai/cops.ts`, `src/combat/officers.ts`): 1 an officer on a bike; 2 a white jeep too, officers get out with lathis; 3 jeeps, an inspector with a pistol, STOP boards and cones at roadblocks; 4 the black team in two SUVs and no normal police; 5 their armoured van too, with four officers at the back. The black team has its own siren, one SUV stays behind and one comes in ahead, on foot two come from the front and one from the side. Their SUV can be taken when they are out of it (lamps off, stars stay at 4 or more). Getting away from them pays 100 more.
+
+**Stations** (`src/police/sites.ts`, `stations.ts`, `src/map/stationPlans.ts`, `police.ts`): each on its own plot with walls you bump into, windows lit at night, a jeep or two bikes. `placeStations` makes room when the map is loaded: the four houses there and trees near the plots go, the map file is not changed. After an arrest you come out in the gateway, looking at the road. The Police Quarters board moved 10 m: it stood where the Traffic station is now. Two Town's front after the real photo is gone, replaced by the big town station.
+
+**Checked in the game:** all 8 stations by day and night, a 5-star chase with the van, taking the SUV, an arrest, and a room of two (the friend sees the SUVs, van, officers, stars and the stolen SUV). Phone settings: a station adds about 6 draw calls and 10,000 triangles to a street of 118 and 303,000. All tests, build and typecheck pass.
+
+**Not checked:** a real phone, and how the black siren sounds. **Left out:** the clear shield from the pictures.
+
+**Next:** Bunny tries it; then merge the star rules and the police together. After that the other vehicles in this style, pictures first.
+
+## 2026-12-31 — Pictures of the police and the 8 stations
+
+On `bunny/characters`. **Samples only, the game is unchanged.** Page: `docs/design/police/index.html` (dev server), pictures: `docs/design/police/looks/`. Waiting for Bunny to say yes to the looks.
+
+**Drawn:** police bike with a helmeted rider, open white jeep, black SUV, armoured van (its back doors open), STOP barricade, cones; constable with lathi, inspector with pistol, black team with a real helmet, a black team officer with a clear shield. "Kurnool Police" is on all of them.
+
+**Stations, three styles fitted to the real ground** (roads and houses from the map file, measured in `sites.ts`): big town station (One, Two, Four Town), old tiled bungalow (Rural, Taluk), narrow lane station (Three Town, Traffic with a roof cabin, Women with flowers). They replace four outlines: Two Town's and Rural's own buildings, one house at Taluk (56917) and one at Three Town (34069). Trees, poles and parked things near the plots are not checked yet.
+
+**Before they go in the game:** lighter shapes for phones (now jeep 17,000 and van 22,000 triangles, SUV 15,000, bike 11,000; aim for the size of today's), collision, seats, siren lights, where busted players come out, and Two Town's look today follows a real photograph, so ask before replacing it.
+
+**Bunny also asked:** redesign the other vehicles in this style too, after the police. Pictures first.
+
+## 2026-12-31 — Police stars need a witness and a call
+
+On `bunny/characters`, **not merged**: waiting for Bunny to try it. Pictures: `docs/design/police/`.
+
+**What changed** (`src/ai/policeCase.ts`, `Life.crime`): no star comes straight away any more. A person within 45 m who saw the crime rings the police for 10 seconds (phone sign over them, one small line in the dock). Knock them down and the call is cut; anyone who saw that rings next. When the call ends you get one star, or, if you are more than 70 m away, one cop on a bike searches the place for 45 seconds. Police who see it react after 2 seconds. Nobody saw it: nothing happens. Red lights, bumps, near misses, tomatoes and water balloons never count; a crash counts only when the other vehicle is wrecked.
+
+**Stars** go up one at a time: 2 at most for people and traffic, 3 for shooting at police, 4 after 30 seconds of chase at 3 stars or a wrecked police vehicle there, 5 for fighting on. Most Wanted stays at 3 unless you do more. The police themselves look and chase as before.
+
+**Checked in the game:** a call to its end, a real punch that cut a call, running away and the search, the climb to 4 stars, the traffic policeman at Raj Vihar, and a room with two tabs (a friend's street person rings, only the one who did it gets the star). In 67 test crimes round the city at phone settings, 48 had a witness who rang. All tests, build and typecheck pass.
+
+**Not checked:** a real phone, and how it feels in a long game.
+
+**Next:** Bunny tries it; then pictures of the police bike, white jeep, black SUV, armoured van and officers.
+
+## 2026-12-31 — People in open vehicles, messages lower, small names, motion blur
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures: `docs/design/riding-popups-blur/`.
 

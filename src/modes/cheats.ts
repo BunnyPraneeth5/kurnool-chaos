@@ -104,7 +104,7 @@ export class Cheats {
         this.rainT = RAIN_S;
         break;
       case 'forget':
-        g.life.cops.clear();
+        g.life.forget();
         g.combat.officers.clear();
         break;
     }

@@ -1,4 +1,5 @@
 // Eight sample people in the smooth cartoon style (Bunny, 2026-12-31). Samples only.
+import { blackHelmet, ridingHelmet } from './helmets';
 import * as THREE from 'three';
 import { ball, loft, merge, onRing, paint, ringAt, sheet, tag, tube, words, type Ring, type Tint, type V3 } from './shapes';
 import { PART, bindRig, type ArmBind, type RigSpec } from './rig';
@@ -8,7 +9,7 @@ type P = [number, number, number, number, number?];
 /** One design, ready to be drawn by any number of figures. */
 export interface Design { name: string; about: string; /** height, 1 is 2 m with hair */ tall: number; geometry: THREE.BufferGeometry; spec: RigSpec; /** words on the clothes: made when first drawn, they need a page */ signs: (() => THREE.Mesh)[] }
 /** What can be changed on a design. */
-export interface Dress { shirt?: number; trousers?: number; skin?: number; shaved?: boolean; saree?: number; gold?: number; blouse?: number; /** the right hand is empty and closed: the game puts a weapon in it */ armed?: boolean }
+export interface Dress { shirt?: number; trousers?: number; skin?: number; shaved?: boolean; saree?: number; gold?: number; blouse?: number; /** the right hand is empty and closed: the game puts a weapon in it */ armed?: boolean; /** police: a riding helmet, or the black team's hard one, in place of the cap */ helmet?: boolean }
 
 const HEAD: Ring[] = [
   { y: 1.512, w: 0.13, d: 0.12, z: 0.05 }, { y: 1.538, w: 0.225, d: 0.22, z: 0.034 }, { y: 1.6, w: 0.312, d: 0.312, z: 0.016 },
@@ -422,7 +423,7 @@ function peakedCap(tint: number, bandTint: number, badge: number): G[] {
 function constable(o: Dress = {}): Design {
   const skin = 0x9a603c, look: ArmLook = { skin, sleeve: [KHAKI, dark(KHAKI, 0.86)], long: 0.6, cuff: KHAKI2, w: 1.06 };
   const lathi = (g: G): G => tag(PART.itemR, [g])[0];
-  return person('Police constable', '1 to 3 stars: khaki, cap and lathi', [
+  const made = person('Police constable', '1 to 3 stars: khaki, cap and lathi', [
     ...head({ skin, brow: BLACK, smile: 0.002, angry: 0.7 }), hair(BLACK, 1.84, 1.67, 1.59, (_, t) => 0.018 * (1 - t)), ...moustache(BLACK, 0.088, 0.032, 0.014), ...peakedCap(KHAKI, 0x7a1f2a, 0xe7bd4a),
     loft(tucked(MAN), [KHAKI, dark(KHAKI, 0.86)], { seg: 22, steps: 12 }), ...collar(KHAKI2), on(MAN, [[0, 1.02], [0, 1.2], [0, 1.4]], 0.032, dark(KHAKI, 0.94), 0.005, 0.01), ...buttons(MAN, 1.06, 1.36, 5, 0xe7bd4a, 0.013), ...pocket(MAN, 0.62, 1.255, KHAKI2, dark(KHAKI2, 0.92)), ...pocket(MAN, -0.62, 1.255, KHAKI2, dark(KHAKI2, 0.92)),
     ...shoulderFlaps(KHAKI2, 0x7a1f2a), ...belt(MAN, 0.975, 0x4a2a18, 0xe7bd4a),
@@ -432,6 +433,8 @@ function constable(o: Dress = {}): Design {
     lathi(tube([[-0.262, 0.46, 0.29, 0.03], [-0.27, 0.96, 0.245, 0.032], [-0.282, 1.6, 0.19, 0.034]], [0xc08a4a, 0x9c6a34], { seg: 8, steps: 6 })), lathi(tube([[-0.262, 0.455, 0.29, 0.036], [-0.263, 0.5, 0.287, 0.036]], 0x3a2618, { seg: 8, steps: 2 })),
     ...legs({ cloth: [KHAKI, dark(KHAKI, 0.8)], w: 1.02, short: 0.17 }), ...shoes(0x4a2a18, 0x1e1512, { lace: 0x2a180e, high: true }),
   ], [() => words(['KURNOOL', 'POLICE'], MAN, Math.PI, 1.245, 0.26, 0.13, '#4a1119', null, 0.006), () => words(['POLICE'], MAN, -0.62, 1.325, 0.1, 0.028, '#ffffff', '#7a1f2a', 0.013)], o.armed);
+  if (o.helmet) made.geometry = ridingHelmet(made.geometry);
+  return made;
 }
 
 function inspector(o: Dress = {}): Design {
@@ -454,7 +457,7 @@ function commando(o: Dress = {}): Design {
   const look: ArmLook = { skin, sleeve: [suit, dark(suit, 0.85)], long: 1, cuff: strap, glove: 0x101114, w: 1.14, small: 1.06, from: [0.21, 1.365, 0] };
   const mask = loft([{ ...HEAD[0], y: 1.505 }, ...HEAD.slice(1, 3), ringAt(HEAD, 1.645), ringAt(HEAD, 1.662)], [0x202329, 0x15171b], { seg: 20, steps: 9, grow: 0.009, open: 'top' });
   const pouch = (a: number, y: number): G[] => { const q = onRing(ringAt(V, y), a, 0.018); return [loft([{ y: y - 0.05, w: 0.082, d: 0.05, x: q[0], z: q[2], n: 5 }, { y: y + 0.05, w: 0.082, d: 0.05, x: q[0], z: q[2], n: 5 }], 0x2b2f38, { seg: 12, steps: 3 }), loft([{ y: y + 0.024, w: 0.088, d: 0.056, x: q[0], z: q[2], n: 5 }, { y: y + 0.054, w: 0.088, d: 0.056, x: q[0], z: q[2], n: 5 }], 0x3a404b, { seg: 12, steps: 2 })]; };
-  return person('Black team', '4 and 5 stars: helmet, mask, vest and gloves', [
+  const made = person('Black team', '4 and 5 stars: helmet, mask, vest and gloves', [
     ...head({ skin, brow: BLACK, smile: 0, angry: 1.4, masked: true }), mask, tube([[0, 1.676, faceZ(0, 1.67) + 0.014, 0.075, 0.04], [0, 1.645, faceZ(0, 1.65) + 0.012, 0.12, 0.066], [0, 1.59, faceZ(0, 1.59) - 0.004, 0.13, 0.04]], 0x1f2228, { seg: 10, steps: 7 }),
     // Helmet, open over the face, with goggles pushed up.
     hair([0x343943, 0x181a20], 1.842, 1.7, 1.6, () => 0.034, 28, 9),
@@ -470,6 +473,8 @@ function commando(o: Dress = {}): Design {
     loft([{ y: 0.72, w: 0.06, d: 0.12, x: 0.2, z: 0.01, n: 4 }, { y: 0.9, w: 0.064, d: 0.13, x: 0.2, z: 0.01, n: 4 }], 0x15171c, { seg: 12, steps: 3 }), tube([[0.2, 0.9, 0.03, 0.036], [0.205, 0.97, 0.02, 0.034]], 0x2b2f38, { seg: 7, steps: 3 }),
     ...legs({ cloth: [suit, dark(suit, 0.82)], w: 1.04, wide: 1.1, short: 0.17 }), ...shoes(0x14151a, 0x0a0a0c, { lace: 0x3a404b, high: true, big: 1.08 }),
   ], [() => words(['KURNOOL', 'POLICE'], V, Math.PI, 1.26, 0.31, 0.15, '#f4f4f0', null, 0.006), () => words(['KURNOOL POLICE'], V, 0, 1.285, 0.25, 0.05, '#f4f4f0', '#15171c', 0.012)], o.armed);
+  if (o.helmet) made.geometry = blackHelmet(made.geometry);
+  return made;
 }
 
 /** Cloth over one shoulder, lying on the body in front and behind. */

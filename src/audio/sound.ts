@@ -17,6 +17,8 @@ const VOLUME = { low: 0.35, normal: 0.7, high: 1 };
 const HEAR_M = 90;
 const SIREN_M = 220;
 const AMBU_GAIN = 0.14;
+/** The black team's siren plays at this speed, so it sounds deeper and slower. */
+const BLACK_SIREN = 0.72;
 /** Your own ambulance's siren is this share of that, so it does not drown the game. */
 const AMBU_OWN = 0.6;
 /** A quick tap on the horn still sounds this long. */
@@ -386,8 +388,8 @@ class Sound {
     v.src.stop(t + h.honk + 0.06);
   }
 
-  /** Cop sirens, by the nearest cop's distance (Infinity = none): the slow one far off, the fast one close by. */
-  siren(nearestM: number): void {
+  /** Cop sirens, by the nearest cop's distance (Infinity = none): the slow one far off, the fast one close by. The black team's is deeper. */
+  siren(nearestM: number, black = false): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -408,6 +410,7 @@ class Sound {
       this.sirenVoice = { slow, fast };
     }
     const m = policeMix(nearestM);
+    for (const v of [this.sirenVoice.slow, this.sirenVoice.fast]) v.src.playbackRate.setTargetAtTime(black ? BLACK_SIREN : 1, t, 0.05);
     this.sirenVoice.slow.gain.gain.setTargetAtTime(level * 0.16 * m.slow, t, 0.1);
     this.sirenVoice.fast.gain.gain.setTargetAtTime(level * 0.16 * m.fast, t, 0.1);
   }

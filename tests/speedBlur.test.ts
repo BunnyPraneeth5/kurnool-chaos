@@ -27,7 +27,7 @@ describe('motion blur', () => {
 
 describe('people in vehicles', () => {
   it('show their driver in open vehicles only', () => {
-    const open = (Object.keys(VEHICLES) as VehicleType[]).filter(isOpen).sort();
+    const open = (Object.keys(VEHICLES) as VehicleType[]).filter((t) => isOpen(t)).sort();
     expect(open).toEqual(['auto', 'bicycle', 'bike', 'bullockCart']);
     for (const t of Object.keys(VEHICLES) as VehicleType[]) {
       const mesh: THREE.Object3D = buildVehicleMesh(t, 0xf2c230);

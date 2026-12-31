@@ -144,7 +144,7 @@ describe('warm-up', () => {
     const scene = new THREE.Scene();
     const group = vehicleWarmup();
     scene.add(group);
-    expect(group.children.length).toBe(VEHICLE_TYPES.length + 2); // + police car and scooter
+    expect(group.children.length).toBe(VEHICLE_TYPES.length + 7); // + police car, scooter and the five police bodies (A.15b)
     const first = group.children[0];
     const after = (): void => first.onAfterRender(null as never, scene, null as never, null as never, null as never, null as never);
     after();

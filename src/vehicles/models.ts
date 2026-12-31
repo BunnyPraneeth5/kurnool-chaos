@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
 import { playerLook, seated, type Look, type SeatPose } from '../people/figure';
 import { softBox } from '../world/soft';
+import { policeShape, policeWriting, isPoliceBody, POLICE_BODIES, POLICE_SEATS, type PoliceBody } from '../police/fleet';
+import { flashMat } from '../police/flash';
 import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageBeacon, garageMaterial, type GarageId } from '../assets/garageVehicles';
 
 // Vehicles wear Antigravity's garage models (below). The little box-part builder here is left for
@@ -77,20 +79,26 @@ const BODY: Record<VehicleType, GarageId> = {
 };
 const bodyCache = new Map<string, THREE.BufferGeometry>();
 
+/** What a vehicle can wear: a garage model, or one of the police bodies of the stars (src/police). */
+export type BodyId = GarageId | PoliceBody;
+
 /** Which garage model a vehicle wears: its own `model` if given, the police car for a cop car, else its type's. */
-export function bodyId(type: VehicleType, police = false, model?: GarageId): GarageId {
+export function bodyId(type: VehicleType, police?: boolean, model?: undefined): GarageId;
+export function bodyId(type: VehicleType, police: boolean, model?: BodyId): BodyId;
+export function bodyId(type: VehicleType, police = false, model?: BodyId): BodyId {
   if (model) return model;
   if (police && type === 'car') return 'police';
   return BODY[type];
 }
 
 /** How much a garage model is scaled to fit the game's length for a vehicle type. */
-export function bodyScale(type: VehicleType, id: GarageId): number {
-  return VEHICLES[type].len / GARAGE_SIZE[id].len;
+export function bodyScale(type: VehicleType, id: BodyId): number {
+  return isPoliceBody(id) ? 1 : VEHICLES[type].len / GARAGE_SIZE[id].len;
 }
 
 /** A garage model at the game's length for `type`, paint in white. Built once. */
-export function bodyGeometry(type: VehicleType, id: GarageId): THREE.BufferGeometry {
+export function bodyGeometry(type: VehicleType, id: BodyId): THREE.BufferGeometry {
+  if (isPoliceBody(id)) return policeShape(id).body;
   const key = `${id}:${type}`;
   let geo = bodyCache.get(key);
   if (geo) return geo;
@@ -201,9 +209,11 @@ function applyBody(mesh: THREE.Mesh): void {
   const type = u.vehicle as VehicleType;
   const stage = (u.stage as number | undefined) ?? 0;
   const blown = !!u.blown;
-  const geo = bodyGeometry(type, bodyId(type, !!u.police, u.model as GarageId | undefined));
+  const id = bodyId(type, !!u.police, u.model as BodyId | undefined);
+  const geo = bodyGeometry(type, id);
   let mat = u.bodyMat as THREE.MeshLambertMaterial | undefined;
   if (!mat) mat = u.bodyMat = bodyMaterial(u.colour as number);
+  mat.map = isPoliceBody(id) ? policeWriting() : atlas; // (the police bodies have their own writing)
   mat.color.setHex(blown ? BURNT : STAGE_TINT[stage]);
   (mat.userData.uDent as { value: number }).value = BENT[blown ? 3 : stage];
   const half = bodyHalf(geo);
@@ -213,7 +223,7 @@ function applyBody(mesh: THREE.Mesh): void {
   if (mesh.material !== mat) mesh.material = mat;
 }
 
-function vehicleBody(type: VehicleType, colour: number, model?: GarageId): THREE.Mesh {
+function vehicleBody(type: VehicleType, colour: number, model?: BodyId): THREE.Mesh {
   // Made with its body right away (no throwaway geometry and material); applyBody gives it its own paint.
   const mesh = solid(new THREE.Mesh(bodyGeometry(type, bodyId(type, false, model)), bodyMat));
   mesh.rotation.order = 'YXZ';
@@ -232,6 +242,39 @@ export function setPoliceBody(mesh: THREE.Object3D, on: boolean): void {
   applyBody(mesh);
 }
 
+const FLASH = 'police lamps';
+/** The police body each kind of vehicle wears when the computer's police drive it: one for each step of the stars. */
+const COP_BODY: Partial<Record<VehicleType, PoliceBody>> = { bike: 'policeBike', car: 'policeJeep', suv: 'blackSuv', lorry: 'policeVan' };
+
+/**
+ * Put a vehicle in its police body of the stars (A.15b), its red and blue lamps flashing with the
+ * others. `open`: the van with its back doors open.
+ */
+export function setCopBody(mesh: THREE.Object3D, open = false): void {
+  const type = mesh.userData.vehicle as VehicleType, body = COP_BODY[type];
+  if (!(mesh instanceof THREE.Mesh) || !body) throw new Error(`The police have no ${type}`);
+  const id: PoliceBody = body === 'policeVan' && open ? 'policeVanOpen' : body;
+  if (mesh.userData.model === id) return;
+  mesh.userData.model = id;
+  applyBody(mesh);
+  const flash = policeShape(id).flash;
+  if (flash && !mesh.getObjectByName(FLASH)) {
+    const lamps = new THREE.Mesh(flash, flashMat);
+    lamps.name = FLASH;
+    mesh.add(lamps);
+  }
+}
+
+let boardMat: THREE.MeshLambertMaterial | undefined;
+/** For the STOP boards: the vehicles' paint, with the police writing. */
+export const policeBoardMat = (): THREE.MeshLambertMaterial => (boardMat ??= Object.assign(bodyMat.clone(), { map: policeWriting() }));
+
+/** Its lamps go dark (a wreck, or stolen), or flash again. */
+export function setCopLamps(mesh: THREE.Object3D, on: boolean): void {
+  const lamps = mesh.getObjectByName(FLASH);
+  if (lamps) lamps.visible = on;
+}
+
 /**
  * Every garage body once, for the loading screen: drawn under the ground for a couple of frames,
  * so the models are built, sent to the graphics chip and the shader is ready before play.
@@ -239,10 +282,11 @@ export function setPoliceBody(mesh: THREE.Object3D, on: boolean): void {
 export function vehicleWarmup(): THREE.Object3D {
   const group = new THREE.Group();
   group.name = 'vehicle warm-up';
-  const bodies: [VehicleType, boolean, GarageId?][] = [
+  const bodies: [VehicleType, boolean, BodyId?][] = [
     ...VEHICLE_TYPES.map((t): [VehicleType, boolean] => [t, false]),
     ['car', true],
     ['bike', false, 'scooter'],
+    ...POLICE_BODIES.map((b): [VehicleType, boolean, BodyId] => ['car', false, b]),
   ];
   let frames = 0;
   for (const [type, police, model] of bodies) {
@@ -257,6 +301,9 @@ export function vehicleWarmup(): THREE.Object3D {
     }
     group.add(mesh);
   }
+  const lamps = new THREE.Mesh(policeShape('policeJeep').flash!, flashMat);
+  lamps.frustumCulled = false;
+  group.children[0].add(lamps);
   const first = group.children[0];
   first.onAfterRender = () => {
     if (++frames >= 2) group.removeFromParent();
@@ -438,7 +485,7 @@ export function updateVehicleShade(scene: THREE.Scene, camera: THREE.Camera): vo
 }
 
 /** A vehicle: its garage body (or `model`, such as the delivery scooter on a bike). `shade`: soft shade under it. */
-export function buildVehicleMesh(type: VehicleType, colour: number, shade = true, model?: GarageId): THREE.Object3D {
+export function buildVehicleMesh(type: VehicleType, colour: number, shade = true, model?: BodyId): THREE.Object3D {
   const mesh = vehicleBody(type, colour, model);
   if (!shade) mesh.userData.noShade = true;
   if (type === 'ambulance' && !model) mesh.add(ambulanceBar());
@@ -530,26 +577,29 @@ export function setDamageLook(mesh: THREE.Object3D, hp: number, blown = false): 
   mesh.userData.stage = damageStage(hp);
   mesh.userData.blown = blown || hp <= 0;
   if (hp >= 100 && !blown) mesh.userData.dentMask = 0; // repaired: the dents go with the damage
+  if (hp <= 0) setCopLamps(mesh, false); // a wreck does not flash
   applyBody(mesh);
 }
 
 const RIDER = 'rider';
 
 /** Vehicles without walls: the people in them can be seen (the others hide their driver, and you as a passenger). */
-export const isOpen = (type: VehicleType): boolean => type === 'bike' || type === 'bicycle' || type === 'bullockCart' || type === 'auto';
+export const isOpen = (type: VehicleType, model?: BodyId): boolean => model === 'policeJeep' || type === 'bike' || type === 'bicycle' || type === 'bullockCart' || type === 'auto';
 
 /** Show (a look, or the player's in a shirt colour) or remove the person driving an open vehicle. */
 export function setRider(mesh: THREE.Object3D, who: Look | number | null): void {
   const old = mesh.getObjectByName(RIDER);
   if (old) mesh.remove(old);
   const type = mesh.userData.vehicle as VehicleType;
-  if (who === null || !isOpen(type)) return;
-  const rider = seatedFigure(type, 0, who, mesh.userData.model as GarageId | undefined);
+  const model = mesh.userData.model as BodyId | undefined;
+  if (who === null || !isOpen(type, model)) return;
+  const rider = seatedFigure(type, 0, who, model);
   rider.name = RIDER;
   mesh.add(rider);
 }
 
-function poseFor(type: VehicleType, seat: number): SeatPose {
+function poseFor(type: VehicleType, seat: number, model?: BodyId): SeatPose {
+  if (model === 'policeJeep') return 'cabin';
   if (type === 'bike' || type === 'bicycle') return seat > 0 ? 'pillion' : type === 'bike' ? 'driver' : 'cycle';
   // The lower pose fits under the car, auto and SUV roofs, and the lorry's high seats under its cab roof.
   return type === 'auto' || type === 'car' || type === 'suv' || type === 'lorry' || type === 'sports' || type === 'ambulance' ? 'low cabin' : 'cabin';
@@ -569,12 +619,12 @@ const HIP_TO_ORIGIN: Record<SeatPose, readonly [number, number]> = {
 const SINK: Partial<Record<VehicleType, number>> = { sports: 0.2 };
 
 /** Seat points (seat 0 is the driver) in the vehicle's own space, from the garage model's seat spots. */
-export function seatPoint(type: VehicleType, seat: number, model?: GarageId): [number, number, number] {
+export function seatPoint(type: VehicleType, seat: number, model?: BodyId): [number, number, number] {
   const id = bodyId(type, false, model);
-  const seats = GARAGE_SEATS[id];
+  const seats = isPoliceBody(id) ? POLICE_SEATS[id] : GARAGE_SEATS[id];
   const [x, y, z] = seats[Math.min(seat, seats.length - 1)];
   const k = bodyScale(type, id);
-  const [dy, dz] = HIP_TO_ORIGIN[poseFor(type, seat)];
+  const [dy, dz] = HIP_TO_ORIGIN[poseFor(type, seat, model)];
   return [x * k, y * k + dy - (SINK[type] ?? 0), z * k + dz];
 }
 
@@ -582,8 +632,8 @@ export function seatPoint(type: VehicleType, seat: number, model?: GarageId): [n
  * A person sitting in seat `seat` of a vehicle (task H.4; seat 0 is the driver or rider), to add as
  * a child of the vehicle mesh. On a bike the passenger sits astride behind the rider.
  */
-export function seatedFigure(type: VehicleType, seat: number, who: Look | number, model?: GarageId): THREE.Object3D {
-  const m = seated(typeof who === 'number' ? playerLook(who) : who, poseFor(type, seat));
+export function seatedFigure(type: VehicleType, seat: number, who: Look | number, model?: BodyId): THREE.Object3D {
+  const m = seated(typeof who === 'number' ? playerLook(who) : who, poseFor(type, seat, model));
   m.position.set(...seatPoint(type, seat, model));
   m.name = 'seated';
   return m;

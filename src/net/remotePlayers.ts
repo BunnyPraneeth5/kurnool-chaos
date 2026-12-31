@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OnFootPlayer } from '../player/onFoot';
 import { playerLook } from '../people/figure';
-import { buildVehicleMesh, isOpen, seatedFigure, dentMask, setDamageLook, setDentMask, setRider } from '../vehicles/models';
+import { buildVehicleMesh, isOpen, setCopBody, setCopLamps, seatedFigure, dentMask, setDamageLook, setDentMask, setRider } from '../vehicles/models';
 import { decodeActs } from './acts';
 import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import type { Vehicle } from '../vehicles/vehicle';
-import type { GarageId } from '../assets/garageVehicles';
+import type { BodyId } from '../vehicles/models';
 import { setPoliceLook } from '../modes/visuals';
 import { SnapshotBuffer, STALE_MS, interpDelayMs, type NetState, type Pose } from './interp';
 import { updateBrakeLights } from './lights';
@@ -170,7 +170,7 @@ export class RemotePlayers {
   setStars(id: string, n: number): void {
     const v = this.views.get(id);
     if (!v) return;
-    v.stars.textContent = '★'.repeat(Math.max(0, Math.min(3, n)));
+    v.stars.textContent = '★'.repeat(Math.max(0, Math.min(5, n)));
     v.stars.hidden = n <= 0;
   }
 
@@ -302,7 +302,7 @@ export class RemotePlayers {
       this.placeTag(v, pose, w, h);
     }
     const host = ride && this.vehicleOf(ride.driver);
-    this.mySeat = this.sit(this.mySeat, host && isOpen(host.type) ? host : null, ride?.seat, this.mySlot);
+    this.mySeat = this.sit(this.mySeat, host && isOpen(host.type, host.mesh.userData.model as BodyId | undefined) ? host : null, ride?.seat, this.mySlot);
   }
 
   // --- internals ---
@@ -322,7 +322,7 @@ export class RemotePlayers {
     if (s && host && s.host === host.mesh && s.type === host.type && s.seat === seat && s.slot === slot && s.obj.parent === host.mesh) return s;
     s?.obj.removeFromParent();
     if (!host) return null;
-    const obj = seatedFigure(host.type, seat, playerColour(slot), host.mesh.userData.model as GarageId | undefined);
+    const obj = seatedFigure(host.type, seat, playerColour(slot), host.mesh.userData.model as BodyId | undefined);
     host.mesh.add(obj);
     return { obj, host: host.mesh, type: host.type, seat, slot };
   }
@@ -379,7 +379,8 @@ export class RemotePlayers {
   /** Switch which parked car (if any) this friend is driving. */
   private setCar(v: View, index: number, pose: Pose | null): void {
     const type = index === -1 || !pose || pose.mode === 'foot' || pose.mode === 'ride' ? null : pose.mode;
-    if (index === v.carIndex && type === v.carType) return;
+    const black = type === 'suv' && pose?.sn === 1; // a stolen black SUV of the police (A.15b)
+    if (index === v.carIndex && type === v.carType && black === (v.car?.userData.model === 'blackSuv')) return;
     // Leaving car k: our copy of it now stands where they left it.
     const old = this.parked[v.carIndex];
     if (old) {
@@ -410,6 +411,10 @@ export class RemotePlayers {
     v.car = buildVehicleMesh(type, colour);
     setRider(v.car, playerColour(v.info.slot));
     setPoliceLook(v.car, v.police);
+    if (black) {
+      setCopBody(v.car);
+      setCopLamps(v.car, false);
+    }
     this.scene.add(v.car);
     if (shared && shared !== this.myCar()) shared.mesh.visible = false;
   }

@@ -47,7 +47,7 @@ const SECTIONS: Section[] = [
         'Play alone, or create a room and share the link: up to 6 players in a room, no login.',
         'Rooms meet on top of Jagannatha Gattu. The host picks a game mode, everyone taps Ready, and a timed round starts down in the city. After the results you are back on the hill.',
         'Between rounds it is free roam: drive anywhere in the city.',
-        'Walk up to a parked vehicle or one in traffic and get in. Taking one from traffic brings the cops.',
+        'Walk up to a parked vehicle or one in traffic and get in. If someone sees you take one from traffic, they may ring the police.',
         'A lorry, bus, ambulance or SUV at speed knocks lighter vehicles away, friends too, and breaks through roadblocks. Parked vehicles do not move.',
         'A friend who drives into you on foot hurts you: more with speed and weight.',
         'Drift: hold the handbrake with the gas on and steer. Let go and the tyres grip again.',
@@ -151,8 +151,8 @@ const SECTIONS: Section[] = [
           'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',
           'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a hospital bill and get up at the nearest hospital (white HOSPITAL signs) with full health. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',
-          'Police stars (up to 5): 1 star is one bike cop, at 2 cop cars join, at 3 roadblocks go up ahead and they ram, at 5 it is an all-out chase. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',
-          'Police: hitting people or traffic gives a star, hitting cops two. At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
+          'Police stars (up to 5): 1 star is one bike cop, at 2 a jeep joins and officers get out with lathis, at 3 they have pistols and block the road ahead, at 4 the black team comes, at 5 their armoured van too. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',
+          'Police: hurting people, shooting at vehicles or wrecking them gives a star only if someone sees it (Other has the rules). At 2 stars a cop gets out and chases you on foot: keep moving or you are busted; crouch out of sight and they lose you faster. At 3 stars they shoot back: a roll (run + crouch) dodges, walls block.',
           'Vehicles: crashes and hits damage them. They get scratched, dented, then battered. Even a full-speed crash takes only a part, and scraping a wall very little. Smoke at half, then wrecked: it stops and burns for about 8 s, then it blows up, knocking people over. Get out in that time. Shooting an empty burning one blows it up at once. The bar shows your vehicle while you drive. Shared parked vehicles come back where they started 2 minutes after a wreck, for everyone.',
           'Sultan Mahal: the old palace by the river, home of Sultan Bhai and his 12 guards. The front gate is loud; the small back gate is quiet if you crouch and wait for the guards to walk past. Take the guns of guards you put down. His room is upstairs. When you beat him he jumps off the balcony and escapes in his black SUV: take the bike in the yard or the car outside the gate, follow the yellow ring on the map and ram him until the SUV stops. Take a run-up; pushing does nothing. Lose him for too long and he gets away. Stopping him pays 1,000 Kasulu the first time and 200 after that; he and his guards are back after 5 minutes. No police stars for fighting them.',
           'Old City streets: a few of Sultan Bhai\'s men (maroon shirts) stand about near the fort. Come close and they warn you; walk on and nothing happens, stay or hit one and they fight. No police stars for them. Once you beat Sultan Bhai they are gone from the streets on your phone.',
@@ -191,7 +191,7 @@ const SECTIONS: Section[] = [
       if (map.palace) place(PALACE_NAME, 'The old palace by the river, in the Old City. The gate is open: walk in and go up to the balcony.', ...palaceAt(map, 0, HALF_B - 4));
       if (hasPlaces(map)) for (const p of REAL_PLACES) place(p.name, p.note, ...p.gate);
       place(LOBBY_NAME_EN, 'The hill where rooms meet, 153 m above Raj Vihar. Drive down the IIITDM road into the city.', ...lobbyPin(map));
-      for (const s of map.police ?? []) place(s.name, 'Police station: busted players are brought here.', s.x, s.z);
+      for (const s of map.police ?? []) place(s.name, 'Police station: after an arrest you come out at its gate.', s.x, s.z);
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
       for (const p of map.cityPlaces ?? []) place(p.name, placeNotes[p.kind], p.x, p.z);
       for (const s of map.busStops ?? []) place(s.name, 'Bus stop', s.x, s.z);
@@ -210,9 +210,10 @@ const SECTIONS: Section[] = [
         'Friends: name tags over their heads or vehicles and dots on the minimap, each in their colour. Chat and emotes show as speech bubbles.',
         'The host: the first to join a room (badge in the player list). Picks and starts game modes and can remove a player. If the host leaves, the next one takes over.',
         'Traffic drives on the left. Buses pull in at mapped stops and autos at auto stands. To flag down a bus, stand still at the roadside ahead of it. It pulls in beside you and waits 10 seconds.',
-        'Cops: white cars with a flashing light bar and POLICE sign. They come when you have stars, follow the roads to you and bust you if you stop near them. From 2 stars an officer (khaki shirt) gets out and chases you on foot, and at 3 stars shoots. Busted players end up at a police station.',
-        'Pedestrians: people walking along the roadsides and crossing at the ends of roads. They jump out of the way and are never hurt for good: hit one and they fall over, get up and run. Racing right past them or hitting them gets you a star.',
-        'Traffic police: at Raj Vihar and C-Camp, on a stand under an umbrella. They see red-light runners.',
+        'Kurnool Police: khaki officers on white bikes and in open white jeeps, all with red and blue lamps. They come when you have stars, follow the roads to you and bust you if you stop near them. One may also come to search a place where a crime was reported. From 2 stars they get out: constables with a lathi, and from 3 stars an inspector with a pistol. Busted players come out at the gate of the nearest police station.',
+        'The black team: from 4 stars they come in place of the normal police, in black SUVs with their own siren. They wear black helmets and vests and carry rifles.',
+        'Pedestrians: people walking along the roadsides and crossing at the ends of roads. They jump out of the way and are never hurt for good: hit one and they fall over, get up and run. If they see a crime they ring the police.',
+        'Traffic police: at Raj Vihar and C-Camp, on a stand under an umbrella. They see crimes near them, but do not mind a red light.',
         'Police and chors (Chor–Police rounds): police have a light bar and a blue name tag.',
         'Your traffic, pedestrians and cops are your own: friends have their own.',
       ]),
@@ -267,10 +268,16 @@ const SECTIONS: Section[] = [
       h('h2', '', 'Other things to know'),
       h('h3', '', 'Heat and cops'),
       LIST([
-        'Stars (next to the minimap on phones, top right on laptops) show police heat, up to 3; one cop per star.',
-        'At 2 stars cops try to cut you off and ram you; at 3 stars they also block the road ahead with two cars. In narrow old-city lanes some come on bikes.',
-        'You get a star for taking a vehicle from traffic, crashing hard into traffic, hitting a cop, racing right past people on the roadside, running a red light where the police can see, or hitting people and traffic (hitting a cop or an officer: two).',
-        'From 2 stars a cop near you gets out and chases you on foot; at 3 stars they shoot. Keep moving, or crouch out of sight. See Fighting.',
+        'Stars (next to the minimap on phones, top right on laptops) show police heat, up to 5. 1 star: one officer on a bike. 2 stars: a white jeep joins, and officers get out with lathis. 3 stars: more jeeps, an inspector with a pistol, and roadblocks. 4 stars: the black team in two black SUVs. 5 stars: their armoured van comes too.',
+        'At 2 stars cops try to cut you off and ram you; at 3 stars they also block the road ahead, with a STOP board and cones. In narrow old-city lanes some come on bikes.',
+        'The black team works together: one SUV stays behind you and one comes in ahead. On foot, two come from the front and one from the side. The armoured van is slow and very strong; it blocks the road and lets four officers out at the back. You get away from them as from the others, by staying out of sight, and earn extra for it.',
+        'When the black team is out of an SUV you can take it. They know their own SUV: your stars stay at 4 or more while you drive it.',
+        'A star needs a real crime: hurting or running over a person, taking a vehicle from traffic, shooting at a vehicle or wrecking one. Red lights, bumps, near misses, speeding, tomatoes and water balloons do not count, and neither do fights with friends or Sultan Bhai\'s men.',
+        'Someone must see it. A person on the street within 45 m rings the police (a phone sign over their head and a line at the bottom); the call takes 10 seconds. Knock the caller down and the call is cut, unless someone else saw that. If nobody saw it, nothing happens.',
+        'When the call ends you get a star if you are still within 70 m. Further away, one cop comes to search the place: stay out of sight and you get no star.',
+        'Police who see it themselves shout, and the star comes 2 seconds later. You get one star at a time.',
+        'Crimes against people and traffic go up to 2 stars, and so does hitting an officer. Shooting at the police gives a third. The fourth comes when you wreck a police vehicle at 3 stars, or they chase you for 30 seconds at 3 stars. The fifth comes when you go on fighting the police at 4.',
+        'From 2 stars a cop near you gets out and chases you on foot with a lathi; from 3 stars they also shoot. Keep moving, or crouch out of sight. See Fighting.',
         'Stop within 5.5 m of a cop for about 2 s and you are busted: the stars go, and you are taken on foot to the nearest police station (8 in the city, under Places). Your vehicle stays where you were caught; one borrowed from traffic is taken away. The stars pulse while a bust is building.',
         'Stay more than 45 m from every cop for 7 s to drop a star (new cops get 12 s to reach you first). Cops top out at about 80 km/h, so a fast car can get away.',
         'No cops chase you while you play a game round.',
@@ -284,7 +291,7 @@ const SECTIONS: Section[] = [
       h('h3', '', 'Money'),
       LIST([
         'Kasu or Dabbulu: you start with 200 each time you join. It is apart from your points: points are the score of the round, money buys things in the shop and stays until you leave.',
-        `You earn: a person knocked over ${EARN.person}, crashing into or wrecking a vehicle ${EARN.smash}, a near miss or drift ${EARN.stuntMin} to ${EARN.stuntMax}, each minute with stars ${EARN.starMinute}, losing the cops ${EARN.escapePerStar} per star, a rampage ${EARN.rampage}.`,
+        `You earn: a person knocked over ${EARN.person}, crashing into or wrecking a vehicle ${EARN.smash}, a near miss or drift ${EARN.stuntMin} to ${EARN.stuntMax}, each minute with stars ${EARN.starMinute}, losing the cops ${EARN.escapePerStar} per star (and ${EARN.escapeBlackTeam} more after the black team), a rampage ${EARN.rampage}.`,
         `Knock a friend out and you take ${LOSS.friend} from them (or all they have). It counts for whoever hurt them last in the 10 s before: grease, karam and crashes too.`,
         `You lose: arrested ${LOSS.police}; knocked out by the police ${LOSS.police}, plus ${LOSS.officerHurt} per officer hurt and ${LOSS.officerOut} per officer knocked out, at most ${LOSS.policeMax}; knocked out by your own doing ${LOSS.accident}. You never go below 0.`,
       ]),
@@ -302,7 +309,7 @@ const SECTIONS: Section[] = [
       LIST([
         'The busiest junctions (27 in the city, never closer than 450 m) have traffic lights; traffic stops on red and waits its turn.',
         'At Raj Vihar and C-Camp a traffic policeman on a stand waves each direction through.',
-        'Drive through a red light near a cop or the traffic policeman and you get a star.',
+        'Driving through a red light gives chaos points. The police do not come for it.',
       ]),
       h('h3', '', 'Getting about'),
       LIST([

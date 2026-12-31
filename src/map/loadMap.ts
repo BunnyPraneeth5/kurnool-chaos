@@ -1,5 +1,6 @@
 import type { Building, Corners, MapData, PackedBuilding, Pt } from './types';
 import { Terrain, type TerrainMeta } from './terrain';
+import { placeStations } from '../police/sites';
 
 /** Thrown with a message that is safe to show to the player. */
 export class MapLoadError extends Error {}
@@ -81,7 +82,9 @@ export async function loadMap(url: string, onProgress?: (bytes: number) => void)
   const packed = m.corners as unknown as { spots: number[]; kerbs: number[][]; fills: number[][]; islands: number[][] };
   const corners: Corners = { spots: [], kerbs: packed.kerbs.map(unpackLine), fills: packed.fills.map(unpackLine), islands: packed.islands.map(unpackLine) };
   for (let i = 0; i < packed.spots.length; i += 3) corners.spots.push([packed.spots[i], packed.spots[i + 1], packed.spots[i + 2]]);
-  return { ...(m as Omit<MapData, 'buildings'>), graph: { nodes: m.graph!.nodes, edges }, buildings, corners };
+  const map: MapData = { ...(m as Omit<MapData, 'buildings'>), graph: { nodes: m.graph!.nodes, edges }, buildings, corners };
+  placeStations(map);
+  return map;
 }
 
 /** Street corners are stored as centimetre deltas. */
