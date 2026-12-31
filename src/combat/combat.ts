@@ -27,6 +27,7 @@ import { dressSuv } from './bossLook';
 import { hasWon, saveWin } from '../modes/wins';
 import { price } from '../economy/wallet';
 import type { WireGang } from '../net/worldWire';
+import type { ArmId } from './arms';
 import { Pickups, PICKUP_COLOUR } from './pickups';
 import { Hazards } from './hazards';
 import { initPickups, startPickup, stopPickup, updatePickups } from './pickup';
@@ -53,7 +54,7 @@ const WRECK_BLAST = { radius: 5, damage: 40 };
 const SPLAT_COLOUR: Partial<Record<WeaponId, number>> = { balloon: 0x4fa8e8, tomato: 0xd8342c };
 /** P.1: how long a puddle or tomato mess stays, and the size of the thing in the air. */
 const PUDDLE_S: Partial<Record<WeaponId, number>> = { balloon: 20, tomato: 12 };
-const THING_SIZE: Partial<Record<WeaponId, number>> = { balloon: 0.3, tomato: 0.22, cracker: 0.18, slipper: 0.2, coconut: 0.3, grease: 0.24, karam: 0.24, grenade: 0.2, rocket: 0.22 };
+const THING_SIZE: Partial<Record<WeaponId, number>> = { balloon: 0.34, tomato: 0.26, cracker: 0.32, slipper: 0.32, coconut: 0.34, grease: 0.36, karam: 0.34, grenade: 0.28, rocket: 0.55 };
 /** F.6: rocket speed (m/s) and the karam cloud's sting (health per second). */
 const ROCKET_SPEED = 45;
 const KARAM_DPS = 4;
@@ -800,7 +801,7 @@ export class Combat {
       t.z = nz;
       t.y = ny;
       const colour = t.w.id === 'cracker' ? 0xd13b32 : PICKUP_COLOUR[t.w.id];
-      this.effects.thing(t.slot, t, colour, THING_SIZE[t.w.id] ?? 0.14);
+      this.effects.thing(t.slot, t, t.w.id as ArmId, THING_SIZE[t.w.id] ?? 0.2);
       // A trail of small dots behind it, so the throw is easy to follow.
       if (trail) this.effects.flash(t.x, t.y, t.z, 0.09, t.w.id === 'cracker' ? 0xffe08a : colour, 0.35);
       if (ny > ground && !wall) continue;
@@ -809,6 +810,7 @@ export class Combat {
       if (lands === 'fuse') {
         t.fuse = t.w.fuse ?? 0.8;
         t.vx = t.vz = t.vy = 0;
+        this.effects.thing(t.slot, { ...t, y: t.y + 0.25 }, t.w.id as ArmId, THING_SIZE[t.w.id] ?? 0.2); // lies on the road, not in it
         continue;
       }
       if (lands === 'impact') this.impact(t);
@@ -830,7 +832,7 @@ export class Combat {
   private rocketStep(t: Thrown, dt: number, trail: boolean): boolean {
     const g = this.game;
     const nx = t.x + t.vx * dt, ny = t.y + t.vy * dt, nz = t.z + t.vz * dt;
-    this.effects.thing(t.slot, t, PICKUP_COLOUR.rocket, THING_SIZE.rocket);
+    this.effects.thing(t.slot, t, 'missile', THING_SIZE.rocket);
     if (trail) this.effects.puff(t.x, t.y, t.z, 'smoke', 0.35);
     const ground = g.world.heightAt(nx, nz, t.y);
     const wall = g.world.collide(nx, nz, 0.15, ny).hit;

@@ -2,7 +2,23 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — The other vehicles in the game, start here
+## 2026-12-31 — The new weapons in the game, start here
+
+On `bunny/characters`, **not live**: waiting for Bunny's yes to merge. Pictures from the game: `docs/design/weapons/in-game/`.
+
+**One source** (`src/combat/arms.ts`): all 14 weapons, plus the rocket's own shape once it is fired. One mesh each, one shared writing picture. The sample page (`docs/design/weapons/`) shows the same shapes.
+
+**In the hand** (`src/player/onFoot.ts`): players, friends, officers and gang men. Red with natukodi pulusu, as before.
+
+**Lying around** (`src/combat/pickups.ts`): the weapon itself turns over a soft light, no more crates. Gold to hit with, blue guns, pink to throw. Slipper and coconut lie around now too; rifle, rocket launcher, grenade, grease and karam stay shop only.
+
+**In the air** (`src/combat/effects.ts`): thrown things tumble in their real shape, the rocket points where it goes.
+
+**Checked:** day and night, high and low graphics, and a room of two: the friend saw all 14 in the hand and everything thrown. A low graphics view with six lying around: 117 draw calls, 8 more than without. Officers and gang men looked at close up in a posed picture. **Not checked:** a real phone, or a real chase with them.
+
+**Next:** game modes (event removals, Brawl, Team Deathmatch, race vehicle) are being built by an agent on its own branch. The god mode cheat waits for Bunny's answers. Then the phone shop, buildings by type.
+
+## 2026-12-31 — The other vehicles in the game
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures from the game: `docs/design/vehicles/in-game/`. Page: `docs/design/vehicles/game.html` (dev server, `?low` for the phone version).
 

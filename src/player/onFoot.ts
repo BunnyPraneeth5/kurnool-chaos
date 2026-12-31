@@ -1,14 +1,12 @@
 import * as THREE from 'three';
-import { solid } from '../world/surfaces';
 import { softRound } from '../world/soft';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CollisionWorld } from '../map/collision';
 import { shoeLift } from '../map/standing';
 import type { MoveInput } from './input';
-import { playerMaterial as vertexMat } from './playerModels';
 import { Person, playerLook, type Look } from '../people/figure';
 import type { Doing, Hold } from '../people/motion';
 import { NO_ACTS, type Acts, type EmoteId } from '../net/acts';
+import { heldArm, heldMaterial } from '../combat/arms';
 import { WEAPONS, type WeaponId } from '../combat/weapons';
 import { Tumble } from '../combat/tumble';
 
@@ -40,105 +38,8 @@ const qa = new THREE.Quaternion();
 const qb = new THREE.Quaternion();
 
 // Draw calls: a person is one mesh (words on clothes one more), a held weapon one mesh. Geometries are cached.
-/** F.6 natukodi pulusu: the same colours, flushed red. */
-const redMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: 0xff5a46, emissive: 0x3a0800 });
 const shadowGeo = new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2);
 const shadowMat = new THREE.MeshBasicMaterial({ map: softRound(), color: 0x140f1c, transparent: true, opacity: 0.75, depthWrite: false });
-const geoCache = new Map<string, THREE.BufferGeometry>();
-
-/** A box with one colour baked in, moved to (x, y, z). */
-function colouredBox(w: number, h: number, d: number, x: number, y: number, z: number, colour: number): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  const c = new THREE.Color(colour);
-  const n = g.attributes.position.count;
-  const cols = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) cols.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  return g;
-}
-
-/** Several coloured boxes as one cached geometry. */
-function merged(key: string, parts: () => THREE.BufferGeometry[]): THREE.BufferGeometry {
-  let g = geoCache.get(key);
-  if (!g) {
-    const list = parts();
-    g = mergeGeometries(list) ?? list[0];
-    for (const p of list) if (p !== g) p.dispose();
-    geoCache.set(key, g);
-  }
-  return g;
-}
-
-/** A small model of a weapon held in the right hand (null for fists): one mesh. */
-function weaponModel(id: WeaponId, material: THREE.Material): THREE.Mesh | null {
-  const parts: THREE.BufferGeometry[] = [];
-  const part = (w: number, h: number, d: number, c: number, z: number, y = 0): void => {
-    parts.push(colouredBox(w, h, d, 0, y, z, c));
-  };
-  switch (id) {
-    case 'bat':
-      part(0.07, 0.07, 0.3, 0x3b2a1a, 0.08);
-      part(0.12, 0.05, 0.62, 0xd9b97a, 0.52);
-      break;
-    case 'lathi':
-      part(0.06, 0.06, 1.5, 0xa77b3f, 0.45);
-      break;
-    case 'pistol':
-      part(0.08, 0.13, 0.12, 0x232833, 0);
-      part(0.07, 0.07, 0.3, 0xf2b33d, 0.14, 0.06);
-      break;
-    case 'shotgun':
-      part(0.08, 0.12, 0.3, 0x5b3a22, -0.05);
-      part(0.07, 0.07, 0.6, 0x2c66c4, 0.38, 0.03);
-      break;
-    case 'balloon':
-      part(0.2, 0.22, 0.2, 0x4fa8e8, 0.05);
-      break;
-    case 'tomato':
-      part(0.16, 0.14, 0.16, 0xd8342c, 0.05);
-      break;
-    case 'cracker':
-      part(0.07, 0.07, 0.26, 0xd13b32, 0.08);
-      part(0.02, 0.02, 0.08, 0xf2e3a0, 0.24);
-      break;
-    // F.6
-    case 'rifle':
-      part(0.08, 0.14, 0.34, 0x6b4a2a, -0.08);
-      part(0.07, 0.08, 0.7, 0x2e3a26, 0.42, 0.03);
-      part(0.04, 0.06, 0.14, 0x1a1a1a, 0.2, 0.09);
-      break;
-    case 'rocket':
-      part(0.16, 0.16, 1.0, 0x5a6b4a, 0.2, 0.08);
-      part(0.12, 0.12, 0.12, 0xd8342c, 0.74, 0.08);
-      part(0.06, 0.14, 0.08, 0x232833, 0.05, -0.04);
-      break;
-    case 'slipper':
-      part(0.11, 0.03, 0.26, 0x3d8fd6, 0.08);
-      part(0.1, 0.04, 0.03, 0xf2f2f2, 0.12, 0.03);
-      break;
-    case 'coconut':
-      part(0.22, 0.22, 0.24, 0x7a5a32, 0.06);
-      break;
-    case 'grease':
-      part(0.16, 0.2, 0.16, 0x1a1a1a, 0.05);
-      part(0.17, 0.04, 0.17, 0xffd21f, 0.05, 0.06);
-      break;
-    case 'karam':
-      part(0.17, 0.17, 0.17, 0xc8201c, 0.05);
-      part(0.05, 0.06, 0.05, 0x2f7a2a, 0.05, 0.11);
-      break;
-    case 'grenade':
-      part(0.14, 0.17, 0.14, 0x3f5a2a, 0.05);
-      part(0.05, 0.05, 0.06, 0x9a9a9a, 0.05, 0.1);
-      break;
-    default:
-      return null;
-  }
-  const key = `weapon:${id}`;
-  const cached = geoCache.get(key);
-  if (cached) for (const p of parts) p.dispose();
-  return solid(new THREE.Mesh(cached ?? merged(key, () => parts), material));
-}
 
 /** How each weapon sits in the hand. */
 function holdOf(id: WeaponId): Hold {
@@ -253,7 +154,7 @@ export class OnFootPlayer {
     if (on === this.red) return;
     this.red = on;
     this.person.setRed(on);
-    if (this.held) this.held.material = on ? redMat : vertexMat;
+    if (this.held) this.held.material = heldMaterial(on);
   }
 
   update(dt: number, inp: MoveInput, world: CollisionWorld, ex: FootExtras = { jump: false, crouch: false }): void {
@@ -375,12 +276,8 @@ export class OnFootPlayer {
     if (id === this.weapon && (this.held !== null) === (id !== 'fists')) return;
     this.weapon = id;
     this.held?.removeFromParent();
-    this.held = weaponModel(id, this.red ? redMat : vertexMat);
-    if (this.held) {
-      // Throwables big in the hand, so you can see what you are about to throw (P.1).
-      if (id === 'balloon' || id === 'tomato' || id === 'cracker') this.held.scale.setScalar(1.9);
-      this.person.rig.right.item.add(this.held);
-    }
+    this.held = heldArm(id, this.red);
+    if (this.held) this.person.rig.right.item.add(this.held);
   }
 
   /** Fall down (task M.7) or get back up. */

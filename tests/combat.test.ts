@@ -21,7 +21,7 @@ describe('weapons', () => {
     expect(inv.have).toEqual(['fists', 'bat', 'pistol']);
     expect(inv.current).toBe('fists');
     expect(inv.ammo.pistol).toBe(WEAPONS.pistol.ammo);
-    expect([...PICKUP_WEAPONS].sort()).toEqual(['balloon', 'cracker', 'lathi', 'shotgun', 'tomato']);
+    expect([...PICKUP_WEAPONS].sort()).toEqual(['balloon', 'coconut', 'cracker', 'lathi', 'shotgun', 'slipper', 'tomato']);
   });
 
   it('switching skips weapons with no ammo and wraps round', () => {
