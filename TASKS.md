@@ -368,6 +368,16 @@ Codex (world, realism and models; hand over these):
   - Already solid: buildings, temples, mosques, street trees, electric poles, hoardings, vehicles, cows.
 - Proposed after that, not agreed yet: gang areas in the open map (Old City first), then the rest.
 
+## Phase Q: Fights with bots (Bunny, 2026-12-31; branch of the game modes agent, not merged)
+- [x] **Q.1 City events out.** Gang convoy, rice lorry, cows and the race to the railway station are gone; left: weapon drop, most wanted, festival.
+- [ ] **Q.2 Brawl.** Up to 10, everyone for themselves, 5 minutes; bots fill the empty places; alone or in a room; place, level, weapons and ammo by whoever starts it.
+  - Built, tests pass, played alone for about a minute on a laptop. **Bunny check:** alone, then in a room; is each level right; the end of the game.
+- [ ] **Q.3 Team Deathmatch.** 4 against 4, first to 30 or 8 minutes, same choices.
+  - Built, tests pass, never played. **Bunny check:** the same.
+- [ ] **Q.4 Race vehicle.** Whoever starts a race also picks the vehicle for everyone.
+  - Built, tests pass, never played. **Bunny check:** a race of two in autos.
+- [ ] **Q.5 Bunny's own cheat.** Built, tests pass, never played.
+
 ## Phase B: Bank heist (later; details decided when it is built)
 A multiplayer bank robbery mode: rob a bank and escape. Needs shared cops (Phase S). First ideas (DECISIONS will record the choices): a hideout with roles, a fictional bank on a real Kurnool road, a vault to crack, the alarm and cops, loot bags, an escape to a safe house, a score card.
 

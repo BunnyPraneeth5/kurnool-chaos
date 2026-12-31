@@ -2,6 +2,16 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | City events left: weapon drop, most wanted, festival. Convoy, rice lorry, cows and the race to the station are gone | Bunny |
+| 2026-12-31 | Brawl: 10 fighters, 5 minutes. Team Deathmatch: 4 against 4, first to 30 or 8 minutes. Bots fill the empty places, so both work alone | Bunny; the 30 and the 8 minutes are starting values |
+| 2026-12-31 | Whoever starts a fight picks place, level, extra weapons and ammo (few, normal, lots) for everyone; fists and the bat are always there | Bunny |
+| 2026-12-31 | Comeback after 3 s in Brawl and 5 s in Team Deathmatch, safe for 3 s, only in the picked place; roaming is free; no police | Suggested to Bunny; easy to change in `src/modes/fight.ts` |
+| 2026-12-31 | Harder bots see, aim, dodge and team up better; health is the same on every level | Beating them should take skill, not more bullets |
+| 2026-12-31 | The host's phone runs the bots and sends them with its normal message; the next host carries on | No extra messages, the budget stays |
+| 2026-12-31 | Money and your own weapons are put aside during a fight and come back after it; the shop is closed; paid cheats are off | Everyone is equal, nothing is lost |
+| 2026-12-31 | Seema Villas and Whole city are not offered for fights | Walls and gates, or no one place to come back to |
+| 2026-12-31 | Whoever starts a race picks one vehicle for everyone; a bicycle or bullock cart is not offered where 15 minutes would not do | Bunny; nobody can finish otherwise |
+| 2026-12-31 | Bunny's own cheat: only a hash of its code is in the project; it works on your own character only, rests in fights, and a race with it is not saved online. It also works when the host has cheats off | Bunny wants it unmentioned; friends' phones keep all their checks |
 | 2026-12-31 | Weapons lie around as themselves over a soft light coloured by kind (gold hit, blue guns, pink throw), small ones about 3 times bigger. Slipper and coconut lie around too | Easier to see what you are about to take; shown to Bunny with the pictures |
 | 2026-12-31 | Vehicles are slightly futuristic: a spoiler on the auto, thin light lines, wheel rings, a soft light on the road under some. No full sci-fi; ordinary cars and the bullock cart stay plain | Bunny: "only slightly" |
 | 2026-12-31 | Five funny lines behind autos, picked at random on each phone, not shared in a room | Simplest; nothing in the game depends on them |

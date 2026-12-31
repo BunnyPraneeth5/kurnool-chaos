@@ -49,7 +49,9 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 ];
 
 const MODES: { title: string; text: string }[] = [
-  { title: 'Race', text: 'Pick a start and a finish anywhere in Kurnool. Checkpoints on the real roads; fastest wins.' },
+  { title: 'Brawl', text: 'Up to 10, everyone for themselves, 5 minutes. Bots fill the empty places, so it works alone too.' },
+  { title: 'Team Deathmatch', text: '4 against 4, first team to 30 knock-outs. Pick the place, the weapons and how hard the bots fight.' },
+  { title: 'Race', text: 'Pick a start, a finish and the vehicle for everyone. Checkpoints on the real roads; fastest wins.' },
   { title: 'Landmark hunt', text: 'Pick the landmarks and their order, or leave it to chance. First to each one scores.' },
   { title: 'Chor–Police', text: 'Pick an area to play in. Police hunt the chors, who show up only on a radar ping every 12 s.' },
 ];

@@ -2,7 +2,19 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — The new weapons in the game, start here
+## 2027-01-01 — Brawl, Team Deathmatch, race vehicle, start here
+
+On the game modes agent's own branch, not merged. Tasks Q.1 to Q.5 in `TASKS.md`.
+
+**Built:** four city events removed; Brawl and Team Deathmatch with bots (`src/modes/fight.ts` rules, `fightPlaces.ts` spots, `fightPlay.ts` ties them to the game, `src/combat/bots.ts` the bots, `src/net/botWire.ts` their rows, `src/modes/solo.ts` games when alone); the race starter picks the vehicle; Bunny's own cheat (`src/modes/god.ts`).
+
+**Checked:** typecheck, tests, build. Brawl was played alone in the browser for about a minute (High level, Old City): bots fought each other and us, knock-outs counted, the bar and map were right, no errors.
+
+**Not checked** (Bunny plays it): the end of a fight and getting your own things back, being knocked out, Team Deathmatch, any of it in a room, the race vehicle, the cheat, low graphics and phones.
+
+**Known:** a full room of 6 sends about 2 messages a second each, so hits on bots land late for friends of the host; the bot falls at once on your screen and comes back up if the host's phone disagrees. Bots do not use the rocket launcher or anything thrown, and do not drive.
+
+## 2026-12-31 — The new weapons in the game
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures from the game: `docs/design/weapons/in-game/`.
 
