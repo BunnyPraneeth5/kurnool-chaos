@@ -2,7 +2,17 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — The police and the 8 stations are live, start here
+## 2026-12-31 — Pictures of the other vehicles, start here
+
+On `bunny/characters`. **Samples only, the game is unchanged.** Page: `docs/design/vehicles/index.html` (dev server), pictures: `docs/design/vehicles/looks/`. Waiting for Bunny to say yes to the looks.
+
+**Drawn, 13 vehicles** in the police vehicles' style: auto, bike, scooter, bicycle, bullock cart, small car, family car, SUV, sports car, ambulance, city bus, express bus, lorry. The small car is a second car shape; the game has one car today. The neon wheels and strips are gone. People ride the open ones; the closed ones have dark windows.
+
+**Before they go in the game:** lighter shapes for phones (now 6,000 to 40,000 triangles without riders; aim for the police ones' 2,500 to 4,500), the game's sizes and seats, dents, paint per vehicle, lamps at night, and the bullocks' walk.
+
+**Next:** Bunny's say on the looks, then these into the game, then weapons (pictures first). Still open: Bunny's phone check of the police and stations.
+
+## 2026-12-31 — The police and the 8 stations are live
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes, together with the star rules below. Pictures from the game: `docs/design/police/in-game/`.
 
