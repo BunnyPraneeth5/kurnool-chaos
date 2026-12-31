@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-01 | Phone shop is called Chitikelo: one bag, one rider; a robber gets the whole bag; 10 Kasulu tip for double speed; one thing at half price for 4 minutes | Proposed with pictures; Bunny said to build it |
+| 2027-01-01 | The shop's pictures are one ready-made image, not drawn on the phone | No second 3D view on phones, no stutter when the shop opens |
 | 2026-12-31 | Weapons lie around as themselves over a soft light coloured by kind (gold hit, blue guns, pink throw), small ones about 3 times bigger. Slipper and coconut lie around too | Easier to see what you are about to take; shown to Bunny with the pictures |
 | 2026-12-31 | Vehicles are slightly futuristic: a spoiler on the auto, thin light lines, wheel rings, a soft light on the road under some. No full sci-fi; ordinary cars and the bullock cart stay plain | Bunny: "only slightly" |
 | 2026-12-31 | Five funny lines behind autos, picked at random on each phone, not shared in a room | Simplest; nothing in the game depends on them |

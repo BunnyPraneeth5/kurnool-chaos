@@ -142,7 +142,7 @@ const SECTIONS: Section[] = [
       }
       return [
         h('h2', '', 'Fighting'),
-        P('Cartoon style with a little blood, no gore. Everyone starts with fists, a cricket bat and a pistol; buy the rest in the SeemaFonu Shop (Phone → Shop), brought by a delivery rider anyone can rob.'),
+        P('Cartoon style with a little blood, no gore. Everyone starts with fists, a cricket bat and a pistol; buy the rest in Chitikelo (Phone → Shop): put things in your bag and one delivery rider brings them all, twice as fast for a tip of 10. Anyone who knocks the rider off can take the whole bag. One thing is at half price, and it changes every four minutes.'),
         list,
         h('h3', '', 'Food'),
         food,

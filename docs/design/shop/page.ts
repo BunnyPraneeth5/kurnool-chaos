@@ -1,42 +1,20 @@
-// All screens of the shop sample side by side; each one can be tapped through.
-import { RoadGraph } from '../../../src/ai/graph';
-import { loadMap } from '../../../src/map/loadMap';
-import { h } from '../../../src/ui/menu';
-import { ShopSample, type Way } from './screens';
-import { wayTo } from './way';
+// Makes the image with all the shop's pictures (public/shop/pictures.webp) from the game's models.
+import { PICTURES, PICTURE_COLS, PICTURE_ROWS } from '../../../src/ui/shopPictures';
+import { picture, riderPicture } from './pictures';
 
-function phone(title: string, s: ShopSample): HTMLElement {
-  const fig = h('figure'), root = h('div'), frame = h('div', 'pframe'), top = h('div', 'pstatus'), right = h('span', 'pright'), bars = h('span', 'pbars'), batt = h('span', 'pbatt'), main = h('div', 'mmain'), nav = h('div', 'pnav');
-  root.id = 'menu';
-  bars.append(h('i'), h('i'), h('i'), h('i'));
-  batt.append(h('i'));
-  right.append(bars, batt);
-  top.append(h('b', '', '21:59'), h('span', 'pisland'), right);
-  main.append(s.root);
-  nav.append(h('button', 'phomebtn'));
-  frame.append(top, main, nav);
-  root.append(frame);
-  fig.append(h('figcaption', '', title), root);
-  return fig;
+const CELL = 192;
+const c = document.createElement('canvas');
+c.width = PICTURE_COLS * CELL;
+c.height = PICTURE_ROWS * CELL;
+const g = c.getContext('2d')!;
+g.imageSmoothingQuality = 'high';
+for (const [i, id] of PICTURES.entries()) {
+  const im = new Image();
+  im.src = id === 'rider' ? riderPicture() : picture(id);
+  await im.decode();
+  g.drawImage(im, (i % PICTURE_COLS) * CELL + 2, Math.floor(i / PICTURE_COLS) * CELL + 2, CELL - 4, CELL - 4);
 }
-
-const map = await loadMap('/map/kurnool.json');
-const way: Way = wayTo(new RoadGraph(map), map, map.spawn.x, map.spawn.z);
-const make = (view: 'shop' | 'cart' | 'track', tab: ShopSample['tab'], things: [string, number][]): ShopSample => {
-  const s = new ShopSample(view, way);
-  s.tab = tab;
-  for (const [id, n] of things) s.cart.set(id, n);
-  s.draw();
-  return s;
-};
-const bag: [string, number][] = [['balloon', 2], ['slipper', 1], ['ragi', 1]];
-await document.fonts.load("800 20px 'Baloo 2'");
-document.getElementById('stage')!.append(
-  phone('1. Shop', make('shop', 'weapon', bag)),
-  phone('2. Cart', make('cart', 'weapon', bag)),
-  phone('3. Tracking', make('track', 'weapon', bag)),
-  phone('4. Ammo', make('shop', 'ammo', [])),
-  phone('5. Food', make('shop', 'food', [['ragi', 1]])),
-  phone('6. Vehicles', make('shop', 'vehicle', [])),
-);
+const out = new Image();
+out.src = c.toDataURL('image/webp', 0.86);
+document.body.append(out);
 document.body.dataset.ready = '1';

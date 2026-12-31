@@ -1,5 +1,6 @@
 import { VEHICLE_TYPES, type VehicleType } from '../vehicles/params';
 import type { EconomyFields } from '../economy/economy';
+import { GIVE_MAX } from '../economy/shop';
 import { parseFreeRoam, type FreeRoamFields } from '../modes/freeRoam';
 import { parseEvents, type EventFields } from '../events/events';
 import { parseWorld, type WorldFields } from './worldWire';
@@ -237,7 +238,7 @@ export function parseEconomy(o: Record<string, unknown>): EconomyFields {
   if (Array.isArray(o.rob) && typeof o.rob[0] === 'string' && fin(o.rob[1], 1e9)) out.rob = [o.rob[0].slice(0, 32), o.rob[1]];
   if (Array.isArray(o.gv)) {
     const gv: [string, number, string, number][] = [];
-    for (const r of o.gv.slice(0, 4)) {
+    for (const r of o.gv.slice(0, GIVE_MAX)) {
       if (Array.isArray(r) && typeof r[0] === 'string' && fin(r[1], 1e9) && typeof r[2] === 'string' && fin(r[3], 99) && r[3] >= 0) gv.push([r[0].slice(0, 32), r[1], r[2].slice(0, 12), Math.round(r[3])]);
     }
     if (gv.length) out.gv = gv;

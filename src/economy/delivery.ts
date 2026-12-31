@@ -15,7 +15,8 @@ import type { FoodId } from '../combat/food';
 // their screen gets it straight away (roomSession sends that). Friends see our riders through
 // our state message (pack/ghost riders below), so they can chase and rob them.
 
-export interface Parcel {
+/** One thing in the bag. */
+export interface Thing {
   /** a weapon (with `count` shots), or food */
   weapon?: WeaponId;
   food?: FoodId;
@@ -23,6 +24,15 @@ export interface Parcel {
   /** what the player bought, for toasts */
   label: string;
 }
+
+/** One order: everything in one bag. */
+export interface Parcel {
+  things: Thing[];
+  label: string;
+}
+
+/** How it ended: handed over, dropped on the road, taken by a friend, or the rider gave up on the way. */
+export type RideEnd = 'given' | 'road' | 'friend' | 'lost';
 
 const SPAWN_MIN = 90;
 const SPAWN_MAX = 140;
@@ -58,6 +68,11 @@ export interface Rider {
   path: Pt[];
   replan: number;
   t: number;
+  /** tipped: twice as fast */
+  readonly fast: boolean;
+  end: RideEnd | null;
+  /** where they have been, for the tracking map */
+  readonly trail: Pt[];
 }
 
 interface Drop {
@@ -109,9 +124,9 @@ export class Deliveries {
     return this.riders.length >= MAX_RIDERS;
   }
 
-  /** Send a rider with this parcel from a road 90 to 140 m away. False if none could start. */
-  order(parcel: Parcel, px: number, pz: number, rnd: () => number = Math.random): boolean {
-    if (this.busy) return false;
+  /** Send a rider with this parcel from a road 90 to 140 m away. Null if none could start. */
+  order(parcel: Parcel, px: number, pz: number, fast = false, rnd: () => number = Math.random): Rider | null {
+    if (this.busy) return null;
     let at: { x: number; z: number } | null = null;
     for (let i = 0; i < 8 && !at; i++) {
       const ang = rnd() * Math.PI * 2;
@@ -120,7 +135,7 @@ export class Deliveries {
       if (e && Math.hypot(e.x - px, e.z - pz) > 40) at = e;
     }
     if (!at) at = this.graph.nearest(px, pz, 400);
-    if (!at) return false;
+    if (!at) return null;
     const { mesh, body } = riderMesh();
     const r: Rider = {
       id: this.nextId++,
@@ -137,18 +152,27 @@ export class Deliveries {
       path: [],
       replan: 0,
       t: 0,
+      fast,
+      end: null,
+      trail: [[at.x, at.z]],
     };
     this.scene.add(mesh, body);
     this.riders.push(r);
     this.place(r);
-    return true;
+    return r;
   }
 
-  /** How far the nearest rider still on the way is (for the shop page), or null. */
-  nearestOnWay(px: number, pz: number): number | null {
-    let best: number | null = null;
-    for (const r of this.riders) if (r.state === 'ride') best = Math.min(best ?? Infinity, Math.hypot(r.x - px, r.z - pz));
-    return best;
+  /** The way a rider still has to go, from where they are now to (px, pz). */
+  wayLeft(r: Rider, px: number, pz: number): Pt[] {
+    return [[r.x, r.z], ...(r.path.length ? r.path.slice(0, -1) : []), [px, pz]];
+  }
+
+  /** Seconds until a rider is there, at least 1. */
+  secondsLeft(r: Rider, px: number, pz: number): number {
+    const way = this.wayLeft(r, px, pz);
+    let m = 0;
+    for (let i = 1; i < way.length; i++) m += Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]);
+    return Math.max(1, Math.round(m / (TOP * (r.fast ? 2 : 1))));
   }
 
   /**
@@ -181,6 +205,7 @@ export class Deliveries {
         if (d < HAND_OVER_M && r.parcel) {
           this.onDelivered(r.parcel, 'rider');
           r.parcel = null;
+          r.end = 'given';
           r.mesh.getObjectByName('parcel')!.visible = false;
           r.state = 'leave';
           r.t = 0;
@@ -190,10 +215,14 @@ export class Deliveries {
         if (r.t > GIVE_UP_S) {
           // Could not get there: dropped as close as it got, so it is not lost.
           if (r.parcel) this.drop(r.x, r.z, r.parcel);
+          r.end = 'lost';
           this.remove(i);
           continue;
         }
-        this.steer(r, dt, px, pz, d);
+        // Tipped: the same ride at double speed.
+        this.steer(r, r.fast ? dt * 2 : dt, px, pz, d);
+        const last = r.trail[r.trail.length - 1];
+        if (Math.hypot(last[0] - r.x, last[1] - r.z) > 5) r.trail.push([r.x, r.z]);
       } else {
         // Delivered: ride off ahead and vanish.
         r.speed = Math.min(TOP, r.speed + 8 * dt);
@@ -284,6 +313,7 @@ export class Deliveries {
   private knock(r: Rider, fromX: number, fromZ: number, force: number, takenBy = false): Parcel | null {
     const parcel = r.parcel;
     r.parcel = null;
+    r.end = takenBy ? 'friend' : 'road';
     r.state = 'down';
     r.t = 0;
     setRider(r.mesh, null);

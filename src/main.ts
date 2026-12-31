@@ -55,7 +55,8 @@ import { Menu } from './ui/menu';
 import { goLandscape, watchLandscape } from './ui/landscape';
 import { guidePage } from './ui/guide';
 import { aboutPage, settingsPage, statsPage } from './ui/menuPages';
-import { garagePage, shopPage } from './ui/shopPages';
+import { shopPage } from './ui/chitikelo';
+import { garagePage } from './ui/shopPages';
 import { phoneWidgets } from './ui/phoneWidgets';
 import { wireFreeRoam } from './ui/roundUi';
 import { EventPlay } from './events/play';
@@ -380,7 +381,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   if (!oldCityBoards) throw new Error('City built without the Old City boards');
   const boards = new CityBoardPictures(game, oldCityBoards, room ? () => room.self.nick : undefined);
   menu.add(statsPage(() => game.chaos), 'about');
-  menu.add(shopPage(game, () => menu.refresh('shop')));
+  menu.add(shopPage(game, menu));
   menu.add({ ...garagePage(game, () => menu.refresh('garage')), badge: () => game.econ.garageNews });
   // Round 2: home-screen widgets and the free roam round (F.8).
   // Random city events (F.10): made before the room session, which adds friends to them.

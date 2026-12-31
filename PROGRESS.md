@@ -2,7 +2,20 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — The new weapons in the game, start here
+## 2027-01-01 — Chitikelo, the new phone shop, start here
+
+On `bunny/characters`, **not live**: waits for Bunny's test and yes. Bunny asked for less testing because of usage limits.
+
+- **Shop** (`src/ui/chitikelo.ts`): tabs, picture cards, a bag, one order. Rows for low ammo or health, the rider on the way, and the last bag again. Vehicles skip the bag.
+- **Rules** (`src/economy/shop.ts`): up to 8 different things in a bag; tip of 10 makes the rider twice as fast; one thing at half price, changing every 4 minutes by the clock, so the same for everyone.
+- **Rider** (`src/economy/delivery.ts`): one parcel holds many things. Whoever knocks the rider off takes all of it, also in rooms (`gv` has one entry a thing, at most 24).
+- **Pictures**: one image, `public/shop/pictures.webp` (156 kB), made from the game's models by `docs/design/shop/index.html`. Make it again when the shop sells something new.
+
+**Checked:** typecheck, build, 648 tests (one robs a whole bag between two pretend phones). One order with a tip, played alone at sideways phone size: arrived. **Not checked:** a real phone, a phone held upright, a real room, buying a vehicle.
+
+**Game modes** are finished on `worktree-agent-ace48281a8149bf91` (events removed, Brawl, Team Deathmatch, race vehicle, cheat), not merged. When merging: its line that closes the shop during a fight is in `Economy.buy`; `Economy.order` needs the same line.
+
+## 2026-12-31 — The new weapons in the game
 
 Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures from the game: `docs/design/weapons/in-game/`.
 
@@ -16,9 +29,7 @@ Live, merged into `main` from `bunny/characters` after Bunny said yes. Pictures 
 
 **Checked:** day and night, high and low graphics, and a room of two: the friend saw all 14 in the hand and everything thrown. A low graphics view with six lying around: 117 draw calls, 8 more than without. Officers and gang men looked at close up in a posed picture. **Not checked:** a real phone, or a real chase with them.
 
-**Next:** game modes (event removals, Brawl, Team Deathmatch, race vehicle) are being built by an agent on its own branch. The god mode cheat waits for Bunny's answers. Then buildings by type.
-
-**Phone shop, samples only** (`docs/design/shop/`): quick-delivery style with tabs, pictures from the real models, a cart, rider tracking. Name, robbing the whole bag, the tip and the offer are proposals; the game's shop is unchanged.
+**Next:** buildings by type.
 
 ## 2026-12-31 — The other vehicles in the game
 
