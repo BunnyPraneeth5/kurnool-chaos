@@ -3,8 +3,17 @@ import * as THREE from 'three';
 import type { VehicleType } from '../vehicles/params';
 import { Person, playerLook, seated, shapesOf, type Look } from './figure';
 
-/** Officers on foot at 2 and 3 stars, by their id: every third one is the inspector. (The black team waits for the police redesign.) */
-export const officerLook = (nid: number): Look => ({ who: nid % 3 === 2 ? 'inspector' : 'constable', dress: { armed: true } });
+/** The police on foot, by what they are (the number travels to friends). */
+export type OfficerKind = 'constable' | 'inspector' | 'black';
+export const OFFICER_KINDS: readonly OfficerKind[] = ['constable', 'inspector', 'black'];
+const OFFICERS: Record<OfficerKind, Look> = {
+  constable: { who: 'constable', dress: { armed: true } },
+  inspector: { who: 'inspector', dress: { armed: true } },
+  black: { who: 'commando', dress: { armed: true, helmet: true } },
+};
+export const officerLook = (kind: OfficerKind): Look => OFFICERS[kind];
+/** On the police bike: the constable in a white helmet. */
+export const POLICE_RIDER: Look = { who: 'constable', dress: { armed: true, helmet: true } };
 export const GANG_LOOK: Look = { who: 'gangMan', dress: { armed: true } };
 export const BOSS_LOOK: Look = { who: 'boss', dress: { armed: true } };
 
@@ -48,21 +57,23 @@ export const STREET: readonly Look[] = [
 /** Builds every person the game shows by itself, a few at a time, so nobody is built in the middle of play. */
 export function peopleToBuild(): (() => void)[] {
   return [
-    ...[...STREET, officerLook(0), officerLook(2), GANG_LOOK, BOSS_LOOK, ...CUSTOMERS].map((l) => () => void shapesOf(l)),
+    ...[...STREET, ...OFFICER_KINDS.map(officerLook), GANG_LOOK, BOSS_LOOK, ...CUSTOMERS].map((l) => () => void shapesOf(l)),
     ...RIDERS.map((l) => () => { seated(l, 'driver'); seated(l, 'cycle'); }),
     () => void seated(DELIVERY_LOOK, 'driver'),
     () => void seated(CART, 'cabin'),
+    () => void seated(POLICE_RIDER, 'driver'),
+    () => { seated(OFFICERS.constable, 'cabin'); seated(OFFICERS.inspector, 'cabin'); },
     ...PASSENGERS.map((l) => () => { seated(l, 'pillion'); seated(l, 'low cabin'); }),
   ];
 }
 
 /** Drawn under the ground for two frames, so the graphics chip knows every kind of person before play. */
 export function peopleWarmup(): THREE.Object3D {
-  const group = new THREE.Group(), red = new Person(officerLook(2)), sit = seated(DELIVERY_LOOK, 'driver');
+  const group = new THREE.Group(), red = new Person(officerLook('inspector')), sit = seated(DELIVERY_LOOK, 'driver');
   red.setRed(true);
   group.name = 'people warm-up';
   group.position.y = -200;
-  group.add(new Person(officerLook(0)).mesh, red.mesh, sit);
+  group.add(new Person(officerLook('constable')).mesh, red.mesh, sit);
   group.traverse((o) => { o.frustumCulled = false; });
   let frames = 0;
   sit.onAfterRender = () => { if (++frames >= 2) group.removeFromParent(); };

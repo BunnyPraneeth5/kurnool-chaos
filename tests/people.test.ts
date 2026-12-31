@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DESIGNS, type Who } from '../src/people/designs';
 import { Person, playerLook, seated, shapesOf } from '../src/people/figure';
-import { officerLook, STREET } from '../src/people/cast';
+import { OFFICER_KINDS, officerLook, STREET } from '../src/people/cast';
 import { Crowd } from '../src/people/crowd';
 import type { Doing } from '../src/people/motion';
 import { addUnderfoot, setRoadsUnderfoot, shoeLift } from '../src/map/standing';
@@ -71,8 +71,7 @@ describe('people (src/people)', () => {
   });
 
   it('shows the same officer and the same street people on every screen, and no child', () => {
-    expect(officerLook(5)).toEqual(officerLook(5));
-    expect(new Set([0, 1, 2].map((n) => officerLook(n).who))).toEqual(new Set(['constable', 'inspector']));
+    expect(OFFICER_KINDS.map((k) => officerLook(k).who)).toEqual(['constable', 'inspector', 'commando']);
     expect(STREET).toHaveLength(10);
     expect(STREET.some((l) => l.who === 'kid')).toBe(false);
   });

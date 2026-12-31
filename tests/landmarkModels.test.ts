@@ -145,7 +145,7 @@ it('builds the civic landmarks and keeps the surveyed fixtures off the roads', a
   vi.stubGlobal('FontFace', class { load() { return Promise.resolve(this); } });
   try {
     const scene = buildLandmarkModels(map);
-    for (const id of ['ggh-gate', 'college-library', 'raj-vihar-stop', 'ii-town-police', 'collectorate',
+    for (const id of ['ggh-gate', 'college-library', 'raj-vihar-stop', 'collectorate',
       'municipal-office', 'abdul-wahab-gumbaj', 'district-court', 'indoor-stadium', 'outdoor-stadium']) {
       const model = scene.getObjectByName(id);
       expect(model, id).toBeDefined();

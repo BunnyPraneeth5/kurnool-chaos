@@ -26,7 +26,7 @@ export interface RealPlace {
 export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'training', name: 'Kurnool Police Training Centre', note: 'Parade ground and obstacle course.', x: 2945, z: -3040, r: 58, gate: [2936.8, -3098.6] },
   { id: 'grounds', name: 'Kurnool Police Grounds', note: 'Football ground beside the fort.', x: 2980, z: -2800, r: 60, gate: [2966, -2752] },
-  { id: 'quarters', name: 'Kurnool Police Quarters', note: 'Where police families live.', x: 2691, z: -2829, r: 0, gate: [2691, -2826] },
+  { id: 'quarters', name: 'Kurnool Police Quarters', note: 'Where police families live.', x: 2701, z: -2823.3, r: 0, gate: [2700.2, -2820.4] },
   { id: 'kids', name: 'Kurnool Children’s Park', note: 'Children’s park with rides.', x: 2530, z: -2200, r: 62, gate: [2553, -2251] },
   { id: 'exhibition', name: 'Kurnool Exhibition Grounds', note: 'Giant wheel, stalls and a parking lot.', x: 2545, z: -2455, r: 75, gate: [2637, -2466] },
   { id: 'coles', name: 'Kurnool Degree College', note: 'College with a basketball court.', x: 2850, z: -2715, r: 55, gate: [2835, -2778] },
@@ -597,7 +597,7 @@ function from(x: number, z: number, deg: number, a: number, b: number): Pt {
 
 const BUILD: Record<PlaceId, (s: Site) => void> = {
   training, grounds: policeGrounds, kids, exhibition, coles, junior, school, parking: northLot,
-  quarters: (s) => s.put(2691, -2829, -13, (k) => board(k, 5.2, sign('quarters'), POLICE, 2.2)),
+  quarters: (s) => s.put(2701, -2823.3, -15.6, (k) => board(k, 5.2, sign('quarters'), POLICE, 2.2)),
 };
 
 /** They belong to the real city: a map without the fort (tests) has none. */

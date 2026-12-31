@@ -1,20 +1,25 @@
 import * as THREE from 'three';
 import { surface } from '../world/surfaces';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { MapData } from './types';
+import type { MapData, Pt } from './types';
 import { groundY } from './terrain';
-import { loadTeluguFont, TELUGU_FONT } from '../util/fonts';
+import { FlatMeshBuilder, drapePolygon } from './meshBuilder';
+import { roadInBox } from './waterways';
+import { fromPlot } from '../police/sites';
+import { policeShape, type PoliceBody } from '../police/fleet';
+import { beaconTex } from '../police/flash';
+import { policeBoardMat } from '../vehicles/models';
+import { stationsOf, type PlacedStation } from './stationPlans';
 
-// Public stations share roadside sign and arrest return points from the map build.
-
-const TE = 'పోలీస్ స్టేషన్';
+// The 8 police stations: where they are (you come out at the gate after an arrest) and how they are
+// drawn (A.15b). The shapes are in src/police/stations.ts.
 
 export interface Station {
   name: string;
   nameTe?: string;
   x: number;
   z: number;
-  /** the way the sign faces (towards the road), forward = (sin, cos) */
+  /** the way out (towards the road), forward = (sin, cos) */
   a: number;
 }
 
@@ -36,62 +41,67 @@ export function nearestStation(map: MapData, x: number, z: number): Station | nu
   return best;
 }
 
-function drawBoard(c: HTMLCanvasElement, station: Station, telugu = false): void {
-  const g = c.getContext('2d');
-  if (!g) throw new Error('2D canvas not available for the police station signs');
-  g.fillStyle = '#1b3f8f';
-  g.fillRect(0, 0, c.width, c.height);
-  g.strokeStyle = '#f4f1e6';
-  g.lineWidth = 6;
-  g.strokeRect(8, 8, c.width - 16, c.height - 16);
-  g.fillStyle = '#f4f1e6';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  if (telugu) {
-    g.font = `bold 38px "${TELUGU_FONT}", sans-serif`;
-    g.fillText(station.nameTe ?? TE, c.width / 2, 66, c.width - 50);
+const YARD = 0xb7ab95, GLASS = 0x4a7488;
+
+/** From the plot to the map: turned to the road, and on the ground (`level` for the building, or each point where it stands). */
+function place(g: THREE.BufferGeometry, { site }: PlacedStation, level?: number): THREE.BufferGeometry {
+  const p = g.attributes.position, n = g.attributes.normal, c = Math.cos(site.a), s = Math.sin(site.a);
+  for (let i = 0; i < p.count; i++) {
+    const [x, z] = fromPlot(site, p.getX(i), p.getZ(i)), nx = n.getX(i), nz = n.getZ(i);
+    p.setXYZ(i, x, p.getY(i) + (level ?? groundY(x, z)), z);
+    n.setXYZ(i, nx * c + nz * s, n.getY(i), nz * c - nx * s);
   }
-  g.font = 'bold 36px system-ui, sans-serif';
-  g.fillText(station.name, c.width / 2, telugu ? 137 : 100, c.width - 50);
+  // The bounds were those on the plot.
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
 }
 
-export function buildPoliceStations(map: MapData): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'police-stations';
-  const frameMaterial = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
-  const frameParts = [
-    new THREE.BoxGeometry(4.2, 1.64, 0.15).translate(0, 3.3, 0),
-    ...[-1.8, 1.8].map((x) => new THREE.BoxGeometry(0.2, 3.4, 0.2).translate(x, 1.7, -0.05)),
-  ];
-  const color = new THREE.Color();
-  for (const [i, part] of frameParts.entries()) {
-    color.setHex(i === 0 ? 0x1b3f8f : 0x5b5b66);
-    const colors = new Float32Array(part.attributes.position.count * 3);
-    for (let j = 0; j < colors.length; j += 3) color.toArray(colors, j);
-    part.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+export class PoliceStations extends THREE.Group {
+  private readonly glass = new THREE.MeshLambertMaterial({ vertexColors: true, color: GLASS, emissive: 0xffc36b, emissiveIntensity: 0 });
+
+  constructor(map: MapData) {
+    super();
+    this.name = 'police-stations';
+    const { list, sheet } = stationsOf(map);
+    if (!list.length) return;
+    const paint = surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall');
+    const ground = surface(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'wall');
+    const board = new THREE.MeshBasicMaterial({ vertexColors: true, map: sheet.texture() });
+    // Lamps of a parked vehicle are off.
+    const off = new THREE.MeshLambertMaterial({ map: beaconTex([110, 26, 26], [28, 52, 110]) });
+    const onRoad = roadInBox(map), colour = new THREE.Color(YARD);
+    for (const st of list) {
+      const { site, plan, y } = st, [w, d] = site.plot;
+      const both = (get: (k: PlacedStation['plan']['house']) => THREE.BufferGeometry | null): THREE.BufferGeometry | null => {
+        const g = [[plan.house, y], [plan.yard, undefined]].flatMap(([k, level]) => {
+          const one = get(k as PlacedStation['plan']['house']);
+          return one ? [place(one, st, level as number | undefined)] : [];
+        });
+        if (!g.length) return null;
+        const all = g.length > 1 ? mergeGeometries(g) : g[0];
+        if (!all) throw new Error(`Could not put ${site.name} together`);
+        return all;
+      };
+      for (const [g, mat] of [[both((k) => k.body()), paint], [both((k) => k.boards()), board], [both((k) => k.panes()), this.glass]] as const) if (g) this.add(new THREE.Mesh(g, mat));
+      const flat = new FlatMeshBuilder(), ring: Pt[] = [fromPlot(site, -w / 2, 0), fromPlot(site, -w / 2, -d), fromPlot(site, w / 2, -d), fromPlot(site, w / 2, 0)];
+      drapePolygon(() => flat, ring, [], (px, pz) => groundY(px, pz) + 0.03, colour, 6, 0.02, onRoad);
+      this.add(new THREE.Mesh(flat.build(), ground));
+      const park = (id: PoliceBody, [px, pz, turn]: readonly [number, number, number]): void => {
+        const { body, flash } = policeShape(id), [X, Z] = fromPlot(site, px, pz);
+        for (const m of [new THREE.Mesh(body, policeBoardMat()), ...(flash ? [new THREE.Mesh(flash, off)] : [])]) {
+          m.position.set(X, groundY(X, Z), Z);
+          m.rotation.y = site.a + turn;
+          this.add(m);
+        }
+      };
+      for (const p of plan.jeeps) park('policeJeep', p);
+      for (const p of plan.bikes) park('policeBike', p);
+    }
   }
-  const frame = mergeGeometries(frameParts);
-  for (const part of frameParts) part.dispose();
-  if (!frame) throw new Error('Could not merge police sign frame');
-  const signFace = new THREE.PlaneGeometry(4.2, 1.64).translate(0, 3.3, 0.076);
-  for (const s of policeStations(map)) {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 200;
-    drawBoard(c, s);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    void loadTeluguFont().then((ok) => {
-      if (!ok) return;
-      drawBoard(c, s, true);
-      tex.needsUpdate = true;
-    });
-    const face = new THREE.MeshBasicMaterial({ map: tex });
-    const board = new THREE.Group();
-    board.add(new THREE.Mesh(frame, frameMaterial), new THREE.Mesh(signFace, face));
-    board.position.set(s.x, groundY(s.x, s.z), s.z);
-    board.rotation.y = s.a;
-    group.add(board);
+
+  /** Day and night: lit windows, 0 to 1. */
+  setGlow(windows: number): void {
+    this.glass.emissiveIntensity = windows * 0.8;
   }
-  return group;
 }

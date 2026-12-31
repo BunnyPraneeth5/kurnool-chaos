@@ -13,6 +13,8 @@ export const EARN = {
   starMinute: 20,
   /** losing the cops, per highest star of the chase */
   escapePerStar: 20,
+  /** ... and losing the black team (4 or 5 stars) on top */
+  escapeBlackTeam: 100,
   /** three friend knock-downs in a row */
   rampage: 50,
   /** putting one of the boss's guards down */

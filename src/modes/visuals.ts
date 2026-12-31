@@ -3,6 +3,7 @@ import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { whenHdr } from '../world/hdr';
 import { groundY } from '../map/terrain';
 import { garageBeacon } from '../assets/garageVehicles';
+import { beaconTex, flashMat, flashPolice } from '../police/flash';
 import { AMBULANCE_BAR, bodyScale, setPoliceBody } from '../vehicles/models';
 
 // World pieces for game rounds: a light pillar over the current hunt target
@@ -78,22 +79,12 @@ function makeBar(type: VehicleType): THREE.Group {
   return g;
 }
 
-// The cop car is the garage police car (Bunny 2026-12-14), its own red and blue roof pods
-// flashing in step with the light bars: two tiny textures, swapped on one shared material.
-function beaconTex(left: number[], right: number[]): THREE.DataTexture {
-  const tex = new THREE.DataTexture(new Uint8Array([...left, 255, ...right, 255]), 2, 1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-const beaconA = beaconTex([255, 36, 36], [16, 36, 92]);
-const beaconB = beaconTex([100, 16, 16], [40, 130, 255]);
-const beaconMat = new THREE.MeshBasicMaterial({ map: beaconA });
-
+// The police car of the game rounds is the garage police car (Bunny 2026-12-14), its own red and
+// blue roof pods flashing in step with the light bars.
 function policeCarBar(): THREE.Object3D {
   const pods = garageBeacon('police');
   if (!pods) throw new Error('The police car has no roof lights');
-  pods.material = beaconMat;
+  pods.material = flashMat;
   pods.name = BAR;
   pods.scale.setScalar(bodyScale('car', 'police'));
   return pods;
@@ -109,7 +100,7 @@ const ambuOnMat = new THREE.MeshBasicMaterial({ map: ambuA });
 const ambuOffMat = new THREE.MeshBasicMaterial({ map: ambuOff });
 // Flashing lights and signs glow with high graphics.
 whenHdr((on) => {
-  for (const m of [red, blue, beaconMat, ambuOnMat]) m.color.set(m === red ? 0xff2a2a : m === blue ? 0x2a5cff : 0xffffff).multiplyScalar(on ? 5 : 1);
+  for (const m of [red, blue, ambuOnMat]) m.color.set(m === red ? 0xff2a2a : m === blue ? 0x2a5cff : 0xffffff).multiplyScalar(on ? 5 : 1);
 });
 /** Milliseconds per flash phase of the ambulance lights. */
 export const AMBULANCE_FLASH_MS = 300;
@@ -140,6 +131,6 @@ export function flashLightBars(timeMs: number): void {
   const phase = Math.floor(timeMs / 220) % 2 === 0;
   red.color.setHex(phase ? 0xff2a2a : 0x4a0d0d);
   blue.color.setHex(phase ? 0x10164a : 0x2a5cff);
-  beaconMat.map = phase ? beaconA : beaconB;
+  flashPolice(phase);
   ambuOnMat.map = Math.floor(timeMs / AMBULANCE_FLASH_MS) % 2 === 0 ? ambuA : ambuB;
 }

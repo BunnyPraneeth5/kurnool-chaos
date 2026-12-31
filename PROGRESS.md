@@ -2,7 +2,21 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Pictures of the police and the 8 stations, start here
+## 2026-12-31 — The police and the 8 stations are in the game on the branch, start here
+
+On `bunny/characters`, **not merged, not live**: waiting for Bunny's yes. It goes together with the star rules below. Pictures from the game: `docs/design/police/in-game/`.
+
+**Police by stars** (`src/police/`, `src/ai/ladder.ts`, `src/ai/cops.ts`, `src/combat/officers.ts`): 1 an officer on a bike; 2 a white jeep too, officers get out with lathis; 3 jeeps, an inspector with a pistol, STOP boards and cones at roadblocks; 4 the black team in two SUVs and no normal police; 5 their armoured van too, with four officers at the back. The black team has its own siren, one SUV stays behind and one comes in ahead, on foot two come from the front and one from the side. Their SUV can be taken when they are out of it (lamps off, stars stay at 4 or more). Getting away from them pays 100 more.
+
+**Stations** (`src/police/sites.ts`, `stations.ts`, `src/map/stationPlans.ts`, `police.ts`): each on its own plot with walls you bump into, windows lit at night, a jeep or two bikes. `placeStations` makes room when the map is loaded: the four houses there and trees near the plots go, the map file is not changed. After an arrest you come out in the gateway, looking at the road. The Police Quarters board moved 10 m: it stood where the Traffic station is now. Two Town's front after the real photo is gone, replaced by the big town station.
+
+**Checked in the game:** all 8 stations by day and night, a 5-star chase with the van, taking the SUV, an arrest, and a room of two (the friend sees the SUVs, van, officers, stars and the stolen SUV). Phone settings: a station adds about 6 draw calls and 10,000 triangles to a street of 118 and 303,000. All tests, build and typecheck pass.
+
+**Not checked:** a real phone, and how the black siren sounds. **Left out:** the clear shield from the pictures.
+
+**Next:** Bunny tries it; then merge the star rules and the police together. After that the other vehicles in this style, pictures first.
+
+## 2026-12-31 — Pictures of the police and the 8 stations
 
 On `bunny/characters`. **Samples only, the game is unchanged.** Page: `docs/design/police/index.html` (dev server), pictures: `docs/design/police/looks/`. Waiting for Bunny to say yes to the looks.
 

@@ -40,7 +40,6 @@ export function signNames(names) {
     civic: Object.fromEntries(Object.entries({
       'district-court': 'Kurnool District Court',
       'college-library': 'Medical College Central Library',
-      'ii-town-police': 'II Town Police Station',
       'municipal-office': 'Kurnool Municipal Corporation',
       collectorate: 'District Collectorate Office',
       'indoor-stadium': 'Sardar Vallabhbhai Patel Indoor Stadium',

@@ -37,7 +37,8 @@ import { Vehicle } from './vehicles/vehicle';
 import { inVillas } from './map/villas';
 import { inPalace } from './map/palace';
 import { spawnParkedVehicles } from './vehicles/parked';
-import { setRider } from './vehicles/models';
+import { setCopBody, setCopLamps, setRider } from './vehicles/models';
+import { Cop } from './ai/cops';
 import type { Moving } from './world/speedBlur';
 import { hullDistance, type Bumper } from './vehicles/hull';
 import { VEHICLES, vehicleColour, type VehicleType } from './vehicles/params';
@@ -80,6 +81,8 @@ const LAW_SAYS: Partial<Record<LawNews, [string, 'bad'?]>> = {
   lost: ['Thappinchukunnav! Cops lost'],
   cooler: ['Heat dropping'],
 };
+/** From this many stars the black team comes (A.15b), and stays while you drive their SUV. */
+const BLACK_TEAM = 4;
 const ENTER_RANGE = 3.2; // m from a vehicle's side to get in
 const MAX_EXIT_SPEED = 4; // m/s
 const PLAYER_GAP = 0.7; // m; on foot, you cannot walk into a vehicle
@@ -104,7 +107,7 @@ export class Game {
   readonly shared: readonly Vehicle[];
   car: Vehicle | null = null;
   /** Friends' cop cars (Phase S, set by the room code): sirens and the minimap. */
-  extraCops: () => readonly { x: number; z: number }[] = () => [];
+  extraCops: () => readonly { x: number; z: number; type: VehicleType }[] = () => [];
   /** Friends' cars (set by the room code each frame): solid, cannot be pushed. */
   extraCars: readonly Bumper[] = [];
   /** Things an event puts on the road that do not move when hit (the cows on Bellary Road). */
@@ -221,7 +224,7 @@ export class Game {
   private readonly callSign: CallSign;
   private readonly free: FreeCamera;
   private readonly hint = document.getElementById('hint');
-  private nearCar: Vehicle | TrafficCar | GhostCar | null = null;
+  private nearCar: Vehicle | TrafficCar | GhostCar | Cop | null = null;
   readonly shirt: number;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onFootBody: Bumper;
@@ -666,6 +669,24 @@ export class Game {
     this.refreshLabels();
   }
 
+  /** A black SUV of the police whose men are out: there to be taken (A.15b). */
+  canSteal(c: Cop): boolean {
+    return c.type === 'suv' && c.hold && !c.block && c.wreck <= 0;
+  }
+
+  /** Take it: they know their own SUV, so the stars stay at 4 or more while you drive it. */
+  stealSuv(c: Cop): void {
+    const v = new Vehicle(c.type, c.colour, c.x, c.z, c.a);
+    v.blackTeam = true;
+    setCopBody(v.mesh);
+    setCopLamps(v.mesh, false);
+    v.y = c.y;
+    v.hp = c.hp;
+    this.life.cops.remove(c);
+    this.takeOver(v, 'Black team SUV nee chetilo! Stars taggavu', null);
+    this.refreshLabels();
+  }
+
   /** Busted by an officer on foot (task M.11). */
   bustedOnFoot(): void {
     stats.busted++;
@@ -731,10 +752,14 @@ export class Game {
     const pickupM = pl > 0 ? AMBU_SIREN_M * (1 - pl ** (2 / 3)) : Infinity;
     sound.ambulance(Math.min(this.ambuNearM, pickupM), this.sirenOn, this.sirenOn ? c! : pickupM < this.ambuNearM ? 'pickup' : this.ambuNear);
     const me = c ?? this.player;
-    let near = Infinity;
-    for (const cop of this.life.cops.cops) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
-    for (const cop of this.extraCops()) near = Math.min(near, Math.hypot(cop.x - me.x, cop.z - me.z));
-    sound.siren(near);
+    let near = Infinity, black = false;
+    for (const cop of [...this.life.cops.cops, ...this.extraCops()]) {
+      const d = Math.hypot(cop.x - me.x, cop.z - me.z);
+      if (d >= near) continue;
+      near = d;
+      black = cop.type === 'suv' || cop.type === 'lorry';
+    }
+    sound.siren(near, black);
     sound.music.moment({ race: this.racing.round || this.racing.event || this.missions.racing, gang: this.combat.gangMoment, stars: this.life.cops.heat }, dt);
     const type = c && c.wreck <= 0 && !c.blown ? c.type : this.ride?.type;
     const ev = this.events.running, raj = this.rajvihar;
@@ -832,6 +857,10 @@ export class Game {
     this.life.traffic.flagger = waiting ? { x: this.player.x, z: this.player.z } : null;
     this.updateAmbulances(dt, me);
     this.life.bounty = this.events.isWanted(this.events.self);
+    // In the black team's own SUV they always find you (A.15b).
+    const cops = this.life.cops;
+    cops.floor = this.car?.blackTeam && this.car.wreck <= 0 && !this.life.calm ? BLACK_TEAM : 0;
+    if (cops.heat < cops.floor) cops.add(cops.floor - cops.heat, focus);
     this.life.update(dt, focus, parked, moving);
     const news = this.life.news.splice(0);
     const busted = news.includes('busted'), lost = news.includes('lost');
@@ -842,7 +871,7 @@ export class Game {
       // F.9: a clean escape pays a bonus for the highest star of the chase.
       const peak = this.life.cops.lastPeak;
       if (lost && peak > 0) {
-        this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`, EARN.escapePerStar * peak);
+        this.chaos.add(CHAOS.escapeBonusPerStar * peak, `Escape bonus ${'★'.repeat(peak)}`, EARN.escapePerStar * peak + (peak >= BLACK_TEAM ? EARN.escapeBlackTeam : 0));
         sound.radio.news.note('escaped');
       }
     }
@@ -874,7 +903,8 @@ export class Game {
       const say = LAW_SAYS[n];
       if (say) this.hud.toast(say[0], say[1]);
     }
-    if (this.life.cops.heat > 0 && this.lastHeat === 0) this.hud.toast('Police vacharu, parigettu! Run', 'bad');
+    if (this.life.cops.heat >= BLACK_TEAM && this.lastHeat < BLACK_TEAM) this.hud.toast('Black team vastundi!', 'bad');
+    else if (this.life.cops.heat > 0 && this.lastHeat === 0) this.hud.toast('Police vacharu, parigettu! Run', 'bad');
     this.lastHeat = this.life.cops.heat;
     const call = this.life.law.call;
     this.callSign.update(this.life.caller(), call ? call.t / CALL_S : 0, this.camera);
@@ -1068,7 +1098,8 @@ export class Game {
       if (near instanceof Vehicle) {
         near.va = near.a;
         this.sit(near);
-      } else if (isGhostCar(near)) this.borrowGhost(near, 'borrowed');
+      } else if (near instanceof Cop) this.stealSuv(near);
+      else if (isGhostCar(near)) this.borrowGhost(near, 'borrowed');
       else this.borrow(near, 'borrowed');
     }
     this.refreshLabels();
@@ -1339,7 +1370,7 @@ export class Game {
     const c = this.car;
     if (c) {
       const i = this.shared.indexOf(c);
-      return { x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, mode: c.type, car: i >= 0 ? i : -2, vd: Math.round(c.blown ? -1 : c.hp), ...(this.sirenOn ? { sn: 1 } : {}) };
+      return { x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, mode: c.type, car: i >= 0 ? i : -2, vd: Math.round(c.blown ? -1 : c.hp), ...(this.sirenOn || c.blackTeam ? { sn: 1 } : {}) };
     }
     const p = this.player;
     return { x: p.x, z: p.z, y: p.y, h: p.a, v: p.speed, mode: 'foot', car: -1, a: encodeActs(p.acts()) };
@@ -1448,9 +1479,9 @@ export class Game {
   }
 
   private findNearCar(): void {
-    let best: Vehicle | TrafficCar | GhostCar | null = null;
+    let best: Vehicle | TrafficCar | GhostCar | Cop | null = null;
     let bd = ENTER_RANGE;
-    for (const c of [...this.vehicles, ...this.life.traffic.cars]) {
+    for (const c of [...this.vehicles, ...this.life.traffic.cars, ...this.life.cops.cops.filter((q) => this.canSteal(q))]) {
       if (!c.mesh.visible) continue; // a friend is driving it
       const d = hullDistance(c, this.player.x, this.player.z).d;
       if (d < bd) {

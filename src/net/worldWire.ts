@@ -56,9 +56,14 @@ export interface WireOfficer {
   v: number;
   down: boolean;
   fire: boolean;
-  /** one of the gang, and what he holds (a gun, else a stick) */
+  /** one of the gang */
   gang?: boolean;
+  /** holds a gun, else a stick */
   gun?: boolean;
+  /** hitting with it */
+  swing?: boolean;
+  /** police: which kind of officer (OFFICER_KINDS) */
+  kind?: number;
 }
 
 /** One of the Old City boss's people (task A.7a): 0 to 11 are his guards, 12 is the boss. */
@@ -182,7 +187,7 @@ export function packWorld(f: WorldFields): WorldWire {
     out.wp = f.peds.slice(0, MAX_PEDS).map((p) => [p.id, dm(p.x), dm(p.z), dm(p.y), cr(p.a), (p.shirt & 15) | (p.down ? 16 : 0) | (p.run ? 32 : 0) | (p.road ? 64 : 0)]);
   }
   if (f.offs?.length) {
-    out.wo = f.offs.slice(0, MAX_OFFICERS).map((o) => [o.id, dm(o.x), dm(o.z), dm(o.y), cr(o.a), dm(o.v), (o.down ? 1 : 0) | (o.fire ? 2 : 0) | (o.gang ? 4 : 0) | (o.gun ? 8 : 0)]);
+    out.wo = f.offs.slice(0, MAX_OFFICERS).map((o) => [o.id, dm(o.x), dm(o.z), dm(o.y), cr(o.a), dm(o.v), (o.down ? 1 : 0) | (o.fire ? 2 : 0) | (o.gang ? 4 : 0) | (o.gun ? 8 : 0) | (((o.kind ?? 0) & 3) << 4) | (o.swing ? 64 : 0)]);
   }
   if (f.gang) {
     out.gs = [(f.gang.alarm ? 1 : 0) | (f.gang.beaten ? 2 : 0) | (f.gang.flee ? 4 : 0) | (f.gang.drive ? 8 : 0), Math.min(1e6, Math.round(f.gang.age)), f.gang.suv];
@@ -191,7 +196,7 @@ export function packWorld(f: WorldFields): WorldWire {
       (g.down ? 1 : 0) | (g.fire ? 2 : 0) | (g.swing ? 4 : 0) | (g.fight ? 8 : 0) | (g.gone ? 16 : 0) | (g.gun ? 32 : 0),
     ]);
   }
-  if (f.heat) out.ht = Math.max(0, Math.min(3, Math.round(f.heat)));
+  if (f.heat) out.ht = Math.max(0, Math.min(5, Math.round(f.heat)));
   if (f.rep?.length) {
     out.rep = f.rep.slice(0, MAX_REPORTS).map((r) => {
       switch (r.k) {
@@ -244,7 +249,7 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
   for (const r of rows(o.wo, 7, MAX_OFFICERS)) {
     const [id, x, z, y, a, v, fl] = r;
     if (!okId(id) || !okPos(x) || !okPos(z) || Math.abs(y) > 1e4 || Math.abs(v) > 500) continue;
-    offs.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, v: v / 10, down: !!(fl & 1), fire: !!(fl & 2), ...(fl & 4 && { gang: true, gun: !!(fl & 8) }) });
+    offs.push({ id, x: x / 10, z: z / 10, y: y / 10, a: a / 100, v: v / 10, down: !!(fl & 1), fire: !!(fl & 2), gun: !!(fl & 8), swing: !!(fl & 64), ...(fl & 4 ? { gang: true } : { kind: (fl >> 4) & 3 }) });
   }
   if (offs.length) f.offs = offs;
   if (Array.isArray(o.gs) && isInt(o.gs[0]) && isInt(o.gs[1]) && o.gs[1] >= 0 && o.gs[1] <= 1e6 && (o.gs[2] === -1 || okId(o.gs[2]))) {
@@ -256,7 +261,7 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
     }
     if (gang.rows.length) f.gang = gang;
   }
-  if (isInt(o.ht) && o.ht >= 1 && o.ht <= 3) f.heat = o.ht;
+  if (isInt(o.ht) && o.ht >= 1 && o.ht <= 5) f.heat = o.ht;
   const rep: Report[] = [];
   for (const r of rows(o.rep, 3, MAX_REPORTS)) {
     const [k, id, a, b] = r;

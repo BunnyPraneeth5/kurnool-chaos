@@ -1,4 +1,5 @@
 import { hasRajStreet, rajPoint } from './rajStreet';
+import { fromPlot } from '../police/sites';
 import type { MapData, Pt, Road } from './types';
 import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
@@ -239,6 +240,12 @@ class Context {
         x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
       }
       this.buildings.add(b.pts, x0, z0, x1, z1);
+    }
+    // The police stations' plots stay free too.
+    for (const s of map.stations ?? []) {
+      const [w, d] = s.plot, ring = [fromPlot(s, -w / 2, 0), fromPlot(s, w / 2, 0), fromPlot(s, w / 2, -d), fromPlot(s, -w / 2, -d)];
+      const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+      this.buildings.add(ring, Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     }
     map.roads.forEach((road, ri) => {
       const hw = road.width / 2;
@@ -804,14 +811,7 @@ function build(map: MapData): Borders {
       addItem('barrier', px, pz, h + Math.PI / 2, 1.4, y);
     }
   }
-  // Police checkposts: at the stations and where the highways leave the city.
-  for (const st of map.police ?? []) {
-    if (nearReviewed(st.x, st.z)) continue;
-    for (const t of [-2.5, 2.5]) {
-      const x = st.x + Math.cos(st.a) * t, z = st.z - Math.sin(st.a) * t;
-      addItem('barrier', x, z, st.a + Math.PI / 2, 1.4, groundY(x, z) + 0.12);
-    }
-  }
+  // Police checkposts where the highways leave the city.
   const exits: { x: number; z: number; h: number; road: Road; d: number }[] = [];
   for (const road of map.roads) {
     if (!/^trunk$/.test(road.kind) || road.bridge || road.lift || road.id === -1) continue;

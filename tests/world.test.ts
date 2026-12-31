@@ -32,11 +32,13 @@ describe('shared world on the wire (task S.3)', () => {
   });
 
   it('cops on foot and stars come through (task S.5)', () => {
-    const f = roundTrip({ offs: [{ id: 77, x: 5.55, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true }], heat: 3 });
-    const man = { id: 78, x: 1, z: 2, y: 0, a: 1, v: 0, down: true, fire: false, gang: true, gun: true };
+    const f = roundTrip({ offs: [{ id: 77, x: 5.55, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true, gun: true, swing: false, kind: 2 }], heat: 5 });
+    const man = { id: 78, x: 1, z: 2, y: 0, a: 1, v: 0, down: true, fire: false, swing: false, gang: true, gun: true };
     expect(roundTrip({ offs: [man, { ...man, id: 79, gun: false }] }).offs).toEqual([man, { ...man, id: 79, gun: false }]); // the Old City gang (A.7c)
-    expect(f.offs).toEqual([{ id: 77, x: 5.6, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true }]);
-    expect(f.heat).toBe(3);
+    expect(f.offs).toEqual([{ id: 77, x: 5.6, z: -6, y: 1, a: 3.1, v: 6.2, down: false, fire: true, gun: true, swing: false, kind: 2 }]); // the black team (A.15b)
+    const lathi = { id: 80, x: 1, z: 2, y: 0, a: 1, v: 0, down: false, fire: false, swing: true, gun: false, kind: 0 };
+    expect(roundTrip({ offs: [lathi] }).offs).toEqual([lathi]);
+    expect(f.heat).toBe(5);
     expect(roundTrip({ heat: 0 }).heat).toBeUndefined();
   });
 

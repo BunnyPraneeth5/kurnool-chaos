@@ -61,6 +61,8 @@ export class Vehicle implements Bumper {
   blown = false;
   /** Ambulance siren and roof lights (it starts on: it was on a call); the Horn button toggles it. */
   siren = true;
+  /** The black team's SUV, stolen (A.15b): the police never lose you in it. */
+  blackTeam = false;
   /** roof lights as last shown by the game */
   lit = false;
   /** Biggest speed lost in a crash during the last drive() call (m/s), for damage. */

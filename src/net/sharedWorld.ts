@@ -7,12 +7,12 @@ import { updateBrakeLights } from './lights';
 import { setAmbulanceLights } from '../modes/visuals';
 import { vehicleColour, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
-import { setPoliceLook } from '../modes/visuals';
+import { setCopLook } from '../police/look';
 import {
   PEOPLE_BUBBLE_M, PEOPLE_DESPAWN_M, SEND_RANGE_M, VEHICLE_BUBBLE_M, VEHICLE_DESPAWN_M, anyFriendNear, keeper, ownerFor, planOwned, shouldAdopt, type Member,
 } from './owners';
 import { MAX_HANDOVERS, type Report, type WireCar, type WireOfficer, type WirePed, type WireThrow, type WorldFields } from './worldWire';
-import { GANG_LOOK, officerLook, riderLook } from '../people/cast';
+import { GANG_LOOK, OFFICER_KINDS, officerLook, riderLook } from '../people/cast';
 import { OnFootPlayer } from '../player/onFoot';
 import { NO_ACTS } from './acts';
 import type { DrawnPed, Ped } from '../ai/pedestrians';
@@ -226,9 +226,9 @@ export class GhostOfficer {
     readonly nid: number,
     public from: string,
     scene: THREE.Scene,
-    gang = false,
+    first: WireOfficer,
   ) {
-    this.fig = new OnFootPlayer(0, 0, 0, gang ? GANG_LOOK : officerLook(nid));
+    this.fig = new OnFootPlayer(0, 0, 0, first.gang ? GANG_LOOK : officerLook(OFFICER_KINDS[first.kind ?? 0] ?? 'constable'));
     scene.add(this.fig.figure);
   }
 
@@ -241,7 +241,7 @@ export class GhostOfficer {
     f.z = s.z;
     f.y = s.y;
     f.a = s.h;
-    f.setActs({ ...NO_ACTS, weapon: this.info.gang && !this.info.gun ? 'lathi' : 'pistol', down: this.info.down, fire: this.info.fire });
+    f.setActs({ ...NO_ACTS, weapon: !this.info.gun ? 'lathi' : !this.info.gang && OFFICER_KINDS[this.info.kind ?? 0] === 'black' ? 'rifle' : 'pistol', down: this.info.down, fire: this.info.fire, swing: !!this.info.swing });
     f.animate(dt, this.info.down ? 0 : s.v);
     f.sync();
     const shot = this.info.fire && !this.firing;
@@ -399,7 +399,7 @@ export class SharedWorld {
     const offs: WireOfficer[] = [];
     for (const o of this.game.combat.officers.list) {
       const f = o.fig;
-      if (o.nid >= 0 && seen(o.nid, f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire });
+      if (o.nid >= 0 && seen(o.nid, f.x, f.z)) offs.push({ id: o.nid, x: f.x, z: f.z, y: f.y, a: f.a, v: f.speed, down: o.hp.isDown, fire: f.acts().fire, swing: f.acts().swing, gun: f.acts().weapon !== 'lathi', kind: OFFICER_KINDS.indexOf(o.kind) });
     }
     for (const o of this.game.combat.street.list) {
       const f = o.fig;
@@ -566,7 +566,7 @@ export class SharedWorld {
       if (!inView(o.x, o.z, VIEW_CARS_M, !!g)) continue;
       hereOffs.add(o.id);
       if (!g) {
-        g = new GhostOfficer(o.id, from, this.scene, o.gang);
+        g = new GhostOfficer(o.id, from, this.scene, o);
         this.offs.set(o.id, g);
       } else if (g.from !== from) {
         g.from = from;
@@ -840,7 +840,7 @@ export class SharedWorld {
       if (g.mesh) this.scene.remove(g.mesh);
       const colour = c.cop ? 0xf4f1ea : vehicleColour(c.type, c.ci), mesh = buildVehicleMesh(c.type, colour);
       setRider(mesh, riderLook(colour, c.type));
-      if (c.cop) setPoliceLook(mesh, true);
+      if (c.cop) setCopLook(mesh, c.block, c.people > 0);
       else addPassengers({ mesh, type: c.type, colour, people: 0 }, c.people);
       this.scene.add(mesh);
       g.mesh = mesh;

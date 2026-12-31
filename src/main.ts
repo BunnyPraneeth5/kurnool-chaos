@@ -13,7 +13,7 @@ import { CityBoardPictures } from './ui/cityBoards';
 import { ShadeMeshes } from './map/shade';
 import { buildRail } from './map/rail';
 import { buildWaterways } from './map/waterways';
-import { buildPoliceStations } from './map/police';
+import { PoliceStations } from './map/police';
 import { buildHospitals } from './map/hospitals';
 import { VillaMeshes } from './map/villasMesh';
 import { PalaceMeshes } from './map/palaceMesh';
@@ -23,6 +23,7 @@ import { setDriveLight } from './vehicles/driveFx';
 import { setVehicleLamps, vehicleWarmup } from './vehicles/models';
 import { peopleToBuild, peopleWarmup } from './people/cast';
 import { setPeopleDetail } from './people/figure';
+import { setPoliceDetail } from './police/fleet';
 import { JunctionScenery } from './map/signals';
 import { BorderMeshes } from './map/bordersMesh';
 import { createSky } from './world/sky';
@@ -100,6 +101,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // High graphics: lamps brighter than white, with a glow (glow.ts). Phones draw straight to the screen.
   const quality = detectQuality();
   setPeopleDetail(quality.level);
+  setPoliceDetail(quality.level);
   const glows = quality.level === 'high' && canGlow();
   if (quality.level === 'high' && !glows) console.warn('This graphics chip has no bright-light buffers: lamps are drawn without glow.');
   let renderer: THREE.WebGLRenderer;
@@ -215,7 +217,11 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
         return b;
       },
       () => buildLandmarkModels(map),
-      () => buildPoliceStations(map),
+      () => {
+        const p = new PoliceStations(map);
+        sky.onLook((l) => p.setGlow(l.windows));
+        return p;
+      },
       () => buildHospitals(map),
       () => {
         const v = (villas = new VillaMeshes(map, quality));

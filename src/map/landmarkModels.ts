@@ -156,7 +156,6 @@ function fortModel(pin: Landmark, b: Building) {
 
 const CIVIC_PINS = {
   'college-library': [2110.8, -1302.1],
-  'ii-town-police': [2692.6, -2787.1],
   'collectorate': [2369.2, -971.2],
   'municipal-office': [2219.4, -3071.7],
   'abdul-wahab-gumbaj': [2846.8, -2023.3],
@@ -204,7 +203,7 @@ function facadeBuildings(map: MapData): Map<FacadeId, Building> {
 export function landmarkWallColours(map: MapData): Map<Building, number> {
   const colours: Record<FacadeId, number> = {
     station: 0xe0d9c2, ggh: 0xf1d9aa, museum: 0xe6d49a,
-    'college-library': 0xe2d9bb, 'ii-town-police': 0xe4d6c9, collectorate: 0xc9bb9b,
+    'college-library': 0xe2d9bb, collectorate: 0xc9bb9b,
     'municipal-office': 0x40576b, 'abdul-wahab-gumbaj': 0xa69b87,
     'district-court': 0xe0d6c7, 'indoor-stadium': 0xe1d7c9,
     'raj-vihar-hotel': 0xe4e0cf,
@@ -428,12 +427,6 @@ const RAJ_ISLAND_RING: Pt[] = [
   [2.2, -0.83], [0.4, 2.17], [0, 2.33], [-0.4, 2.17], [-2.2, -0.83],
 ];
 const OUTDOOR_STAND_CENTRE: Pt = [2124, -2928];
-const POLICE_WALL_OUT = 1.6;
-const POLICE_WALL_DEPTH = 0.22;
-
-function policeWallPanels(front: Front) {
-  return [-0.33, 0.33].map((f) => ({ x: f * front.width, width: front.width * 0.32 }));
-}
 
 /** The low curving concrete seating on the northern side of the outdoor field. */
 function outdoorStandRow(radius: number): Pt[] {
@@ -483,11 +476,6 @@ export function civicFixtureWalls(map: MapData): Pt[][] {
     const rear = outdoorStandRow(112);
     const front = outdoorStandRow(106);
     rings.push([...front, ...rear.reverse(), front[0]]);
-  }
-  const police = facadeBuildings(map).get('ii-town-police');
-  const front = police && eastFront(police);
-  if (front) for (const panel of policeWallPanels(front)) {
-    rings.push(fixtureOutline(front, panel.x, POLICE_WALL_OUT, panel.width, POLICE_WALL_DEPTH));
   }
   return rings;
 }
@@ -708,22 +696,6 @@ function civicFacadeModel(id: CivicFacade, b: Building): THREE.Group | null {
     m.box(0, 1.5, 0.11, 3.2, 2.6, 0.18, glass);
     m.box(0, 3.09, 0.68, 5.1, 0.28, 1.42, 0xc6b891);
     board(group, label.name, label.nameTe, Math.min(11.3, width - 1), 1.24, 0, h - 1.16, 0.19, '#3e5a6e', '#fff8e8');
-  } else if (id === 'ii-town-police') {
-    m.box(0, h - 0.24, 0.15, width, 0.46, 0.42, 0xe5d9c5);
-    m.box(0, 3.14, 0.29, width, 0.30, 0.69, 0xd5c1af);
-    for (const x of [-0.38, -0.17, 0.13, 0.36]) {
-      m.box(x * width, 4.49, 0.08, 2.28, 1.22, 0.1, glass);
-      m.box(x * width, 1.97, 0.08, 1.97, 0.91, 0.1, 0x57554b);
-    }
-    m.box(0, 1.39, 0.13, 2.15, 2.56, 0.21, 0x544941);
-    for (const panel of policeWallPanels(front)) {
-      const y = groundY(...front.point(panel.x, POLICE_WALL_OUT)) - group.position.y;
-      m.box(panel.x, y + 0.47, POLICE_WALL_OUT, panel.width, 1.02, POLICE_WALL_DEPTH, 0xcdc2a7);
-      m.box(panel.x, y + 1.36, POLICE_WALL_OUT, panel.width, 0.065, 0.09, 0x465452);
-      for (let dx = 0.22 - panel.width / 2; dx < panel.width / 2; dx += 0.38)
-        m.box(panel.x + dx, y + 1.16, POLICE_WALL_OUT, 0.05, 0.43, 0.07, 0x465452);
-    }
-    board(group, label.name, label.nameTe, 6.2, 1.04, 0, 3.67, 0.66, '#224760', '#fff8e8');
   } else if (id === 'municipal-office') {
     for (const y of [2.5, 5.13, h - 0.82]) m.box(0, y, 0.17, width, 0.22, 0.49, 0xddd7c9);
     m.box(0, h - 0.28, 0.11, width, 0.55, 0.34, 0x758798);

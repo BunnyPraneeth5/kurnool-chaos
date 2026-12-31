@@ -2,6 +2,10 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Houses and trees on the station plots are cleared when the map is loaded, not in the map file | The map stays as built; drawing, walls and footpaths all use the cleared one |
+| 2026-12-31 | Two Town's front after the real photo is replaced by the big town station; the Police Quarters board moved 10 m | One style for all stations; the board stood on the Traffic station's plot |
+| 2026-12-31 | A stolen black SUV keeps 4 stars, cannot go into the garage, and its lamps are off | They know their own SUV |
+| 2026-12-31 | The clear shields stay in the pictures only | Not needed for how the black team fights |
 | 2026-12-31 | Police stations get three styles, chosen by the ground: big on corner and main-road plots, a bungalow on open land, a narrow one in tight lanes | Bunny: 2 or 3 styles, according to the layout where they are |
 | 2026-12-31 | A police star needs a real crime and a witness: a person within 45 m rings for 10 s, police who see it react in 2 s. Nobody saw it: no case | Bunny: no stars straight away, only for a valid reason, and only if people or police noticed |
 | 2026-12-31 | A red light never brings the police (points and the radio joke stay) | Bunny |

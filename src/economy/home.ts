@@ -119,7 +119,7 @@ export class Home {
     for (const v of g.vehicles) {
       if (v === g.car || v.blown || v.wreck > 0 || Math.abs(v.speed) > 0.3 || !v.mesh.visible) continue;
       const i = this.bays.findIndex((_, k) => this.inBay(v, k));
-      if (i < 0 || this.cars[i] === v || !fits(v.type)) continue;
+      if (i < 0 || this.cars[i] === v || !fits(v.type) || v.blackTeam) continue;
       this.park(v, i);
     }
     this.t += dt;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stationShells } from './stationPlans';
 import type { MapData, Pt } from './types';
 import { groundY } from './terrain';
 import { decode, poleSpots } from './props';
@@ -125,7 +126,7 @@ export class ShadeMeshes extends THREE.Group {
       return b;
     };
 
-    for (const b of map.buildings) {
+    for (const b of [...map.buildings, ...stationShells(map)]) {
       const n = b.pts.length;
       if (n < 3) continue;
       const mb = at(b.pts[0][0], b.pts[0][1]);

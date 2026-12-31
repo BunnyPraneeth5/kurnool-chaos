@@ -5,6 +5,7 @@ import { Vehicle } from '../vehicles/vehicle';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
 import { hullDistance, overlap, type Bumper } from '../vehicles/hull';
 import { runOverDamage } from '../vehicles/ram';
+import type { Cop } from '../ai/cops';
 import { addDent, hitSide, setDamageLook } from '../vehicles/models';
 import type { OnFootPlayer } from '../player/onFoot';
 import type { TrafficCar } from '../ai/traffic';
@@ -69,6 +70,9 @@ const GANG_VIEW_M = 260;
 const WATCH_SUV_M = CHASE_M + 60;
 /** The boss's SUV is armoured: weapons do this part of their damage to it. Ramming does more. */
 const SUV_ARMOUR = 0.25;
+/** The black team's vehicles take less from every hit (A.15b): the van is very strong. */
+const COP_ARMOUR: Partial<Record<VehicleType, number>> = { suv: 0.7, lorry: 0.25 };
+const copArmour = (type: VehicleType, cop: boolean): number => (cop ? COP_ARMOUR[type] ?? 1 : 1);
 /** A ram counts from this closing speed (m/s), at most this much, and once in this time. */
 const RAM_MIN = 2, RAM_MOST = 26, RAM_EVERY_S = 0.7;
 /** How much of the crash our own vehicle takes when it rams him. */
@@ -559,6 +563,11 @@ export class Combat {
       // Hit a traffic vehicle's driver side slowly enough: carjack.
       if (t.kind === 'traffic' && w.id === 'fists' && Math.abs((t.agent as TrafficCar).speed) < CARJACK_SPEED && (t.agent as TrafficCar).wreck <= 0) {
         g.carjack(t.agent as TrafficCar);
+        return;
+      }
+      // A black SUV whose men are out (A.15b).
+      if (t.kind === 'cop' && w.id === 'fists' && g.canSteal(t.agent as Cop)) {
+        g.stealSuv(t.agent as Cop);
         return;
       }
       // The same on a friend's traffic vehicle (Phase S): their phone lets it go.
@@ -1137,7 +1146,7 @@ export class Combat {
       this.blast(a.x, a.y, a.z, WRECK_BLAST.radius, WRECK_BLAST.damage, WRECK_BLAST.damage, 'wreck');
       return;
     }
-    a.hp = Math.max(0, a.hp - n);
+    a.hp = Math.max(0, a.hp - n * copArmour(a.type, cop));
     if (from) addDent(a.mesh, hitSide(a.mesh, from.x, from.z));
     setDamageLook(a.mesh, a.hp);
     if (a.hp <= 0) {
@@ -1156,7 +1165,7 @@ export class Combat {
       return;
     }
     // Points for the wreck here, as for our own traffic (its phone gives none).
-    c.dmgSent += n;
+    c.dmgSent += n * copArmour(c.type, c.info.cop);
     if (!c.info.wreck && !c.info.blown && !c.wreckedByUs && c.info.hp - c.dmgSent <= 0) {
       c.wreckedByUs = true;
       this.game.chaos.add(CHAOS.wreck, c.info.cop ? 'Cop car wrecked' : 'Wrecked', EARN.smash);
@@ -1264,6 +1273,13 @@ export class Combat {
       home: this.home,
     });
     for (const s of res.shots) {
+      if (s.lathi) {
+        sound.thud(0.35);
+        if (!s.hit) continue;
+        this.blame(POLICE);
+        this.hurt(s.damage, s.from);
+        continue;
+      }
       const tx = p.x + (s.hit ? 0 : (Math.random() - 0.5) * 3), tz = p.z + (s.hit ? 0 : (Math.random() - 0.5) * 3);
       this.effects.flash(s.from.x, s.from.y, s.from.z, 0.14);
       this.effects.tracer(s.from.x, s.from.y, s.from.z, tx, p.y + 1.1, tz, 0xff8a7a);
