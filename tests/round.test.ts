@@ -4,11 +4,11 @@ import { huntMode } from '../src/modes/hunt';
 import { chorPoliceMode } from '../src/modes/chorPolice';
 import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
-import { ctx } from './helpers';
+import { ctx, fights } from './helpers';
 
 import { raceMode } from '../src/modes/streetRace';
 import type { MapData } from '../src/map/types';
-const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode };
+const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode, ...fights };
 
 function fakeRoom(myId: string, host: string) {
   const sent: Record<string, unknown>[] = [];

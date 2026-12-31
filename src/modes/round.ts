@@ -15,6 +15,8 @@ export const RESULTS_MS = 10000;
 /** F.10: a proposed game waits this long for friends to join, then starts with whoever did. */
 export const PROPOSE_MS = 30000;
 const KEEPALIVE_MS = 4000;
+/** Changes that need not be out at once (knock-outs in a fight) are sent together, at most this often. */
+const SOON_MS = 1000;
 const PHASES: readonly Phase[] = ['lobby', 'countdown', 'playing', 'results'];
 
 function freshState(): RoundState {
@@ -43,6 +45,11 @@ function strRecord(v: unknown): Record<string, string> {
   return out;
 }
 
+/** How long a mode's round is: its own length, or one of the usual ones. */
+export function lengthOf(mode: GameMode, mins: number): number {
+  return mode.mins ?? ((ROUND_MINUTES as readonly number[]).includes(mins) ? mins : 5);
+}
+
 /** Validates a received round state; null if it is not one. */
 export function parseRound(v: unknown, modes: Record<ModeId, GameMode>): RoundState | null {
   if (!v || typeof v !== 'object') return null;
@@ -56,7 +63,7 @@ export function parseRound(v: unknown, modes: Record<ModeId, GameMode>): RoundSt
     rev,
     phase: o.phase as Phase,
     mode: o.mode as ModeId,
-    mins: (ROUND_MINUTES as readonly number[]).includes(mins) ? mins : 5,
+    mins: lengthOf(modes[o.mode as ModeId], mins),
     ready: strArray(o.ready),
     players: strArray(o.players),
     scores: numRecord(o.scores),
@@ -71,6 +78,9 @@ export function parseRound(v: unknown, modes: Record<ModeId, GameMode>): RoundSt
   };
 }
 
+/** What the round flow needs of a room; playing alone has a stand-in (src/modes/solo.ts). */
+export type RoundRoom = Pick<Room, 'myId' | 'hostId' | 'isHost' | 'players' | 'sendGame'>;
+
 export class RoundController {
   state: RoundState = freshState();
   /** Called whenever the state changes (UI refresh). */
@@ -83,11 +93,13 @@ export class RoundController {
   private phaseEndAt = 0; // local performance.now() when this phase ends
   private goAt = 0; // local performance.now() of Go
   private lastSent = -Infinity;
+  /** Something changed that friends should hear about soon. */
+  private soon = false;
   private hiddenWall = 0;
   private hiddenPerf = 0;
 
   constructor(
-    private readonly room: Room,
+    private readonly room: RoundRoom,
     private readonly game: Game,
     readonly ctx: ModeCtx,
     readonly modes: Record<ModeId, GameMode>,
@@ -151,6 +163,11 @@ export class RoundController {
     this.commit({ ...this.state, mins });
   }
 
+  /** Players the picked game needs to start. */
+  get needed(): number {
+    return this.mode.minPlayers ?? 2;
+  }
+
   /** Who joined the proposed game and is still here. */
   joined(): string[] {
     const here = new Set(this.room.players.map((p) => p.id));
@@ -161,7 +178,7 @@ export class RoundController {
   start(): boolean {
     if (!this.isHost || this.state.phase !== 'lobby') return false;
     const players = this.state.by ? this.joined() : this.room.players.map((p) => p.id);
-    if (players.length < 2) return false;
+    if (players.length < this.needed) return false;
     const setup = this.modes[this.state.mode].setup(players, this.state.mins, this.ctx, pickOf(this.state));
     this.commit({
       ...this.state,
@@ -176,6 +193,11 @@ export class RoundController {
       elapsedMs: 0,
     });
     return true;
+  }
+
+  /** Playing alone: end the round now, with its results. */
+  stop(): void {
+    if (this.isHost && this.state.phase === 'playing' && this.state.players.length === 1 && this.inRound) this.finishRound();
   }
 
   // --- F.10: anyone proposes a game from SeemaFonu; friends join on their own phone ---
@@ -286,9 +308,9 @@ export class RoundController {
       } else if (s.phase === 'lobby' && s.by && (now >= this.phaseEndAt || !this.room.players.some((p) => p.id === s.by))) {
         // Time is up (or the proposer left): start with whoever joined, or let it go.
         if (!this.start()) this.commit({ ...s, by: '', ready: [], data: {}, leftMs: 0 });
-      } else if (s.phase === 'lobby' && s.by && this.joined().length >= 2 && this.joined().length === this.room.players.length) {
+      } else if (s.phase === 'lobby' && s.by && this.joined().length >= this.needed && this.joined().length === this.room.players.length) {
         this.start(); // everyone joined: no need to wait
-      } else if (now - this.lastSent > KEEPALIVE_MS) {
+      } else if (now - this.lastSent > (this.soon ? SOON_MS : KEEPALIVE_MS)) {
         // Also in the lobby (P.4): a lost state would leave a friend behind after an area vote.
         this.broadcast();
       }
@@ -313,9 +335,8 @@ export class RoundController {
     this.claim({ kind: 'catch', target, stun: true });
   }
 
-  // --- internals ---
-
-  private claim(c: Claim): void {
+  /** Tell the host something happened that the mode counts (a catch, a knock-out). */
+  claim(c: Claim): void {
     if (this.isHost) this.handleClaim(this.room.myId, c);
     else this.room.sendGame({ k: 'claim', c });
   }
@@ -326,9 +347,10 @@ export class RoundController {
     const next: RoundState = { ...s, scores: { ...s.scores }, roles: { ...s.roles }, data: structuredClone(s.data), elapsedMs: this.elapsedMs() };
     const changed = this.mode.claim(next, from, c, this.ctx);
     if (!changed) return;
-    if (changed === 'quiet') {
-      // Kept here and sent with the next keep-alive (every 4 s).
+    if (changed === 'quiet' || changed === 'soon') {
+      // Kept here and sent with the next keep-alive (every 4 s), or within a second.
       this.state = next;
+      if (changed === 'soon') this.soon = true;
       this.onChange();
       return;
     }
@@ -339,7 +361,7 @@ export class RoundController {
     const s = this.state;
     if (s.phase !== 'lobby' || s.by || !(mode in this.modes) || this.modes[mode].available === false) return;
     if (!this.room.players.some((p) => p.id === from)) return;
-    const m = (ROUND_MINUTES as readonly number[]).includes(mins) ? mins : 5;
+    const m = lengthOf(this.modes[mode], mins);
     const pick = raw == null ? null : (this.modes[mode].cleanPick?.(raw, this.ctx) ?? null);
     this.commit({ ...s, mode, mins: m, by: from, ready: [from], data: pick ? { pick } : {}, leftMs: PROPOSE_MS, elapsedMs: 0 });
   }
@@ -398,6 +420,7 @@ export class RoundController {
     const s = { ...this.state, leftMs: this.leftMs(now), elapsedMs: this.elapsedMs(now) };
     this.room.sendGame({ k: 'state', s });
     this.lastSent = now;
+    this.soon = false;
   }
 
   /** Take a new state: timers, moving to start spots, back to the lobby. */
@@ -412,7 +435,8 @@ export class RoundController {
     const newRound = next.round !== prev.round;
     if (mine && next.phase === 'countdown' && (newRound || prev.phase !== 'countdown')) {
       const spot = this.modes[next.mode].startSpot(me, next, this.ctx);
-      this.game.driveCar(this.ctx.slotOf(me), spot.x, spot.z, spot.heading);
+      if (this.modes[next.mode].onFoot) this.game.toFoot(spot.x, spot.z, spot.heading);
+      else this.game.driveCar(this.ctx.slotOf(me), spot.x, spot.z, spot.heading);
       this.game.startRound(next.mode);
     }
     if (next.phase === 'results' && prev.phase !== 'results') {

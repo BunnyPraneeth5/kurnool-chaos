@@ -7,10 +7,10 @@ import type { MapData } from '../src/map/types';
 import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
 import { winningArea } from '../src/world/areas';
-import { ctx } from './helpers';
+import { ctx, fights } from './helpers';
 
 // Task P.4: the room votes on where to start; the host's state moves everyone there once.
-const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode };
+const modes = { race: raceMode({ landmarks: [] } as unknown as MapData, null as never), chor: chorPoliceMode, hunt: huntMode, ...fights };
 
 /** Three phones in one room, wired so the host's messages reach the others. */
 function threeTabs() {

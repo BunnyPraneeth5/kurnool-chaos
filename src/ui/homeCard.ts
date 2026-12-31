@@ -48,7 +48,7 @@ export class HomeCard {
     if (this.spot === 'bed') return `bed|${home.cannotSleep()}`;
     if (this.spot === 'garage') return `garage|${home.garage().map((c) => `${c.name}${c.here}`)}`;
     const list = (x: { have: readonly WeaponId[]; ammo: Partial<Record<WeaponId, number>> } | null): string => (x ? x.have.map((id) => `${id}${x.ammo[id] ?? ''}`).join() : '-');
-    return `cupboard|${list(g.combat.inv)}|${list(home.cupboard)}`;
+    return `cupboard|${list(g.combat.own)}|${list(home.cupboard)}`;
   }
 
   private button(name: string, about: string, run: () => void, why: string | null = null): HTMLButtonElement {
@@ -100,7 +100,7 @@ export class HomeCard {
     };
     return [
       title,
-      row('Put in:', combat.inv, 'You carry no weapons', (id) => home.put(id)),
+      row('Put in:', combat.own, 'You carry no weapons', (id) => home.put(id)),
       row('Take out:', cup, 'Empty. What you put in stays here, even when you close the game', (id) => home.take(id)),
     ];
   }

@@ -30,6 +30,9 @@ import { sound } from '../audio/sound';
 import { finishTime, isRace, raceMode, wonRace } from '../modes/streetRace';
 import type { ModeCtx, RoundState } from '../modes/types';
 import { goToBlocked } from '../modes/goTo';
+import { fightMode } from '../modes/fight';
+import { fightCity } from '../modes/fightPlaces';
+import { FightPlay } from '../modes/fightPlay';
 
 // Everything that runs while you are in a room: spawn point, friends' models,
 // sending our state, the room panel (go to, block, kick, rename, leave), chat,
@@ -235,7 +238,8 @@ export function startRoomSession(
     return isArea(st.area) ? areaStart(map, game.roads, st.area, ctx.slotOf(id), st.areaRev) : lobbySpot(lobby, ctx.slotOf(id));
   };
   const race = raceMode(map, game.life.graph);
-  const rounds: RoundController = new RoundController(r, game, ctx, { race, hunt: huntMode, chor: chorPoliceMode }, homeSpot);
+  const arena = fightCity(game.life.graph, game.world);
+  const rounds: RoundController = new RoundController(r, game, ctx, { brawl: fightMode('brawl', arena), tdm: fightMode('tdm', arena), race, hunt: huntMode, chor: chorPoliceMode }, homeSpot);
   game.roomRace = () => (isRace(rounds.state.mode) ? race.places(rounds.state, ctx) : []);
   rounds.onArea = (area, rev) => {
     const sp = areaStart(map, game.roads, area, r.self.slot, rev);
@@ -243,6 +247,18 @@ export function startRoomSession(
     game.toast(`Starting in ${AREAS[area].name}`);
   };
   const gameUi = new GameUi(rounds, r, camera);
+  // Brawl and Team Deathmatch: the host's phone runs the bots and sends them with its state.
+  const fight = new FightPlay(game, scene, camera, rounds, arena, {
+    myId: r.myId,
+    isHost: () => r.isHost,
+    hostId: () => r.hostId,
+    nickOf: ctx.nickOf,
+    friends: () => remotes.bodies(),
+    posOf: (id) => remotes.posOf(id),
+    senderTime: (id, now) => remotes.senderTime(id, now),
+    delayMs: () => interpDelayMs(r.players.length),
+  });
+  sync.onSent = () => fight.sent();
   // F.10: games are proposed and joined from the Aatalu app; whoever does not join keeps free roaming.
   exits.menu.add(gamesPage(rounds, r, exits.event, () => exits.menu.refresh('games'), race.courseFor, game.minimap.city), 'shop');
   const beacon = new Beacon(scene);
@@ -391,11 +407,12 @@ export function startRoomSession(
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
     world.receive(st.id, st.t, st.world, recv);
-    const { world: _w, econ, fround, events, ...pose } = st;
+    const { world: _w, econ, fround, events, bots, ...pose } = st;
     void _w;
     if (fround) game.freeRound.receive(st.id, fround);
     if (events) game.events.receive(st.id, events);
     remotes.push(pose, recv);
+    if (bots) fight.receive(st.id, bots, st.t);
     const blocked = hud.isBlocked(st.id);
     game.econ.receive(st.id, blocked ? {} : (econ ?? {}), remotes.posOf(st.id));
     if (econ?.m !== undefined && moneyOf.get(st.id) !== econ.m) {
@@ -406,13 +423,14 @@ export function startRoomSession(
     if (st.t <= (lastHitT.get(st.id) ?? -Infinity)) return;
     lastHitT.set(st.id, st.t);
     for (const [to, d, k] of st.hits) {
+      if (to.startsWith('bot:')) fight.friendHit(st.id, to, d, k);
       if (to !== r.myId || !canHit(st.id)) continue;
       game.combat.takeFriendHit(remotes.posOf(st.id), d, k, st.id);
     }
   };
   /** May these two players hit each other now? Free roam yes; in rounds the mode decides. */
   const canHit = (other: string): boolean => !hud.isBlocked(other) && mayHit(rounds.state, r.myId, other);
-  game.combat.friends = () => remotes.bodies();
+  game.combat.friends = () => [...remotes.bodies(), ...fight.bodies()];
   game.combat.canHitFriend = canHit;
   game.combat.onStun = (id) => rounds.stun(id);
   game.combat.onSharedWreck = (i, blown) => void r.sendWreck(i, blown);
@@ -439,7 +457,7 @@ export function startRoomSession(
   r.onKicked = exits.onKicked;
   chat.notice(r.players.length <= 1 ? `Room ${r.code} is ready on Jagannatha Gattu: tap Share to invite friends. You are the host.` : `You joined room ${r.code} on Jagannatha Gattu`);
 
-  if (import.meta.env.DEV) Object.assign(window, { __remotes: remotes, __sync: sync, __world: world, __chat: chat, __hud: hud, __rounds: rounds, __gameUi: gameUi });
+  if (import.meta.env.DEV) Object.assign(window, { __remotes: remotes, __sync: sync, __world: world, __chat: chat, __hud: hud, __rounds: rounds, __gameUi: gameUi, __fight: fight });
 
   return {
     before: (dt) => {
@@ -472,10 +490,15 @@ export function startRoomSession(
         if (p.id === r.myId) continue;
         const pose = remotes.poseOf(p.id);
         if (pose) game.minimap.friends.push({ x: pose.x, z: pose.z, colour: colourOf(p), rampage: fr.isRampage(p.id) || evd.isWanted(p.id) });
+        remotes.setTeam(p.id, fight.colourOf(p.id));
       }
+      game.minimap.friends.push(...fight.dots());
+      remotes.ambulances = !fight.on;
       gameUi.update();
       document.body.classList.toggle('inround', rounds.inRound);
       remotes.update(dt, now, r.players.length);
+      fight.update(dt, now);
+      sync.extra = fight.wire;
       world.update(dt, now);
       checkRide();
       game.extraCars = [...remotes.carColliders, ...world.carBumpers];

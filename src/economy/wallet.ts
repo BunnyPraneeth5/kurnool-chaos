@@ -25,8 +25,12 @@ export class Wallet {
   /** Changes on screen (HUD counter, a +/- pop). */
   onChange: (money: number, delta: number) => void = () => {};
 
+  /** During a fight mode nothing is earned or lost. */
+  frozen = false;
+
   /** Gain (or, negative, lose) money; never below 0. Returns what really changed. */
   add(n: number): number {
+    if (this.frozen) return 0;
     const before = this.money;
     this.money = Math.max(0, Math.round(this.money + n));
     const d = this.money - before;
@@ -40,7 +44,7 @@ export class Wallet {
 
   /** Pay `n`; false (and nothing paid) if there is not enough. */
   spend(n: number): boolean {
-    if (n < 0 || this.money < n) return false;
+    if (n < 0 || this.money < n || this.frozen) return false;
     this.add(-n);
     return true;
   }

@@ -7,7 +7,7 @@ import { raceMode } from '../src/modes/streetRace';
 import type { Room } from '../src/net/room';
 import type { Game } from '../src/game';
 import type { MapData } from '../src/map/types';
-import { ctx, state } from './helpers';
+import { ctx, state, fights } from './helpers';
 
 // Games choice (Bunny, 2026-12-11): three games, the proposer picks the places, the weapon
 // drop lands anywhere, festival night is held.
@@ -34,7 +34,7 @@ describe('city events', () => {
       if (d.live) seen.add(d.live.kind);
     }
     expect(seen.has('festival')).toBe(false);
-    expect(seen.size).toBeGreaterThan(2);
+    expect([...seen].sort()).toEqual(['drop', 'wanted']);
   });
 
   it('the weapon drop picks a road spot 300 to 1200 m from a player, not the last one again', () => {
@@ -93,7 +93,7 @@ describe('Chor–Police play area', () => {
 });
 
 describe('proposals carry the pick', () => {
-  const modes = { race: raceMode(map, null as never), chor, hunt };
+  const modes = { race: raceMode(map, null as never), chor, hunt, ...fights };
   const make = (myId: string) => {
     const sent: Record<string, unknown>[] = [];
     const room = { myId, hostId: 'a', get isHost() { return myId === 'a'; }, players: [{ id: 'a' }, { id: 'b' }], sendGame: (p: Record<string, unknown>) => (sent.push(p), true) };

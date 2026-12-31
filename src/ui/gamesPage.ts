@@ -1,11 +1,12 @@
 // Aatalu (Games) on SeemaFonu (task F.10): propose Race, Landmark hunt or Chor–Police to the
 // room, and pick where (Bunny, 2026-12-11: race from/to, the hunt's landmarks in order, the
 // Chor–Police area), one step at a time; friends join from their own phone, and whoever does not join keeps free roaming.
+// Brawl and Team Deathmatch (2026-12-31): the place, the level, then weapons and ammo; these also work
+// alone, against bots.
 // Also the next city event and the start-area vote (P.4, moved here from the lobby card).
 // All player text is set with textContent.
 
-import type { Room } from '../net/room';
-import type { RoundController } from '../modes/round';
+import type { RoundController, RoundRoom } from '../modes/round';
 import { ROUND_MINUTES, type ModeId } from '../modes/types';
 import { AREAS, AREA_IDS, isArea, winningArea, type AreaId } from '../world/areas';
 import { btn, h, type MenuPage } from './menu';
@@ -13,8 +14,10 @@ import { mmss } from './phoneWidgets';
 import { RACE_WAYS, WAY_NAME, raceMinutes, raceSpots, type Course, type RacePick, type RaceWay } from '../modes/streetRace';
 import { routeMap } from './routeMap';
 import { MAX_PICK } from '../modes/hunt';
+import { AMMO, AMMO_IDS, EXTRA_WEAPONS, FIGHT_AREAS, LEVELS, LEVEL_TEXT, isFight, type AmmoId, type Level } from '../modes/fight';
+import { WEAPONS, type WeaponId } from '../combat/weapons';
 
-export function gamesPage(rounds: RoundController, room: Room, event: () => { value: string; sub: string } | null, redraw: () => void, courseFor: (p: RacePick) => Course | null, city: HTMLCanvasElement): MenuPage {
+export function gamesPage(rounds: RoundController, room: RoundRoom, event: () => { value: string; sub: string } | null, redraw: () => void, courseFor: (p: RacePick) => Course | null, city: HTMLCanvasElement, solo = false, blocked: () => string | null = () => null): MenuPage {
   let mins: number = 5;
   // The game being set up before it is proposed, and its picked places.
   let picking: ModeId | null = null;
@@ -24,6 +27,10 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
   let to = '';
   let order: string[] = [];
   let area: AreaId = 'city';
+  let place: AreaId = 'oldcity';
+  let level: Level = 'normal';
+  let ammo: AmmoId = 'normal';
+  let arms: WeaponId[] = ['pistol'];
   const map = rounds.ctx.map;
   const spots = raceSpots(map);
   const spotName = (id: string): string => spots.find((x) => x.id === id)?.name ?? id;
@@ -44,9 +51,11 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
     const mode = rounds.modes[s.mode];
     if (s.phase === 'countdown' || s.phase === 'playing') {
       const mine = s.players.includes(room.myId);
+      const end = mine && s.phase === 'playing' && s.players.length === 1 ? [btn('End the game', '', () => rounds.stop())] : [];
       return section(
         mine ? `Playing ${mode.name}` : `Friends are playing ${mode.name}`,
         h('p', '', mine ? 'Your game is on. Free roam comes back after the results.' : `${s.players.map(nick).join(', ')} are in a game. You keep free roaming.`),
+        ...end,
       );
     }
     if (s.phase === 'results') return section('Game over', h('p', '', 'Results on screen. Propose the next one in a few seconds.'));
@@ -55,8 +64,8 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
       const meIn = joined.includes(room.myId);
       const row = h('div', 'gprow');
       if (s.by === room.myId) {
-        const go = btn(joined.length < 2 ? 'Waiting for friends' : 'Start now', 'primary', () => rounds.goNow());
-        go.disabled = joined.length < 2;
+        const go = btn(joined.length < rounds.needed ? 'Waiting for friends' : 'Start now', 'primary', () => rounds.goNow());
+        go.disabled = joined.length < rounds.needed;
         row.append(go, btn('Cancel', '', () => rounds.cancel()));
       } else {
         row.append(btn(meIn ? 'Leave' : 'Join', meIn ? '' : 'primary', () => rounds.toggleReady()));
@@ -70,6 +79,7 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
     }
     if (picking) return setupGame(picking);
     // Nothing proposed: pick a game, then where.
+    const why = blocked();
     const list = h('div', 'gpmodes');
     for (const m of Object.values(rounds.modes)) {
       const b = btn('', 'gpmode', set(() => {
@@ -77,12 +87,12 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
         step = 0;
       }));
       b.append(h('b', '', m.name), h('span', '', m.blurb));
-      if (m.available === false || room.players.length < 2) b.disabled = true;
+      if (m.available === false || !!why || room.players.length < (m.minPlayers ?? 2)) b.disabled = true;
       list.append(b);
     }
     return section(
       'Start a game',
-      h('p', '', room.players.length < 2 ? 'Games need at least 2 players. Share the room code first.' : 'Pick one, then where. Friends get an invite; whoever joins plays, the rest keep free roaming.'),
+      h('p', '', why ? why : room.players.length < 2 ? 'Alone you can play Brawl and Team Deathmatch against bots. The others need friends in a room.' : 'Pick one, then where. Friends get an invite; whoever joins plays, the rest keep free roaming.'),
       list,
     );
   };
@@ -98,7 +108,7 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
   /** One question at a time (Bunny, 2026-12-29): the places, the way, the length, then Propose. */
   const setupGame = (id: ModeId): HTMLElement => {
     const m = rounds.modes[id];
-    const steps = id === 'race' ? ['Where does it start?', 'Where does it finish?', 'Which way?'] : [id === 'hunt' ? 'Which landmarks, in order?' : 'Where to play?', 'How long?'];
+    const steps = id === 'race' ? ['Where does it start?', 'Where does it finish?', 'Which way?'] : isFight(id) ? ['Where to fight?', 'How hard?', 'Which weapons?'] : [id === 'hunt' ? 'Which landmarks, in order?' : 'Where to play?', 'How long?'];
     const kids: HTMLElement[] = [h('p', 'gpstep', `Step ${step + 1} of ${steps.length} · ${steps[step]}`)];
     const go = (n: number): void => {
       step = n;
@@ -157,6 +167,31 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
       ok = !!pick && !!chosen;
       length = chosen ? raceMinutes(chosen.distance) : mins;
       kids.push(cards, h('p', 'gpsmall', chosen ? `${chosen.gates.length} checkpoints. Up to ${length} min; it ends when everyone finishes.` : 'No road between these two. Go back and pick another finish.'));
+    } else if (isFight(id) && step === 0) {
+      kids.push(options(FIGHT_AREAS.map((x) => ({ id: x, name: AREAS[x].name })), (x) => x === place, (x) => {
+        place = x as AreaId;
+        go(1);
+      }));
+      kids.push(h('p', 'gpsmall', 'Everyone starts and comes back here. You can roam anywhere.'));
+    } else if (isFight(id) && step === 1) {
+      kids.push(options(LEVELS.map((x) => ({ id: x, name: LEVEL_TEXT[x].name })), (x) => x === level, (x) => {
+        level = x as Level;
+        go(2);
+      }));
+      for (const x of LEVELS) kids.push(h('p', 'gpsmall', `${LEVEL_TEXT[x].name}: ${LEVEL_TEXT[x].about.toLowerCase()}.`));
+    } else if (isFight(id)) {
+      kids.push(h('p', '', 'Everyone has fists and the bat. Add what you like, the same for all.'));
+      const toggles = h('div', 'gprow gparms');
+      for (const w of EXTRA_WEAPONS) toggles.append(btn(WEAPONS[w].name, arms.includes(w) ? 'primary' : '', set(() => (arms = arms.includes(w) ? arms.filter((x) => x !== w) : [...arms, w]))));
+      const quick = h('div', 'gprow');
+      quick.append(btn('All', '', set(() => (arms = [...EXTRA_WEAPONS]))), btn('None', '', set(() => (arms = []))));
+      const much = h('div', 'gprow');
+      much.append(h('span', 'gpsmall', 'Ammo'));
+      for (const x of AMMO_IDS) much.append(btn(AMMO[x].name, x === ammo ? 'primary' : '', set(() => (ammo = x))));
+      kids.push(quick, toggles, much);
+      pick = m.cleanPick?.({ area: place, level, weapons: arms, ammo }, rounds.ctx) ?? null;
+      ok = !!pick;
+      if (pick) kids.push(h('p', 'gpsmall', `${m.pickText?.(pick, map)} · ${m.mins} min`));
     } else if (id === 'hunt' && step === 0) {
       kids.push(options(spots, (x) => order.includes(x), (x) => {
         order = order.includes(x) ? order.filter((y) => y !== x) : order.length < MAX_PICK ? [...order, x] : order;
@@ -189,12 +224,12 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
       redraw();
     }));
     if (last) {
-      const propose = btn('Propose', 'primary', () => {
+      const propose = btn(room.players.length < 2 ? 'Start' : 'Propose', 'primary', () => {
         rounds.propose(id, length, pick);
         picking = null;
         redraw();
       });
-      propose.disabled = !ok || room.players.length < 2;
+      propose.disabled = !ok || room.players.length < (m.minPlayers ?? 2);
       row.append(propose);
     } else if (id === 'hunt') {
       if (order.length) row.append(btn('Clear', '', set(() => (order = []))));
@@ -236,7 +271,7 @@ export function gamesPage(rounds: RoundController, room: Room, event: () => { va
   return {
     id: 'games',
     title: 'Aatalu',
-    render: () => (picking && rounds.state.phase === 'lobby' && !rounds.state.by ? [now()] : [now(), next(), votes()]),
+    render: () => (picking && rounds.state.phase === 'lobby' && !rounds.state.by ? [now()] : solo ? [now(), next()] : [now(), next(), votes()]),
     badge: () => !!rounds.state.by && rounds.state.phase === 'lobby' && !rounds.isReady(room.myId),
   };
 }

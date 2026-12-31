@@ -79,6 +79,7 @@ export class Cheats {
     const r = checkCode(text, g.econ.wallet.money, this.allowed);
     if (!r.ok) return r;
     const c = r.cheat;
+    if (g.combat.fight) return { ok: false, msg: 'Not during a fight: everyone is equal here' };
     if (c.id === 'health' && g.combat.health.isDown) return { ok: false, msg: 'Wait until you are back on your feet' };
     g.econ.wallet.spend(c.price);
     this.run(c.id);

@@ -47,6 +47,7 @@ export class Economy {
   /** Buy from the shop: what to tell the player. */
   buy(item: ShopItem): { ok: boolean; msg: string } {
     const g = this.game;
+    if (g.combat.fight) return { ok: false, msg: 'The shop is closed during a fight' };
     const why = cannotBuy(item, this.wallet.money, g.combat.inv);
     if (item.kind === 'food' && !why && this.deliveries.busy) return { ok: false, msg: 'Three riders are already on the way' };
     if (why) return { ok: false, msg: why };
@@ -76,7 +77,7 @@ export class Economy {
       this.game.combat.eat(item as FoodId);
       return `${FOODS[item as FoodId].name}: ${item === 'ragi' ? 'healing' : 'spicy! You feel strong'}`;
     }
-    return giveItem(this.game.combat.inv, item as WeaponId, count);
+    return giveItem(this.game.combat.own, item as WeaponId, count);
   }
 
   /** Per frame. */

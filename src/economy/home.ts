@@ -82,12 +82,12 @@ export class Home {
   }
 
   put(id: WeaponId): void {
-    if (this.save && putAway(this.game.combat.inv, this.save.cupboard, id)) this.dirty = true;
+    if (this.save && putAway(this.game.combat.own, this.save.cupboard, id)) this.dirty = true;
   }
 
   take(id: WeaponId): void {
     if (!this.save) return;
-    if (takeOut(this.game.combat.inv, this.save.cupboard, id)) this.dirty = true;
+    if (takeOut(this.game.combat.own, this.save.cupboard, id)) this.dirty = true;
     else this.game.toast('You cannot carry more of those');
   }
 

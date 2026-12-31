@@ -4,7 +4,8 @@ import type { RoadIndex } from '../map/roadIndex';
 // Game rounds (TASKS Phase G): shapes shared by the round flow and the modes.
 
 // Bunny, 2026-12-11: only these three; the proposer picks the places (race ends, hunt order, chor area).
-export type ModeId = 'race' | 'hunt' | 'chor';
+// The two fights since 2026-12-31 (src/modes/fight.ts).
+export type ModeId = 'race' | 'hunt' | 'chor' | 'brawl' | 'tdm';
 export type Phase = 'lobby' | 'countdown' | 'playing' | 'results';
 export const ROUND_MINUTES = [3, 5, 10, 15] as const;
 
@@ -90,6 +91,8 @@ export interface ModeHud {
   /** Arrow and distance on screen, beacon in the world (hunt). */
   target?: Target;
   beacon?: boolean;
+  /** Ringed on the map only, while there is no `target`: where the fight is. */
+  place?: { x: number; z: number };
   /** A second marker in the world, e.g. a challenge's bonus gate. */
   marker?: { x: number; z: number };
   route?: RouteLine;
@@ -101,20 +104,26 @@ export interface GameMode {
   blurb: string;
   /** false: shown greyed out with the blurb saying why, cannot be picked */
   available?: boolean;
+  /** Players needed to start (2 if not set). */
+  minPlayers?: number;
+  /** Always this long, whatever was asked. */
+  mins?: number;
+  /** Everyone starts on foot, not in their slot's car. */
+  onFoot?: boolean;
   /** Host: the proposer's picked places, checked; null = not usable (the mode picks for them). */
   cleanPick?(raw: unknown, ctx: ModeCtx): Record<string, unknown> | null;
   /** The pick in words, for invites ("Raj Vihar to Konda Reddy Fort · 3.1 km"). */
   pickText?(pick: Record<string, unknown>, map: MapData): string;
   /** Host: roles, data and starting scores for a new round, from the proposer's pick if any. */
   setup(players: string[], mins: number, ctx: ModeCtx, pick?: Record<string, unknown> | null): Pick<RoundState, 'roles' | 'data' | 'scores'>;
-  /** Everyone: where this player starts (always in their slot's car). */
+  /** Everyone: where this player starts (in their slot's car, unless `onFoot`). */
   startSpot(id: string, s: RoundState, ctx: ModeCtx): Spot;
   /** Everyone: extra time this player is held after Go (police head start). */
   holdMs(id: string, s: RoundState): number;
   /** Everyone, each frame while playing: watch for things to claim (a catch, a landmark reached). */
   tick(s: RoundState, ctx: ModeCtx, claim: (c: Claim) => void): void;
-  /** Host: check and apply a claim. True if the state changed; 'quiet' = changed, but send it with the next regular update. */
-  claim(s: RoundState, from: string, c: Claim, ctx: ModeCtx): boolean | 'quiet';
+  /** Host: check and apply a claim. True if the state changed; 'quiet' = changed, but send it with the next regular update; 'soon' = send it within a second, together with other changes. */
+  claim(s: RoundState, from: string, c: Claim, ctx: ModeCtx): boolean | 'quiet' | 'soon';
   /** Host: round over before the timer? */
   done(s: RoundState, ctx: ModeCtx): boolean;
   /** Host: final points when the round ends. */

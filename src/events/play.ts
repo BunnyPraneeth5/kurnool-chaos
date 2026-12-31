@@ -145,7 +145,7 @@ export class EventPlay {
     }
     if (e.kind === 'festival') {
       this.festSeen = true;
-      const got = pickUp(this.game.combat.inv, 'cracker');
+      const got = pickUp(this.game.combat.own, 'cracker');
       if (got) this.game.toast(`Pandaga gift: ${got}`);
     }
     this.showBanner(t.big, e.kind === 'drop' && this.dropPlace ? `Near ${this.dropPlace}. ${t.small}` : t.small);
@@ -192,7 +192,7 @@ export class EventPlay {
     this.game.chaos.add(Math.round(p.money / 2), PAY_LABEL[p.why], p.money);
     sound.cue('star');
     if (p.why === 'drop') {
-      const got = pickUp(this.game.combat.inv, 'rocket');
+      const got = pickUp(this.game.combat.own, 'rocket');
       this.game.toast(got ? `Crate opened: ${got}!` : 'Crate opened: rockets!');
     }
   }
