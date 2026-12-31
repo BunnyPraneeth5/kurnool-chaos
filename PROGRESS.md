@@ -21,7 +21,7 @@ Live, merged into `main` together with the shop. Tasks Q.1 to Q.5 in `TASKS.md`.
 
 **Checked:** typecheck, tests, build. Brawl was played alone in the browser for about a minute (High level, Old City): bots fought each other and us, knock-outs counted, the bar and map were right, no errors.
 
-**Not checked** (Bunny plays it): the end of a fight and getting your own things back, being knocked out, Team Deathmatch, any of it in a room, the race vehicle, the cheat, low graphics and phones.
+**Checked after joining with the shop** (673 tests; one Brawl alone, by script, low graphics): knocked out three times and back each time, no freeze; the fight ended and place, weapons and money came back; the shop is closed during it. **Not checked** (Bunny plays it): Team Deathmatch, any of it in a room, the race vehicle, the cheat, low graphics and phones.
 
 **Known:** a full room of 6 sends about 2 messages a second each, so hits on bots land late for friends of the host; the bot falls at once on your screen and comes back up if the host's phone disagrees. Bots do not use the rocket launcher or anything thrown, and do not drive.
 
