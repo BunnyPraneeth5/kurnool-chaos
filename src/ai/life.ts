@@ -3,6 +3,8 @@ import type { CollisionWorld } from '../map/collision';
 import type { MapData } from '../map/types';
 import type { Bumper } from '../vehicles/hull';
 import { flashLightBars } from '../modes/visuals';
+import { roadY } from '../map/roads';
+import { setRoadsUnderfoot } from '../map/standing';
 import { RoadGraph } from './graph';
 import { Traffic, type Obstacle, type TrafficCar } from './traffic';
 import { Cops, type CopEvent } from './cops';
@@ -37,6 +39,10 @@ export class Life {
 
   constructor(map: MapData, scene: THREE.Scene, private readonly world: CollisionWorld, trafficCount: number, pedCount: number) {
     this.graph = new RoadGraph(map);
+    setRoadsUnderfoot((x, z, margin) => {
+      const road = this.graph.roadAt(x, z, margin);
+      return road && roadY(road.kind, false);
+    });
     const nextId = (): number => this.ids.next();
     this.traffic = new Traffic(scene, this.graph, world, trafficCount, nextId);
     this.cops = new Cops(scene, this.graph, world, nextId);

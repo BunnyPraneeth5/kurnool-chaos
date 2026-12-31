@@ -3,13 +3,16 @@ import { solid } from '../world/surfaces';
 import { softRound } from '../world/soft';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CollisionWorld } from '../map/collision';
+import { shoeLift } from '../map/standing';
 import type { MoveInput } from './input';
-import { playerMaterial as vertexMat, standingArm, standingLeg, standingTorso } from './playerModels';
+import { playerMaterial as vertexMat } from './playerModels';
+import { Person, playerLook, type Look } from '../people/figure';
+import type { Doing, Hold } from '../people/motion';
 import { NO_ACTS, type Acts, type EmoteId } from '../net/acts';
-import type { WeaponId } from '../combat/weapons';
+import { WEAPONS, type WeaponId } from '../combat/weapons';
 import { Tumble } from '../combat/tumble';
 
-// On-foot player ported from the demo: figure with swinging limbs, tank-style controls
+// On-foot player ported from the demo: a person (src/people), tank-style controls
 // (forward/back walks, left/right turns), Shift to run. Task M.6 adds jumping (onto vehicle
 // roofs and over low walls), crouching, a dodge roll and emotes; M.7 to M.9 falling down,
 // swings and a weapon in hand. Friends' figures use the same class (setActs).
@@ -36,10 +39,7 @@ const axis = new THREE.Vector3();
 const qa = new THREE.Quaternion();
 const qb = new THREE.Quaternion();
 
-type Limb = THREE.Group;
-
-// Draw calls (task M.13): the torso, head and hair are one mesh, each limb one mesh, a held
-// weapon one mesh, all with shared vertex-colour materials. Geometries are cached.
+// Draw calls: a person is one mesh (words on clothes one more), a held weapon one mesh. Geometries are cached.
 /** F.6 natukodi pulusu: the same colours, flushed red. */
 const redMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: 0xff5a46, emissive: 0x3a0800 });
 const shadowGeo = new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2);
@@ -70,7 +70,7 @@ function merged(key: string, parts: () => THREE.BufferGeometry[]): THREE.BufferG
 }
 
 /** A small model of a weapon held in the right hand (null for fists): one mesh. */
-function weaponModel(id: WeaponId, material: THREE.Material): THREE.Object3D | null {
+function weaponModel(id: WeaponId, material: THREE.Material): THREE.Mesh | null {
   const parts: THREE.BufferGeometry[] = [];
   const part = (w: number, h: number, d: number, c: number, z: number, y = 0): void => {
     parts.push(colouredBox(w, h, d, 0, y, z, c));
@@ -140,6 +140,15 @@ function weaponModel(id: WeaponId, material: THREE.Material): THREE.Object3D | n
   return solid(new THREE.Mesh(cached ?? merged(key, () => parts), material));
 }
 
+/** How each weapon sits in the hand. */
+function holdOf(id: WeaponId): Hold {
+  if (id === 'fists') return 'none';
+  if (id === 'bat') return 'bat';
+  if (id === 'lathi') return 'stick';
+  if (id === 'pistol' || id === 'rocket') return id;
+  return WEAPONS[id].kind === 'gun' ? 'long' : 'throw';
+}
+
 export interface FootExtras {
   /** Jump pressed this frame. */
   jump: boolean;
@@ -165,6 +174,10 @@ export class OnFootPlayer {
   /** lying down (health ran out, task M.7) */
   down = false;
   private downAnim = 0;
+  /** how far the body is down in a dodge roll, 0 to 1 */
+  private tuck = 0;
+  /** height of the shoes above the ground (roads are drawn a little above it) */
+  private lift = 0.12;
   /** F.2: thrown by a hit: flying, bouncing, lying (floppy body). */
   readonly tumble = new Tumble();
   /** F.6: walking and running speed multiplier (natukodi pulusu). */
@@ -173,56 +186,34 @@ export class OnFootPlayer {
   /** F.11 low gravity cheat: less than 1 jumps higher and floats (hits too). */
   gravityMul = 1;
   private bigHead = false;
-  private readonly torso: THREE.Mesh;
   private swingT = 0;
   private fireT = 0;
   /** every third punch is a kick */
   private combo = 0;
-  private kick = false;
   private weapon: WeaponId = 'fists';
-  private held: THREE.Object3D | null = null;
-  private phase = 0;
-  private t = 0;
+  private held: THREE.Mesh | null = null;
+  private readonly person: Person;
+  private readonly doing: Doing = { speed: 0 };
   readonly figure = new THREE.Group();
   private readonly body = new THREE.Group();
-  private readonly legL: Limb;
-  private readonly legR: Limb;
-  private readonly armL: Limb;
-  private readonly armR: Limb;
 
-  constructor(x: number, z: number, heading: number, private readonly shirt = DEFAULT_PLAYER_SHIRT) {
+  constructor(x: number, z: number, heading: number, look: Look = playerLook(DEFAULT_PLAYER_SHIRT)) {
     this.x = x;
     this.z = z;
     this.a = heading;
     const b = this.body;
     b.position.y = HIP;
     this.figure.add(b);
-    this.torso = solid(new THREE.Mesh(standingTorso(shirt, HIP), vertexMat));
-    b.add(this.torso);
-    const limb = (x0: number, y0: number, geometry: THREE.BufferGeometry): Limb => {
-      const g = new THREE.Group();
-      g.position.set(x0, y0 - HIP, 0);
-      g.add(solid(new THREE.Mesh(geometry, vertexMat)));
-      b.add(g);
-      return g;
-    };
-    const leg = standingLeg();
-    const arm = standingArm(shirt);
-    this.legL = limb(0.16, 0.8, leg);
-    this.legR = limb(-0.16, 0.8, leg);
-    this.armL = limb(0.42, 1.5, arm);
-    this.armR = limb(-0.42, 1.5, arm);
+    this.person = new Person(look);
+    this.person.mesh.position.y = -HIP;
+    b.add(this.person.mesh);
+    // Officers and gang men come and go: hand back what their bones use on the graphics chip.
+    this.figure.addEventListener('removed', () => this.person.rest());
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.position.y = 0.2; // above the highest road layer
     shadow.name = 'shadow';
     this.figure.add(shadow);
     this.sync();
-  }
-
-  /** Something worn on the body (made for a figure standing at y 0): moves with it. */
-  wear(o: THREE.Object3D): void {
-    o.position.y -= HIP;
-    this.body.add(o);
   }
 
   /** Leave the body out of the picture while the camera is squeezed right behind it (the shadow stays). */
@@ -250,24 +241,22 @@ export class OnFootPlayer {
     this.vy = 0;
   }
 
-  /** F.11: swap the cached torso geometry with the same head scaled up. */
+  /** F.11 big heads. */
   setBigHead(on: boolean): void {
     if (on === this.bigHead) return;
     this.bigHead = on;
-    this.torso.geometry = standingTorso(this.shirt, HIP, on);
+    this.person.setBigHead(on);
   }
 
   /** F.6: turn the whole figure red (natukodi pulusu) or back. */
   setRed(on: boolean): void {
     if (on === this.red) return;
     this.red = on;
-    this.figure.traverse((o) => {
-      if (o instanceof THREE.Mesh && (o.material === vertexMat || o.material === redMat)) o.material = on ? redMat : vertexMat;
-    });
+    this.person.setRed(on);
+    if (this.held) this.held.material = on ? redMat : vertexMat;
   }
 
   update(dt: number, inp: MoveInput, world: CollisionWorld, ex: FootExtras = { jump: false, crouch: false }): void {
-    this.t += dt;
     this.swingT = Math.max(0, this.swingT - dt);
     this.fireT = Math.max(0, this.fireT - dt);
     this.tumble.gravityMul = this.gravityMul;
@@ -371,8 +360,9 @@ export class OnFootPlayer {
     this.swingT = 0.32;
     this.emote = null;
     this.combo = (this.combo + 1) % 3;
-    this.kick = this.weapon === 'fists' && this.combo === 0;
-    return this.kick;
+    const kick = this.weapon === 'fists' && this.combo === 0;
+    this.person.motion.hit(this.weapon !== 'fists' ? 'swing' : kick ? 'kick' : 'punch', -1);
+    return kick;
   }
 
   /** A gun went off (arm kicks up, friends see a flash). */
@@ -384,13 +374,12 @@ export class OnFootPlayer {
   setWeapon(id: WeaponId): void {
     if (id === this.weapon && (this.held !== null) === (id !== 'fists')) return;
     this.weapon = id;
-    if (this.held) this.armR.remove(this.held);
+    this.held?.removeFromParent();
     this.held = weaponModel(id, this.red ? redMat : vertexMat);
     if (this.held) {
-      this.held.position.set(0, -0.62, 0.05);
       // Throwables big in the hand, so you can see what you are about to throw (P.1).
       if (id === 'balloon' || id === 'tomato' || id === 'cracker') this.held.scale.setScalar(1.9);
-      this.armR.add(this.held);
+      this.person.rig.right.item.add(this.held);
     }
   }
 
@@ -430,7 +419,7 @@ export class OnFootPlayer {
       this.emoteT = 99; // the sender ends it
     }
     this.setWeapon(a.weapon);
-    if (a.swing && this.swingT <= 0) this.swingT = 0.32;
+    if (a.swing && this.swingT <= 0) this.swing();
     if (a.fire && this.fireT <= 0) this.fireT = 0.25;
   }
 
@@ -441,110 +430,47 @@ export class OnFootPlayer {
   }
 
   private pose(dt: number, speed: number): void {
-    const b = this.body;
-    this.phase += Math.abs(speed) * dt * 2.4;
-    const walk = this.air ? 0 : Math.sin(this.phase) * 0.75 * Math.min(1, Math.abs(speed) / 4);
-    // Defaults: upright, arms and legs swinging with the walk.
+    const b = this.body, d = this.doing;
     b.position.y = HIP;
     b.rotation.set(0, 0, 0);
-    b.scale.set(1, 1, 1);
-    this.legL.rotation.set(walk, 0, 0);
-    this.legR.rotation.set(-walk, 0, 0);
-    this.armL.rotation.set(-walk, 0, 0);
-    this.armR.rotation.set(walk, 0, 0);
-    // F.2: thrown by a hit: spin round the axis across the throw, limbs flailing in the air.
+    d.speed = speed;
+    d.air = this.air;
+    d.crouched = this.crouched;
+    d.emote = this.emote;
+    d.hold = holdOf(this.weapon);
+    d.kick = this.fireT / 0.25;
+    d.limp = null;
+    if (!this.tumble.active) this.downAnim = this.down ? Math.min(1, this.downAnim + dt * 3) : Math.max(0, this.downAnim - dt * 2);
     if (this.tumble.active) {
+      // F.2: thrown by a hit: spin round the axis across the throw, limbs flailing in the air.
       const tb = this.tumble;
       const rh = tb.heading - this.a;
       qa.setFromAxisAngle(axis.set(Math.cos(rh), 0, -Math.sin(rh)), tb.flip);
       qb.setFromAxisAngle(UP, tb.twist);
       b.quaternion.copy(qa).multiply(qb);
       b.position.y = tb.hipHeight(HIP);
-      if (tb.rest > 0) {
-        this.armL.rotation.set(0, 0, 1.1);
-        this.armR.rotation.set(0, 0, -1.1);
-        this.legL.rotation.set(0, 0, 0.3);
-        this.legR.rotation.set(0, 0, -0.3);
-      } else {
-        const t = tb.t;
-        this.armL.rotation.set(Math.sin(t * 19) * 0.8, 0, 1.3 + Math.sin(t * 23) * 0.5);
-        this.armR.rotation.set(Math.cos(t * 21) * 0.8, 0, -1.3 - Math.sin(t * 17) * 0.5);
-        this.legL.rotation.set(Math.sin(t * 17) * 0.9, 0, 0.2);
-        this.legR.rotation.set(-Math.sin(t * 15) * 0.9, 0, -0.2);
-      }
-      return;
-    }
-    // Falling down and lying there.
-    this.downAnim = this.down ? Math.min(1, this.downAnim + dt * 3) : Math.max(0, this.downAnim - dt * 2);
-    if (this.downAnim > 0) {
+      d.limp = tb.rest > 0 ? 'lie' : 'fly';
+    } else if (this.downAnim > 0) {
+      // Falling down and lying there, or getting up again.
       const k = this.downAnim;
       b.rotation.x = (-Math.PI / 2) * k;
       b.position.y = HIP - (HIP - 0.25) * k;
-      this.armL.rotation.set(0, 0, 0.6 * k);
-      this.armR.rotation.set(0, 0, -0.6 * k);
-      this.legL.rotation.set(0, 0, 0.15 * k);
-      this.legR.rotation.set(0, 0, -0.15 * k);
-      return;
-    }
-    if (this.rollT > 0) {
+      if (this.down) d.limp = 'lie';
+    } else if (this.rollT > 0) {
       // Tuck and spin forward round the waist.
-      const p = 1 - this.rollT / ROLL_S;
-      b.rotation.x = p * Math.PI * 2;
-      b.position.y = 0.55;
-      b.scale.set(1, 0.8, 1);
-      this.legL.rotation.x = this.legR.rotation.x = -1.6;
-      this.armL.rotation.x = this.armR.rotation.x = -1.2;
-      return;
+      b.rotation.x = (1 - this.rollT / ROLL_S) * Math.PI * 2;
+      d.limp = 'roll';
     }
-    if (this.air) {
-      this.legL.rotation.x = 0.5;
-      this.legR.rotation.x = -0.3;
-      this.armL.rotation.z = 0.5;
-      this.armR.rotation.z = -0.5;
-    }
-    if (this.crouched) {
-      b.scale.set(1, 0.72, 1);
-      b.position.y = HIP * 0.72;
-      b.rotation.x = 0.25;
-    }
-    const t = this.t;
-    switch (this.emote) {
-      case 'wave':
-        this.armR.rotation.set(0, 0, -2.6 + Math.sin(t * 10) * 0.35);
-        break;
-      case 'dance':
-        b.rotation.z = Math.sin(t * 6) * 0.18;
-        b.position.y += Math.abs(Math.sin(t * 6)) * 0.12;
-        this.armL.rotation.set(0, 0, 2.2 + Math.sin(t * 6) * 0.6);
-        this.armR.rotation.set(0, 0, -2.2 + Math.sin(t * 6 + 1) * 0.6);
-        this.legL.rotation.x = Math.sin(t * 6) * 0.4;
-        this.legR.rotation.x = -Math.sin(t * 6) * 0.4;
-        break;
-      case 'point':
-        this.armR.rotation.set(-1.55, 0, 0);
-        break;
-      case 'namaste':
-        this.armL.rotation.set(-1.25, 0, -0.55);
-        this.armR.rotation.set(-1.25, 0, 0.55);
-        b.rotation.x = 0.2;
-        break;
-    }
-    // Weapons: guns are held out in front; swings and kicks override the arm or leg.
-    if (this.weapon === 'pistol' || this.weapon === 'shotgun') {
-      this.armR.rotation.set(-1.45 - (this.fireT > 0 ? 0.35 * (this.fireT / 0.25) : 0), 0, 0);
-      if (this.weapon === 'shotgun') this.armL.rotation.set(-1.3, 0, -0.4);
-    }
-    if (this.swingT > 0) {
-      const p = 1 - this.swingT / 0.32;
-      if (this.kick) this.legR.rotation.x = -1.5 * Math.sin(p * Math.PI);
-      else if (this.weapon === 'fists') this.armR.rotation.set(-1.5 * Math.sin(p * Math.PI), 0, 0);
-      else this.armR.rotation.set(-2.6 + p * 3.2, 0, 0);
-    }
+    // Into the tuck and back up on the feet, as fast as the legs fold and stretch.
+    this.tuck = THREE.MathUtils.clamp(this.tuck + (d.limp === 'roll' ? dt : -dt) / 0.14, 0, 1);
+    if (d.limp !== 'lie' && d.limp !== 'fly') b.position.y -= (b.position.y - 0.46) * this.tuck;
+    this.lift += (shoeLift(this.x, this.y, this.z) - this.lift) * Math.min(1, dt * 14);
+    b.position.y += this.lift;
+    this.person.motion.update(dt, d);
   }
 
   /** Friends' figures do not run update(): advance their timers here. */
   private tick(dt: number): void {
-    this.t += dt;
     // F.2: friends' tumbles play in place (their position comes over the network).
     if (this.tumble.active) this.tumble.step(dt);
     if (this.rollT > 0) this.rollT = Math.max(0, this.rollT - dt);

@@ -28,6 +28,7 @@ import { AMBU_SIREN_M, healInAmbulance, sirenActive, type Siren } from './vehicl
 import { pickupSiren } from './combat/pickup';
 import { bodyPush, type Body } from './player/crowd';
 import { DEFAULT_PLAYER_SHIRT, OnFootPlayer, PLAYER_RADIUS } from './player/onFoot';
+import { playerLook } from './people/figure';
 import { ChaseCamera } from './player/chaseCamera';
 import { FreeCamera } from './player/freeCamera';
 import { Vehicle } from './vehicles/vehicle';
@@ -236,7 +237,7 @@ export class Game {
     this.roads = new RoadIndex(map);
     this.low = !!opts.low;
     this.shirt = shirt ?? DEFAULT_PLAYER_SHIRT;
-    this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, this.shirt);
+    this.player = new OnFootPlayer(map.spawn.x, map.spawn.z, map.spawn.heading, playerLook(this.shirt));
     scene.add(this.player.figure);
     this.vehicles = spawnParkedVehicles(map, this.roads, this.world);
     this.shared = this.vehicles.slice();

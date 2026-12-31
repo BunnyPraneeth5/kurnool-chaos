@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Kurnool Chaos: people moving (test page)</title>
+<style>
+  :root { --ink: #1f1b16; --yellow: #f6b71c; --green: #1f7a4d; --cream: #fff8e8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: #cfe3ea; color: var(--ink); font: 600 16px/1.3 'Baloo 2', 'Segoe UI', sans-serif; }
+  canvas { position: fixed; inset: 0; touch-action: none; }
+  .bar { position: fixed; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px max(12px, env(safe-area-inset-left)); pointer-events: none; }
+  #top { top: env(safe-area-inset-top); }
+  #bottom { bottom: env(safe-area-inset-bottom); }
+  button, select { pointer-events: auto; min-height: 46px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 12px; background: var(--cream); color: var(--ink); font: inherit; cursor: pointer; }
+  button[aria-pressed='true'] { background: var(--yellow); }
+  #hit { background: #d8392b; color: #fff; }
+  button:focus-visible, select:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  #about { position: fixed; left: 0; right: 0; bottom: calc(66px + env(safe-area-inset-bottom)); text-align: center; pointer-events: none; padding: 0 16px; }
+  #about span { background: rgba(255, 248, 232, 0.88); border-radius: 10px; padding: 5px 12px; display: inline-block; max-width: 640px; }
+</style>
+<div id="top" class="bar">
+  <select id="who" aria-label="Who to look at"></select>
+  <button id="slow" aria-pressed="false">Slow motion</button>
+</div>
+<div id="about" aria-live="polite"><span></span></div>
+<div id="bottom" class="bar">
+  <button data-act="stand" aria-pressed="false">Stand</button>
+  <button data-act="walk" aria-pressed="true">Walk</button>
+  <button data-act="run" aria-pressed="false">Run</button>
+  <button id="hit">Hit</button>
+</div>
+<script type="module" src="./walk.ts"></script>
+</html>

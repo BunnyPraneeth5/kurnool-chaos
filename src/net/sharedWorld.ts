@@ -12,7 +12,7 @@ import {
   PEOPLE_BUBBLE_M, PEOPLE_DESPAWN_M, SEND_RANGE_M, VEHICLE_BUBBLE_M, VEHICLE_DESPAWN_M, anyFriendNear, keeper, ownerFor, planOwned, shouldAdopt, type Member,
 } from './owners';
 import { MAX_HANDOVERS, type Report, type WireCar, type WireOfficer, type WirePed, type WireThrow, type WorldFields } from './worldWire';
-import { GANG_SHIRT } from '../combat/streetGang';
+import { GANG_LOOK, officerLook, riderLook } from '../people/cast';
 import { OnFootPlayer } from '../player/onFoot';
 import { NO_ACTS } from './acts';
 import type { DrawnPed, Ped } from '../ai/pedestrians';
@@ -177,7 +177,6 @@ export class GhostPed implements DrawnPed {
   y = 0;
   z = 0;
   a = 0;
-  phase = 0;
   down = false;
   shirt = 0;
   seen = 0;
@@ -204,8 +203,6 @@ export class GhostPed implements DrawnPed {
     this.bx = fade(this.bx, BLEND_RATE, dt);
     this.bz = fade(this.bz, BLEND_RATE, dt);
     const x = s.x + this.bx, z = s.z + this.bz;
-    const moved = Math.hypot(x - this.x, z - this.z);
-    if (moved < 5) this.phase += moved * (this.info.run ? 9 : 6);
     this.x = x;
     this.z = z;
     this.y = s.y;
@@ -216,7 +213,6 @@ export class GhostPed implements DrawnPed {
   }
 }
 
-const KHAKI = 0xc8a165;
 
 /** A cop on foot from a friend's chase (task S.5), or one of the gang near them (A.7c), as drawn here. */
 export class GhostOfficer {
@@ -232,7 +228,7 @@ export class GhostOfficer {
     scene: THREE.Scene,
     gang = false,
   ) {
-    this.fig = new OnFootPlayer(0, 0, 0, gang ? GANG_SHIRT : KHAKI);
+    this.fig = new OnFootPlayer(0, 0, 0, gang ? GANG_LOOK : officerLook(nid));
     scene.add(this.fig.figure);
   }
 
@@ -552,7 +548,6 @@ export class SharedWorld {
         g.x = seed?.x ?? p.x;
         g.z = seed?.z ?? p.z;
         g.seed = seed ?? null;
-        g.phase = Math.random() * 6;
         this.peds.set(p.id, g);
       } else if (g.from !== from) {
         g.from = from;
@@ -843,10 +838,10 @@ export class SharedWorld {
     const old = g.info;
     if (!g.mesh || !old || old.type !== c.type || old.ci !== c.ci || old.cop !== c.cop || old.people !== c.people) {
       if (g.mesh) this.scene.remove(g.mesh);
-      const mesh = buildVehicleMesh(c.type, c.cop ? 0xf4f1ea : vehicleColour(c.type, c.ci));
-      setRider(mesh, 0x6c7a99);
+      const colour = c.cop ? 0xf4f1ea : vehicleColour(c.type, c.ci), mesh = buildVehicleMesh(c.type, colour);
+      setRider(mesh, riderLook(colour, c.type === 'bullockCart'));
       if (c.cop) setPoliceLook(mesh, true);
-      else addPassengers({ mesh, type: c.type, people: 0 }, c.people);
+      else addPassengers({ mesh, type: c.type, colour, people: 0 }, c.people);
       this.scene.add(mesh);
       g.mesh = mesh;
       if (g.track.empty) {

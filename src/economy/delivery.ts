@@ -3,6 +3,7 @@ import type { RoadGraph } from '../ai/graph';
 import type { Pt } from '../map/types';
 import type { CollisionWorld } from '../map/collision';
 import { buildVehicleMesh, seatedFigure, setRider } from '../vehicles/models';
+import { DELIVERY_LOOK } from '../people/cast';
 import { Tumble } from '../combat/tumble';
 import type { WeaponId } from '../combat/weapons';
 import type { FoodId } from '../combat/food';
@@ -36,7 +37,6 @@ const DOWN_S = 20;
 const DROP_S = 120;
 const TAKE_M = 1.8;
 const RUN_OVER_SPEED = 5;
-const SHIRT = 0xffd21f;
 const SCOOTER = 0x1e8f4e;
 const PARCEL = 0xd8342c;
 
@@ -78,15 +78,15 @@ const qb = new THREE.Quaternion();
 
 function riderMesh(): { mesh: THREE.Object3D; body: THREE.Group } {
   const mesh = buildVehicleMesh('bike', SCOOTER, true, 'scooter');
-  setRider(mesh, SHIRT);
+  setRider(mesh, DELIVERY_LOOK);
   const box = new THREE.Mesh(parcelGeo, parcelMat);
   box.name = 'parcel';
   box.position.set(0, 1.48, -0.74); // on the lid of the scooter's own delivery box
   mesh.add(box);
   // The rider's body once thrown off: the seated figure, moved so its hip is the pivot.
   const body = new THREE.Group();
-  const fig = seatedFigure('bike', 0, SHIRT);
-  fig.position.set(0, -1.0, 0.15);
+  const fig = seatedFigure('bike', 0, DELIVERY_LOOK);
+  fig.position.set(0, -0.1, 0);
   body.add(fig);
   body.visible = false;
   return { mesh, body };

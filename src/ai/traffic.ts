@@ -3,6 +3,7 @@ import type { CollisionWorld } from '../map/collision';
 import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
 import { overlap, type Bumper } from '../vehicles/hull';
 import { seatedFigure, setBrakeLight, setDamageLook } from '../vehicles/models';
+import { passengerLook } from '../people/cast';
 import { setAmbulanceLights } from '../modes/visuals';
 import { YIELD_HOLD_S, YIELD_SPEED, shouldYield, type Siren } from '../vehicles/ambulance';
 import { Agent, angDiff } from './agent';
@@ -87,7 +88,6 @@ export const MIX: [VehicleType, number][] = [['auto', 0.36], ['bike', 0.30], ['c
 const SPEED_FACTOR: Record<VehicleType, number> = { car: 1, auto: 0.8, bike: 1.05, bus: 0.8, lorry: 0.75, suv: 1, bicycle: 0.3, bullockCart: 0.15, sports: 1.1, ambulance: 1.2 };
 // How briskly traffic pulls away (m/s^2). Its own numbers: the players' got quicker in F.7, the street did not.
 const PULL: Record<VehicleType, number> = { car: 8.25, auto: 4.95, bike: 11, bus: 3.3, lorry: 3.85, suv: 7.7, bicycle: 2.75, bullockCart: 1.4, sports: 10, ambulance: 7 };
-const PASSENGER_SHIRTS = [0xe8e2d2, 0x3d8fd6, 0xd13b32, 0x49b08c, 0xf2b33d, 0xb25fc4];
 const OVERTAKE_ROAD_W = 9; // two-way roads at least this wide
 const OVERTAKE_S = 9; // give up after this long
 const BUS_STOP_EVERY = 300; // m on main roads
@@ -1030,9 +1030,9 @@ function lightIfAmbulance(car: TrafficCar): void {
   setAmbulanceLights(car.mesh, true);
 }
 
-/** Passengers: a pillion on a bike, people in the back of an auto (same shirts on every screen). */
-export function addPassengers(car: { mesh: THREE.Object3D; type: VehicleType; people: number }, n: number): void {
+/** Passengers: a pillion on a bike, people in the back of an auto (the same people on every screen). */
+export function addPassengers(car: { mesh: THREE.Object3D; type: VehicleType; colour: number; people: number }, n: number): void {
   car.people = n;
-  for (let k = 1; k <= n; k++) car.mesh.add(seatedFigure(car.type, k, PASSENGER_SHIRTS[k % PASSENGER_SHIRTS.length]));
+  for (let k = 1; k <= n; k++) car.mesh.add(seatedFigure(car.type, k, passengerLook(car.colour + k)));
 }
 

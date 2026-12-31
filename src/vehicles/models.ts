@@ -3,11 +3,9 @@ import { solid, surface } from '../world/surfaces';
 import { hdrUniform } from '../world/hdr';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, VEHICLE_TYPES, type VehicleType } from './params';
-import { seatedAvatar } from '../player/playerModels';
+import { playerLook, seated, type Look, type SeatPose } from '../people/figure';
 import { softBox } from '../world/soft';
 import { GARAGE_SEATS, GARAGE_SIZE, garageBaseGeometry, garageBeacon, garageMaterial, type GarageId } from '../assets/garageVehicles';
-
-type SeatedPose = Parameters<typeof seatedAvatar>[1];
 
 // Vehicles wear Antigravity's garage models (below). The little box-part builder here is left for
 // the cow. Noses point along +z.
@@ -537,30 +535,31 @@ export function setDamageLook(mesh: THREE.Object3D, hp: number, blown = false): 
 
 const RIDER = 'rider';
 
-/** Show (with a shirt colour) or remove the person on a bike, bicycle or cart. Other vehicles hide their driver. */
-export function setRider(mesh: THREE.Object3D, shirt: number | null): void {
+/** Show (a look, or the player's in a shirt colour) or remove the person on a bike, bicycle or cart. Other vehicles hide their driver. */
+export function setRider(mesh: THREE.Object3D, who: Look | number | null): void {
   const old = mesh.getObjectByName(RIDER);
   if (old) mesh.remove(old);
   const type = mesh.userData.vehicle as VehicleType;
-  if (shirt === null || (type !== 'bike' && type !== 'bicycle' && type !== 'bullockCart')) return;
-  const rider = seatedFigure(type, 0, shirt, mesh.userData.model as GarageId | undefined);
+  if (who === null || (type !== 'bike' && type !== 'bicycle' && type !== 'bullockCart')) return;
+  const rider = seatedFigure(type, 0, who, mesh.userData.model as GarageId | undefined);
   rider.name = RIDER;
   mesh.add(rider);
 }
 
-function poseFor(type: VehicleType, seat: number): SeatedPose {
-  if (type === 'bike' || type === 'bicycle') return seat === 0 ? 'driver' : 'pillion';
+function poseFor(type: VehicleType, seat: number): SeatPose {
+  if (type === 'bike' || type === 'bicycle') return seat > 0 ? 'pillion' : type === 'bike' ? 'driver' : 'cycle';
   // The lower pose fits under the car, auto and SUV roofs, and the lorry's high seats under its cab roof.
   return type === 'auto' || type === 'car' || type === 'suv' || type === 'lorry' || type === 'sports' || type === 'ambulance' ? 'low cabin' : 'cabin';
 }
 
-// Where a seated figure stands for a hip point on a cushion: lift by the thigh's lower face below
-// the figure's origin, and move forward by the hip's distance behind it (playerModels seatedAvatar).
-const HIP_TO_ORIGIN: Record<SeatedPose, readonly [number, number]> = {
-  cabin: [0.085, 0.03],
-  'low cabin': [0.1, 0.03],
-  driver: [-0.795, 0.2],
-  pillion: [-0.795, 0.2],
+// A seated figure's origin is the point it sits on: a touch into the cushion, and the hips a little
+// behind the seat spot on a bike, so the hands reach the bars.
+const HIP_TO_ORIGIN: Record<SeatPose, readonly [number, number]> = {
+  cabin: [-0.02, -0.02],
+  'low cabin': [-0.02, -0.02],
+  driver: [-0.02, 0.02],
+  cycle: [-0.02, 0.08],
+  pillion: [-0.02, -0.02],
 };
 
 /** The sports car's roof is only 1.3 m: its people sit lower, reclined in bucket seats (legs stay inside the body). */
@@ -580,8 +579,8 @@ export function seatPoint(type: VehicleType, seat: number, model?: GarageId): [n
  * A person sitting in seat `seat` of a vehicle (task H.4; seat 0 is the driver or rider), to add as
  * a child of the vehicle mesh. On a bike the passenger sits astride behind the rider.
  */
-export function seatedFigure(type: VehicleType, seat: number, shirt: number, model?: GarageId): THREE.Object3D {
-  const m = seatedAvatar(shirt, poseFor(type, seat));
+export function seatedFigure(type: VehicleType, seat: number, who: Look | number, model?: GarageId): THREE.Object3D {
+  const m = seated(typeof who === 'number' ? playerLook(who) : who, poseFor(type, seat));
   m.position.set(...seatPoint(type, seat, model));
   m.name = 'seated';
   return m;

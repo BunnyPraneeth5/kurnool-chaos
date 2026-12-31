@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { CollisionWorld } from '../map/collision';
 import { buildVehicleMesh, setRider } from '../vehicles/models';
+import { riderLook } from '../people/cast';
 import { VEHICLES, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import type { Pt } from '../map/types';
@@ -66,7 +67,7 @@ export class Agent implements Bumper {
     y: number,
   ) {
     this.mesh = buildVehicleMesh(type, colour);
-    setRider(this.mesh, 0x6c7a99);
+    setRider(this.mesh, riderLook(colour, type === 'bullockCart'));
     this.x = this.px = x;
     this.z = this.pz = z;
     this.a = heading;

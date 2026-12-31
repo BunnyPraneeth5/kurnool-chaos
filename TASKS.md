@@ -43,6 +43,12 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [x] **A.13 Vehicle radio:** news about traffic and the city, not songs (Bunny, 2026-12-30). 25 lines, all approved by Bunny: `docs/design/radio-lines.html`. Voice clips by Bunny (Sarvam AI). Built and live (2026-12-30), after Bunny listened and said yes.
 - [x] **A.14 Light PBR, sun shadows, better collisions** (Bunny, 2026-12-31): done and live 2026-12-31, High only for the looks. Phone check on High open.
 - [ ] **A.15 Redesigns, talk first** (Bunny, 2026-12-31): characters (player, people, police), weapons, phone shop, buildings by type, police levels with "Kurnool Police" and black from level 4. Nothing is built before we agree.
+  - [x] A.15a Characters: 16 new people, live since 2026-12-31.
+    - **Bunny check:** look at them on a phone; school kid: cannot be hurt, or left out?
+  - [ ] A.15b Police vehicles, and the black team from level 4.
+  - [ ] A.15c Weapons, also the ones lying around.
+  - [ ] A.15d Phone shop.
+  - [ ] A.15e Buildings by type.
 - [x] **A.16 Night lights:** beams in the air, glowing lamps, better headlights; radio also in chases and room games. Done and live 2026-12-30; phone and two-player check open.
 - [x] **A.17 Tougher vehicles:** friends said they blow up within 2 hits. Done and live 2026-12-30; friends' verdict open.
 - **A.14 Race ghosts: scrapped** (Bunny, 2026-12-31). Do not propose it again.

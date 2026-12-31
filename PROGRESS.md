@@ -2,7 +2,25 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2026-12-31 — Light PBR, sun shadows, better collisions, start here
+## 2026-12-31 — New people in the game, start here
+
+Live, merged into `main` from `bunny/characters` after Bunny saw the pictures and said yes.
+
+**Who:** the 16 smooth cartoon people Bunny liked are now everyone in the city: the player and friends, 10 kinds of people on the street, constables and inspectors, the gang, the boss, riders, passengers, the auto driver, the delivery rider and customers, the thief. The school kid is left out of the streets until Bunny decides (proposed: a child can never be hurt, or stays out).
+
+**Moves:** standing, walking, running, walking backwards, crouching, jumping, rolling, punches, kick, bat and lathi swings, holding a pistol, long gun or rocket, throwing, being hit, flying and lying down, the emotes, and sitting on or in every vehicle. Steps are as long as the way really walked.
+
+**Feet:** shoes now stand on what is drawn (`src/map/standing.ts`): the road's own height, the ground beside it or a raised floor. Before, everyone floated up to 12 cm beside a road. Checked against the drawn surface at about 1,300 spots in eight places.
+
+**Tests:** all 600 pass, build and typecheck are clean. One slow map test can run past its 5 s limit when the laptop is busy (it passes alone).
+
+**Speed on the laptop** (one spot by the fort, picture only, people shown and hidden in turns): all people together cost about 2 ms of a 14 to 16 ms picture on High (50 people, 22 riders) and under 1 ms of 8 ms on Low (25 people, 15 riders). Not compared with the old people, and not measured on a phone.
+
+**Not checked:** a real phone (speed on Low is the thing to look at), a long real play. A room was tried with two tabs on the laptop: friends' bodies, walking, running and punching show; the friend's knock-down was not seen there.
+
+**Next:** police vehicles and the black team from level 4, weapons, the phone shop, buildings. Pictures first for each.
+
+## 2026-12-31 — Light PBR, sun shadows, better collisions
 
 Live, merged into `main` from `bunny/light-pbr` after Bunny saw the before and after pictures and said yes. Build, typecheck and all 592 tests pass (one ran out of its 5 s under load and passed alone).
 

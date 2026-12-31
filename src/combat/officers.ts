@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { CollisionWorld } from '../map/collision';
 import { OnFootPlayer } from '../player/onFoot';
+import { officerLook } from '../people/cast';
 import type { Cop, Cops } from '../ai/cops';
 import { Health } from './health';
 
@@ -26,7 +27,6 @@ const SHOOT_EVERY = 2.2;
 const SHOT_DAMAGE = 5;
 const OFFICER_HP = 45;
 const OFFICER_DOWN_S = 10;
-const KHAKI = 0xc8a165;
 
 export interface Officer {
   /** network id (Phase S): friends see your officers */
@@ -193,13 +193,14 @@ export class Officers {
     // Out of the driver's door (right-hand drive: the right side).
     const side = 1.6;
     const x = c.x - Math.cos(c.a) * side, z = c.z + Math.sin(c.a) * side;
-    const fig = new OnFootPlayer(x, z, c.a, KHAKI);
+    const nid = this.nextId();
+    const fig = new OnFootPlayer(x, z, c.a, officerLook(nid));
     fig.y = this.world.heightAt(x, z, c.y);
     fig.setWeapon('pistol');
     this.scene.add(fig.figure);
     const hp = new Health(false);
     hp.hp = OFFICER_HP;
-    this.list.push({ nid: this.nextId(), fig, car: c, hp, seenT: 0, lastX: x, lastZ: z, shootCd: 1.5, back: false, sightT: 0, sees: false });
+    this.list.push({ nid, fig, car: c, hp, seenT: 0, lastX: x, lastZ: z, shootCd: 1.5, back: false, sightT: 0, sees: false });
   }
 
   private remove(o: Officer): void {

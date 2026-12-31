@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { MapData } from '../map/types';
+import type { MapData, Pt } from '../map/types';
+import { addUnderfoot } from '../map/standing';
 import type { CollisionWorld } from '../map/collision';
 import { groundY } from '../map/terrain';
 import type { Vehicle } from '../vehicles/vehicle';
@@ -125,6 +126,7 @@ export function buildLobby(l: Lobby): THREE.Group {
     pos.setXYZ(i, x, groundY(x, z) + 0.22, z);
   }
   disc.computeVertexNormals();
+  addUnderfoot(Array.from({ length: 40 }, (_, i): Pt => [l.x + Math.sin((i * Math.PI) / 20) * PLAZA_R, l.z + Math.cos((i * Math.PI) / 20) * PLAZA_R]), (x, z) => groundY(x, z) + 0.22);
   const plaza = new THREE.Mesh(disc, new THREE.MeshLambertMaterial({ color: 0xb9a68c, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   group.add(plaza);
 

@@ -6,6 +6,7 @@ import { standSpot } from '../ai/standSpot';
 import { inVillas } from '../map/villas';
 import { policeStations } from '../map/police';
 import { OnFootPlayer } from '../player/onFoot';
+import { GANG_LOOK } from '../people/cast';
 import { GUARD_HP, type Foe } from './gang';
 
 // Sultan Bhai's men in the streets of the Old City (task A.7c). A few of them hang about near you.
@@ -17,7 +18,6 @@ import { GUARD_HP, type Foe } from './gang';
 export const GANG_LAND_M = 700;
 const STATION_M = 70, TRAINING = { x: 2950, z: -3010, r: 90 }, PALACE_M = 130;
 /** The gang's shirt, the same as the guards of the palace. */
-export const GANG_SHIRT = 0x6b2026;
 
 /** They hang about this far from you, come and go out of your sight, and are gone past the last one. */
 const NEAR = 45, FAR = 90, GONE_M = 140;
@@ -150,7 +150,7 @@ export class StreetGang {
     guns.forEach((gun, i) => {
       const a = (i * Math.PI * 2) / guns.length + 0.4;
       const at = this.world.collide(x + Math.sin(a) * r, z + Math.cos(a) * r, 0.5, this.world.heightAt(x, z) + 0.3);
-      const fig = new OnFootPlayer(at.x, at.z, a + Math.PI, GANG_SHIRT);
+      const fig = new OnFootPlayer(at.x, at.z, a + Math.PI, GANG_LOOK);
       fig.y = this.world.heightAt(at.x, at.z);
       fig.setWeapon(gun);
       fig.sync();
