@@ -58,10 +58,10 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 | No. | Topic | State |
 |---|---|---|
 | 1 | Bigger government buildings with parking | Wish clear, sizes open |
-| 2 | Collectorate: keep it, add real vehicles | Wish clear |
-| 3 | Government Hospital: huge compound | Wish clear, layout open |
-| 4 | Government Medical College, beside the hospital | Wish clear, layout open |
-| 5 | Less polished, raw and real | Wish clear, amount open |
+| 2 | Collectorate: keep it, add real vehicles | Layout and front agreed, building order written |
+| 3 | Government Hospital: huge compound | Layout and front agreed, building order written |
+| 4 | Government Medical College, beside the hospital | Layout and front agreed, building order written |
+| 5 | Less polished, raw and real | Amount agreed for the hospital, the rest open |
 | 6 | Normal houses and other buildings | To discuss |
 | 7 | Old hospital names on the map | Cause not found |
 | 8 | City redesign, one area at a time, ground first | First area open |
@@ -91,6 +91,10 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 
 **Suggested:** a parking lot with vehicles you can take: official white cars, jeeps, bikes, autos at the gate.
 
+**Layout agreed** (Bunny, 2 January 2027): see number 3. Same building on about twice the land, two car parks, a meeting hall and a record office.
+
+**Front agreed** (Bunny, 2 January 2027: "Good", keep it as drawn; pictures only): `collectorate-*.jpg` in `places/hospital-side/pictures/`, made by `collectorate.ts` next to that folder. Today's building with the hospital's wear. Suggested in them: a new round white officer's car (`officer-car.ts`, about 4,400 triangles; the Collector's has a flag and a blue lamp), SUVs with "On Govt Duty", a police jeep, office bikes, a petition queue, and a petition writer with a typewriter at the gate.
+
 **Open:** does taking an official vehicle bring the police if someone sees it?
 
 ## 3. Government Hospital
@@ -102,7 +106,19 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 - Long compound wall, several gates, inner roads, old trees, parking, ambulances, tea stall, medical shop.
 - Each building loads on its own, so the campus can be big without being heavy for phones.
 
-**Open:** does Bunny know the real layout, or have own photos? What must be in it?
+**Layout agreed** (Bunny, 2 January 2027: "looks really good"). Pictures only, nothing built.
+- Pictures: `pictures/hospital-side-draft.png` and `pictures/hospital-side-closeup-draft.png`. Exact places and sizes: `places/hospital-side/plan.cjs` (run `base.cjs`, then `draw.cjs`, with a work folder as the first argument and the project folder as the second).
+- Hospital in the south, college in the north, one shared road between them, no wall between, one wall round everything.
+- **Bunny's change:** the main block is turned 90 degrees, slightly tilted with the road. Its front looks at the main road, and a front road runs before it from gate B to gate C.
+- About 295 plain boxes on this land go, about 40 designed buildings come, in parts.
+
+**Building order:** `hospital-side-build.md`, eight steps, for numbers 2, 3 and 4. Waiting for Bunny's yes; nothing is built.
+
+**Agreed** (Bunny, 2 January 2027): tea stalls and waiting autos beside the gates, never in the way in. Gate C stays clear, it is the way out.
+
+**Suggested:** front road one way, in at B and out at C. A new area "Hospital Side" without a gang.
+
+**Open:** gate A really at the circle? Is anything famous missing? Yes to the two suggestions?
 
 ## 4. Government Medical College
 
@@ -113,7 +129,11 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 - College side: main college, library, lecture hall, hostels.
 - Draw the campus from above first, build after Bunny's yes.
 
-**Open:** a wall between hospital and college, or one open campus? Use all of the land, or a part?
+**Front agreed** (Bunny, 2 January 2027: keep it; pictures only): `college-*.jpg` in `places/hospital-side/pictures/`, made by `college.ts` next to that folder. Today's college front (porch, cross, heartbeat, stone doctor) with three more wings round a square, and the hospital's wear.
+- Different from the layout: the front looks at the main road, like the hospital, so the building is 48 m wide and 56 m deep. The layout and its two pictures are corrected.
+- Suggested in them: Doctor Chai tea stall, a skeleton that the students took out for tea, a freshers' banner, an exam results board, a college bus.
+
+**Layout agreed** (Bunny, 2 January 2027): one open campus on all of the land, see number 3. The main college moves to the main road; today's college building becomes the exam hall.
 
 ## 5. Less polished, raw and real
 
@@ -122,9 +142,11 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 **Suggested**
 - Cracks, rain stains, faded paint, patched plaster, rusty gates, loose wires, dusty yards.
 - By age: old government buildings most, new private hospitals only dusty.
-- Show one building with three amounts of wear first.
+- Show one building with three amounts of wear first. Pictures made (2027-01-02): `docs/design/pictures/hospital-front-wear-draft.jpg`, the big ones in `docs/design/places/hospital-side/pictures/`. Bunny chose (below). All the marks on a building are one see-through layer: one extra thing to draw.
 
-**Open:** how much wear? Only public buildings, or the whole city, police stations and villas too?
+**Decided** (Bunny, 2 January 2027): between 2 and 3 for the Government Hospital. Level 2 all over (rain stains, faded paint, patches, small cracks, rust, posters), with a few brick patches, boards for missing glass and loose wires from level 3. Pictures: `chosen-*.jpg` in `docs/design/places/hospital-side/pictures/`; how it is made: `front.ts` and `wear.ts` next to them (`?wear=mix`).
+
+**Open:** the same wear on other public buildings? The rest of the city, police stations and villas too?
 
 ## 6. Normal houses and other buildings
 
