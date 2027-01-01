@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | An officer's car taken from its place is a crime if someone sees it; the Collector's car always brings police | My choice for Hospital Side step 1, waits for Bunny's word |
+| 2027-01-02 | Every public building shows a light shape (at most 300 triangles) from about 130 m, 85 m on low graphics; wear and still people only from near | Room for the 40 buildings of Hospital Side on phones |
 | 2027-01-02 | The real game's live rooms run on Cloudflare; Supabase keeps only records. Race times are saved by the real game's rooms only, and room codes cannot be read | Bunny tested on phone and laptop and said merge. A readable code would let strangers into a room |
 | 2027-01-02 | The room on Cloudflare names the host (an awake phone) and keeps dropped players' places and saves for 2 minutes; the phones still run the game | Bunny's step 3. The host does not go back to the first player when they return: fewer changes in the middle of a round |
 | 2027-01-02 | Traffic and people are sent about 3 times a second near a friend and less farther off; players, police and fights stay at 10 | Bunny's step 2: less mobile data. Changes (a hit, a turn) still go at once |

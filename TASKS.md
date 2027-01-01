@@ -12,6 +12,18 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 - [ ] **11 Aiming on foot, guns and throwing.** Built on `bunny/gameplay`, not live.
   - **Bunny check:** on a phone: shoot, throw, Cancel, Aim button; is the help too strong or too weak, the view too fast or too slow?
 
+### Hospital Side (order and details: `docs/design/hospital-side-build.md`)
+
+- [x] **HS.1 Collectorate and groundwork.** (2027-01-02, branch `bunny/hospital-side`, not live)
+  - **Bunny check:** drive in at gate F, take the Collector’s car, a friend sees the same car, smooth on the phone.
+- [ ] **HS.2 Hospital front.** Only on Bunny's yes.
+- [ ] **HS.3 Emergency side.** Only on Bunny's yes.
+- [ ] **HS.4 Medical College front.** Only on Bunny's yes.
+- [ ] **HS.5 College behind it.** Only on Bunny's yes.
+- [ ] **HS.6 Rest of the hospital.** Only on Bunny's yes.
+- [ ] **HS.7 Homes and trees.** Only on Bunny's yes.
+- [ ] **HS.8 Fun.** Only on Bunny's yes.
+
 ## After the friends playtest of 2026-12-29 (plan: `docs/design/areas-and-missions.md`)
 - [ ] **A.1 Race on the real way.** Main road or long way, blue line on both maps, one question at a time. Branch `bunny/race-phone-marker`, merged into `main` 2026-12-29.
   - **Bunny check:** race with friends; are the checkpoints where they should be?
