@@ -93,6 +93,8 @@ export class RoundController {
   private phaseEndAt = 0; // local performance.now() when this phase ends
   private goAt = 0; // local performance.now() of Go
   private lastSent = -Infinity;
+  /** The host may be another phone now, or we missed something: their next state counts, whatever its number. */
+  private trust = false;
   /** Something changed that friends should hear about soon. */
   private soon = false;
   private hiddenWall = 0;
@@ -271,7 +273,8 @@ export class RoundController {
       const s = parseRound(p.s, this.modes);
       if (!s) return;
       const cur = this.state;
-      if (s.round < cur.round || (s.round === cur.round && s.rev < cur.rev)) return;
+      if (!this.trust && (s.round < cur.round || (s.round === cur.round && s.rev < cur.rev))) return;
+      this.trust = false;
       this.apply(s);
     } else if (p.k === 'sync' && this.isHost) {
       this.broadcast();
@@ -288,6 +291,25 @@ export class RoundController {
     } else if (p.k === 'claim' && this.isHost && p.c && typeof p.c === 'object') {
       this.handleClaim(from, p.c as Claim);
     }
+  }
+
+  /** Another host, or we are back online: what they say counts, and we ask for it. */
+  resync(): void {
+    this.trust = true;
+    if (!this.isHost) this.room.sendGame({ k: 'sync' });
+  }
+
+  /** The state as of now, for the room to remember. */
+  snapshot(now = performance.now()): RoundState {
+    return { ...this.state, leftMs: Math.round(this.leftMs(now)), elapsedMs: Math.round(this.elapsedMs(now)) };
+  }
+
+  /** Carry on from what the room remembered `agoMs` ago. */
+  restore(raw: unknown, agoMs: number): void {
+    const s = parseRound(raw, this.modes);
+    if (!s || s.round < this.state.round) return;
+    if (s.phase === 'results') this.apply({ ...s, phase: 'lobby', ready: [], by: '', leftMs: 0, elapsedMs: 0 });
+    else this.apply({ ...s, leftMs: Math.max(0, s.leftMs - agoMs), elapsedMs: s.phase === 'playing' ? s.elapsedMs + agoMs : 0 });
   }
 
   /** Someone joined: the host sends the state so they see the lobby or the round. */

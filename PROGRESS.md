@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Multiplayer step 3, branch `bunny/cloudflare-rooms`
+
+The room remembers (ARCHITECTURE: What the room remembers): locked host phones hand over, dropped and reloaded players come back as themselves, vehicles, round, event and boss carry on. Checked automatically: types, build, all tests, `scripts/rooms/check.mjs`. Not checked: real phones.
+
+**Next:** Bunny tests steps 1 to 3 on phones, then decides about merging.
+
 ## 2027-01-02 — Multiplayer step 2, branch `bunny/cloudflare-rooms`
 
 Traffic and people are sent in turns, near things first (`src/net/sendPlan.ts`): about a quarter of the data in the test. The line at the bottom shows what the phone sends. Checked automatically: types, build, all tests. Not checked: real phones.

@@ -1,11 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 
-// Live rooms on Cloudflare (level 1, messenger): one Durable Object per room code. It keeps
-// who is in the room and since when, and passes every message on to the others, unread. Phones decide the rest.
+// Live rooms on Cloudflare: one Durable Object per room code. It keeps who is in the room and
+// since when, says who is the host (an awake phone), passes every message on to the others unread,
+// and remembers for a while what the phones ask it to. Phones decide the rest.
 //
 // The first letter of a message says what it is (src/net/cloudRooms.ts is the other end):
 //   phone -> room   B{...} pass on to the others   T{...} my presence   U I leave   P<n> ping
+//                   H1 my page is hidden, H0 it shows again
+//                   K{...} remember this for me    R{...} remember this for the room (host only)
 //   room -> phone   B{...} from someone else       M{...} who is here   Q<n> answer to a ping
+//                   W{...} what I remember (once, before the first M)
 
 const CODE = /^[A-Z0-9]{6}$/;
 const ID = /^[\w-]{1,32}$/;
@@ -19,13 +23,43 @@ const MAX_RATE = 40;
 /** A phone that lost its signal says nothing: gone after this long. */
 const STALE_MS = 70_000;
 const SWEEP_MS = 5000;
+/** A player who drops or reloads keeps their place this long; an empty room is remembered as long. */
+const KEEP_MS = 120_000;
+/** The host's page has been hidden, or their phone silent (they ping every 2 s), this long: the next one is host. */
+const HIDDEN_MS = 3000;
+const SILENT_MS = 6000;
+const HOST_CHECK_MS = 500;
+/** What one phone may have remembered, and how often it goes to the disk. */
+const MAX_SAVE = 12_000;
+const MAX_ROOM_SAVE = 32_000;
+const STORE_MS = 10_000;
 
 interface Seat {
   id: string;
   meta: unknown;
   /** when they joined, by this room's clock: whoever is first is the host */
   at: number;
+  /** their page has been hidden since then */
+  hid?: number;
 }
+
+/** JSON text as the phone sent it, and when. */
+interface Save {
+  t: number;
+  v: string;
+}
+
+interface Memory {
+  host: string;
+  /** players who dropped, by id: their place is kept */
+  held: Record<string, { at: number; left: number; meta: unknown }>;
+  saves: Record<string, Save>;
+  room: Save | null;
+  /** when this was last written to the disk */
+  stored: number;
+}
+
+const blank = (): Memory => ({ host: '', held: {}, saves: {}, room: null, stored: 0 });
 
 interface Use {
   seen: number;
@@ -38,9 +72,22 @@ export class GameRoom extends DurableObject<Env> {
   private swept = Date.now();
   /** Cloudflare's code for the city this room runs in, such as SIN. */
   private place = '';
+  private mem = blank();
+  private changed = false;
+  private hostAt = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(async () => {
+      this.mem = (await ctx.storage.get<Memory>('mem')) ?? blank();
+    });
+  }
 
   override async fetch(request: Request): Promise<Response> {
     const id = new URL(request.url).searchParams.get('id') ?? '';
+    const now = Date.now();
+    if (!this.open().length && now - this.mem.stored > KEEP_MS + STORE_MS) this.mem = blank();
+    this.expire(now);
     // The same player again (a dropped phone coming back): the old line goes.
     // Nobody saw them go, so they keep their place in the order.
     let was: Seat | null = null;
@@ -51,9 +98,13 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (this.open().length >= MAX_SOCKETS) return new Response('Room full', { status: 429 });
     if (!this.place) this.place = await findPlace();
+    const held = this.mem.held[id];
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ id, meta: was?.meta ?? null, at: was?.at ?? Date.now() } satisfies Seat);
+    server.serializeAttachment({ id, meta: was?.meta ?? null, at: was?.at ?? held?.at ?? now } satisfies Seat);
+    delete this.mem.held[id];
+    this.changed = true;
+    server.send(this.memory(id, now));
     server.send(this.members());
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -76,22 +127,114 @@ export class GameRoom extends DurableObject<Env> {
       }
       if (msg.length > 1000) return this.drop(ws, 1009, 'presence too long');
       ws.serializeAttachment({ ...this.seat(ws), meta } satisfies Seat);
+      this.pickHost(now);
       this.tellMembers();
     } else if (kind === 'U') {
-      ws.serializeAttachment({ ...this.seat(ws), meta: null } satisfies Seat);
+      const seat = this.seat(ws);
+      delete this.mem.saves[seat.id];
+      this.changed = true;
+      ws.serializeAttachment({ ...seat, meta: null } satisfies Seat);
+      this.pickHost(now);
       this.tellMembers();
+    } else if (kind === 'H') {
+      const seat = this.seat(ws);
+      if (msg[1] === '1') seat.hid ??= now;
+      else delete seat.hid;
+      ws.serializeAttachment(seat);
+      if (this.pickHost(now)) this.tellMembers();
+    } else if (kind === 'K' || kind === 'R') {
+      const id = this.seat(ws).id, v = msg.slice(1);
+      if (kind === 'R' && id !== this.mem.host) return; // a phone that does not know yet it is no longer the host
+      if (v.length > (kind === 'K' ? MAX_SAVE : MAX_ROOM_SAVE) || !isJson(v)) return this.drop(ws, 1009, 'bad save');
+      if (kind === 'K') this.mem.saves[id] = { t: now, v };
+      else this.mem.room = { t: now, v };
+      this.changed = true;
+    }
+    if (now - this.hostAt > HOST_CHECK_MS) {
+      this.hostAt = now;
+      const gone = this.expire(now);
+      if (this.pickHost(now) || gone) this.tellMembers();
     }
     if (now - this.swept > SWEEP_MS) this.sweep(now);
+    if (this.changed && now - this.mem.stored > STORE_MS) this.store(now);
   }
 
   override webSocketClose(ws: WebSocket, code: number): void {
     this.drop(ws, code >= 3000 && code < 5000 ? code : 1000, 'closed');
-    this.tellMembers();
+    this.left(ws);
   }
 
   override webSocketError(ws: WebSocket): void {
     this.drop(ws, 1011, 'error');
+    this.left(ws);
+  }
+
+  /** Nobody came back: forget the room. */
+  override async alarm(): Promise<void> {
+    if (this.open().length || Date.now() - this.mem.stored < KEEP_MS) return;
+    this.mem = blank();
+    await this.ctx.storage.deleteAll();
+  }
+
+  /** A line is gone. Unless they left on purpose or are back on another one, their place is kept. */
+  private left(ws: WebSocket): void {
+    const seat = this.seat(ws), now = Date.now();
+    const others = this.open().filter((o) => o !== ws);
+    if (seat.meta && !others.some((o) => this.seat(o).id === seat.id)) {
+      this.mem.held[seat.id] ??= { at: seat.at, left: now, meta: seat.meta };
+    }
+    ws.serializeAttachment({ ...seat, meta: null } satisfies Seat); // counted once
+    this.pickHost(now);
     this.tellMembers();
+    if (others.length) {
+      this.changed = true;
+      return;
+    }
+    if (!Object.keys(this.mem.held).length) this.mem = blank(); // the last one left on purpose
+    this.store(now);
+    void this.ctx.storage.setAlarm(now + KEEP_MS + 1000);
+  }
+
+  private store(now: number): void {
+    this.changed = false;
+    this.mem.stored = now;
+    // Messages need not wait for the disk.
+    void this.ctx.storage.put('mem', this.mem, { allowUnconfirmed: true });
+  }
+
+  /** Forget who has been away too long. True if the list others see changed. */
+  private expire(now: number): boolean {
+    let gone = false;
+    for (const [id, h] of Object.entries(this.mem.held)) {
+      if (now - h.left <= KEEP_MS) continue;
+      delete this.mem.held[id];
+      delete this.mem.saves[id];
+      gone = this.changed = true;
+    }
+    return gone;
+  }
+
+  /** The host stays host while their phone is awake; else the first awake one. True if it changed. */
+  private pickHost(now: number): boolean {
+    const all = this.open().filter((ws) => this.seat(ws).meta).sort((a, b) => this.seat(a).at - this.seat(b).at);
+    const awake = (ws: WebSocket): boolean => {
+      const hid = this.seat(ws).hid, seen = this.use.get(ws)?.seen ?? now;
+      return (hid === undefined || now - hid < HIDDEN_MS) && now - seen < SILENT_MS;
+    };
+    const cur = all.find((ws) => this.seat(ws).id === this.mem.host);
+    if (cur && awake(cur)) return false;
+    const next = all.find(awake) ?? cur ?? all[0];
+    const id = next ? this.seat(next).id : '';
+    if (id === this.mem.host) return false;
+    this.mem.host = id;
+    return (this.changed = true);
+  }
+
+  /** For someone who just came: their own save, the room's, and those of players who dropped. */
+  private memory(id: string, now: number): string {
+    const one = (s: Save | null | undefined): string => (s ? `{"ago":${Math.max(0, now - s.t)},"v":${s.v}}` : 'null');
+    const gone = Object.keys(this.mem.held).filter((p) => this.mem.saves[p]).map((p) => `${JSON.stringify(p)}:${one(this.mem.saves[p])}`);
+    return `W{"me":${one(this.mem.saves[id])},"room":${one(this.mem.room)},"gone":{${gone.join()}}}`;
   }
 
   private open(): WebSocket[] {
@@ -108,7 +251,9 @@ export class GameRoom extends DurableObject<Env> {
       const s = this.seat(ws);
       if (s.meta) m[s.id] = { ...(s.meta as object), joinedAt: s.at };
     }
-    return `M${JSON.stringify({ m, at: this.place })}`;
+    const held: Record<string, unknown> = {};
+    for (const [id, h] of Object.entries(this.mem.held)) held[id] = h.meta;
+    return `M${JSON.stringify({ m, at: this.place, h: this.mem.host, z: held })}`;
   }
 
   private tellMembers(): void {
@@ -139,16 +284,23 @@ export class GameRoom extends DurableObject<Env> {
 
   private sweep(now: number): void {
     this.swept = now;
-    let gone = false;
     for (const ws of this.open()) {
       const u = this.use.get(ws);
       if (!u) this.use.set(ws, { seen: now, from: now, count: 0 }); // the room has just woken up
       else if (now - u.seen > STALE_MS) {
         this.drop(ws, 4001, 'silent');
-        gone = true;
+        this.left(ws);
       }
     }
-    if (gone) this.tellMembers();
+  }
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
   }
 }
 

@@ -1048,6 +1048,18 @@ export class Game {
     this.refreshLabels();
   }
 
+  isRoundCar(v: Vehicle): boolean {
+    return v === this.roundCar;
+  }
+
+  /** Back in the room after a drop: in the vehicle we sat in, where we were. */
+  sitAgain(v: Vehicle, x: number, z: number, heading: number): void {
+    v.mesh.visible = true;
+    this.sit(v);
+    this.teleport(x, z, heading);
+    this.refreshLabels();
+  }
+
   /** The round is over: its vehicle goes. */
   dropRoundCar(): void {
     const c = this.roundCar;

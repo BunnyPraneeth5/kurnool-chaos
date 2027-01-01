@@ -358,6 +358,22 @@ describe('the gang in a room', () => {
     expect(b.list[5].down).toBe(true);
   });
 
+  it('carries on after a reload as the room remembered them, beaten or not', () => {
+    const a = newGang(), b = newGang();
+    run(a, 3, [foeAt(0, 100)]);
+    a.hit(5, 99, null, 0);
+    a.boss.hp = 70;
+    b.carryOn(send(a), -1);
+    b.decide(DT, 50, false, 1000);
+    expect([b.mode, b.list[5].down, b.boss.hp]).toEqual(['run', true, 70]);
+    expect(b.list[2].fig.x).toBeCloseTo(a.list[2].fig.x, 0);
+    const c = newGang();
+    c.carryOn(null, 30);
+    run(c, 3, [foeAt(0, 30)]);
+    expect([c.beaten, c.boss.mood]).toEqual([true, 'gone']);
+    expect(c.beatenFor).toBeGreaterThanOrEqual(30);
+  });
+
   it('two phones that both started agree on one', () => {
     const a = newGang(), b = newGang();
     run(a, 10, [foeAt(0, 100)]);

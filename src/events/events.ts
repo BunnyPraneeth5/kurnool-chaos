@@ -279,13 +279,32 @@ export class EventDirector {
 
   // --- rooms ---------------------------------------------------------------------------------
 
+  /** The event, or when the next one comes: for friends and for the room to remember. */
+  clock(now = Date.now()): EventFields['ev'] {
+    const e = this.live;
+    if (!e && !this.nextAt) return undefined;
+    return e
+      ? [e.n, EVENT_KINDS.indexOf(e.kind), Math.round(this.left(now)), e.at, e.who, e.winner, e.over ? 1 : 0, 0]
+      : [this.n, -1, 0, -1, '', '', 0, Math.round(Math.max(0, this.nextAt - now))];
+  }
+
+  /** Carry on with the event the room remembered `agoMs` ago. */
+  carryOn(ev: NonNullable<EventFields['ev']>, agoMs: number, now = Date.now()): void {
+    const [n, k, left, at, who, winner, over, toNext] = ev;
+    if (k >= 0 && !over && left > agoMs) this.follow([n, k, left - agoMs, at, who, winner, 0, 0], now);
+    else this.follow([n, -1, 0, -1, '', '', 0, k < 0 ? Math.max(1, toNext - agoMs) : nextGap(this.rand)], now);
+  }
+
+  /** After a reload we are the same player: our reports must not reuse numbers friends have seen. */
+  countFrom(n: number): void {
+    this.claimSeq = this.paySeq = n;
+  }
+
   pack(now = Date.now()): EventFields {
     const out: EventFields = {};
-    if (this.isHost() && (this.live || this.nextAt)) {
-      const e = this.live;
-      out.ev = e
-        ? [e.n, EVENT_KINDS.indexOf(e.kind), Math.round(this.left(now)), e.at, e.who, e.winner, e.over ? 1 : 0, 0]
-        : [this.n, -1, 0, -1, '', '', 0, Math.round(Math.max(0, this.nextAt - now))];
+    const ev = this.isHost() ? this.clock(now) : undefined;
+    if (ev) {
+      out.ev = ev;
       if (this.payouts.length) out.evp = this.payouts.slice(-6).map((p) => [p.n, p.seq, p.id, p.money, WHY.indexOf(p.why)]);
     }
     if (this.claims.length) out.evc = this.claims.slice(-3).map((c) => [c.n, c.seq, WHAT.indexOf(c.what)]);

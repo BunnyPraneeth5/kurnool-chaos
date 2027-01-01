@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | The room on Cloudflare names the host (an awake phone) and keeps dropped players' places and saves for 2 minutes; the phones still run the game | Bunny's step 3. The host does not go back to the first player when they return: fewer changes in the middle of a round |
 | 2027-01-02 | Traffic and people are sent about 3 times a second near a friend and less farther off; players, police and fights stay at 10 | Bunny's step 2: less mobile data. Changes (a hit, a turn) still go at once |
 | 2027-01-02 | A vehicle you leave stays for everyone and friends can take it; a bought one only its owner can take | Bunny's phone test: stolen vehicles changed colour and vanished. Bought ones cost Kasulu, so they stay yours (my choice, easy to change) |
 | 2027-01-02 | Each friend's delay follows their own network instead of a fixed 200 ms | Bunny wants less delay; a weak network still needs more |

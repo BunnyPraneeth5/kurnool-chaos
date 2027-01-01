@@ -231,6 +231,12 @@ Real numbers in `src/vehicles/params.ts` (also turn rate, roll, weight, camera).
 - Limits in the room: 10 connections, 64 KB a message, 40 messages a second per phone, silent for 70 s = gone. Only our own pages may connect (Origin check, not a login).
 - Commands: `npm run rooms:dev` (on the laptop), `npm run rooms:check -- <address>` (two pretend players), `npm run rooms:typecheck`, upload with `npx wrangler deploy -c cloudflare/rooms/wrangler.jsonc`.
 
+## What the room remembers (Cloudflare, step 3)
+- Host: the room names one (`h` in `M`): it stays the same phone while that is awake; page hidden for 3 s (`H1`) or silent for 6 s, and the first awake player is host. Coming back does not take it back. `Room.isHost` is false while our page was hidden or we are reconnecting, until the room has told us what we missed; `RoundController.resync` then takes the host's state whatever its number.
+- Dropped players: a line that closes without `U` (Leave) keeps its place, order and colour for 2 minutes (`z` in `M`, `Room.held`). `playerIdFor` (`ids.ts`) gives a reloaded or reopened tab the same id; a second tab is a second player; the same id twice stops the older page (4000).
+- Saves (`memory.ts` checks them, `comeBack.ts` writes and restores): every player every 3 s and when the page hides (`K`): place, money, weapons, health, stars, scores, the vehicles they look after, the boss if they run him. The host (`R`): round, free roam clock, event, broken things. Whoever joins gets `W` once: their own, the room's and those of players who dropped. The room does not read them; on disk at most every 10 s, deleted 2 minutes after the last one is gone.
+- A driver who drops: the host's phone leaves the vehicle standing where it was last seen; a bought one stays theirs while their place is kept.
+
 ## Traffic and people take turns (step 2)
 - `src/net/sendPlan.ts` (pure, `tests/sendPlan.test.ts`) decides which of our traffic and people go on a message: within 120 m of a friend about every 300 ms, within 250 m every 500 ms, farther every 900 ms, standing still every 1.5 s. At once: new ones, a change of looks (damage, lying down), and anything that is not where friends' phones expect it (0.4 m near, 1.5 m far) or has turned. Cops, officers, the gang, the boss's SUV and whatever changes phones are on every message. Players are too.
 - Wire: `wk: 1` says the message names only some of them and the rest carry on; `wd` lists ids that are gone (on 3 messages). Without `wk` a message still means "this is all". A copy nobody mentions for 4 s goes.

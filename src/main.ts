@@ -47,7 +47,7 @@ import { watchGraphics } from './ui/lostGraphics';
 import { showLoading, showError, hideStatus } from './ui/status';
 import { createFpsMeter } from './ui/fps';
 import { readNetConfig, NetConfigError, type NetConfig } from './net/config';
-import { parseRoomCode, newPlayerId, roomLink, kickedMinutesLeft } from './net/ids';
+import { parseRoomCode, newPlayerId, playerIdFor, roomLink, kickedMinutesLeft } from './net/ids';
 import { RoomError, playerColour } from './net/roomTypes';
 import type { Room } from './net/room';
 import { startRoomSession } from './net/roomSession';
@@ -313,7 +313,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       ]);
       return;
     }
-    const myId = newPlayerId();
+    // Rooms on Cloudflare keep your place for a while: after a reload you are the same player.
+    const myId = cfg.rooms ? playerIdFor(roomCode) : newPlayerId();
     joinP = import('./net/room').then(({ Room }) => Room.join(cfg, roomCode, choice.nick, myId));
     joinP.catch(() => {}); // handled below, after the city is built
   }
@@ -421,6 +422,8 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
       onLeave: goToStart,
       onKicked: () =>
         showError('You were removed from the room', `The host removed you from room ${code}.`, [{ label: 'Back to start', run: goToStart }]),
+      onReplaced: () =>
+        showError('Open in another tab', `You are playing in room ${code} in another tab or window. This one has stopped.`, [{ label: 'Play here', run: () => location.reload() }]),
       menu,
       event: () => events.widget(),
     });

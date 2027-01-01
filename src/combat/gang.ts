@@ -449,6 +449,28 @@ export class Gang {
 
   // --- the wire -----------------------------------------------------------------------------
 
+  /** Seconds since he was beaten, -1 if he is not. */
+  get beatenFor(): number {
+    return this.beaten ? this.now - this.wonAt : -1;
+  }
+
+  /**
+   * Back after a drop or a reload: as the room remembered them. We hear them as if from a friend
+   * who then says nothing more, so this phone carries on with them if nobody else does.
+   */
+  carryOn(w: WireGang | null, beatenS: number): void {
+    if (w) {
+      this.receive('the room', w, 0, -Infinity, true, true);
+      for (const g of this.list) {
+        const s = g.track.sample(0);
+        if (s) Object.assign(g.fig, { x: s.x, y: s.y, z: s.z, a: s.h });
+      }
+    }
+    if (beatenS < 0) return;
+    this.beaten = true;
+    this.wonAt = this.now - beatenS;
+  }
+
   /** What friends need to see them; null when we do not run them. */
   wire(): WireGang | null {
     if (this.mode !== 'run') return null;

@@ -110,7 +110,8 @@ function riderMesh(): { mesh: THREE.Object3D; body: THREE.Group } {
 export class Deliveries {
   readonly riders: Rider[] = [];
   private readonly drops: Drop[] = [];
-  private nextId = 1;
+  /** the next rider's number (after a reload it goes on from a new place: friends saw the old ones) */
+  nextId = 1;
   /** A parcel reached you (or you picked up a dropped one). */
   onDelivered: (p: Parcel, how: 'rider' | 'picked') => void = () => {};
 

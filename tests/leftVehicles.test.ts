@@ -26,8 +26,12 @@ function phone(id: string, room: { id: string; nick: string }[]) {
     yieldVehicle(v: Vehicle) { if (g.car === v) g.car = null; v.mesh.visible = false; g.said++; },
   };
   const spots = new Map<string, { x: number; z: number }>();
-  const left = new LeftVehicles(new Scene(), g as unknown as Game, id, { players: () => room, posOf: (p) => spots.get(p) ?? null, shownTime: () => null, drivenHere: () => false });
-  return { id, g, left, spots, extra: () => g.vehicles.filter((v) => !shared.includes(v)) };
+  const held = new Map<string, string>(), poses = new Map<string, { x: number; z: number; y: number; h: number; mode: string; vd?: number }>();
+  const left = new LeftVehicles(new Scene(), g as unknown as Game, id, {
+    players: () => room, posOf: (p) => spots.get(p) ?? null, shownTime: () => null, drivenHere: () => false,
+    isHost: () => room[0]?.id === id, held: (p) => held.get(p), poseOf: (p) => poses.get(p) ?? null, inRound: () => false, forRound: () => false,
+  });
+  return { id, g, left, spots, held, poses, extra: () => g.vehicles.filter((v) => !shared.includes(v)) };
 }
 type Phone = ReturnType<typeof phone>;
 let clock = 0;

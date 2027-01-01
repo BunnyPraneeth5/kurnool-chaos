@@ -53,8 +53,50 @@ ok('old connection is closed', await until(() => b.status === 'CLOSED'), b.why);
 await b2.ch.track({ nick: 'Balu' });
 ok('still two players', await until(() => names(a) === 'anna,balu'));
 ok('and he keeps his place in the order', since('balu') === baluSince);
+
+// Who is host, and what the room remembers.
+ok('the first is host', a.ch.host === 'anna' && b2.ch.host === 'anna');
+a.ch.hidden(true);
+await wait(1000);
+ok('a short look away changes nothing', b2.ch.host === 'anna');
+ok('a locked phone hands over the host', await until(() => a.ch.host === 'balu' && b2.ch.host === 'balu', 6000));
+a.ch.hidden(false);
+await a.ch.upToDate();
+ok('back again it knows who is host', a.ch.host === 'balu');
+a.ch.remember('room', { from: 'anna' }); // no longer the host: not taken
+b2.ch.remember('room', { from: 'balu' });
+b2.ch.remember('me', { money: 740 });
+a.ch.remember('me', { money: 5 });
+await b2.ch.upToDate();
 b2.ch.close();
-ok('leaving is seen', await until(() => names(a) === 'anna'));
+ok('a drop is seen, the place is kept', await until(() => names(a) === 'anna' && a.ch.held.balu?.nick === 'Balu'));
+ok('and the host goes to who is left', a.ch.host === 'anna');
+const c = player('chitti');
+await until(() => c.status === 'SUBSCRIBED');
+ok('a newcomer hears what the room and the one who dropped had', c.ch.memory.room?.v.from === 'balu' && c.ch.memory.gone.balu?.v.money === 740 && c.ch.memory.me === null);
+c.ch.close();
+const b3 = player('balu');
+await until(() => b3.status === 'SUBSCRIBED');
+ok('back after a drop: own save', b3.ch.memory.me?.v.money === 740 && b3.ch.memory.me.ago >= 0 && b3.ch.memory.me.ago < 20000);
+await b3.ch.track({ nick: 'Balu' });
+ok('and the old place in the order', await until(() => since('balu') === baluSince) && !a.ch.held.balu);
+// Everybody drops at once; the room still knows.
+b3.ch.close();
+a.ch.close();
+await wait(500);
+const a2 = player('anna');
+await until(() => a2.status === 'SUBSCRIBED');
+ok('everybody dropped: it is all still there', a2.ch.memory.me?.v.money === 5 && a2.ch.memory.room?.v.from === 'balu' && !!a2.ch.memory.gone.balu);
+await a2.ch.track({ nick: 'Anna' });
+await a2.ch.untrack();
+await a2.ch.upToDate();
+a2.ch.close();
+await wait(300);
+Object.assign(a, player('anna'));
+await until(() => a.status === 'SUBSCRIBED');
+ok('left on purpose: nothing of hers is kept', a.ch.memory.me === null);
+await a.ch.track({ nick: 'Anna' });
+await until(() => names(a) === 'anna');
 
 for (let i = 0; i < 200; i++) void a.ch.send({ type: 'broadcast', event: 's', payload: { i } });
 const more = Array.from({ length: 12 }, (_, i) => player(`p${i}`));

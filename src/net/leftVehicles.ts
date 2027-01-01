@@ -2,7 +2,8 @@ import type * as THREE from 'three';
 import type { Game } from '../game';
 import { dentMask, setCopBody, setCopLamps, setDamageLook, setDentMask } from '../vehicles/models';
 import { Vehicle } from '../vehicles/vehicle';
-import { MAX_LEFT, beats, originOf, packLeft, sharedId, sharedIndex, type LeftVehicle } from './leftWire';
+import type { VehicleType } from '../vehicles/params';
+import { MAX_LEFT, beats, originOf, packLeft, parseLeft, sharedId, sharedIndex, type LeftVehicle } from './leftWire';
 
 // Vehicles that somebody drove and left (ARCHITECTURE: Left vehicles). One phone is in charge
 // of each: whoever last sat in it, hit it or pushed it. That phone sends it when it changes and
@@ -39,6 +40,10 @@ interface Rec {
   goneAt: number;
   /** a friend drives it far away while we do too (a round put us in it): leave them be */
   both: boolean;
+  type: VehicleType;
+  colour: number;
+  /** a friend drives it: where we last saw it, so it can stay there if they drop out */
+  at: { x: number; z: number; y: number; h: number; hp: number } | null;
 }
 
 export interface LeftHooks {
@@ -50,13 +55,24 @@ export interface LeftHooks {
   shownTime: (id: string, nowMs: number) => number | null;
   /** is a friend drawn driving this parked vehicle? */
   drivenHere: (index: number) => boolean;
+  /** are we the host? */
+  isHost: () => boolean;
+  /** the name of a player who dropped and may still come back */
+  held: (id: string) => string | undefined;
+  /** a friend as drawn here, null if not seen */
+  poseOf: (id: string) => { x: number; z: number; y: number; h: number; mode: string; vd?: number } | null;
+  /** in a game round now: its vehicles go with the players */
+  inRound: (id: string) => boolean;
+  /** our vehicle for this round only */
+  forRound: (v: Vehicle) => boolean;
 }
 
 export class LeftVehicles {
   private readonly recs = new Map<string, Rec>();
   private readonly of = new Map<Vehicle, Rec>();
   private readonly queue: { from: string; t: number; list: LeftVehicle[] }[] = [];
-  private made = 0;
+  /** vehicles we have given a name so far */
+  made = 0;
   private sig = '';
   private sentAt = -Infinity;
 
@@ -71,7 +87,7 @@ export class LeftVehicles {
   }
 
   private add(o: Pick<Rec, 'id' | 'ver' | 'by' | 'v'> & Partial<Rec>): Rec {
-    const rec: Rec = { driven: false, own: false, black: false, x: o.v?.x ?? 0, z: o.v?.z ?? 0, hp: o.v ? health(o.v) : 100, seen: '', missed: 0, goneAt: 0, both: false, ...o };
+    const rec: Rec = { driven: false, own: false, black: false, x: o.v?.x ?? 0, z: o.v?.z ?? 0, hp: o.v ? health(o.v) : 100, seen: '', missed: 0, goneAt: 0, both: false, type: o.v?.type ?? 'car', colour: o.v?.colour ?? 0, at: null, ...o };
     this.recs.set(rec.id, rec);
     if (rec.v) this.of.set(rec.v, rec);
     return rec;
@@ -137,12 +153,14 @@ export class LeftVehicles {
     // Too many: what others notice first. Parked ones simply stay where they were last seen.
     const rank = (r: Rec): number => (r.driven ? 0 : r.goneAt ? 1 : sharedIndex(r.id) < 0 ? 2 : 3);
     if (out.length > MAX_LEFT) out.sort((a, b) => rank(a) - rank(b));
-    return out.slice(0, MAX_LEFT).map((r) => {
-      const v = r.v;
-      return packLeft({
-        id: r.id, ver: r.ver, driven: r.driven, own: r.own, black: r.black, gone: !!r.goneAt,
-        type: v?.type ?? 'car', colour: v?.colour ?? 0, x: v?.x ?? 0, z: v?.z ?? 0, y: v?.y ?? 0, a: v?.a ?? 0, hp: v ? health(v) : 0, dents: v ? dentMask(v.mesh) : 0,
-      });
+    return out.slice(0, MAX_LEFT).map((r) => this.row(r));
+  }
+
+  private row(r: Rec): unknown[] {
+    const v = r.v;
+    return packLeft({
+      id: r.id, ver: r.ver, driven: r.driven, own: r.own, black: r.black, gone: !!r.goneAt,
+      type: v?.type ?? 'car', colour: v?.colour ?? 0, x: v?.x ?? 0, z: v?.z ?? 0, y: v?.y ?? 0, a: v?.a ?? 0, hp: v ? health(v) : 0, dents: v ? dentMask(v.mesh) : 0,
     });
   }
 
@@ -187,16 +205,86 @@ export class LeftVehicles {
       this.queue.splice(i, 1);
       if (here.some((p) => p.id === q.from)) this.apply(q.from, q.list, nowMs);
     }
-    // Whoever was in charge left the room: the host looks after what stands there.
-    for (const rec of [...this.recs.values()]) {
-      if (!rec.by || rec.by === this.myId || rec.goneAt || here.some((p) => p.id === rec.by)) continue;
-      if (rec.driven && !rec.v) this.recs.delete(rec.id); // it went with its driver
-      else if (here[0]?.id === this.myId && rec.v && !rec.both) {
-        this.claim(rec, false);
-        rec.own = originOf(rec.id) === this.myId && rec.own;
-        rec.v.lentBy = null;
+    const host = this.hooks.isHost();
+    for (const rec of this.recs.values()) {
+      if (!rec.by || rec.goneAt) continue;
+      if (rec.by === this.myId) {
+        // Whoever bought it is not coming back: anybody may take it.
+        if (rec.own && rec.v && !this.owned(rec, here)) {
+          rec.own = false;
+          rec.v.lentBy = null;
+        }
+        continue;
       }
+      if (here.some((p) => p.id === rec.by)) {
+        if (!rec.driven) continue;
+        const p = this.hooks.poseOf(rec.by);
+        if (this.hooks.inRound(rec.by)) rec.at = null;
+        else if (p?.mode === rec.type) rec.at = { x: p.x, z: p.z, y: p.y, h: p.h, hp: p.vd ?? 100 };
+        continue;
+      }
+      // Whoever was in charge left the room or dropped: the host looks after what stands there,
+      // and what they drove stays where it was last seen.
+      if (!host || rec.both) continue;
+      if (rec.driven && rec.at) {
+        const at = rec.at;
+        this.claim(rec, false);
+        rec.own = this.owned(rec, here);
+        this.stand(rec, { id: rec.id, ver: rec.ver, driven: false, own: rec.own, black: rec.black, gone: false, type: rec.type, colour: rec.colour, x: at.x, z: at.z, y: at.y, a: at.h, hp: at.hp, dents: 0 });
+      } else if (rec.v) {
+        this.claim(rec, false);
+        rec.own = this.owned(rec, here);
+        rec.v.lentBy = rec.own ? this.lender(rec.id) : null;
+      } else this.recs.delete(rec.id); // it went with its driver
     }
+  }
+
+  /** Still somebody's own: bought, and its buyer is here or may come back. */
+  private owned(rec: Rec, here: readonly { id: string }[]): boolean {
+    const o = originOf(rec.id);
+    return rec.own && (o === this.myId || here.some((p) => p.id === o) || this.hooks.held(o) !== undefined);
+  }
+
+  private lender(id: string): string | null {
+    const o = originOf(id);
+    return o === this.myId ? null : (this.hooks.players().find((p) => p.id === o)?.nick ?? this.hooks.held(o) ?? 'a friend');
+  }
+
+  // --- what the room remembers (comeBack.ts) --------------------------------------------------
+
+  /** Everything we look after, as standing; the one we sit in first. */
+  toRemember(): unknown[][] {
+    const mine = [...this.recs.values()].filter((r) => r.by === this.myId && r.ver > 0 && r.v && !r.goneAt && !this.hooks.forRound(r.v));
+    mine.sort((a, b) => Number(b.driven) - Number(a.driven));
+    return mine.slice(0, MAX_LEFT).map((r) => this.row({ ...r, driven: false }));
+  }
+
+  /** What this player looked after (we ourselves before a reload, or someone who dropped). */
+  restore(by: string, rows: unknown[], made = 0): void {
+    this.made = Math.max(this.made, made);
+    const list = parseLeft(rows) ?? [];
+    if (by !== this.myId) {
+      this.apply(by, list, performance.now());
+      return;
+    }
+    for (const e of list) {
+      if (e.gone) continue;
+      const rec = this.recs.get(e.id) ?? (sharedIndex(e.id) < 0 ? this.add({ id: e.id, ver: 0, by: '', v: null }) : null);
+      if (!rec) continue;
+      Object.assign(rec, { ver: e.ver, by, own: e.own, black: e.black, type: e.type, colour: e.colour });
+      this.stand(rec, e);
+      // A name given after the last save must not be given again.
+      if (originOf(e.id) === by) this.made = Math.max(this.made, Number(e.id.split('.')[1]));
+    }
+    this.made += 50;
+  }
+
+  nameOf(v: Vehicle): string {
+    return this.of.get(v)?.id ?? '';
+  }
+
+  named(id: string): Vehicle | null {
+    return this.recs.get(id)?.v ?? null;
   }
 
   private apply(from: string, list: LeftVehicle[], nowMs: number): void {
@@ -234,6 +322,11 @@ export class LeftVehicles {
       rec.driven = e.driven;
       rec.own = e.own;
       rec.black = e.black;
+      if (!e.gone) {
+        rec.type = e.type;
+        rec.colour = e.colour;
+      }
+      rec.at = null;
       rec.missed = 0;
       rec.both = false;
       const now = JSON.stringify(e);
@@ -272,8 +365,9 @@ export class LeftVehicles {
       rec.v = v;
       this.of.set(v, rec);
     } else if (sharedIndex(rec.id) >= 0 && !this.hooks.drivenHere(sharedIndex(rec.id))) v.mesh.visible = true;
-    const origin = originOf(rec.id);
-    v.lentBy = e.own && origin !== this.myId ? (this.hooks.players().find((p) => p.id === origin)?.nick ?? 'a friend') : null;
+    v.lentBy = e.own ? this.lender(rec.id) : null;
+    // Ours, looked after by a friend while we were away.
+    if (e.own && originOf(rec.id) === this.myId && !g.econ.garage.includes(v)) g.econ.garage.push(v);
     v.x = e.x;
     v.z = e.z;
     v.y = e.y;
