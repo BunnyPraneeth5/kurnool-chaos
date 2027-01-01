@@ -14,6 +14,7 @@ import { AREAS, areaStart, isArea } from '../world/areas';
 import { NetSync } from './sync';
 import { SharedWorld } from './sharedWorld';
 import { interpDelayMs } from './interp';
+import { LeftVehicles } from './leftVehicles';
 import type { Member } from './owners';
 import { LOBBY_CARS } from '../vehicles/parked';
 import { VEHICLES } from '../vehicles/params';
@@ -77,10 +78,13 @@ export function startRoomSession(
     }
     return out;
   };
+  /** How far in the past a friend's things are drawn: as their own vehicle is. */
+  const drawDelay = (from?: string): number => (from ? remotes.delayOf(from) : null) ?? interpDelayMs(r.players.length);
+  r.drawDelay = drawDelay;
   const world = new SharedWorld(scene, game, r.myId, {
     members,
     senderTime: (id, now) => remotes.senderTime(id, now),
-    delayMs: () => interpDelayMs(r.players.length),
+    delayMs: drawDelay,
     joinedAt: (id) => r.players.find((p) => p.id === id)?.joinedAt ?? null,
   });
   game.combat.ghosts = () => world.carBumpers;
@@ -97,7 +101,14 @@ export function startRoomSession(
   game.takeGhost = (g) => world.take(g);
   world.onLostTake = (nid) => game.lostTake(nid);
   game.combat.scareFriends = (x, z, rad) => world.scare(x, z, rad);
-  const sync = new NetSync(r, game, world);
+  // Vehicles somebody drove and left: the same on every screen, for late joiners too.
+  const left = new LeftVehicles(scene, game, r.myId, {
+    players: () => r.players,
+    posOf: (id) => remotes.posOf(id),
+    shownTime: (id, now) => remotes.shownTime(id, now),
+    drivenHere: (i) => remotes.drivenHere(i),
+  });
+  const sync = new NetSync(r, game, world, left);
   const byId = (id: string): PlayerInfo | undefined => r.players.find((p) => p.id === id);
   const colourOf = (p: PlayerInfo): string => cssColour(playerColour(p.slot));
 
@@ -257,7 +268,7 @@ export function startRoomSession(
     friends: () => remotes.bodies(),
     posOf: (id) => remotes.posOf(id),
     senderTime: (id, now) => remotes.senderTime(id, now),
-    delayMs: () => interpDelayMs(r.players.length),
+    delayMs: () => drawDelay(r.hostId),
   });
   sync.onSent = () => fight.sent();
   // F.10: games are proposed and joined from the Aatalu app; whoever does not join keeps free roaming.
@@ -413,7 +424,9 @@ export function startRoomSession(
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
     world.receive(st.id, st.t, st.world, recv);
-    const { world: _w, econ, fround, events, bots, ...pose } = st;
+    left.receive(st.id, st.t, st.lv);
+    const { world: _w, econ, fround, events, bots, lv: _lv, ...pose } = st;
+    void _lv;
     void _w;
     if (fround) game.freeRound.receive(st.id, fround);
     if (events) game.events.receive(st.id, events);
@@ -503,6 +516,7 @@ export function startRoomSession(
       gameUi.update();
       document.body.classList.toggle('inround', rounds.inRound);
       remotes.update(dt, now, r.players.length);
+      left.update(now);
       fight.update(dt, now);
       sync.extra = fight.wire;
       world.update(dt, now);

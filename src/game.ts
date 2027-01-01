@@ -116,6 +116,8 @@ export class Game {
   ghostTraffic: () => readonly GhostCar[] = () => [];
   /** Tell friends we took one of their vehicles (set by the room). */
   takeGhost: (g: GhostCar) => void = () => {};
+  /** Left standing for friends' sake, however far we are (set by the room, src/net/leftVehicles.ts). */
+  keepVehicle: (v: Vehicle) => boolean = () => false;
   /** The friend's vehicle we took last: a friend taking it at the same moment may win it. */
   private takenGhost: { v: Vehicle; nid: number } | null = null;
   /**
@@ -715,7 +717,7 @@ export class Game {
 
   /** You got up at a hospital: an auto or a bike waits there, unless something you can drive already does. */
   rideWaiting(at: ComebackSpot): void {
-    if (this.vehicles.some((v) => v.mesh.visible && !v.blown && v.wreck <= 0 && Math.hypot(v.x - at.x, v.z - at.z) < RIDE_NEAR_M)) return;
+    if (this.vehicles.some((v) => v.mesh.visible && !v.lentBy && !v.blown && v.wreck <= 0 && Math.hypot(v.x - at.x, v.z - at.z) < RIDE_NEAR_M)) return;
     const v = hospitalRide(this.map, this.world, at, this.vehicles);
     if (!v) return;
     this.scene.add(v.mesh);
@@ -924,7 +926,7 @@ export class Game {
     // Vehicles taken from traffic and left far behind.
     for (let i = this.vehicles.length - 1; i >= this.shared.length; i--) {
       const v = this.vehicles[i];
-      if (v !== this.car && !this.econ.garage.includes(v) && Math.hypot(v.x - me.x, v.z - me.z) > ABANDON_M) {
+      if (v !== this.car && !this.econ.garage.includes(v) && Math.hypot(v.x - me.x, v.z - me.z) > ABANDON_M && !this.keepVehicle(v)) {
         this.scene.remove(v.mesh);
         this.vehicles.splice(i, 1);
       }
@@ -1138,6 +1140,10 @@ export class Game {
       const near = this.nearCar;
       if (!near) return;
       if (near instanceof Vehicle) {
+        if (near.lentBy) {
+          this.hud.toast(`This is ${near.lentBy}'s own vehicle`);
+          return;
+        }
         near.va = near.a;
         this.sit(near);
       } else if (near instanceof Cop) this.stealSuv(near);
@@ -1198,16 +1204,21 @@ export class Game {
     const t = this.takenGhost;
     if (!t || t.nid !== nid) return;
     this.takenGhost = null;
-    const c = t.v;
+    this.yieldVehicle(t.v);
+    const i = this.vehicles.indexOf(t.v);
+    if (i >= 0) {
+      this.scene.remove(t.v.mesh);
+      this.vehicles.splice(i, 1);
+    }
+  }
+
+  /** A friend got into our vehicle at the same moment and keeps it: out we get, and our copy is hidden. */
+  yieldVehicle(c: Vehicle): void {
     if (this.car === c) {
       const side = c.t.w / 2 + 1.5;
       this.toFoot(c.x - Math.cos(c.a) * side, c.z + Math.sin(c.a) * side, c.a);
     }
-    const i = this.vehicles.indexOf(c);
-    if (i >= 0) {
-      this.scene.remove(c.mesh);
-      this.vehicles.splice(i, 1);
-    }
+    c.mesh.visible = false;
     this.hud.toast('A friend got that one first');
     this.refreshLabels();
   }
@@ -1404,7 +1415,7 @@ export class Game {
   }
 
   /** Where this player is, for the network (ARCHITECTURE: broadcast event `s`). */
-  netState(): { x: number; z: number; y: number; h: number; v: number; mode: 'foot' | VehicleType | 'ride'; car: number; ride?: { driver: string; seat: number }; a?: number; vd?: number; sn?: number } {
+  netState(): { x: number; z: number; y: number; h: number; v: number; mode: 'foot' | VehicleType | 'ride'; car: number; ride?: { driver: string; seat: number }; a?: number; vd?: number; sn?: number; c?: number } {
     const r = this.ride;
     if (r) {
       const q = this.rideLast ?? this.player;
@@ -1414,7 +1425,7 @@ export class Game {
     const c = this.car;
     if (c) {
       const i = this.shared.indexOf(c);
-      return { x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, mode: c.type, car: i >= 0 ? i : -2, vd: Math.round(c.blown ? -1 : c.hp), ...(this.sirenOn || c.blackTeam ? { sn: 1 } : {}) };
+      return { x: c.x, z: c.z, y: c.y, h: c.a, v: c.speed, mode: c.type, car: i >= 0 ? i : -2, vd: Math.round(c.blown ? -1 : c.hp), ...(i < 0 ? { c: c.colour } : {}), ...(this.sirenOn || c.blackTeam ? { sn: 1 } : {}) };
     }
     const p = this.player;
     return { x: p.x, z: p.z, y: p.y, h: p.a, v: p.speed, mode: 'foot', car: -1, a: encodeActs(p.acts()) };

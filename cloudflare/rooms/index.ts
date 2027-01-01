@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 // Live rooms on Cloudflare (level 1, messenger): one Durable Object per room code. It keeps
-// who is in the room and passes every message on to the others, unread. Phones decide the rest.
+// who is in the room and since when, and passes every message on to the others, unread. Phones decide the rest.
 //
 // The first letter of a message says what it is (src/net/cloudRooms.ts is the other end):
 //   phone -> room   B{...} pass on to the others   T{...} my presence   U I leave   P<n> ping
@@ -23,6 +23,8 @@ const SWEEP_MS = 5000;
 interface Seat {
   id: string;
   meta: unknown;
+  /** when they joined, by this room's clock: whoever is first is the host */
+  at: number;
 }
 
 interface Use {
@@ -40,12 +42,18 @@ export class GameRoom extends DurableObject<Env> {
   override async fetch(request: Request): Promise<Response> {
     const id = new URL(request.url).searchParams.get('id') ?? '';
     // The same player again (a dropped phone coming back): the old line goes.
-    for (const ws of this.open()) if (this.seat(ws).id === id) this.drop(ws, 4000, 'replaced');
+    // Nobody saw them go, so they keep their place in the order.
+    let was: Seat | null = null;
+    for (const ws of this.open()) {
+      if (this.seat(ws).id !== id) continue;
+      was = this.seat(ws);
+      this.drop(ws, 4000, 'replaced');
+    }
     if (this.open().length >= MAX_SOCKETS) return new Response('Room full', { status: 429 });
     if (!this.place) this.place = await findPlace();
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ id, meta: null } satisfies Seat);
+    server.serializeAttachment({ id, meta: was?.meta ?? null, at: was?.at ?? Date.now() } satisfies Seat);
     server.send(this.members());
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -67,10 +75,10 @@ export class GameRoom extends DurableObject<Env> {
         return this.drop(ws, 1007, 'bad presence');
       }
       if (msg.length > 1000) return this.drop(ws, 1009, 'presence too long');
-      ws.serializeAttachment({ id: this.seat(ws).id, meta } satisfies Seat);
+      ws.serializeAttachment({ ...this.seat(ws), meta } satisfies Seat);
       this.tellMembers();
     } else if (kind === 'U') {
-      ws.serializeAttachment({ id: this.seat(ws).id, meta: null } satisfies Seat);
+      ws.serializeAttachment({ ...this.seat(ws), meta: null } satisfies Seat);
       this.tellMembers();
     }
     if (now - this.swept > SWEEP_MS) this.sweep(now);
@@ -98,7 +106,7 @@ export class GameRoom extends DurableObject<Env> {
     const m: Record<string, unknown> = {};
     for (const ws of this.open()) {
       const s = this.seat(ws);
-      if (s.meta) m[s.id] = s.meta;
+      if (s.meta) m[s.id] = { ...(s.meta as object), joinedAt: s.at };
     }
     return `M${JSON.stringify({ m, at: this.place })}`;
   }

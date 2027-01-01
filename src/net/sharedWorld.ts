@@ -256,7 +256,7 @@ export interface WorldHooks {
   /** A friend's clock at our local time, or null. */
   senderTime: (id: string, nowMs: number) => number | null;
   /** How far in the past friends are drawn (ms). */
-  delayMs: () => number;
+  delayMs: (from?: string) => number;
   /** When a player joined the room (the earlier joiner keeps a thing two phones run), null if gone. */
   joinedAt: (id: string) => number | null;
 }
@@ -584,7 +584,7 @@ export class SharedWorld {
       this.onHeat(from, stars);
     }
     if (world?.rep) for (const r of world.rep) this.apply(r, from, recvMs);
-    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th, from });
+    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs(from) * 0.8, th, from });
   }
 
   /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
@@ -642,7 +642,7 @@ export class SharedWorld {
         this.dropCar(id);
         continue;
       }
-      g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
+      g.place(dt, this.hooks.senderTime(g.from, nowMs), this.hooks.delayMs(g.from));
       this.carBumpers.push(g); // burnt-out shells are still in the way
     }
     this.pedList.length = 0;
@@ -653,14 +653,14 @@ export class SharedWorld {
         this.peds.delete(id);
         continue;
       }
-      g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
+      g.place(dt, this.hooks.senderTime(g.from, nowMs), this.hooks.delayMs(g.from));
       this.pedList.push(g);
       // Our traffic stops for friends' people in the road, as for ours.
       if (g.info.road) inRoad.push({ body: { x: g.x, z: g.z, a: g.a, type: 'bike' }, down: g.down });
     }
     this.game.life.peds.extra = this.pedList;
     const gang = this.game.combat.gang;
-    if (gang?.mode === 'watch') gang.watch(dt, this.hooks.senderTime(gang.from, nowMs), delay);
+    if (gang?.mode === 'watch') gang.watch(dt, this.hooks.senderTime(gang.from, nowMs), this.hooks.delayMs(gang.from));
     this.officerList.length = 0;
     for (const [id, g] of this.offs) {
       if (nowMs - g.seen > GHOST_STALE_MS) {
@@ -668,7 +668,7 @@ export class SharedWorld {
         continue;
       }
       const f = g.fig;
-      if (g.place(dt, this.hooks.senderTime(g.from, nowMs), delay)) this.onOfficerShot(f.x, f.y, f.z, f.a);
+      if (g.place(dt, this.hooks.senderTime(g.from, nowMs), this.hooks.delayMs(g.from))) this.onOfficerShot(f.x, f.y, f.z, f.a);
       this.officerList.push(g);
     }
   }

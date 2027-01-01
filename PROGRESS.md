@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Multiplayer step 1, branch `bunny/cloudflare-rooms`
+
+After Bunny's first phone test. Stolen vehicles keep their colour and stay where they were left; the delay follows each friend's network; the room decides who is first (host); late joiners see moved and wrecked parked vehicles. Also fixed: villa and parking lot vehicles were drawn in a wrong colour while a friend drove them. Details in `docs/ARCHITECTURE.md`.
+
+Checked automatically: types, builds, all tests (two pretend phones for the vehicles), the room program. Not checked: real phones.
+
+**Next:** Bunny tests. Then step 2 (traffic and people sent less often, near things first), then step 3 (the room remembers vehicles, rounds and players who drop; part by part). Nothing merges before Bunny's yes.
+
 ## 2027-01-01 — Cloudflare rooms test, branch `bunny/cloudflare-rooms`
 
 Live rooms can run on Cloudflare instead of Supabase (level 1: it only passes messages). Only Vercel's preview of this branch uses it; the real game is unchanged. Details in `docs/ARCHITECTURE.md`, "Cloudflare rooms".

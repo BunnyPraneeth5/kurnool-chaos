@@ -2,7 +2,7 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from '@supaba
 import { CloudChannel } from './cloudRooms';
 import type { NetConfig } from './config';
 import { cleanChat, cleanNick, markKicked } from './ids';
-import { parseState, setCloudRooms, type NetState } from './interp';
+import { MAX_SHARED, parseState, setCloudRooms, type NetState } from './interp';
 import { CHAT_MAX, EMOTES, ROOM_CAP, RoomError, type ChatMsg, type PlayerInfo, type RoomStatus } from './roomTypes';
 
 export { ROOM_CAP, RoomError, type PlayerInfo, type RoomStatus };
@@ -55,6 +55,9 @@ export class Room {
   onBreaks: (list: [number, number][]) => void = () => {};
   /** A shared parked vehicle was wrecked or blew up on a friend's screen (task M.12). */
   onWreck: (index: number, blown: boolean) => void = () => {};
+
+  /** How far in the past a friend is drawn, ms (set by the room session, for the delay display). */
+  drawDelay: (id: string) => number = () => 0;
 
   private readonly client: SupabaseClient;
   /** Players the host removed: hidden and ignored even if their client stays. */
@@ -278,7 +281,7 @@ export class Room {
       if (gen !== this.generation) return;
       const p = msg.payload as { from?: unknown; i?: unknown; x?: unknown } | null;
       if (!p || typeof p.from !== 'string' || p.from === this.myId || this.banned.has(p.from)) return;
-      if (typeof p.i === 'number' && Number.isInteger(p.i) && p.i >= 0 && p.i < 64) this.onWreck(p.i, p.x === 1);
+      if (typeof p.i === 'number' && Number.isInteger(p.i) && p.i >= 0 && p.i < MAX_SHARED) this.onWreck(p.i, p.x === 1);
     });
     ch.on('broadcast', { event: 'k' }, (msg) => {
       if (gen !== this.generation) return;
@@ -435,7 +438,13 @@ export class Room {
     // repeats the kick so newcomers hide them too.
     if (this.isHost) for (const p of all) if (this.banned.has(p.id)) this.sendEvent('k', { by: this.myId, target: p.id });
     const list = all.filter((p) => !this.banned.has(p.id));
-    if (!list.some((p) => p.id === this.myId)) list.push(this.me); // our own track may not be echoed yet
+    const mine = list.find((p) => p.id === this.myId);
+    if (this.cfg.rooms) {
+      // On Cloudflare the room's own clock says who came first (a phone's may be wrong). Until
+      // it has answered we are the newest.
+      if (mine) this.me = { ...this.me, joinedAt: mine.joinedAt };
+      else list.push({ ...this.me, joinedAt: Number.MAX_SAFE_INTEGER });
+    } else if (!mine) list.push(this.me); // our own track may not be echoed yet
     list.sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
     const before = new Set(this.players.map((p) => p.id));
     this.players = list;

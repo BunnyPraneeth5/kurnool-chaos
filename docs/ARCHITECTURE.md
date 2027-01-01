@@ -226,9 +226,15 @@ Real numbers in `src/vehicles/params.ts` (also turn rate, roll, weight, camera).
 ## Cloudflare rooms (test, branch `bunny/cloudflare-rooms`)
 - Level 1, messenger: `cloudflare/rooms/index.ts` is a Worker with one Durable Object per room code. It keeps who is in the room and passes every message on unread. Phones still decide everything. Race results stay in Supabase.
 - `src/net/cloudRooms.ts` offers the few calls `room.ts` uses of Supabase Realtime, so the rest of the game does not know the difference. Used only when the build has `CLOUD_ROOMS_URL`; `vite.config.ts` sets it for Vercel's preview of the test branch. No fallback to Supabase.
-- 10 messages a second for everyone (`CLOUD_HZ`), so friends are drawn 200 ms in the past. A line at the bottom shows the trip to the room and how late friends are.
+- 10 messages a second for everyone (`CLOUD_HZ`). A line at the bottom shows the trip to the room and how late friends are.
+- The room stamps when each player joined (its own clock), so the host is really the first one, whatever a phone's clock says. Someone who comes back before the room noticed the drop keeps their place; otherwise they are the newest. Rooms on Supabase still use the phones' clocks.
 - Limits in the room: 10 connections, 64 KB a message, 40 messages a second per phone, silent for 70 s = gone. Only our own pages may connect (Origin check, not a login).
 - Commands: `npm run rooms:dev` (on the laptop), `npm run rooms:check -- <address>` (two pretend players), `npm run rooms:typecheck`, upload with `npx wrangler deploy -c cloudflare/rooms/wrangler.jsonc`.
+
+## Left vehicles and each friend's delay
+- Delay (`SnapshotBuffer.drawDelay`, both kinds of room): a friend is drawn as far in the past as their usual gap between messages plus how late messages lately came plus 15 ms. It slides there slowly (up 20%, down 5% of real time), so nobody jumps. Their traffic, people, bots and left vehicles use the same delay.
+- A driver's message carries `c`, the colour of a vehicle that is not a parked one.
+- Left vehicles (`src/net/leftWire.ts` pure, `leftVehicles.ts`, `tests/leftVehicles.test.ts`): one phone is in charge of each vehicle somebody used: whoever last sat in it, hit it or pushed it. It sends `lv` (at most 24 rows) when something changes, every 2 s, and when someone joins. Every other phone keeps a real `Vehicle` standing there, so it is solid, can be hit and can be taken. Parked vehicles are in the list once touched, so late joiners see them where they are. Two claims at once: higher version, then whoever sits in it, then the smaller player id; the loser gets out. If the phone in charge leaves the room, the host takes over. A bought vehicle is seen by all but only its owner can take it.
 
 ## Shared world (Phase S)
 - Goal: everyone in a room sees the same traffic, people, cops, throws and blasts. Design in DECISIONS (2026-12-02): bubbles. Each phone runs the life around its own player (vehicles spawned 120 to 300 m away, removed past 360 m; people 35 to 150 m, removed past 190 m) and sends it on its state message `s`; friends draw copies, interpolated like players. No extra messages.

@@ -26,13 +26,16 @@ const names = (p) => Object.keys(p.ch.presenceState()).sort().join();
 
 const a = player('anna');
 ok('first player joins', await until(() => a.status === 'SUBSCRIBED', 10000), a.why);
-await a.ch.track({ nick: 'Anna' });
+await a.ch.track({ nick: 'Anna', joinedAt: 9e12 }); // her phone's clock is far ahead
 ok('sees itself', await until(() => names(a) === 'anna'));
 const b = player('balu');
 ok('second player joins', await until(() => b.status === 'SUBSCRIBED', 10000), b.why);
 ok('newcomer sees who is here at once', names(b) === 'anna');
-await b.ch.track({ nick: 'Balu' });
+await b.ch.track({ nick: 'Balu', joinedAt: 1 }); // and his far behind
 ok('both see both', await until(() => names(a) === 'anna,balu' && names(b) === 'anna,balu'));
+const since = (id) => a.ch.presenceState()[id]?.[0].joinedAt;
+ok('the room says who came first, not their clocks', since('anna') < since('balu') && Math.abs(since('balu') - Date.now()) < 3600e3);
+const baluSince = since('balu');
 
 for (let i = 0; i < 50; i++) {
   void a.ch.send({ type: 'broadcast', event: 's', payload: { i, t: performance.now(), pad: 'x'.repeat(2000) } });
@@ -49,6 +52,7 @@ ok('same player comes back', await until(() => b2.status === 'SUBSCRIBED'));
 ok('old connection is closed', await until(() => b.status === 'CLOSED'), b.why);
 await b2.ch.track({ nick: 'Balu' });
 ok('still two players', await until(() => names(a) === 'anna,balu'));
+ok('and he keeps his place in the order', since('balu') === baluSince);
 b2.ch.close();
 ok('leaving is seen', await until(() => names(a) === 'anna'));
 

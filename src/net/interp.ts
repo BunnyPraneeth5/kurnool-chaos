@@ -3,6 +3,7 @@ import type { EconomyFields } from '../economy/economy';
 import { GIVE_MAX } from '../economy/shop';
 import { parseFreeRoam, type FreeRoamFields } from '../modes/freeRoam';
 import { parseEvents, type EventFields } from '../events/events';
+import { parseLeft, type LeftVehicle } from './leftWire';
 import { parseWorld, type WorldFields } from './worldWire';
 import { parseBots, type BotFields } from './botWire';
 
@@ -25,6 +26,8 @@ const MAX_EXTRAPOLATE_MS = 300;
 /** A jump bigger than this between snapshots is a teleport (unstuck), not driving. */
 const TELEPORT_M = 40;
 const KEEP_MS = 4000;
+/** More parked vehicles than the city will ever have (their number travels in `car`). */
+export const MAX_SHARED = 256;
 
 /** Rooms on Cloudflare pay only for what comes in, so everyone can send this often. */
 export const CLOUD_HZ = 10;
@@ -41,11 +44,21 @@ export function sendHz(players: number): number {
   return Math.min(MAX_HZ, MSG_BUDGET / (players * players));
 }
 
-/** How far in the past remote players are drawn: one send interval plus jitter. */
+/** How far in the past remote players are drawn before we know their network: one send interval plus jitter. */
 export function interpDelayMs(players: number): number {
   const hz = sendHz(Math.max(2, players));
   return 1000 / hz + JITTER_MS;
 }
+
+// Each friend's delay follows their network: their usual gap between messages, plus how late
+// messages have lately come, plus a little. It slides there slowly, so nobody jumps.
+const SPARE_MS = 15;
+const LATE_START_MS = 50;
+const LATE_MAX_MS = 400;
+/** A longer gap between messages is someone standing still, not their send rate. */
+const GAP_MAX_MS = 700;
+const DELAY_UP = 0.2; // ms per ms: a friend's vehicle looks this much slower meanwhile
+const DELAY_DOWN = 0.05;
 
 /** On foot, driving a vehicle type, or riding in a friend's vehicle (task H.4). */
 export type Mode = 'foot' | VehicleType | 'ride';
@@ -76,6 +89,10 @@ export interface NetState {
   vm?: number;
   /** driving an ambulance: siren on; an SUV: the police's black one (only 1 is accepted; missing = off) */
   sn?: 1;
+  /** driving a vehicle that is not a parked one: its colour */
+  c?: number;
+  /** vehicles left standing that this phone looks after (src/net/leftWire.ts) */
+  lv?: LeftVehicle[];
   /** hits on friends since the last message: [victim id, damage, weapon] (task M.11) */
   hits?: [string, number, string][];
   /** the shared world this player runs and what they did to friends' things (Phase S) */
@@ -104,6 +121,7 @@ export interface Pose {
   vd?: number;
   vm?: number;
   sn?: 1;
+  c?: number;
 }
 
 function angLerp(a: number, b: number, f: number): number {
@@ -122,6 +140,12 @@ export class SnapshotBuffer {
   private readonly snaps: NetState[] = [];
   private offset = Number.POSITIVE_INFINITY;
   private late = 0;
+  /** usual ms between two messages of someone moving; 0 before the first two */
+  private gap = 0;
+  /** how late messages lately came, against the fastest */
+  private lateMs = LATE_START_MS;
+  private delay = 0;
+  private delayAt = 0;
   lastRecv = 0;
 
   push(s: NetState, recvMs: number): void {
@@ -137,6 +161,10 @@ export class SnapshotBuffer {
       this.offset = o;
       this.late = 0;
     }
+    const over = Math.max(0, Math.min(LATE_MAX_MS, o - this.offset));
+    this.lateMs += (over - this.lateMs) * (over > this.lateMs ? 0.5 : 0.03); // up at once, down over some seconds
+    const gap = last ? s.t - last.t : Infinity;
+    if (gap <= GAP_MAX_MS) this.gap = this.gap ? this.gap + (gap - this.gap) * 0.1 : gap;
     this.lastRecv = recvMs;
     this.snaps.push(s);
     const cutoff = s.t - KEEP_MS;
@@ -150,6 +178,22 @@ export class SnapshotBuffer {
   /** The sender's clock at our local time `nowMs` (as learned from their messages), or null before any. */
   senderNow(nowMs: number): number | null {
     return Number.isFinite(this.offset) ? nowMs - this.offset : null;
+  }
+
+  /** How far in the past to draw them now. Once a frame; `startMs` until their network is known. */
+  drawDelay(nowMs: number, startMs: number): number {
+    if (!this.delay || nowMs - this.delayAt > 1000) this.delay = this.delay || startMs;
+    else if (this.gap) {
+      const dt = nowMs - this.delayAt, want = this.gap + this.lateMs + SPARE_MS;
+      this.delay += Math.max(-DELAY_DOWN * dt, Math.min(DELAY_UP * dt, want - this.delay));
+    }
+    this.delayAt = nowMs;
+    return this.delay;
+  }
+
+  /** The delay they are drawn with (0 before the first drawing). */
+  get delayMs(): number {
+    return this.delay;
   }
 
   clear(): void {
@@ -181,6 +225,7 @@ export class SnapshotBuffer {
         vd: last.vd,
         vm: last.vm,
         sn: last.sn,
+        c: last.c,
       };
     }
     let i = n - 2;
@@ -206,13 +251,14 @@ export class SnapshotBuffer {
       vd: (f < 0.5 ? a : b).vd,
       vm: (f < 0.5 ? a : b).vm,
       sn: (f < 0.5 ? a : b).sn,
+      c: (f < 0.5 ? a : b).c,
     };
   }
 }
 
 /** The optional fighting and shared-world fields of a state message, checked (tasks M.6 to M.12, Phase S). */
-function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> {
-  const out: Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> = {};
+function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'c' | 'lv' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> {
+  const out: Pick<NetState, 'a' | 'vd' | 'vm' | 'sn' | 'c' | 'lv' | 'hits' | 'world' | 'econ' | 'fround' | 'events' | 'bots'> = {};
   const bots = parseBots(o);
   if (bots) out.bots = bots;
   const econ = parseEconomy(o);
@@ -227,6 +273,9 @@ function extras(o: Record<string, unknown>): Pick<NetState, 'a' | 'vd' | 'vm' | 
   if (typeof o.vd === 'number' && Number.isFinite(o.vd) && o.vd >= -1 && o.vd <= 100) out.vd = o.vd;
   if (typeof o.vm === 'number' && Number.isInteger(o.vm) && o.vm >= 0 && o.vm <= 15) out.vm = o.vm;
   if (o.sn === 1) out.sn = 1;
+  if (typeof o.c === 'number' && Number.isInteger(o.c) && o.c >= 0 && o.c <= 0xffffff) out.c = o.c;
+  const lv = parseLeft(o.lv);
+  if (lv) out.lv = lv;
   if (Array.isArray(o.hits)) {
     const hits: [string, number, string][] = [];
     for (const h of o.hits.slice(0, 8)) {
@@ -277,6 +326,6 @@ export function parseState(p: unknown): NetState | null {
     return { id: o.id.slice(0, 32), t, x, z, y, h, v, mode, car: -1, ride: o.ride.slice(0, 32), seat, ...extras(o) };
   }
   if (Math.abs(x) > 1e5 || Math.abs(z) > 1e5 || Math.abs(y) > 1e3 || Math.abs(v) > 200) return null;
-  const car = typeof o.car === 'number' && Number.isInteger(o.car) && o.car >= 0 && o.car < 64 ? o.car : -2;
+  const car = typeof o.car === 'number' && Number.isInteger(o.car) && o.car >= 0 && o.car < MAX_SHARED ? o.car : -2;
   return { id: o.id.slice(0, 32), t, x, z, y, h, v, mode, car: mode === 'foot' ? -1 : car, ...extras(o) };
 }
