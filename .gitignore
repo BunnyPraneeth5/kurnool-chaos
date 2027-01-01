@@ -12,3 +12,5 @@ scripts/osm/.cache/
 .DS_Store
 Thumbs.db
 *.log
+.wrangler/
+cloudflare/rooms/worker-configuration.d.ts

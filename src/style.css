@@ -5456,3 +5456,17 @@ body.touch #missionbar b {
 #menu button.gpmode:disabled {
   opacity: 0.45;
 }
+
+/* Delay display of the Cloudflare rooms test */
+#netstat {
+  position: fixed;
+  bottom: max(2px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  font: 11px ui-monospace, monospace;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  z-index: 5;
+}

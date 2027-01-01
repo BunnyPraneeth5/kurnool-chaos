@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-01 — Cloudflare rooms test, branch `bunny/cloudflare-rooms`
+
+Live rooms can run on Cloudflare instead of Supabase (level 1: it only passes messages). Only Vercel's preview of this branch uses it; the real game is unchanged. Details in `docs/ARCHITECTURE.md`, "Cloudflare rooms".
+
+Checked automatically: two pretend players (join, messages in order, coming back, leaving, too many, other websites refused), build, types, all tests. Not checked: real phones, a real room in the game.
+
+**Next:** Bunny plays about 15 minutes on 2 or 3 phones in Kurnool; then look at how much of the free daily limit it used. Merge only after Bunny's yes.
+
 ## 2027-01-01 — Villas, ten hospitals, government buildings, start here
 
 Live, merged into `main` after Bunny said yes. Pictures: `docs/design/places/pictures/`. Tasks T.1 to T.4 in `TASKS.md`.

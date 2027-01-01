@@ -352,6 +352,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
     }
   }
 
+  // Rooms on Cloudflare (test): show how late things arrive.
+  if (room?.cloud) void import('./ui/netStat').then(({ showNetStat }) => showNetStat(room!));
+
   // Where the fly-over camera is now: the dive starts here.
   const flyPos = camera.position.clone();
   const flyQuat = camera.quaternion.clone();

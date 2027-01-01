@@ -1,12 +1,13 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
+import { CloudChannel } from './cloudRooms';
 import type { NetConfig } from './config';
 import { cleanChat, cleanNick, markKicked } from './ids';
-import { parseState, type NetState } from './interp';
+import { parseState, setCloudRooms, type NetState } from './interp';
 import { CHAT_MAX, EMOTES, ROOM_CAP, RoomError, type ChatMsg, type PlayerInfo, type RoomStatus } from './roomTypes';
 
 export { ROOM_CAP, RoomError, type PlayerInfo, type RoomStatus };
 
-// One Supabase Realtime channel per room (ARCHITECTURE: Multiplayer):
+// One live channel per room, on Supabase Realtime or (test) on Cloudflare, cloudRooms.ts (ARCHITECTURE: Multiplayer):
 // presence says who is in the room, broadcast events carry player state (`s`),
 // chat and emotes (`c`) and host kicks (`k`). The host is whoever joined first.
 
@@ -59,7 +60,7 @@ export class Room {
   /** Players the host removed: hidden and ignored even if their client stays. */
   private readonly banned = new Set<string>();
   private lastChat = -Infinity;
-  private channel: RealtimeChannel | null = null;
+  private channel: RealtimeChannel | CloudChannel | null = null;
   private me!: PlayerInfo;
   private hiddenAt = 0;
   private retryTimer = 0;
@@ -70,13 +71,19 @@ export class Room {
   private rejoinAgain = false;
 
   private constructor(
-    cfg: NetConfig,
+    private readonly cfg: NetConfig,
     readonly code: string,
     readonly myId: string,
   ) {
+    setCloudRooms(!!cfg.rooms);
     this.client = createClient(cfg.url, cfg.key, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
+  }
+
+  /** The Cloudflare connection, for the delay display; null with rooms on Supabase. */
+  get cloud(): CloudChannel | null {
+    return this.channel instanceof CloudChannel ? this.channel : null;
   }
 
   get self(): PlayerInfo {
@@ -207,19 +214,30 @@ export class Room {
   close(): void {
     this.closed = true;
     clearTimeout(this.retryTimer);
-    if (this.channel) void this.client.removeChannel(this.channel);
+    if (this.channel) void this.removeChannel(this.channel);
     this.channel = null;
     void this.client.realtime.disconnect();
   }
 
   // --- connection ---
 
+  private newChannel(): RealtimeChannel {
+    // CloudChannel has the calls used here and nothing else, so it stands in for the real thing.
+    if (this.cfg.rooms) return new CloudChannel(this.cfg.rooms, this.code, this.myId) as unknown as RealtimeChannel;
+    return this.client.channel(`room:${this.code}`, {
+      config: { broadcast: { self: false }, presence: { key: this.myId } },
+    });
+  }
+
+  private async removeChannel(ch: RealtimeChannel | CloudChannel): Promise<void> {
+    if (ch instanceof CloudChannel) ch.close();
+    else await this.client.removeChannel(ch);
+  }
+
   /** Subscribe a fresh channel; resolves once joined and the member list has arrived. */
   private connect(): Promise<void> {
     const gen = ++this.generation;
-    const ch = this.client.channel(`room:${this.code}`, {
-      config: { broadcast: { self: false }, presence: { key: this.myId } },
-    });
+    const ch = this.newChannel();
     this.channel = ch;
     let synced = false;
     let resolveSync: () => void = () => {};
@@ -337,7 +355,7 @@ export class Room {
     const old = this.channel;
     this.channel = null;
     this.generation++; // ignore late events from the old channel
-    if (old) await this.client.removeChannel(old).catch(() => {});
+    if (old) await this.removeChannel(old).catch(() => {});
     // The socket may be dead without knowing it (phone was locked). Close it fully
     // first: a connect() while it is still closing does nothing.
     await this.client.realtime.disconnect().catch(() => {});

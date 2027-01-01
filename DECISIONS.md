@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-01 | Test live rooms on Cloudflare Durable Objects (free plan, address `kurnool-rooms.kurnoolchaos.workers.dev`), messenger only, 10 messages a second; Supabase keeps the data and the real game's rooms. Wrangler added as a development tool | Bunny approved all four points. Cloudflare counts only incoming messages, so friends can be drawn 200 ms late instead of 300 to 550. Merge only after Bunny's phone test |
 | 2027-01-01 | Ten hospitals instead of 84; an auto or a bike always waits where you get up | Bunny: 84 are too many; the ride makes up for the longer way back |
 | 2027-01-01 | Each public building gets its own plot and design; one that did not fit its old spot stands a little away from it | Bunny asked for designs by work; real outlines were too tight |
 | 2027-01-01 | In a room every player has their own villa; its cupboard empties when you leave | Six villas for six players; your saved things stay in your own game |

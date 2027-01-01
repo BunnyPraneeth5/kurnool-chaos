@@ -26,8 +26,18 @@ const MAX_EXTRAPOLATE_MS = 300;
 const TELEPORT_M = 40;
 const KEEP_MS = 4000;
 
+/** Rooms on Cloudflare pay only for what comes in, so everyone can send this often. */
+export const CLOUD_HZ = 10;
+let cloud = false;
+
+/** Set once when joining, before anything is sent. */
+export function setCloudRooms(on: boolean): void {
+  cloud = on;
+}
+
 export function sendHz(players: number): number {
   if (players <= 1) return 0; // nobody to send to
+  if (cloud) return CLOUD_HZ;
   return Math.min(MAX_HZ, MSG_BUDGET / (players * players));
 }
 

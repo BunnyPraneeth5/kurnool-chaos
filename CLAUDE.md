@@ -32,7 +32,7 @@ Browser multiplayer open-city driving game, just for fun with friends. Map is re
 - Stay in scope of the current task. Do not touch unrelated files.
 - No new dependencies without asking Bunny first.
 - No silent mocks or fallbacks. If data or a service is missing, show a clear error.
-- Never commit secrets. Only the public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` go in `.env.local` (gitignored); `vite.config.ts` passes exactly those two into the game.
+- Never commit secrets. Only the public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` go in `.env.local` (gitignored); `vite.config.ts` passes those two into the game, plus the public, optional `CLOUD_ROOMS_URL` (Cloudflare rooms test).
 - Keep the "© OpenStreetMap contributors" credit visible in-game.
 - Before saying a task is done: `npm run build`, `npm run typecheck` and `npm test` pass, and you ran the game and checked the task's acceptance criteria.
 - Small commits, one per task. Branch per bigger feature.
