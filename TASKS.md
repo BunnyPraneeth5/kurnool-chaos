@@ -8,6 +8,10 @@ Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S,
 
 Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
 
+## Gameplay, January 2027 (plan: `docs/design/game-plan-2027.md`, 10 to 13)
+- [ ] **11 Aiming on foot, guns and throwing.** Built on `bunny/gameplay`, not live.
+  - **Bunny check:** on a phone: shoot, throw, Cancel, Aim button; is the help too strong or too weak, the view too fast or too slow?
+
 ## After the friends playtest of 2026-12-29 (plan: `docs/design/areas-and-missions.md`)
 - [ ] **A.1 Race on the real way.** Main road or long way, blue line on both maps, one question at a time. Branch `bunny/race-phone-marker`, merged into `main` 2026-12-29.
   - **Bunny check:** race with friends; are the checkpoints where they should be?

@@ -211,9 +211,14 @@ export class SnapshotBuffer {
     const last = this.snaps[n - 1];
     if (target >= last.t) {
       const dt = Math.min(target - last.t, MAX_EXTRAPOLATE_MS) / 1000;
+      // Somebody aiming on foot steps sideways: on the way they were going, not where they look.
+      const prev = this.snaps[n - 2];
+      const mx = prev ? last.x - prev.x : 0, mz = prev ? last.z - prev.z : 0, m = Math.hypot(mx, mz);
+      const steps = last.mode === 'foot' && prev?.mode === 'foot' && m > 0.05 && m < TELEPORT_M;
+      const v = steps ? Math.abs(last.v) : last.v;
       return {
-        x: last.x + Math.sin(last.h) * last.v * dt,
-        z: last.z + Math.cos(last.h) * last.v * dt,
+        x: last.x + (steps ? mx / m : Math.sin(last.h)) * v * dt,
+        z: last.z + (steps ? mz / m : Math.cos(last.h)) * v * dt,
         y: last.y,
         h: last.h,
         v: last.v,

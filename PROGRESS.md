@@ -2,6 +2,10 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Aiming joins the multiplayer branch; map credit off the gameplay screen
+
+On `bunny/cloudflare-rooms`: Bunny's bundle `bunny/gameplay` (aiming on foot, below) and the January plan. Fixed while joining: a friend stepping sideways was guessed to walk forwards when a message came late (`interp.ts`). The map credit is on the start screen, full map, About and photos only. Bunny tested multiplayer steps 1 to 3 on phone and laptop. Nothing merged into `main`; that waits for Bunny's word.
+
 ## 2027-01-02 — Multiplayer step 3, branch `bunny/cloudflare-rooms`
 
 The room remembers (ARCHITECTURE: What the room remembers): locked host phones hand over, dropped and reloaded players come back as themselves, vehicles, round, event and boss carry on. Checked automatically: types, build, all tests, `scripts/rooms/check.mjs`. Not checked: real phones.
@@ -29,6 +33,18 @@ Live rooms can run on Cloudflare instead of Supabase (level 1: it only passes me
 Checked automatically: two pretend players (join, messages in order, coming back, leaving, too many, other websites refused), build, types, all tests. Not checked: real phones, a real room in the game.
 
 **Next:** Bunny plays about 15 minutes on 2 or 3 phones in Kurnool; then look at how much of the free daily limit it used. Merge only after Bunny's yes.
+
+## 2027-01-01 — Aiming on foot, guns and throwing
+
+On the branch `bunny/gameplay`, **not live**. What was agreed: `docs/design/game-plan-2027.md`, number 11.
+
+**Built:** aiming camera (`src/player/chaseCamera.ts`), sideways steps (`src/player/onFoot.ts`, legs in `src/people/motion.ts`), shots and throws to the crosshair with a little help (`src/combat/aim.ts`, `combat.ts`), sliding on Shoot, Aim button and Cancel spot (`src/ui/touch.ts`), mouse aiming on laptops (`src/player/mouseAim.ts`), hit numbers.
+
+**Checked:** typecheck, build, all 797 tests. Played by script at phone size and laptop size, no errors: the view stays still while firing, a shot hits a person on the crosshair and not one 5 degrees beside it, shotgun, rifle at 38 m, rocket, grenade, somebody 9 m up, throws at running people (they can still hit a vehicle in between), Cancel, sliding, mouse buttons, mouse given back for the phone.
+
+**Not checked:** a real phone (feel, speed), a real room with friends, fights with officers and bots, aiming inside the palace.
+
+**Next:** Bunny tries it on a phone; then tune help and view speed. After that number 12, vehicles (talk first).
 
 ## 2027-01-01 — Villas, ten hospitals, government buildings, start here
 

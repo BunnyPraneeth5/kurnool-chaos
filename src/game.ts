@@ -16,6 +16,7 @@ import { buzz } from './ui/haptics';
 import { Combat } from './combat/combat';
 import { WEAPONS } from './combat/weapons';
 import type { P3 } from './combat/aim';
+import { MouseAim } from './player/mouseAim';
 import { Crosshair } from './ui/crosshair';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
@@ -190,16 +191,14 @@ export class Game {
   readonly tilt = new Tilt();
   private tiltWarned = false;
   private readonly look: LookControl;
-  /** Task P.1: the crosshair (-1..1 across and up), the mouse on laptops, mouse throws. */
+  /** Plan 11: the crosshair in the middle, the mouse held by the game on laptops, the Aim button. */
   private readonly crosshair = new Crosshair();
-  private crossX = 0;
-  private crossY = 0;
-  private mouseX = 0;
-  private mouseY = 0;
-  private mouseSeen = false;
-  private mouseThrowHeld = false;
-  private mouseThrowPressed = false;
-  private throwMode = false;
+  private readonly mouse: MouseAim;
+  /** on foot with a gun or something to throw in hand */
+  private armed = false;
+  private aimOn = false;
+  /** the closer aiming view is on */
+  aimingClosely = false;
   private readonly coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
   private readonly v3 = new THREE.Vector3();
   /** Is the ambulance we drive sounding its siren (the room sends it as the state key `sn`: 1 = on)? */
@@ -282,21 +281,7 @@ export class Game {
     this.free = new FreeCamera(camera, canvas);
     this.free.enabled = false;
     this.look = new LookControl(canvas);
-    // Laptops (P.1): with a throwable out the mouse aims and a left click throws.
-    canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const r = canvas.getBoundingClientRect();
-      this.mouseX = ((e.clientX - r.left) / r.width) * 2 - 1;
-      this.mouseY = 1 - ((e.clientY - r.top) / r.height) * 2;
-      this.mouseSeen = true;
-    });
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0 || !this.throwMode || this.coarse) return;
-      this.mouseThrowHeld = this.mouseThrowPressed = true;
-    });
-    window.addEventListener('pointerup', (e) => {
-      if (e.pointerType === 'mouse' && e.button === 0) this.mouseThrowHeld = false;
-    });
+    this.mouse = new MouseAim(canvas, !this.coarse, () => this.hud.toast('This browser will not hold the mouse: drag to look, F to attack', 'bad'));
     if (settings().steerMode === 'tilt') {
       // iPhones only allow motion access from a tap, so start on the first one.
       const first = (): void => {
@@ -364,7 +349,14 @@ export class Game {
     this.places = new PlaceTracker(this.minimap.places);
     this.combat = new Combat(this, scene, !!opts.low);
     this.combat.onHurt = (ang, splash) => this.hud.hurt(ang === null ? null : ang - this.aimYaw(), splash);
-    this.combat.onHitMark = () => this.hud.hitMark();
+    let ticked = 0;
+    this.combat.onHitMark = (n) => {
+      this.hud.hitMark(n);
+      const now = performance.now();
+      if (now - ticked < 60) return; // six pellets are one sound
+      ticked = now;
+      sound.cue('hit');
+    };
     this.touch.onWeaponHold = () => this.openWeaponWheel();
     // Traffic stops for you when you walk in front of it.
     const p = this.player;
@@ -408,6 +400,7 @@ export class Game {
     }
     if (this.pressed('map')) this.toggleMapView();
     if (this.mapView) {
+      this.mouse.update(false, false);
       this.free.update(dt);
       this.keys.endFrame();
       this.hud.update(dt);
@@ -420,6 +413,7 @@ export class Game {
       this.hud.toast('Tilt steering gets no motion data here. Pick another in Phone → Settings → Steering', 'bad');
     }
     const raw: MoveInput = moveFrom({ held: (a) => this.held(a), stick: this.touch.stick, tilt: tiltOn ? this.tilt.steer() : 0 });
+    const sideways = raw.steer;
     raw.steer *= STEER_SCALE[settings().steering];
     const stop = this.locked || this.isHeld || this.touch.editing;
     const still = stop || this.phoneOut;
@@ -440,24 +434,34 @@ export class Game {
     const unstuck = this.pressed('unstuck');
     const jump = this.pressed('jump');
     const crouch = this.pressed('crouch');
-    // P.1: throwables out on foot: crosshair (phones: the middle; laptops: the mouse).
-    this.throwMode = !this.car && !this.ride && !down && !still && this.combat.weapon.kind === 'throw';
-    const mouseAim = this.throwMode && !this.coarse && this.mouseSeen;
-    this.crossX = mouseAim ? this.mouseX : 0;
-    this.crossY = mouseAim ? this.mouseY : 0.05;
-    this.look.mouseButton = this.throwMode && !this.coarse ? 2 : 0;
-    document.body.classList.toggle('aiming', mouseAim);
-    if (!this.throwMode) this.mouseThrowHeld = this.mouseThrowPressed = false;
-    const attack = this.pressed('attack') || this.mouseThrowPressed;
-    const attackHeld = this.held('attack') || this.mouseThrowHeld;
-    this.mouseThrowPressed = false;
+    // Plan 11: on foot with a gun or something to throw, the view aims and the body follows it.
+    const kind = this.combat.weapon.kind;
+    this.armed = !this.car && !this.ride && !down && kind !== 'melee';
+    const gun = this.armed && kind === 'gun';
+    this.mouse.update(this.armed, !still && !this.wheel.isOpen);
+    if (this.pressed('aim') && gun && !still) this.aimOn = !this.aimOn;
+    if (!gun) this.aimOn = false;
+    const close = this.aimingClosely = gun && !still && (this.aimOn || this.mouse.aiming);
+    document.body.classList.toggle('aiming', this.armed);
+    const attack = this.pressed('attack') || this.mouse.pressed();
+    const attackHeld = this.held('attack') || this.mouse.held;
+    if (this.touch.takeCancel() || (this.mouse.takeRight() && this.combat.holding)) this.combat.cancelThrow();
     if (this.pressed('weapon') && !still && !down) this.combat.next();
     if (this.pressed('emote') && !still && !down && !this.car && !this.ride) this.openEmoteWheel();
     const digit = this.keys.consumeDigit();
     if (digit !== null && this.wheel.isOpen) this.wheel.pick(digit);
     if (act && !still && !down) this.action();
     if (unstuck && !still && !this.ride && !down) this.unstuck();
+    const slide = this.touch.takeSlide();
+    this.look.add(slide.dx, slide.dy);
     const lk = this.look.take();
+    this.chase.setAim(this.armed ? (close ? 2 : 1) : 0, this.player);
+    if (this.armed) {
+      // Calmer than looking round, and calmer still near an enemy (phones).
+      const k = (this.coarse ? (close ? 0.4 : 0.65) : close ? 0.6 : 1) * this.combat.lookSlow;
+      lk.yaw *= k;
+      lk.pitch *= k;
+    }
     this.chase.look(lk.yaw, lk.pitch, this.look.dragging);
     const boost = this.pressed('boost');
     if (boost && !still && this.car && this.boostsLeft > 0 && this.car.boostT <= 0) {
@@ -532,7 +536,12 @@ export class Game {
       this.chase.update(dt, this.car, this.world, true);
     } else {
       const foot = stop || down;
-      this.player.update(dt, foot ? { thr: 0, steer: 0, hand: false } : inp, this.world, {
+      if (this.armed) {
+        inp.steer = foot ? 0 : sideways;
+        inp.face = this.chase.heading;
+        inp.slow = close;
+      }
+      this.player.update(dt, foot ? { thr: 0, steer: 0, hand: false, face: inp.face } : inp, this.world, {
         jump: jump && !foot && !still,
         crouch: crouch && !foot && !still,
         roofAt: (x, z, y) => this.roofAt(x, z, y),
@@ -556,8 +565,9 @@ export class Game {
     this.homeCard.update();
     this.missions.update(dt);
     const aim = this.combat.aim;
-    if (aim && this.throwMode) this.crosshair.show(this.crossX, this.crossY, !!aim.lock, this.combat.throwLabel());
+    if (aim && this.armed && !still) this.crosshair.show(gun, !!aim.lock, aim.blocked, gun ? '' : this.combat.throwLabel());
     else this.crosshair.hide();
+    this.touch.showCancel(this.combat.holding);
     this.updateDriveFx(dt);
     this.world.updateBreaks();
     this.updateLife(dt, last);
@@ -572,7 +582,7 @@ export class Game {
     updateVehicleShade(this.scene, this.camera); // one draw call for every vehicle
     for (const v of this.vehicles) setLightsOn(v.mesh, v === this.car); // parked: lights off
     // Labels that follow the weapon, its ammo and crouching.
-    const lk2 = `${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}|${this.hasNitro() ? Math.floor(this.nitro * 10) : ''}`;
+    const lk2 = `${this.armed}|${this.aimOn}|${this.mouse.locked}|${this.combat.label()}|${this.player.crouched}|${down}|${this.combat.inv.current}|${this.hasNitro() ? Math.floor(this.nitro * 10) : ''}`;
     if (lk2 !== this.lastLabels) {
       this.lastLabels = lk2;
       this.refreshLabels();
@@ -592,25 +602,10 @@ export class Game {
     this.driveFx.update(dt, this.canvas.height, this.camera.fov);
   }
 
-  /** P.1: the ray from the camera through the crosshair (and the crosshair, -1..1). */
-  aimRay(): { o: P3; d: P3; nx: number; ny: number } {
-    const cam = this.camera;
-    const v = this.v3.set(this.crossX, this.crossY, 0.5).unproject(cam);
-    const o = cam.position;
-    const dx = v.x - o.x, dy = v.y - o.y, dz = v.z - o.z;
-    const l = Math.hypot(dx, dy, dz) || 1;
-    return { o: { x: o.x, y: o.y, z: o.z }, d: { x: dx / l, y: dy / l, z: dz / l }, nx: this.crossX, ny: this.crossY };
-  }
-
-  /** A point on the screen (-1..1 across and up); `behind` when it is behind the camera. */
-  toScreen(x: number, y: number, z: number): { x: number; y: number; behind: boolean } {
-    const v = this.v3.set(x, y, z).project(this.camera);
-    return { x: v.x, y: v.y, behind: v.z > 1 };
-  }
-
-  /** Screen width over height. */
-  aspect(): number {
-    return this.camera.aspect;
+  /** The ray from the camera through the crosshair, the middle of the screen. */
+  aimRay(): { o: P3; d: P3 } {
+    const o = this.camera.position, d = this.camera.getWorldDirection(this.v3);
+    return { o: { x: o.x, y: o.y, z: o.z }, d: { x: d.x, y: d.y, z: d.z } };
   }
 
   /** The way the camera looks (forward = (sin, cos)): where you aim. */
@@ -1595,8 +1590,8 @@ export class Game {
     const nitro = this.hasNitro();
     const boost = !nitro ? `Boost ${this.boostsLeft}` : this.nitro >= 1 ? 'Nitro' : `${Math.floor(this.nitro * 10) * 10}%`;
     this.touch.setState(
-      { mode, near, boosts: nitro ? 1 : this.boostsLeft, steer: settings().steerMode, gun: w.kind === 'gun', down: c?.down },
-      { act, boost, boostReady: !nitro || this.nitro >= 1, attack: { icon: w.icon, text: w.kind === 'throw' && c ? c.throwLabel() : w.verb }, weapon: c ? c.label() : 'Fists', crouched: this.player.crouched },
+      { mode, near, boosts: nitro ? 1 : this.boostsLeft, steer: settings().steerMode, gun: w.kind === 'gun', aims: this.armed, down: c?.down },
+      { act, boost, boostReady: !nitro || this.nitro >= 1, attack: { icon: w.icon, text: w.kind === 'throw' && c ? c.throwLabel() : w.verb }, weapon: c ? c.label() : 'Fists', crouched: this.player.crouched, aimed: this.aimOn },
     );
     document.body.classList.toggle('boosts', (nitro || this.boostsLeft > 0) && !!this.car);
     if (!this.hint) return;
@@ -1610,7 +1605,9 @@ export class Game {
       setKeyHint(this.hint, `W/S gas, brake · A/D steer · Space drift · ${nitro ? `B nitro${this.nitro < 1 ? ` (${boost})` : ''} · ` : this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · P phone · G guide`);
     } else {
       const hint = this.nearFriend && this.nearFriendIsClosest() ? 'E ride along · ' : this.nearCar ? 'E get in · ' : '';
-      setKeyHint(this.hint, `${hint}W/A/S/D move · Shift run · Space jump · F ${w.verb.toLowerCase()} · P phone · G guide`);
+      const verb = w.verb.toLowerCase();
+      const how = !this.armed || this.coarse ? `F ${verb}` : !this.mouse.locked ? `Click to aim with the mouse · F ${verb}` : w.kind === 'gun' ? 'Click shoot · Right mouse aim · Esc frees the mouse' : 'Hold click, let go to throw · Right mouse cancel · Esc frees the mouse';
+      setKeyHint(this.hint, `${hint}W/A/S/D move · Shift run · Space jump · ${how} · P phone · G guide`);
     }
   }
 }

@@ -21,6 +21,7 @@ export const ICONS = {
   fist: svg('<path d="M7 11V8a1.5 1.5 0 0 1 3 0v2M10 10V7a1.5 1.5 0 0 1 3 0v3M13 10V8a1.5 1.5 0 0 1 3 0v3M16 11v-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-3a1.5 1.5 0 0 1 2.4-1.8L7 13"/>'),
   bat: svg('<path d="M4 20l3-3M7 17l10-11a2.5 2.5 0 0 1 3.5 3.5L9.5 19.5z"/>'),
   gun: svg('<path d="M3 8h17v4h-9l-1 2H8l-1 5H4l1-7H3z"/><path d="M14 12v2"/>'),
+  aim: svg('<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>'),
   throwIt: svg('<circle cx="17" cy="6" r="3"/><path d="M4 20c2-6 6-10 11-12"/><path d="M4 14v6h6"/>'),
   jump: svg('<path d="M12 3v11M7 8l5-5 5 5M5 20h14"/>'),
   crouch: svg('<circle cx="12" cy="7" r="2"/><path d="M8 20l2-5 4 1 2 4M9 13l3-3 4 2"/>'),

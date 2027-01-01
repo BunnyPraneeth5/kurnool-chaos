@@ -34,6 +34,7 @@ const BUTTONS: Record<ButtonId, ButtonDef> = {
   brake: { action: 'brake', hold: true, icon: 'brake', label: 'Brake' },
   hand: { action: 'hand', hold: true, icon: 'run', label: 'Run' },
   attack: { action: 'attack', hold: true, icon: 'fist', label: 'Punch' },
+  aim: { action: 'aim', hold: false, icon: 'aim', label: 'Aim' },
   jump: { action: 'jump', hold: false, icon: 'jump', label: 'Jump' },
   crouch: { action: 'crouch', hold: false, icon: 'crouch', label: 'Crouch' },
   weapon: { action: 'weapon', hold: false, icon: 'swap', label: 'Fists' },
@@ -60,10 +61,14 @@ export interface Labels {
   weapon?: string;
   /** crouching now (the Crouch button stays lit) */
   crouched?: boolean;
+  /** the closer aiming view is on (the Aim button stays lit) */
+  aimed?: boolean;
 }
 
 /** Hold the weapon button this long to open the weapon wheel instead of switching. */
 const WHEEL_HOLD_MS = 450;
+/** Sliding on the Attack button aims after this many px, so a plain tap does not move the view. */
+const SLIDE_FROM = 7;
 
 function loadSaved(): Record<string, unknown> {
   try {
@@ -98,6 +103,13 @@ export class TouchControls {
   /** Long press on the weapon button (task M.9): open the weapon wheel. */
   onWeaponHold: () => void = () => {};
   private weaponTimer = 0;
+  /** Plan 11: the thumb on the Attack button turns the view; where it was, and how far since taken. */
+  private slide: { id: number; x: number; y: number; on: boolean } | null = null;
+  private slid = { dx: 0, dy: 0 };
+  /** The spot to slide to, to not throw after all. */
+  private readonly cancelEl = document.createElement('div');
+  private overCancel = false;
+  private cancelled = false;
   /** The editor shows the on-foot or the driving buttons. */
   private editMode: 'foot' | 'drive' = 'drive';
 
@@ -115,7 +127,13 @@ export class TouchControls {
       this.els.set(id, el);
       this.root.append(el);
     }
-    document.body.append(this.root);
+    this.cancelEl.id = 'throwcancel';
+    this.cancelEl.hidden = true;
+    this.cancelEl.innerHTML = ICONS.close; // our own constant drawing
+    const no = document.createElement('span');
+    no.textContent = 'Cancel';
+    this.cancelEl.append(no);
+    document.body.append(this.root, this.cancelEl);
 
     this.key = layoutKey(this.state.steer, 'foot');
     this.layout = mergeLayout(this.key, this.saved[this.key]);
@@ -157,6 +175,57 @@ export class TouchControls {
     return n > 0;
   }
 
+  /** How far the thumb slid on the Attack button since the last call, in px. */
+  takeSlide(): { dx: number; dy: number } {
+    const out = this.slid;
+    this.slid = { dx: 0, dy: 0 };
+    return out;
+  }
+
+  /** Show the Cancel spot while a throw is held. */
+  showCancel(on: boolean): void {
+    if (this.cancelEl.hidden === !on) return;
+    this.cancelEl.hidden = !on;
+    if (!on) this.markCancel(false);
+  }
+
+  /** True once after the thumb let go on the Cancel spot. */
+  takeCancel(): boolean {
+    const c = this.cancelled;
+    this.cancelled = false;
+    return c;
+  }
+
+  private markCancel(on: boolean): void {
+    if (on === this.overCancel) return;
+    this.overCancel = on;
+    this.cancelEl.classList.toggle('over', on);
+    if (on) buzz(15);
+  }
+
+  private slideMove(e: PointerEvent): void {
+    const s = this.slide;
+    if (!s || e.pointerId !== s.id) return;
+    let dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      // Only what goes past the first few px counts, so the view does not jump.
+      const l = Math.hypot(dx, dy);
+      if (l < SLIDE_FROM) return;
+      dx *= 1 - SLIDE_FROM / l;
+      dy *= 1 - SLIDE_FROM / l;
+    }
+    if (this.state.aims) {
+      this.slid.dx += dx;
+      this.slid.dy += dy;
+    }
+    s.on = true;
+    s.x = e.clientX;
+    s.y = e.clientY;
+    if (this.cancelEl.hidden) return;
+    const r = this.cancelEl.getBoundingClientRect();
+    this.markCancel(Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width * 0.65);
+  }
+
   /** What the player is doing changed: show the right buttons and labels. */
   setState(st: ControlState, labels?: Labels): void {
     const keyChanged = st.steer !== this.state.steer || (st.mode === 'foot') !== (this.state.mode === 'foot');
@@ -165,6 +234,7 @@ export class TouchControls {
       if (labels.attack) this.label(this.els.get('attack')!, labels.attack.icon, labels.attack.text);
       if (labels.weapon !== undefined) this.label(this.els.get('weapon')!, 'swap', labels.weapon);
       this.els.get('crouch')!.classList.toggle('on', !!labels.crouched);
+      this.els.get('aim')!.classList.toggle('on', !!labels.aimed);
       const act = this.els.get('act')!;
       this.label(act, labels.act === 'Get out' ? 'getOut' : labels.act === 'Ride' ? 'ride' : 'getIn', labels.act);
       act.classList.toggle('ready', labels.act !== 'Get out');
@@ -326,6 +396,7 @@ export class TouchControls {
       // Every press counts as a tap; hold buttons are also held down until let go.
       this.taps.set(def.action, (this.taps.get(def.action) ?? 0) + 1);
       el.classList.add('down');
+      if (id === 'attack') this.slide = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false };
       if (def.hold) this.heldSet.add(def.action);
       else setTimeout(() => el.classList.remove('down'), 120);
       if (id === 'unstuck' || id === 'map' || id === 'emote') this.setMore(false);
@@ -333,6 +404,7 @@ export class TouchControls {
     el.addEventListener('pointermove', (e) => {
       if (this.editing) return this.editMove(e);
       if (id === 'stick' && e.pointerId === this.joyId) this.joyMove(e);
+      else if (id === 'attack') this.slideMove(e);
     });
     const up = (e: PointerEvent): void => {
       if (this.editing) {
@@ -357,6 +429,12 @@ export class TouchControls {
         return;
       }
       if (id === 'more') return;
+      if (id === 'attack' && this.slide?.id === e.pointerId) {
+        // Let go on Cancel, or the phone took the finger away (a call): nothing is thrown.
+        if (this.overCancel || e.type === 'pointercancel') this.cancelled = true;
+        this.slide = null;
+        this.markCancel(false);
+      }
       const def = BUTTONS[id];
       if (def.hold) {
         this.heldSet.delete(def.action);
@@ -444,6 +522,8 @@ export class TouchControls {
 
   private releaseAll(): void {
     this.heldSet.clear();
+    this.slide = null;
+    this.markCancel(false);
     this.taps.clear();
     this.joyId = null;
     this.stick.x = this.stick.y = 0;

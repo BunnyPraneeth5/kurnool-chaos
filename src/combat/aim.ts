@@ -1,8 +1,7 @@
-// Throw aiming (task P.1). The first playtest showed nobody could tell where a throw would
-// go: the distance came from how long you held the button. Now a throw lands where the
-// crosshair points (phones: the middle of the screen, turned with the camera; laptops: the
-// mouse), or on the friend, car or person locked on near it. These are the pure parts; the
-// ray and the targets come from combat.ts.
+// Aiming on foot (throws: task P.1; guns and the new throws: plan 11, January 2027). Shots and
+// throws go to the crosshair in the middle of the screen. Something close to it may pull them
+// in a little, enemies before people in the street. These are the pure parts; the ray and the
+// targets come from combat.ts.
 
 export interface P3 {
   x: number;
@@ -15,7 +14,7 @@ export const MIN_THROW_M = 2;
 
 /** Flight time for a throw of `d` metres: short throws are quick, long ones lob higher. */
 export function flightTime(d: number): number {
-  return Math.max(0.45, Math.min(1.3, 0.4 + d * 0.035));
+  return Math.max(0.35, Math.min(1, 0.28 + d * 0.028));
 }
 
 /**
@@ -57,21 +56,90 @@ export function marchRay(o: P3, dir: P3, max: number, ground: (x: number, z: num
   return { x: px, y: ground(px, pz, py), z: pz };
 }
 
+/** What a shot can hit: an upright cylinder on its feet, or a vehicle's box. */
+export interface Body {
+  x: number;
+  /** feet or wheels */
+  y: number;
+  z: number;
+  r: number;
+  h: number;
+  box?: { a: number; w: number; len: number };
+}
+
+/** Narrow [lo, hi] to where o + d*t lies between `from` and `to`; false when that leaves nothing. */
+function slab(o: number, d: number, from: number, to: number, span: [number, number]): boolean {
+  if (Math.abs(d) < 1e-9) return o >= from && o <= to;
+  const a = (from - o) / d, b = (to - o) / d;
+  span[0] = Math.max(span[0], Math.min(a, b));
+  span[1] = Math.min(span[1], Math.max(a, b));
+  return span[0] <= span[1];
+}
+
+/** Metres along a ray (unit direction) to a body, or Infinity when it passes by or is over `max` away. */
+export function rayBody(o: P3, d: P3, b: Body, max: number): number {
+  const span: [number, number] = [0, max];
+  if (!slab(o.y, d.y, b.y, b.y + b.h, span)) return Infinity;
+  const dx = o.x - b.x, dz = o.z - b.z;
+  if (b.box) {
+    const s = Math.sin(b.box.a), c = Math.cos(b.box.a);
+    if (!slab(dx * s + dz * c, d.x * s + d.z * c, -b.box.len / 2, b.box.len / 2, span)) return Infinity;
+    if (!slab(dx * c - dz * s, d.x * c - d.z * s, -b.box.w / 2, b.box.w / 2, span)) return Infinity;
+    return span[0];
+  }
+  const A = d.x * d.x + d.z * d.z, B = dx * d.x + dz * d.z, C = dx * dx + dz * dz - b.r * b.r;
+  if (A < 1e-9) return C <= 0 ? span[0] : Infinity;
+  const q = B * B - A * C;
+  if (q < 0) return Infinity;
+  const w = Math.sqrt(q);
+  const lo = Math.max(span[0], (-B - w) / A), hi = Math.min(span[1], (-B + w) / A);
+  return lo <= hi ? lo : Infinity;
+}
+
+/** How far off a ray a body is (radians, 0 when nearly on it), and the point on it to aim at instead. */
+export function offRay(o: P3, d: P3, b: Body): { off: number; at: P3 } {
+  const dx = b.x - o.x, dz = b.z - o.z;
+  const flat = Math.hypot(d.x, d.z);
+  const along = flat < 1e-6 ? 0 : Math.max(0, (dx * d.x + dz * d.z) / (flat * flat));
+  const y = Math.max(b.y + b.h * 0.2, Math.min(b.y + b.h * 0.85, o.y + d.y * along));
+  const at = { x: b.x, y, z: b.z };
+  const dy = y - o.y, l = Math.hypot(dx, dy, dz);
+  if (l < 1e-6) return { off: 0, at };
+  const cos = Math.max(-1, Math.min(1, (dx * d.x + dy * d.y + dz * d.z) / l));
+  return { off: Math.max(0, Math.acos(cos) - Math.atan2(b.r, l)), at };
+}
+
 /**
- * Lock-on: of the candidates (already projected to the screen, -1..1 both ways, with their
- * distance from the thrower), the one nearest the crosshair within `radius`, or -1.
+ * Which of these the crosshair helps with: the nearest to it inside its cone, enemies before
+ * everybody else however much nearer those are. `cone` is for enemies, `streetCone` for the rest.
  */
-export function pickLock(cands: readonly { sx: number; sy: number; d: number; behind: boolean }[], cx: number, cy: number, radius: number, aspect: number, reach: number): number {
+export function pickHelp(c: readonly { off: number; enemy: boolean }[], cone: number, streetCone: number): number {
   let best = -1;
-  let bd = radius;
-  cands.forEach((c, i) => {
-    if (c.behind || c.d > reach + 1 || c.d < 1) return;
-    // Screen distance in the same units across and up (x is stretched by the aspect).
-    const s = Math.hypot((c.sx - cx) * aspect, c.sy - cy);
-    if (s < bd) {
-      bd = s;
-      best = i;
-    }
+  c.forEach((t, i) => {
+    if (t.off > (t.enemy ? cone : streetCone)) return;
+    const b = best < 0 ? null : c[best];
+    if (!b || (t.enemy !== b.enemy ? t.enemy : t.off < b.off)) best = i;
   });
   return best;
+}
+
+/** Metres along a ray to the first wall or the ground, or Infinity within `max`. */
+export function firstSolid(o: P3, d: P3, max: number, ground: (x: number, z: number, y: number) => number, wall: (x: number, z: number, y: number) => boolean): number {
+  const step = 0.5;
+  for (let s = step / 2; s <= max; s += step) {
+    const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s;
+    if (wall(x, z, y) || y < ground(x, z, y + 0.5)) return s;
+  }
+  return Infinity;
+}
+
+/** Where a moving target will be when a throw from `from` gets there. */
+export function leadPoint(from: P3, at: P3, vx: number, vz: number): P3 {
+  let x = at.x, z = at.z;
+  for (let i = 0; i < 3; i++) {
+    const t = flightTime(Math.hypot(x - from.x, z - from.z));
+    x = at.x + vx * t;
+    z = at.z + vz * t;
+  }
+  return { x, y: at.y, z };
 }

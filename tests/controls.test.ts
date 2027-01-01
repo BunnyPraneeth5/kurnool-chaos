@@ -32,6 +32,7 @@ describe('actions and keys', () => {
     expect(keyAction('Space')).toBe('jump');
     expect(keyAction('KeyZ')).toBe('crouch');
     expect(keyAction('KeyF')).toBe('attack');
+    expect(keyAction('KeyV')).toBe('aim');
     expect(keyAction('KeyQ')).toBe('weapon');
     expect(keyAction('KeyX')).toBe('emote');
     expect(keyAction('KeyE')).toBe('act');
@@ -77,6 +78,7 @@ describe('which buttons show', () => {
     expect(ids({})).toEqual(['attack', 'crouch', 'hand', 'jump', 'more', 'stick', 'weapon']);
     expect(ids({ more: true })).toEqual(['attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'more', 'stick', 'unstuck', 'weapon']);
     expect(ids({ near: true })).toContain('act');
+    expect(ids({ gun: true })).toContain('aim');
   });
 
   it('driving with the joystick: no pedals; Boost only with boosts left; Shoot only with a gun', () => {
@@ -104,7 +106,7 @@ describe('which buttons show', () => {
 
   it('the editor shows every button that can appear, on foot or driving', () => {
     expect([...editableControls('arrows', 'drive')].sort()).toEqual(['act', 'attack', 'boost', 'brake', 'gas', 'hand', 'horn', 'left', 'map', 'more', 'right', 'unstuck']);
-    expect([...editableControls('arrows', 'foot')].sort()).toEqual(['act', 'attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'more', 'stick', 'unstuck', 'weapon']);
+    expect([...editableControls('arrows', 'foot')].sort()).toEqual(['act', 'aim', 'attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'more', 'stick', 'unstuck', 'weapon']);
     expect(editableControls('stick', 'drive').has('gas')).toBe(false);
   });
 });

@@ -196,13 +196,22 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 - The game picks a target by itself, up to about 20 degrees to each side on a laptop and 30 on a phone, and turns the shot there. Nothing shows who was picked.
 - With no target picked, shots fly level. You cannot aim up or down yourself.
 
-**Suggested**
-- Crosshair for every gun; the shot goes where it points, also up and down.
-- Gentle help only near the crosshair, with a clear mark on the target before you shoot. Street people are never picked while an enemy is near.
-- An Aim button: camera closer over the shoulder, a little slower walking.
-- Clear hits: mark, sound, small number.
+**Also found:** the view turned by itself with every shot; on a phone the right thumb could not turn and shoot together; no stepping sideways; the camera could not look up.
 
-**Open:** on a phone, hold to aim and let go to shoot, or separate Aim and Shoot buttons? How much help?
+**Bunny said (1 January 2027):** throwing is just as bad, aiming and timing. Copy how games like PUBG aim, as far as we can. Yes to the plan below.
+
+**Decided and built** (branch `bunny/gameplay`, not live)
+- Camera over the shoulder with a gun or something to throw in hand. It stays where you put it and looks up and down.
+- The body faces the crosshair; the stick steps forwards, backwards and sideways.
+- The shot goes to the crosshair. Phones: hold Shoot and slide the same thumb. Laptops: click once, then the mouse aims, left click shoots.
+- Separate Aim button (phone), right mouse button or V (laptop): closer camera, slower walk, calmer view.
+- Small help only close to the crosshair, enemies before street people. Gold crosshair and ring: this one gets hit. Red crosshair: a wall is in the way of the gun.
+- Throwing: hold for arc and ring, slide to aim, let go to throw, slide to Cancel (laptop: right click) to stop. Faster flight, aims ahead of running people, and balloons, tomatoes, slippers and coconuts hit whoever is in the way. The marked target stays marked while you hold.
+- Grenade goes off 1 second after landing (it was 2).
+- Every hit: mark, sound, small number. People in the street have no health, so no number.
+- Left out: recoil patterns, bullet drop, scopes. Shortening a grenade's timer by holding it needs a new room message, so it waits for the Cloudflare branch.
+
+**Open:** Bunny's phone test. How strong the help is (medium now: `HELP` in `src/combat/combat.ts`) and how fast the view turns. Fists, bat and lathi still walk and turn the old way.
 
 ## 12. Aiming from vehicles
 

@@ -5,7 +5,7 @@
 import type { MoveInput } from './input';
 
 /** Everything a key or a touch button can do in the game. */
-export const ACTIONS = ['gas', 'brake', 'left', 'right', 'hand', 'jump', 'crouch', 'attack', 'weapon', 'emote', 'act', 'horn', 'boost', 'unstuck', 'map'] as const;
+export const ACTIONS = ['gas', 'brake', 'left', 'right', 'hand', 'jump', 'crouch', 'attack', 'aim', 'weapon', 'emote', 'act', 'horn', 'boost', 'unstuck', 'map'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /** Actions that steer or drive: held, and read every frame as an axis. */
@@ -22,6 +22,7 @@ export const KEYS: Record<Action, readonly string[]> = {
   jump: ['Space'],
   crouch: ['KeyZ'],
   attack: ['KeyF'],
+  aim: ['KeyV'],
   weapon: ['KeyQ'],
   emote: ['KeyX'],
   act: ['KeyE'],
