@@ -89,6 +89,9 @@ export class Kit {
   private readonly lit: THREE.BufferGeometry[] = [];
   private readonly glass: THREE.BufferGeometry[] = [];
 
+  /** Everything added is moved by this much (m): a part of a building at another place or height. */
+  shift: V = [0, 0, 0];
+
   constructor(
     private readonly sheet: Sheet,
     /** more corners on round things */
@@ -106,6 +109,7 @@ export class Kit {
   add(g: THREE.BufferGeometry, tint: Tint, at: V = [0, 0, 0], turn: V = [0, 0, 0], uv?: readonly number[]): this {
     g = g.index ? g.toNonIndexed() : g;
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn[0], turn[1], turn[2], uv ? 'YXZ' : 'XYZ')), ONE));
+    if (this.shift[0] || this.shift[1] || this.shift[2]) g.translate(...this.shift);
     const n = g.attributes.position.count, c = new Float32Array(n * 3), part = new Float32Array(n), t = new Float32Array(n * 2), flash = !this.house && (tint === 'red' || tint === 'blue');
     const neon = typeof tint === 'string' && tint in NEON;
     col.setHex(tint === 'paint' || tint === 'words' ? 0xffffff : neon ? NEON[tint as Neon] : typeof tint === 'string' ? LAMP[tint as Glow] : tint);
@@ -163,7 +167,7 @@ export class Kit {
    * A side view (z, y) pulled out to a width, with cut edges. `arches` cut out the wheels along the
    * bottom edge, which runs from the first point to the second; `lean` narrows it towards the top.
    */
-  side(pts: readonly (readonly [number, number])[], width: number, tint: number, o: { x?: number; bevel?: number; arches?: { z: number; y: number; r: number }[]; lean?: [from: number, to: number, by: number] } = {}): this {
+  side(pts: readonly (readonly [number, number])[], width: number, tint: Tint, o: { x?: number; bevel?: number; arches?: { z: number; y: number; r: number }[]; lean?: [from: number, to: number, by: number] } = {}): this {
     const s = new THREE.Shape(), b = o.bevel ?? 0.05;
     s.moveTo(pts[0][0], pts[0][1]);
     for (const a of o.arches ?? []) {
@@ -243,6 +247,11 @@ export class Kit {
     const g = new THREE.PlaneGeometry(w, h).translate(0, 0, 0.006).toNonIndexed(), uv = g.attributes.uv, out: number[] = [];
     for (let i = 0; i < uv.count; i++) out.push(uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
     return this.add(g, tint, at, turn, out);
+  }
+
+  /** What was added so far, piece by piece; take them before `body` and `panes`. */
+  pieces(): { body: readonly THREE.BufferGeometry[]; panes: readonly THREE.BufferGeometry[] } {
+    return { body: this.parts, panes: this.glass };
   }
 
   body(): THREE.BufferGeometry {

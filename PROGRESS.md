@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Hospital Side step 1: the Collectorate, live
+
+Built: the bigger yard with gate F, two car parks, meeting hall, record office, tea stall, petition writer, still people, eight vehicles to take (the Collector's car and three officers' cars have their own look on every phone), police when one is taken. Groundwork: wear in the game (`src/civic/wear.ts`), a light far shape for every public building (`src/civic/far.ts`). Checked automatically and looked at in the game in daylight. Not checked: real phones, two real players.
+
+Bunny said merge before a phone test.
+
+**Next:** step 2 (hospital front), Bunny wants to start the other steps later on 2 January or the day after. Ask how the Collectorate runs on the phone first. Plan: `docs/design/hospital-side-build.md`.
+
 ## 2027-01-02 — Real game on Cloudflare rooms; race times are saved
 
 Bunny said merge: multiplayer steps 1 to 3, the new aiming, the January plan. Every Vercel build now uses the Cloudflare rooms (`ROOMS_ON_CLOUDFLARE` in `vite.config.ts`, false to go back). The `race_results` table exists in Supabase; only races in rooms of the real game are saved, and room codes cannot be read. The test line shows on test links only.

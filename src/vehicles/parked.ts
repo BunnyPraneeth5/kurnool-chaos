@@ -5,6 +5,7 @@ import type { RoadIndex } from '../map/roadIndex';
 import { Vehicle } from './vehicle';
 import { palaceParking } from '../map/palace';
 import { lotVehicles } from '../map/realPlaces';
+import { civicVehicles } from '../civic/vehicles';
 import { villaDrives } from '../map/villas';
 import { spawnStandAutos } from './standAutos';
 import { VEHICLES, vehicleColour, type VehicleType } from './params';
@@ -115,6 +116,14 @@ export function spawnParkedVehicles(map: MapData, roads: RoadIndex, world: Colli
     v.sync();
     out.push(v);
     counts.set(type, n + 1);
+  }
+  // And those at the Collectorate (Hospital Side, step 1).
+  for (const { type, colour, x, z, a } of civicVehicles(map)) {
+    const v = new Vehicle(type, colour, x, z, a);
+    v.pushOut(world);
+    v.settle(world);
+    v.sync();
+    out.push(v);
   }
   return out;
 }

@@ -8,7 +8,12 @@ import type { Kit } from '../src/police/kit';
 import { fromPlot, onPlot, toPlot } from '../src/police/sites';
 import { PLACES } from '../src/civic/sites';
 import { civicOf, civicShapes } from '../src/civic/plans';
-import type { MapData } from '../src/map/types';
+import { FAR_MOST, farShape } from '../src/civic/far';
+import { APRON } from '../src/civic/collectorate';
+import { civicGuards, civicVehicles } from '../src/civic/vehicles';
+import { spawnParkedVehicles } from '../src/vehicles/parked';
+import { bodyId } from '../src/vehicles/models';
+import type { MapData, Pt } from '../src/map/types';
 
 // The ten hospitals, the government buildings and the government schools and colleges on the real
 // map (Bunny, 2027-01-01): each on its own free plot, solid, and light enough for phones.
@@ -71,12 +76,16 @@ describe.each(PLACES.map((p, i) => [p.name, i] as const))('%s', (_, i) => {
     // Nobody walks in from the front, except where the plan leaves a way to the door.
     const [x0, z0] = solids[0].pts[0], [X, Z] = fromPlot(site, x0, z0);
     expect(world.collide(X, Z, 0.6, groundY(X, Z)).hit).toBe(true);
-    const { plan } = civicShapes(site), n = triangles(plan.house) + triangles(plan.yard);
-    expect(n, 'triangles').toBeLessThan(site.id === 'general' ? 36000 : 16000);
+    const { plan } = civicShapes(site), far = farShape(plan), light = [far.house, far.panes, far.yard].reduce((m, g) => m + (g ? g.attributes.position.count / 3 : 0), 0);
+    expect(light, 'triangles from afar').toBeLessThanOrEqual(FAR_MOST);
+    expect(light).toBeGreaterThan(100);
+    const n = triangles(plan.house) + triangles(plan.yard);
+    expect(n, 'triangles').toBeLessThan(({ general: 36000, collectorate: 20000 } as Record<string, number>)[site.id] ?? 16000); // the Collectorate is three buildings and two car parks
     for (const k of [plan.house, plan.yard]) for (const g of [k.body(), k.boards(), k.panes()]) {
       if (!g) continue;
       const p = g.attributes.position;
-      for (let j = 0; j < p.count; j++) if (Math.abs(p.getX(j)) > w / 2 + 1.5 || p.getZ(j) > 1.5 || p.getZ(j) < -d - 1.5) throw new Error(`${site.name}: something hangs off the plot at ${p.getX(j).toFixed(1)}, ${p.getZ(j).toFixed(1)}`);
+      for (let j = 0; j < p.count; j++) if (site.id === 'collectorate' && Math.abs(p.getX(j)) < 4.1 && p.getY(j) < 0.15 && p.getZ(j) <= APRON + 0.01) continue; // its drive reaches the road
+      else if (Math.abs(p.getX(j)) > w / 2 + 1.5 || p.getZ(j) > 1.5 || p.getZ(j) < -d - 1.5) throw new Error(`${site.name}: something hangs off the plot at ${p.getX(j).toFixed(1)}, ${p.getZ(j).toFixed(1)}`);
     }
   });
 });
@@ -91,3 +100,46 @@ it('every hospital on the map has its building, and you get up in front of it', 
   }
 });
 
+
+describe('the vehicles at the Collectorate (Hospital Side, step 1)', () => {
+  const own = (): ReturnType<typeof spawnParkedVehicles> => spawnParkedVehicles(map, roads, world).slice(-8);
+
+  it('wait in their places, the last numbers of all, and look the same on every screen', () => {
+    const want = civicVehicles(map), list = own();
+    expect(want).toHaveLength(8);
+    list.forEach((v, i) => {
+      expect([v.type, v.colour], `${i}`).toEqual([want[i].type, want[i].colour]);
+      expect(Math.hypot(v.x - want[i].x, v.z - want[i].z), `${v.type} ${i}`).toBeLessThan(0.01);
+    });
+    // Friends get the type and the colour: that is enough to draw the officer's car.
+    expect(list.slice(0, 4).map((v) => bodyId(v.type, false, undefined, v.colour))).toEqual(['collectorCar', 'officerCar', 'officerCar', 'officerCar']);
+  });
+
+  it('can be driven out by gate F on to the road', () => {
+    const s = map.civic!.find((c) => c.id === 'collectorate')!, gate: Pt[] = [[0, -14], [0, -6], [0, 3], [0, 9]];
+    const ways: Pt[][] = [
+      [[13, -57.5], [14, -49], [11, -38], [10.5, -28], [5, -20], ...gate], ...Array<Pt[]>(4).fill([[-73.5, -22], [-69, -14.5], [-50, -14.2], ...gate]),
+      [[81, -24], [76, -15], [55, -14.2], ...gate], [[81, -24], [76, -15], [55, -14.2], ...gate], [[-26, 2], [-34, 9]],
+    ];
+    const list = own();
+    list.forEach((v, i) => {
+      const way = ways[i].map(([x, z]) => fromPlot(s, x, z)), others = list.filter((o) => o !== v);
+      const from = { x: v.x, z: v.z, a: v.a };
+      let k = 0;
+      for (let n = 0; n < 60 * 60 && k < way.length; n++) {
+        const [x, z] = way[k], e = Math.atan2(x - v.x, z - v.z) - v.a, turn = Math.atan2(Math.sin(e), Math.cos(e));
+        if (Math.hypot(x - v.x, z - v.z) < 4) k++;
+        else v.drive(1 / 60, { thr: Math.abs(v.speed) < 4 ? 0.7 : 0, steer: Math.max(-1, Math.min(1, -turn * 2.5)), hand: false }, world, others);
+      }
+      expect(k, `${v.type} ${i} stuck at ${toPlot(s, v.x, v.z).map((q) => q.toFixed(1))}`).toBe(way.length);
+      Object.assign(v, from, { speed: 0 });
+    });
+  });
+
+  it('the constables stand where they see the gate and the porch', () => {
+    const [gate, porch] = civicGuards(map), s = map.civic!.find((c) => c.id === 'collectorate')!;
+    expect(toPlot(s, gate.x, gate.z)[1]).toBeGreaterThan(-6);
+    const [car] = civicVehicles(map);
+    expect(Math.hypot(porch.x - car.x, porch.z - car.z)).toBeLessThan(12);
+  });
+});

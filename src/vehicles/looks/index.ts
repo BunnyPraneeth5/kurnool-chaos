@@ -3,13 +3,14 @@ import { Kit, Sheet, type V } from '../../police/kit';
 import { policeFine } from '../../police/fleet';
 import { bus, CITY, EXPRESS, lorry } from './big';
 import { ambulance, hatch, sedan, sports, suv } from './cars';
+import { officerCar } from './officer';
 import { auto, bicycle, bike, bullockCart, scooter } from './small';
 
 // Every vehicle of the city in the smooth looks Bunny chose (A.15f), built once and shared: one mesh
 // each, which the vehicle material paints, dents and lights (vehicles/models.ts), and all their
 // writing on one picture. On "low" graphics they have fewer corners, as the police vehicles do.
 
-export const LOOKS = ['smallCar', 'familyCar', 'auto', 'bike', 'scooter', 'cityBus', 'expressBus', 'lorry', 'suv', 'bossSuv', 'bicycle', 'bullockCart', 'sportsCar', 'ambulance'] as const;
+export const LOOKS = ['smallCar', 'familyCar', 'auto', 'bike', 'scooter', 'cityBus', 'expressBus', 'lorry', 'suv', 'bossSuv', 'bicycle', 'bullockCart', 'sportsCar', 'ambulance', 'officerCar', 'collectorCar'] as const;
 export type LookId = (typeof LOOKS)[number];
 export const isLook = (id: string): id is LookId => (LOOKS as readonly string[]).includes(id);
 
@@ -43,6 +44,8 @@ const PLAN: Record<LookId, Plan> = {
   bullockCart: { make: bullockCart, len: 5, seats: [[0, 1.2, -0.42], [-0.38, 0.93, -1.2], [0.38, 0.93, -1.2]] },
   sportsCar: { make: sports, len: 4.59, under: 0xff2fa8, seats: [[-0.38, 0.6, -0.35], [0.38, 0.6, -0.35]] },
   ambulance: { make: ambulance, len: 5.15, wide: 1.03, sharp: 210, seats: [[-0.48, 1.0, 0.96], [0.48, 1.0, 0.96], [0, 1.0, -0.95]] },
+  officerCar: { make: (k) => officerCar(k, 'GOVT OF KURNOOL'), len: 4.3, seats: FOUR(0.5, 0, -0.75) },
+  collectorCar: { make: (k) => officerCar(k, 'COLLECTOR', true), len: 4.3, seats: FOUR(0.5, 0, -0.75) },
 };
 
 export interface LookShape {

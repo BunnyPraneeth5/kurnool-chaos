@@ -84,6 +84,9 @@ const LIVERY: Record<Exclude<VehicleType, 'car'>, readonly number[]> = {
   ambulance: [0xf5f7fa],
 };
 
+/** The white of officers' cars, and the Collector's own: no other car has these, so every screen knows their shape by the colour (models.ts). */
+export const OFFICER_WHITE = 0xf3f0e6, COLLECTOR_WHITE = 0xf3f0e7;
+
 /** Body colour for a vehicle: the same type and number look the same on every screen. */
 export function vehicleColour(type: VehicleType, index: number): number {
   const list = type === 'car' ? CAR_COLOURS : LIVERY[type];

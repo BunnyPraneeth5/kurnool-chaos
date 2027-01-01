@@ -5,6 +5,9 @@ import { policeFine } from '../police/fleet';
 import { fromPlot } from '../police/sites';
 import type { StationPlan } from '../police/stations';
 import type { CivicId, CivicSite } from './sites';
+import type { Look } from '../people/figure';
+import type { Patch } from './wear';
+import { level } from './level';
 import { HOSPITALS } from './hospitals';
 import { OFFICES } from './offices';
 import { SCHOOLS } from './schools';
@@ -20,6 +23,12 @@ export interface CivicPlan extends Pick<StationPlan, 'house' | 'yard' | 'solids'
   rise: number;
   /** walls of the house go down to here, so a slope never shows a gap (a negative height) */
   deep: number;
+  /** stains, cracks and posters, drawn only when you are near (civic/wear.ts) */
+  marks: Patch[];
+  /** people who always stand there, and the way they look */
+  people: { look: Look; x: number; z: number; turn: number }[];
+  /** old paint: how far its colours have gone towards dust (0 to 1) */
+  dust?: number;
 }
 export type Builder = (p: CivicPlan, s: CivicSite) => void;
 
@@ -41,22 +50,11 @@ class BlankKit extends Kit {
   override words(): this { return this; }
 }
 
-/** The house stands level: at the ground in front, or a little under the highest ground on the plot. */
-const BURIED_M = 0.7;
-
-/** The floor's height, and how far the walls go down. */
-function level(s: CivicSite, foot: readonly [number, number]): { y: number; rise: number; deep: number } {
-  const [w, d] = s.plot, g: number[] = [];
-  for (let x = -w / 2; x <= w / 2; x += w / 8) for (let z = 0; z >= -d; z -= d / 6) g.push(groundY(...fromPlot(s, x, z)));
-  const front = groundY(...fromPlot(s, ...foot)), y = Math.max(front, Math.max(...g) - BURIED_M);
-  return { y, rise: y - front, deep: Math.min(...g) - y - 0.6 };
-}
-
 /** What stands on a plot, with these two kits. */
 function draw(s: CivicSite, kit: () => Kit): { plan: CivicPlan; y: number } {
   // The middle of the plot decides the height; builders may name a better spot in front of their door.
-  const { y, rise, deep } = level(s, [0, -s.plot[1] * 0.25]);
-  const plan: CivicPlan = { house: kit(), yard: kit(), solids: [], floors: [], jeeps: [], bikes: [], foot: [0, -s.plot[1] * 0.25], rise, deep };
+  const [w, d] = s.plot, { y, rise, deep } = level(s, -w / 2, w / 2, -d, 0, [0, -d * 0.25]);
+  const plan: CivicPlan = { house: kit(), yard: kit(), solids: [], floors: [], jeeps: [], bikes: [], foot: [0, -d * 0.25], rise, deep, marks: [], people: [] };
   BUILDERS[s.id](plan, s);
   return { plan, y };
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CALL_S, FAR_M, HOLD_OUT_S, PoliceCase, REACT_S, STAR_GAP_S, starsAfter, type CaseEvent } from '../src/ai/policeCase';
 import { Life } from '../src/ai/life';
+import { civicGuards } from '../src/civic/vehicles';
 import { CollisionWorld } from '../src/map/collision';
 import type { MapData } from '../src/map/types';
 import { loadRealMapWithTerrain } from './realMap';
@@ -136,6 +137,17 @@ describe('Police case in the city', () => {
     life.calm = true;
     life.crime('wreckPolice', at);
     expect(life.news).toEqual([]);
+  });
+
+  it('the Collector’s car is missed even if nobody saw it; the constable at gate F sees what happens there', () => {
+    const { life, at } = make();
+    life.crime('steal', at);
+    expect(life.news).toEqual([]);
+    life.crime('steal', at, null, true);
+    expect(life.news).toEqual(['shout']);
+    const other = make().life, [gate] = civicGuards(realMap);
+    other.crime('steal', { x: gate.x + 8, z: gate.z });
+    expect(other.news).toEqual(['shout']);
   });
 
   it('the traffic policeman at Raj Vihar sees a crime near his stand', () => {

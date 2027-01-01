@@ -4,115 +4,14 @@ import { text, type Draw, type Kit } from '../police/kit';
 import type { Builder, CivicPlan } from './plans';
 import { CREAM, IRON, RED, SIDES, STONE, WHITE, cityFlag, hull, slab, steps } from './parts';
 import * as o from './officeParts';
-import { BLUES, GOLD, REDS, TILE, WATER, WOOD, windowAt, windows, type Look } from './officeParts';
+import { collectorate } from './collectorate';
+import { BLUES, GOLD, REDS, TILE, WOOD, windowAt, windows, type Look } from './officeParts';
 
 // The eight government buildings (Bunny, 2027-01-01). All of them have cream walls, a deep red or
 // blue band, a big gate with the name, the city's flag and a tidy yard; the shape of each comes from
 // its work. Seen from the road, +x is on the right.
 
 const BLOOM = [0xe24a5a, 0xf0a52e, 0xf4f1ea, 0xd35ba0] as const;
-
-/** The head of the district: the longest and highest, with a clock tower over a deep porch, a drive round a fountain, and a hall for people's petitions. */
-const collectorate: Builder = (p, s) => {
-  const c = REDS, k = p.house, y = p.yard, gate = [0, 8] as const, F = 4.2, H = F * 2, T = F * 3, wz = -48, cz = -44.5;
-  // Wings, a higher middle, and a corner house at each end.
-  o.mass(p, -44, 44, -63, wz, H, c, { floors: 2 });
-  o.mass(p, -13, 13, -66, cz, T, c, { floors: 3 });
-  for (const q of SIDES) {
-    const x0 = q > 0 ? 43 : -54, x1 = x0 + 11;
-    o.mass(p, x0, x1, -65, -45.5, H + 1, c, { floors: 2, edge: 0 });
-    o.tiles(k, x0 - 0.9, x1 + 0.9, -65.9, -44.6, H + 1.2, 3, 9);
-    for (const f of [1.2, F + 1.6]) {
-      windows(p, x0 + 1, x1 - 1, 3, -45.5, f, 1.7, 2, c.trim);
-      windows(p, -63, -47.5, 3, q * 54, f, 1.8, 2, c.trim, { turn: q });
-      o.backWindows(p, x0 + 1, x1 - 1, 2, -65, f, 2.4, 1.8, c);
-    }
-    // Two floors of windows between flat strips, under long sunshades.
-    const a = q > 0 ? 14 : -42, b = a + 28;
-    for (const f of [1.2, F + 1]) {
-      windows(p, a, b, 7, wz, f, 2.3, 2, c.trim, { shade: false });
-      slab(p, a, b, wz, wz + 0.9, f + 2.3, 0.14, c.band);
-      o.backWindows(p, a, b, 5, -63, f, 2.6, 1.8, c);
-    }
-    o.strips(p, a, b, 7, wz, 0.85, H - 0.4, c.trim);
-    for (const x of [19.6, 30.8]) o.ac(k, q * x, F + 1.2, -63, 'z', -1);
-    o.solar(k, q > 0 ? 18 : -38, q > 0 ? 38 : -18, H + 0.2, -56, 8);
-    tank(k, q * 41, H + 0.2, -60.5);
-    tank(k, q * 41, H + 0.2, -58.8);
-    // The middle's own windows, left and right of the porch, and on its sides over the wings.
-    for (const f of [1.2, F + 1, F * 2 + 1]) windows(p, q > 0 ? 9.9 : -12.7, q > 0 ? 12.7 : -9.9, 1, cz, f, 1.7, 2.1, c.trim);
-    windows(p, -64, -47, 3, q * 13, F * 2 + 1.4, 1.8, 1.6, c.trim, { turn: q });
-  }
-  windows(p, -8.4, 8.4, 5, cz, F * 2 + 1, 2, 2.2, c.trim);
-  for (const f of [1.2, F + 1, F * 2 + 1]) o.backWindows(p, -11, 11, 4, -66, f, 2.4, 1.9, c);
-  // The porch, two floors high: cars drive through under it.
-  const pz = -35.4, P = 7.6;
-  for (const x of [-9, -5.6, 5.6, 9]) for (const z of [pz + 0.8, cz + 1]) if (z < -40 ? Math.abs(x) > 6 : true) o.column(p, x, z, 0, P, 0.62, c, { ring: c.band, seg: 14 });
-  k.box(21, 0.5, pz - cz + 0.4, c.trim, [0, P + 0.25, (pz + cz) / 2 + 0.2], undefined, 0).box(20.6, 1.5, pz - cz - 0.1, c.wall, [0, P + 1.2, (pz + cz) / 2], undefined, 0).box(21.2, 0.24, pz - cz + 0.5, c.trim, [0, P + 2.05, (pz + cz) / 2 + 0.2], undefined, 0);
-  o.rim(k, -10.4, 10.4, cz, pz + 0.3, P + 2.17, 0.6, c.wall, c.band);
-  k.box(15.2, 1.24, 0.2, c.band, [0, P + 1.22, pz + 0.02], undefined, 0);
-  o.nameSign(k, s.name, 14.8, 1.06, [0, P + 1.22, pz + 0.14], c);
-  for (const x of [-3.2, 3.2]) k.box(0.9, 0.12, 0.9, 'head', [x, P - 0.05, -40], undefined, 0);
-  o.openDoor(p, 0, cz, 3.6, 3.6, c);
-  for (const q of SIDES) windowAt(k, q * 4.6, 2.3, cz, 2.2, 2.6, c.trim, { shade: false });
-  windows(p, -7, 7, 4, cz, F + 0.9, 2, 2, c.trim, { shade: false });
-  steps(p, 0, cz, 8, 0xd8ccb2);
-  // The clock tower and its dome.
-  const tz = -52, t = 3.7;
-  o.mass(p, -t - 1, t + 1, tz - t - 1, tz + t + 1, T + 1.6, c, { y: T, edge: 0 });
-  k.box(t * 2, 6.6, t * 2, c.wall, [0, T + 4.8, tz], undefined, 0);
-  for (const a of SIDES) for (const b of SIDES) o.part(k, 0.9, 6.6, 0.9, c.trim, [a * (t - 0.25), T + 4.8, tz + b * (t - 0.25)], 'xXzZ');
-  k.box(t * 2 + 0.9, 0.4, t * 2 + 0.9, c.band, [0, T + 7.9, tz], undefined, 0).box(t * 2 + 1.5, 0.3, t * 2 + 1.5, c.trim, [0, T + 8.25, tz], undefined, 0);
-  for (const [x, z, q] of [[0, tz + t, 0], [t, tz, 1], [-t, tz, -1], [0, tz - t, 2]] as const) o.clock(k, x, T + 5.4, z, 1.75, q, c.band);
-  k.drum(2.9, 0.5, c.trim, [0, T + 8.6, tz], 'y', undefined, 24).drum(2.1, 2.4, 'pane', [0, T + 10, tz], 'y', undefined, 20);
-  for (let i = 0; i < 8; i++) o.onRound(k, 0, 0 + tz, 2.45, (i / 8) * Math.PI * 2 + 0.39, 0.42, 2.5, 0.42, T + 10, c.trim, 'xXzZ');
-  k.drum(3.1, 0.4, c.trim, [0, T + 11.4, tz], 'y', undefined, 24);
-  o.dome(k, 0, T + 11.6, tz, 2.8, 2.3, c.band);
-  k.drum(0.5, 0.5, c.trim, [0, T + 14, tz], 'y', 0.7, 12).bar([0, T + 14, tz], [0, T + 17.4, tz], 0.07, GOLD).ball([0.6, 0.6, 0.6], GOLD, [0, T + 15.2, tz], undefined, 10);
-  // The petition hall, with a shaded queue along its side.
-  const hx = 41, hz = -25;
-  o.mass(p, hx, hx + 12, hz - 9, hz + 9, 4.4, c, { edge: 0 });
-  o.tiles(k, hx - 0.8, hx + 12.8, hz - 9.8, hz + 9.8, 4.55, 2.6, 8);
-  windows(p, hx + 1, hx + 11, 3, hz + 9, 1.3, 1.9, 1.7, c.trim);
-  windows(p, hz - 8, hz + 8, 4, hx + 12, 1.3, 1.9, 1.7, c.trim, { turn: 1 });
-  o.backWindows(p, hx + 1, hx + 11, 2, hz - 9, 1.3, 2.2, 1.6, c);
-  k.box(4.6, 0.16, 18.4, TILE, [hx - 2.1, 3.75, hz], [0, 0, 0.12], 0);
-  for (let i = 0; i < 5; i++) {
-    const z = hz - 8 + i * 4;
-    k.box(0.24, 3.4 - p.deep, 0.24, c.trim, [hx - 3.9, (3.4 + p.deep) / 2, z], undefined, 0);
-    post(p, hx - 3.9, z, 0.3, 3.5);
-    if (i > 3) continue;
-    // Counters where the papers are taken.
-    k.box(0.1, 1.4, 1.9, c.trim, [hx - 0.03, 1.9, z + 2], undefined, 0).box(0.1, 1.2, 1.6, 'pane', [hx - 0.08, 1.9, z + 2], undefined, 0).box(0.5, 0.1, 2, WOOD, [hx - 0.25, 1.12, z + 2], undefined, 0);
-    y.box(0.07, 0.07, 3.8, IRON, [hx - 1.7, 1, z + 2], undefined, 0).box(0.07, 1.2, 0.07, IRON, [hx - 1.7, 0.45, z + 0.2], undefined, 0);
-  }
-  p.solids.push({ pts: [[hx - 1.7, hz - 7.8], [hx - 1.7, hz + 7.9]], h: 1.1 });
-  k.box(6, 0.95, 0.16, c.band, [hx + 6, 3.75, hz + 9.45], undefined, 0);
-  o.nameSign(k, 'Petition Hall', 5.8, 0.85, [hx + 6, 3.75, hz + 9.56], c);
-  // The drive goes round a fountain; lawns, palms and the flag beside it.
-  o.roundBed(p, 0, -20, 7.6);
-  y.drum(3.4, 1.1, c.trim, [0, 0.15, -20], 'y', undefined, 26).drum(3.1, 0.1, WATER, [0, 0.68, -20], 'y', undefined, 24).drum(0.4, 2.4, c.trim, [0, 1.2, -20], 'y', 0.6, 12).drum(1.6, 0.35, c.trim, [0, 1.9, -20], 'y', 0.6, 18).drum(1.4, 0.06, WATER, [0, 2.09, -20], 'y', undefined, 16).drum(0.75, 0.25, c.trim, [0, 3, -20], 'y', 0.3, 14).drum(0.05, 0.9, 'ice', [0, 3.5, -20], 'y', 0.16, 8);
-  p.solids.push({ pts: Array.from({ length: 9 }, (_, i): [number, number] => [Math.sin((i * Math.PI) / 4) * 3.5, -20 + Math.cos((i * Math.PI) / 4) * 3.5]), h: 1 });
-  for (let i = 0; i < (y.fine ? 10 : 8); i++) {
-    const a = (i / (y.fine ? 10 : 8)) * Math.PI * 2;
-    y.ball([0.8, 0.6, 0.8], BLOOM[i % 4], [Math.sin(a) * 5.6, 0.4, -20 + Math.cos(a) * 5.6], undefined, 7);
-  }
-  o.lawn(p, 14, 34, -31, -7);
-  o.lawn(p, -34, -14, -31, -7);
-  o.hedge(p, 15, 33, -8.6, -7.8);
-  o.hedge(p, -33, -15, -8.6, -7.8);
-  for (const q of SIDES) for (const z of [-11, -19, -27]) o.palm(p, q * 15.6, z, 7.4, z);
-  cityFlag(p, -24.5, -19, 13);
-  o.oldTree(p, 25.5, -19, 7.5, 3.4);
-  o.oldTree(p, -50, -34, 7.4, 3.3);
-  for (const q of SIDES) o.lampPost(p, q * 9.6, -7, 5.4);
-  o.officeCar(p, 1.5, -39.2, 1, { beacon: true });
-  o.officeCar(p, -42, -20, 1);
-  o.officeCar(p, -42, -16.4, 1, { tint: 0x8d969e });
-  o.fence(p, s.plot, gate, c);
-  o.gateway(p, s, gate, c, { sign: 9.6 });
-  p.foot = [0, -40];
-};
 
 /** Water, streets, lamps and waste: offices with counters, a round council hall, a water tower and a yard with its lorries. */
 const municipal: Builder = (p, s) => {

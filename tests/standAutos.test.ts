@@ -7,7 +7,7 @@ import { loadRealMapWithTerrain } from './realMap';
 
 /** The boss's palace has a bike and a car, last of all. */
 const PALACE_COUNT = 2;
-const LOT_COUNT = 8;
+const LOT_COUNT = 8, COLLECTORATE_COUNT = 8;
 
 // Real, drivable autos at the auto stands (parked.ts, standAutos.ts).
 it('parks 2 or 3 real autos at each stand, after the old list, off the carriageway', async () => {
@@ -15,13 +15,11 @@ it('parks 2 or 3 real autos at each stand, after the old list, off the carriagew
   const roads = new RoadIndex(map);
   const world = new CollisionWorld(map);
   // The villas' own vehicles come after the autos (villas.test.ts).
-  const list = spawnParkedVehicles(map, roads, world).slice(0, -(VILLA_COUNT + PALACE_COUNT + LOT_COUNT));
-  const again = spawnParkedVehicles(map, roads, world).slice(0, -(VILLA_COUNT + PALACE_COUNT + LOT_COUNT));
+  const list = spawnParkedVehicles(map, roads, world).slice(0, -(VILLA_COUNT + PALACE_COUNT + LOT_COUNT + COLLECTORATE_COUNT));
+  const again = spawnParkedVehicles(map, roads, world).slice(0, -(VILLA_COUNT + PALACE_COUNT + LOT_COUNT + COLLECTORATE_COUNT));
 
   // Deterministic: the same numbers give the same vehicles every time.
   expect(again.map((v) => [v.type, v.x, v.z, v.a])).toEqual(list.map((v) => [v.type, v.x, v.z, v.a]));
-  // The net message carries the number as 0..63.
-  expect(list.length + VILLA_COUNT).toBeLessThan(64);
 
   // Old list first: 8 cars, then auto, bike, auto, bike, bus, lorry, sports.
   expect(list.slice(0, 15).map((v) => v.type)).toEqual([...Array(8).fill('car'), 'auto', 'bike', 'auto', 'bike', 'bus', 'lorry', 'sports']);

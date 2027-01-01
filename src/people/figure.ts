@@ -43,14 +43,14 @@ export function shapesOf(look: Look): Made {
  * The same shape with far fewer points: all points of one bone inside a small box become one.
  * Head and hands keep smaller boxes, so faces and fists stay readable.
  */
-export function simpler(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function simpler(g: THREE.BufferGeometry, rough = 1): THREE.BufferGeometry {
   const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, index = g.index!;
   const boxes = new Map<string, number>(), to = new Uint32Array(p.count), sum: number[][] = [], first: number[] = [];
   for (let i = 0; i < p.count; i++) {
     let bone = 0;
     for (let k = 1; k < 4; k++) if (sw.getComponent(i, k) > sw.getComponent(i, bone)) bone = k;
     bone = si.getComponent(i, bone);
-    const y = p.getY(i), head = y > 1.52, box = (head ? 0.044 : bone === 7 || bone === 13 ? 0.04 : 0.062) * coarse;
+    const y = p.getY(i), head = y > 1.52, box = (head ? 0.044 : bone === 7 || bone === 13 ? 0.04 : 0.062) * coarse * rough;
     // Light and dark stay apart, so eyes, hair and hems keep their edges.
     const light = Math.round(Math.sqrt(c.getX(i) * 0.3 + c.getY(i) * 0.6 + c.getZ(i) * 0.1) * (head ? 4 : 2));
     // The outside and the lining of open clothes stay apart: their light would cancel out to black.
@@ -161,6 +161,13 @@ function seatShape(look: Look, pose: SeatPose, near: boolean): THREE.BufferGeome
     seats.set(key, g);
   }
   return g;
+}
+
+/** Somebody who only stands there, in a very simple shape: for the still people of a place, put together into one. */
+export function standing(look: Look): THREE.BufferGeometry {
+  const { design } = shapesOf(look), rig = makeRig(design.spec), motion = new Motion(rig, look.who, design.tall);
+  for (let i = 0; i < 30; i++) motion.update(1 / 30, { speed: 0, plain: true });
+  return bake(simpler(design.geometry, 1.9), rig, design.spec.inverses).scale(design.tall, design.tall, design.tall);
 }
 
 /** The full shape close by, the simple one further away (it takes effect in the next picture). */

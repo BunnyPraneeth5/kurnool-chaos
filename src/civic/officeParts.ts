@@ -252,18 +252,18 @@ export function stair(p: CivicPlan, x: number, z: number, w: number, top: number
 
 /** The wall round the plot: a cream wall with coloured piers, an iron railing along the road, and the gate folded back. Lighter than the police's: these plots are up to 400 m round. */
 export function fence(p: CivicPlan, [w, d]: readonly [number, number], [mid, wide]: readonly [number, number], c: Look): void {
-  const k = p.yard, x = w / 2 - 0.22, z = -0.35, back = -d + 0.22, big = w > 100, bars = (k.fine ? 0.5 : 1) * (big ? 1.7 : w > 60 ? 1.3 : 0.8);
+  const k = p.yard, x = w / 2 - 0.22, z = -0.35, back = -d + 0.22, big = w > 100, huge = w > 150, bars = (k.fine ? 0.5 : 1) * (big ? 1.7 : w > 60 ? 1.3 : 0.8);
   const run = (a: number, b: number, at: number, across: boolean, rail: boolean): void => {
     const h = rail ? 0.8 : 1.7;
     p.solids.push({ pts: across ? [[a, at], [b, at]] : [[at, a], [at, b]], h: 1.7 });
     const sides = across ? 'zZ' : 'xX';
     const box = (l: number, high: number, deep: number, tint: Tint, m: number, y: number, faces: string): void => part(k, across ? l : deep, high, across ? deep : l, tint, across ? [m, y, at] : [at, y, m], faces);
-    pieces(a, b, big && !rail ? 7 : w > 60 ? 5 : 4, (m, l, i) => {
+    pieces(a, b, big && (huge || !rail) ? 7 : w > 60 ? 5 : 4, (m, l, i) => {
       box(l, h + 0.7, 0.2, c.wall, m, h / 2 - 0.35, sides);
       box(l, 0.1, 0.3, c.trim, m, h + 0.05, `${sides}y`);
       if (rail) {
         box(l, 0.06, 0.06, IRON, m, 1.62, 'zZy');
-        for (let q = -l / 2 + bars / 2; q < l / 2; q += bars) box(0.05, 0.86, 0.05, IRON, m + q, 1.24, 'xXzZ');
+        for (let q = -l / 2 + bars / 2; q < l / 2; q += bars) box(0.05, 0.86, 0.05, IRON, m + q, 1.24, huge ? 'zZ' : 'xXzZ');
       }
       if (rail || i % 3 === 0) box(0.42, h + (rail ? 1.9 : 1), 0.42, c.band, m - l / 2, (h + (rail ? 0.5 : -0.4)) / 2, 'xXzZy');
       if (rail) box(0.54, 0.12, 0.54, c.trim, m - l / 2, h + 1.24, 'xXzZy');
