@@ -2,11 +2,13 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2027-01-02 — Hospital Side step 1: the Collectorate, branch `bunny/hospital-side`, not live
+## 2027-01-02 — Hospital Side step 1: the Collectorate, live
 
 Built: the bigger yard with gate F, two car parks, meeting hall, record office, tea stall, petition writer, still people, eight vehicles to take (the Collector's car and three officers' cars have their own look on every phone), police when one is taken. Groundwork: wear in the game (`src/civic/wear.ts`), a light far shape for every public building (`src/civic/far.ts`). Checked automatically and looked at in the game in daylight. Not checked: real phones, two real players.
 
-**Next:** Bunny's phone test, then step 2 (hospital front) on Bunny's yes. Plan: `docs/design/hospital-side-build.md`.
+Bunny said merge before a phone test.
+
+**Next:** step 2 (hospital front), Bunny wants to start the other steps later on 2 January or the day after. Ask how the Collectorate runs on the phone first. Plan: `docs/design/hospital-side-build.md`.
 
 ## 2027-01-02 — Real game on Cloudflare rooms; race times are saved
 

@@ -1,6 +1,6 @@
 # Hospital Side: the order for building it
 
-Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Step 1 is built on branch `bunny/hospital-side` (2 January 2027), not live. The other steps are a plan; none starts without Bunny's clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
+Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Step 1 is built and live (2 January 2027). The other steps are a plan; none starts without Bunny's clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
 
 ## The idea
 
@@ -35,7 +35,7 @@ Why first: it stands alone across the road, only 6 plain boxes are in the way, a
   - A lighter white officer's car (about 4,400 triangles now), and a way for all phones to see it as the same car.
 - Done when: you can drive in at gate F, take an official car, a friend sees the same car, and it is smooth on Bunny's phone.
 
-**Built, not live.** Not checked yet: a real phone, and two real players looking at the same car. The Collectorate is allowed 20,000 triangles near (the plan said 16,000): it is three buildings and two car parks. On low graphics it adds about 10 draw calls and 15,000 to 33,000 triangles to the view.
+**Built, live.** Not checked yet: a real phone, and two real players looking at the same car. The Collectorate is allowed 20,000 triangles near (the plan said 16,000): it is three buildings and two car parks. On low graphics it adds about 10 draw calls and 15,000 to 33,000 triangles to the view.
 
 **Stop here for Bunny's phone test.** The result decides how much detail steps 2 to 8 may have.
 

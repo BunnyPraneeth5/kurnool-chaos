@@ -14,7 +14,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 
 ### Hospital Side (order and details: `docs/design/hospital-side-build.md`)
 
-- [x] **HS.1 Collectorate and groundwork.** (2027-01-02, branch `bunny/hospital-side`, not live)
+- [x] **HS.1 Collectorate and groundwork.** (2027-01-02, live)
   - **Bunny check:** drive in at gate F, take the Collector’s car, a friend sees the same car, smooth on the phone.
 - [ ] **HS.2 Hospital front.** Only on Bunny's yes.
 - [ ] **HS.3 Emergency side.** Only on Bunny's yes.
