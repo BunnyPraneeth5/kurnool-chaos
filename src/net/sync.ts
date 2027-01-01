@@ -126,6 +126,7 @@ export class NetSync {
     const pending = this.game.combat.pendingHits;
     if (pending.length) msg.hits = pending.slice(0, 8).map((h) => [h.to, h.d, h.k]);
     // So does the shared world: what we run near friends, and what we did to theirs.
+    if (this.force) this.world?.resend();
     const fields = this.world ? this.world.pack() : null;
     // Money, riders, robs and hand-overs (F.5).
     const econ = this.game.econ.pack();
@@ -140,6 +141,7 @@ export class NetSync {
     }
     this.lastBytes = JSON.stringify(payload).length;
     this.bytes += this.lastBytes;
+    this.room.sentBytes = this.bytes;
     this.wasBusy = busy;
     if (lv) this.left!.sent(nowMs);
     if (pending.length) pending.splice(0, 8);

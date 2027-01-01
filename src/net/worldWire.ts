@@ -143,8 +143,13 @@ export interface WorldFields {
   th?: WireThrow[];
   /** hand-overs: [id, new owner's player id] (task S.7) */
   ho?: [number, string][];
+  /** only some of the sender's vehicles and people are here (those due now); the others carry on */
+  part?: boolean;
+  /** with `part`: vehicles and people the sender no longer has for us */
+  off?: number[];
 }
 
+export const MAX_OFF = 200;
 export const MAX_CARS = 48;
 export const MAX_PEDS = 64;
 export const MAX_OFFICERS = 6;
@@ -170,6 +175,9 @@ export interface WorldWire {
   rep?: number[][];
   th?: number[][];
   ho?: [number, string][];
+  /** there are more of them than this message names; and the ids that are no more */
+  wk?: 1;
+  wd?: number[];
 }
 
 export function packWorld(f: WorldFields): WorldWire {
@@ -213,6 +221,8 @@ export function packWorld(f: WorldFields): WorldWire {
   }
   if (f.th?.length) out.th = f.th.slice(0, MAX_THROWS).map((t) => [THROWN_IDS.indexOf(t.w), cr(t.x), cr(t.y), cr(t.z), cr(t.vx), cr(t.vy), cr(t.vz)]);
   if (f.ho?.length) out.ho = f.ho.slice(0, MAX_HANDOVERS);
+  if (f.part) out.wk = 1;
+  if (f.part && f.off?.length) out.wd = f.off.slice(0, MAX_OFF);
   return out;
 }
 
@@ -288,6 +298,10 @@ export function parseWorld(o: Record<string, unknown>): WorldFields {
     const ho: [number, string][] = [];
     for (const h of o.ho.slice(0, MAX_HANDOVERS)) if (Array.isArray(h) && okId(h[0]) && typeof h[1] === 'string') ho.push([h[0], h[1].slice(0, 32)]);
     if (ho.length) f.ho = ho;
+  }
+  if (o.wk === 1) {
+    f.part = true;
+    if (Array.isArray(o.wd)) f.off = o.wd.slice(0, MAX_OFF).filter(okId);
   }
   return f;
 }

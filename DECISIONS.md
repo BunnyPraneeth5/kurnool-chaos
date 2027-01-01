@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | Traffic and people are sent about 3 times a second near a friend and less farther off; players, police and fights stay at 10 | Bunny's step 2: less mobile data. Changes (a hit, a turn) still go at once |
 | 2027-01-02 | A vehicle you leave stays for everyone and friends can take it; a bought one only its owner can take | Bunny's phone test: stolen vehicles changed colour and vanished. Bought ones cost Kasulu, so they stay yours (my choice, easy to change) |
 | 2027-01-02 | Each friend's delay follows their own network instead of a fixed 200 ms | Bunny wants less delay; a weak network still needs more |
 | 2027-01-02 | On Cloudflare the room decides who joined first | A phone with a wrong clock could become host and freeze a round |

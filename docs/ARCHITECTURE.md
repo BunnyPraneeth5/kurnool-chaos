@@ -231,6 +231,12 @@ Real numbers in `src/vehicles/params.ts` (also turn rate, roll, weight, camera).
 - Limits in the room: 10 connections, 64 KB a message, 40 messages a second per phone, silent for 70 s = gone. Only our own pages may connect (Origin check, not a login).
 - Commands: `npm run rooms:dev` (on the laptop), `npm run rooms:check -- <address>` (two pretend players), `npm run rooms:typecheck`, upload with `npx wrangler deploy -c cloudflare/rooms/wrangler.jsonc`.
 
+## Traffic and people take turns (step 2)
+- `src/net/sendPlan.ts` (pure, `tests/sendPlan.test.ts`) decides which of our traffic and people go on a message: within 120 m of a friend about every 300 ms, within 250 m every 500 ms, farther every 900 ms, standing still every 1.5 s. At once: new ones, a change of looks (damage, lying down), and anything that is not where friends' phones expect it (0.4 m near, 1.5 m far) or has turned. Cops, officers, the gang, the boss's SUV and whatever changes phones are on every message. Players are too.
+- Wire: `wk: 1` says the message names only some of them and the rest carry on; `wd` lists ids that are gone (on 3 messages). Without `wk` a message still means "this is all". A copy nobody mentions for 4 s goes.
+- Drawing (`Track.draw`): past the newest point a thing carries on along its heading and slope, and a wrong guess is made good over about 150 ms. People's speed comes from their last two places.
+- Measured with two pretend phones, 24 vehicles and 40 people: 4.2 instead of 17.3 KB/s; near vehicles at most 0.2 m from where they should be drawn.
+
 ## Left vehicles and each friend's delay
 - Delay (`SnapshotBuffer.drawDelay`, both kinds of room): a friend is drawn as far in the past as their usual gap between messages plus how late messages lately came plus 15 ms. It slides there slowly (up 20%, down 5% of real time), so nobody jumps. Their traffic, people, bots and left vehicles use the same delay.
 - A driver's message carries `c`, the colour of a vehicle that is not a parked one.

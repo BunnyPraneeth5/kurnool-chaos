@@ -59,6 +59,9 @@ export class Room {
   /** How far in the past a friend is drawn, ms (set by the room session, for the delay display). */
   drawDelay: (id: string) => number = () => 0;
 
+  /** Bytes of state messages sent so far (sync.ts counts, the delay display shows it). */
+  sentBytes = 0;
+
   private readonly client: SupabaseClient;
   /** Players the host removed: hidden and ignored even if their client stays. */
   private readonly banned = new Set<string>();

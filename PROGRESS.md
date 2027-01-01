@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Multiplayer step 2, branch `bunny/cloudflare-rooms`
+
+Traffic and people are sent in turns, near things first (`src/net/sendPlan.ts`): about a quarter of the data in the test. The line at the bottom shows what the phone sends. Checked automatically: types, build, all tests. Not checked: real phones.
+
+**Next:** Bunny tests steps 1 and 2 together. Step 3 only after that. Nothing merges before Bunny's yes.
+
 ## 2027-01-02 — Multiplayer step 1, branch `bunny/cloudflare-rooms`
 
 After Bunny's first phone test. Stolen vehicles keep their colour and stay where they were left; the delay follows each friend's network; the room decides who is first (host); late joiners see moved and wrecked parked vehicles. Also fixed: villa and parking lot vehicles were drawn in a wrong colour while a friend drove them. Details in `docs/ARCHITECTURE.md`.
