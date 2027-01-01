@@ -29,7 +29,8 @@ import { Beacon, flashLightBars, setPoliceLook } from '../modes/visuals';
 import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
 import { sound } from '../audio/sound';
-import { finishTime, isRace, raceMode, wonRace } from '../modes/streetRace';
+import { finishTime, isRace, raceId, raceMode, wonRace } from '../modes/streetRace';
+import { MAIN_GAME } from './config';
 import type { ModeCtx, RoundState } from '../modes/types';
 import { goToBlocked } from '../modes/goTo';
 import { fightMode } from '../modes/fight';
@@ -310,7 +311,8 @@ export function startRoomSession(
       if (ms !== undefined) {
         savedRound = s.round;
         if (game.cheats.god.used || game.cheats.god.on) game.toast('This time is not saved online');
-        else void r.saveRace(`${String(s.data.from)}-${String(s.data.to)}`, game.car?.type ?? game.ride?.type ?? 'foot', ms)
+        else if (!MAIN_GAME) game.toast('Test link: this time is not saved online');
+        else void r.saveRace(raceId(s.data), game.car?.type ?? game.ride?.type ?? 'foot', ms)
           .catch(() => chat.notice('Your finish time could not be saved online.'));
       }
     }

@@ -1,11 +1,15 @@
 // Supabase settings, baked in at build time by vite.config.ts from SUPABASE_URL and
 // SUPABASE_PUBLISHABLE_KEY (.env.local locally, Vercel project settings for deploys).
-// Both are public by design. CLOUD_ROOMS_URL is optional: set, the live rooms of this build
-// run on Cloudflare (a test, cloudflare/rooms); not set, on Supabase as before.
+// Both are public by design. CLOUD_ROOMS_URL: set, the live rooms of this build run on
+// Cloudflare (cloudflare/rooms); not set, on Supabase. vite.config.ts sets it on Vercel.
 
 declare const __SUPABASE_URL__: string;
 declare const __SUPABASE_PUBLISHABLE_KEY__: string;
 declare const __CLOUD_ROOMS_URL__: string;
+declare const __MAIN_GAME__: boolean;
+
+/** The real game, not a test link or a local build. */
+export const MAIN_GAME = __MAIN_GAME__;
 
 export class NetConfigError extends Error {}
 

@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Real game on Cloudflare rooms; race times are saved
+
+Bunny said merge: multiplayer steps 1 to 3, the new aiming, the January plan. Every Vercel build now uses the Cloudflare rooms (`ROOMS_ON_CLOUDFLARE` in `vite.config.ts`, false to go back). The `race_results` table exists in Supabase; only races in rooms of the real game are saved, and room codes cannot be read. The test line shows on test links only.
+
+**Next:** a best times screen, then player stats (table and screen). Before a public launch: how Cloudflare counts messages against the free daily limit.
+
 ## 2027-01-02 — Aiming joins the multiplayer branch; map credit off the gameplay screen
 
 On `bunny/cloudflare-rooms`: Bunny's bundle `bunny/gameplay` (aiming on foot, below) and the January plan. Fixed while joining: a friend stepping sideways was guessed to walk forwards when a message came late (`interp.ts`). The map credit is on the start screen, full map, About and photos only. Bunny tested multiplayer steps 1 to 3 on phone and laptop. Nothing merged into `main`; that waits for Bunny's word.

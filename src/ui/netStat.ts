@@ -1,7 +1,7 @@
 import { sendHz } from '../net/interp';
 import type { Room } from '../net/room';
 
-// The delay display of the Cloudflare rooms test: one small line, once a second.
+// The delay display on test links (not in the real game): one small line, once a second.
 //   room 92 ms (SIN)   there and back to the room, and the city it runs in
 //   friends 246 ms     how late we see them, roughly: the smoothing (the friend with the worst
 //                      network) plus one trip through the room

@@ -223,10 +223,10 @@ Real numbers in `src/vehicles/params.ts` (also turn rate, roll, weight, camera).
 - Message budget (free plan, checked 2026-11-25): 2 million messages per month, 100 per second; one broadcast counts 1 + 1 per receiver, so N players at f Hz cost f x N² per second. The adaptive rate keeps a full room near 80/s. See DECISIONS.md.
 - Budget for rooms of 6 (task S.1): state messages per second f x N² = 2 players 20/s (5 Hz), 3 players 45/s (5 Hz), 4 players 80/s (5 Hz), 5 players 80/s (3.2 Hz), 6 players 80/s (2.2 Hz). Chat, round state, breaks and presence add a few per second at most, so a full room stays under the 100/s limit. The monthly limit is the tighter one: 80/s is 288,000 messages an hour, so 2 million a month is about 7 hours of a full room (4 to 6 players) all moving, or about 28 hours of 2 players. Phase S puts the shared world on these same messages (no extra messages), so only their size grows.
 
-## Cloudflare rooms (test, branch `bunny/cloudflare-rooms`)
+## Cloudflare rooms
 - Level 1, messenger: `cloudflare/rooms/index.ts` is a Worker with one Durable Object per room code. It keeps who is in the room and passes every message on unread. Phones still decide everything. Race results stay in Supabase.
-- `src/net/cloudRooms.ts` offers the few calls `room.ts` uses of Supabase Realtime, so the rest of the game does not know the difference. Used only when the build has `CLOUD_ROOMS_URL`; `vite.config.ts` sets it for Vercel's preview of the test branch. No fallback to Supabase.
-- 10 messages a second for everyone (`CLOUD_HZ`). A line at the bottom shows the trip to the room and how late friends are.
+- `src/net/cloudRooms.ts` offers the few calls `room.ts` uses of Supabase Realtime, so the rest of the game does not know the difference. Used when the build has `CLOUD_ROOMS_URL`; `vite.config.ts` sets it for everything built on Vercel (`ROOMS_ON_CLOUDFLARE`, false to go back to Supabase). No fallback to Supabase. Publish `cloudflare/rooms` before a game that needs it.
+- 10 messages a second for everyone (`CLOUD_HZ`). On test links a line at the bottom shows the trip to the room and how late friends are.
 - The room stamps when each player joined (its own clock), so the host is really the first one, whatever a phone's clock says. Someone who comes back before the room noticed the drop keeps their place; otherwise they are the newest. Rooms on Supabase still use the phones' clocks.
 - Limits in the room: 10 connections, 64 KB a message, 40 messages a second per phone, silent for 70 s = gone. Only our own pages may connect (Origin check, not a login).
 - Commands: `npm run rooms:dev` (on the laptop), `npm run rooms:check -- <address>` (two pretend players), `npm run rooms:typecheck`, upload with `npx wrangler deploy -c cloudflare/rooms/wrangler.jsonc`.
@@ -275,22 +275,7 @@ Real numbers in `src/vehicles/params.ts` (also turn rate, roll, weight, camera).
 - Countdown starts when `race_start` arrives. Each client times itself and broadcasts `race_finish` with its time, then inserts into `race_results`.
 
 ### supabase/schema.sql
-```sql
-create table race_results (
-  id bigint generated always as identity primary key,
-  room text not null check (char_length(room) = 6),
-  race_id text not null,
-  nick text not null check (char_length(nick) between 1 and 16),
-  vehicle text not null,
-  time_ms integer not null check (time_ms between 5000 and 3600000),
-  created_at timestamptz not null default now()
-);
-alter table race_results enable row level security;
-create policy "anyone can read" on race_results for select using (true);
-create policy "anyone can insert" on race_results for insert with check (true);
-create index on race_results (room, race_id, time_ms);
-```
-No update or delete policies, so results cannot be edited from the client. Anyone with the publishable key can insert fake times: accepted risk for a friends game.
+Run in the project on 2027-01-02; the file is the truth. The game can save and read times (`race_id`: from-to, with `-long` for the long way), not change or delete them, and never read the room code. Only the real game saves (`MAIN_GAME`), only races in rooms. Anyone with the publishable key can insert fake times: accepted risk for a friends game.
 
 ## Roads and borders (Phase R)
 - `src/map/borders.ts` (data, cached per map) and `src/map/bordersMesh.ts` (meshes, 250 m chunks). Dividers: three styles (`Median.style`): highway (solid, planted), main (kerb, low `divider` fence pieces or flowers), link (low blocks). Twin one-way roads get one all along, open only where a road crosses (`twinDividers`); two-way main roads 12 m and wider get one in the middle (`road.divider` from the build); two-way connecting roads get a short one where they meet a bigger road (`junctionDividers`, `dividedEdges`). `fills` is the asphalt in the gaps. Then flyover and bridge centre barriers (walls at deck height). Kerb lines (shared with props.ts) and railing-divider bases are kerb walls. Footpaths, islands, speed breakers (`props.bumps` from the build) and embankments are raised surfaces in `heightAt`.

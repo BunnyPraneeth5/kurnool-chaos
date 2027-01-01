@@ -46,7 +46,7 @@ import { sound } from './audio/sound';
 import { watchGraphics } from './ui/lostGraphics';
 import { showLoading, showError, hideStatus } from './ui/status';
 import { createFpsMeter } from './ui/fps';
-import { readNetConfig, NetConfigError, type NetConfig } from './net/config';
+import { readNetConfig, NetConfigError, MAIN_GAME, type NetConfig } from './net/config';
 import { parseRoomCode, newPlayerId, playerIdFor, roomLink, kickedMinutesLeft } from './net/ids';
 import { RoomError, playerColour } from './net/roomTypes';
 import type { Room } from './net/room';
@@ -354,7 +354,7 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   }
 
   // Rooms on Cloudflare (test): show how late things arrive.
-  if (room?.cloud) void import('./ui/netStat').then(({ showNetStat }) => showNetStat(room!));
+  if (room?.cloud && !MAIN_GAME) void import('./ui/netStat').then(({ showNetStat }) => showNetStat(room!));
 
   // Where the fly-over camera is now: the dive starts here.
   const flyPos = camera.position.clone();

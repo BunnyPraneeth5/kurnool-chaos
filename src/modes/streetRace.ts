@@ -222,6 +222,11 @@ export function raceClock(ms: number): string {
   return Math.floor(t / 6000) + ':' + String(Math.floor(t / 100) % 60).padStart(2, '0') + '.' + String(t % 100).padStart(2, '0');
 }
 
+/** The name a race's times are saved under: the long way is its own race. */
+export function raceId(d: Record<string, unknown>): string {
+  return `${String(d.from)}-${String(d.to)}${d.way === 'long' ? '-long' : ''}`;
+}
+
 /** The one race mode; courses are worked out on every screen from the picked landmarks. */
 export function raceMode(map: MapData, graph: RoadGraph): GameMode & { courseFor(p: RacePick): Course | null; places(s: RoundState, ctx: ModeCtx): (readonly [string, string])[] } {
   const cache = new Map<string, Course | null>();

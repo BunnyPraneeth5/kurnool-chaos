@@ -434,7 +434,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 - [ ] **6.1 Pick race routes.** Propose 2 or 3 preset routes from the built map.
   - Proposed and playable: Fort Run (Raj Vihar to Konda Reddy Fort) and Station Sprint (bus stand to railway station).
   - **Bunny check:** Bunny picks the routes.
-- [ ] **6.2 Results table.** Run `supabase/schema.sql`.
+- [x] **6.2 Results table.** (2027-01-02) Run `supabase/schema.sql`.
   - Accept: insert and select on `race_results` work with the publishable key. Update and delete are refused.
 - [ ] **6.3 Races.** Presets, countdown that starts when the start message arrives, checkpoints, finish, DNF for players who leave, late joiners get race state, results table.
   - Accept: 2-player race on a preset route finishes and saves both times.
