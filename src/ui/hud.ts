@@ -40,6 +40,9 @@ export class Hud {
   private hitDirT = 0;
   private readonly mark = document.createElement('div');
   private markT = 0;
+  private readonly hitNum = document.createElement('div');
+  private hitNumT = 0;
+  private hitSum = 0;
   private readonly splashEl = document.createElement('div');
   private splashT = 0;
   // Weapon box and the place / vehicle name popup.
@@ -69,6 +72,8 @@ export class Hud {
     this.hitDir.hidden = true;
     this.mark.id = 'hitmark';
     this.mark.hidden = true;
+    this.hitNum.id = 'hitnum';
+    this.hitNum.hidden = true;
     this.splashEl.id = 'splash';
     this.splashEl.hidden = true;
     this.wpn.id = 'wpn';
@@ -84,7 +89,7 @@ export class Hud {
     this.bossEl.hidden = true;
     this.bossEl.setAttribute('role', 'meter');
     this.bossEl.append(this.bossFill, this.bossName);
-    document.body.append(this.bossEl, this.bar, this.hitDir, this.mark, this.splashEl, this.wpn);
+    document.body.append(this.bossEl, this.bar, this.hitDir, this.mark, this.hitNum, this.splashEl, this.wpn);
     this.lawEl.id = 'lawline';
     this.lawEl.hidden = true;
     this.lawEl.setAttribute('role', 'status');
@@ -173,10 +178,15 @@ export class Hud {
     this.hitDirT = 0.8;
   }
 
-  /** Our hit landed: a small cross in the middle. */
-  hitMark(): void {
+  /** Our hit landed: a small cross in the middle, and how much it hurt (hits close together add up). */
+  hitMark(n = 0): void {
     this.mark.hidden = false;
     this.markT = 0.18;
+    if (n <= 0) return;
+    this.hitSum = (this.hitNumT > 0.35 ? this.hitSum : 0) + n;
+    this.hitNumT = 0.7;
+    this.hitNum.textContent = String(Math.round(this.hitSum));
+    this.hitNum.hidden = false;
   }
 
   speed(vehicle: string | null, metresPerSecond: number): void {
@@ -248,7 +258,7 @@ export class Hud {
   }
 
   update(dt: number): void {
-    for (const [t, el] of [['hitDirT', this.hitDir], ['markT', this.mark], ['splashT', this.splashEl]] as const) {
+    for (const [t, el] of [['hitDirT', this.hitDir], ['markT', this.mark], ['hitNumT', this.hitNum], ['splashT', this.splashEl]] as const) {
       if (this[t] <= 0) continue;
       this[t] -= dt;
       if (this[t] <= 0) el.hidden = true;

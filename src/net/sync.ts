@@ -2,6 +2,7 @@ import type { Game } from '../game';
 import { HEARTBEAT_MS, sendHz, type NetState } from './interp';
 import type { Room } from './room';
 import type { SharedWorld } from './sharedWorld';
+import type { LeftVehicles } from './leftVehicles';
 import { packWorld } from './worldWire';
 import { dentMask } from '../vehicles/models';
 
@@ -44,6 +45,8 @@ export class NetSync {
     private readonly game: Game,
     /** the shared world we run and report on (Phase S) */
     private readonly world: SharedWorld | null = null,
+    /** vehicles left standing that we look after */
+    private readonly left: LeftVehicles | null = null,
   ) {
     room.onNeedState = () => (this.force = true);
     // Background tabs get no animation frames; timers still run about once a second,
@@ -60,6 +63,7 @@ export class NetSync {
       return;
     }
     const s: Body = this.game.netState();
+    const leftNews = !!this.left?.due(nowMs);
     // Our vehicle's dents ride along (0 on foot); game.netState() need not fill them.
     if (s.vm === undefined) s.vm = s.mode !== 'foot' && s.mode !== 'ride' && this.game.car ? dentMask(this.game.car.mesh) : 0;
     // The shared world (Phase S): only while it has something in it; it moves, so it counts as a change.
@@ -78,6 +82,8 @@ export class NetSync {
       l.vd !== s.vd ||
       (l.vm ?? 0) !== (s.vm ?? 0) ||
       (l.sn ?? 0) !== (s.sn ?? 0) ||
+      (l.c ?? -1) !== (s.c ?? -1) ||
+      leftNews ||
       busy ||
       this.wasBusy ||
       this.game.econ.busy ||
@@ -114,10 +120,13 @@ export class NetSync {
     if (s.vd !== undefined && s.vd !== 100) msg.vd = s.vd;
     if (s.vm) msg.vm = s.vm;
     if (s.sn === 1) msg.sn = 1;
+    if (s.c !== undefined) msg.c = s.c;
+    const lv = this.left?.pack(nowMs, this.force) ?? null;
     // Hits on friends ride on this message: no extra messages (task M.11).
     const pending = this.game.combat.pendingHits;
     if (pending.length) msg.hits = pending.slice(0, 8).map((h) => [h.to, h.d, h.k]);
     // So does the shared world: what we run near friends, and what we did to theirs.
+    if (this.force) this.world?.resend();
     const fields = this.world ? this.world.pack() : null;
     // Money, riders, robs and hand-overs (F.5).
     const econ = this.game.econ.pack();
@@ -125,14 +134,16 @@ export class NetSync {
     const fround = this.game.freeRound.pack();
     // Random city events (F.10): the host's event, its payouts, our claims.
     const events = this.game.events.pack();
-    const payload = { ...msg, ...econ, ...fround, ...events, ...this.extra?.(), ...(fields ? packWorld(fields) : {}) };
+    const payload = { ...msg, ...econ, ...fround, ...events, ...this.extra?.(), ...(lv ? { lv } : {}), ...(fields ? packWorld(fields) : {}) };
     if (!this.room.send(payload)) {
       if (fields) this.world!.unpack(fields); // reconnecting: keep reports for the next try
       return;
     }
     this.lastBytes = JSON.stringify(payload).length;
     this.bytes += this.lastBytes;
+    this.room.sentBytes = this.bytes;
     this.wasBusy = busy;
+    if (lv) this.left!.sent(nowMs);
     if (pending.length) pending.splice(0, 8);
     this.sent++;
     this.onSent();

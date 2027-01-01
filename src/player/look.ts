@@ -6,14 +6,14 @@ import { LOOK_SCALE, settings } from '../ui/settings';
 
 /** Radians of camera turn per pixel dragged, at Normal look speed. */
 const PER_PX = 0.008;
+/** A mouse held by the game (aiming on laptops) turns this much of that: it reaches further than a thumb. */
+const MOUSE_PART = 0.3;
 /** Phones: touches left of this fraction of the screen width are for the joystick. */
 const LEFT_ZONE = 0.4;
 
 export class LookControl {
   /** Off in map view (the fly-over camera uses drags there). */
   enabled = true;
-  /** Mouse button that turns the view: left, or right while aiming a throw (task P.1). */
-  mouseButton: 0 | 2 = 0;
   private id: number | null = null;
   private lx = 0;
   private ly = 0;
@@ -23,7 +23,7 @@ export class LookControl {
   constructor(el: HTMLElement) {
     el.addEventListener('pointerdown', (e) => {
       if (!this.enabled || this.id !== null) return;
-      if (e.pointerType === 'mouse' ? e.button !== this.mouseButton : e.clientX < window.innerWidth * LEFT_ZONE) return;
+      if (e.pointerType === 'mouse' ? e.button !== 0 : e.clientX < window.innerWidth * LEFT_ZONE) return;
       this.id = e.pointerId;
       this.lx = e.clientX;
       this.ly = e.clientY;
@@ -40,6 +40,9 @@ export class LookControl {
       this.lx = e.clientX;
       this.ly = e.clientY;
     });
+    document.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === el) this.add(e.movementX * MOUSE_PART, e.movementY * MOUSE_PART);
+    });
     const end = (e: PointerEvent): void => {
       if (e.pointerId === this.id) this.id = null;
     };
@@ -51,6 +54,12 @@ export class LookControl {
   /** A finger or the mouse is dragging the view. */
   get dragging(): boolean {
     return this.id !== null && this.enabled;
+  }
+
+  /** Turn by this many pixels of thumb (the Shoot and Throw button drags the view too). */
+  add(dx: number, dy: number): void {
+    this.dx += dx;
+    this.dy += dy;
   }
 
   /** Turn since the last call, in radians (yaw: right is positive; pitch: down is positive). */

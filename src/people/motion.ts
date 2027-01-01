@@ -121,6 +121,8 @@ export interface Doing {
   hold?: Hold;
   /** a gun went off: 1 down to 0 */
   kick?: number;
+  /** stepping sideways: the legs are turned this far from where the body looks (radians) */
+  legs?: number;
   /** no looking round or blinking: for steps that repeat */
   plain?: boolean;
 }
@@ -209,9 +211,9 @@ export class Motion {
 
     // --- body
     const sway = (s.sway ?? 1) * moving * (aims ? 0.5 : 1), side = Math.sin(p), twist = n.twist * (1 - mix) * (aims ? 0.35 : 1);
-    rig.hips.rotation.set(crouch * 0.3 * (1 - mix) + n.lean * 0.35, -side * twist * 0.8, Math.cos(p) * 0.045 * sway + dance * Math.sin(beat) * 0.16);
+    rig.hips.rotation.set(crouch * 0.3 * (1 - mix) + n.lean * 0.35, -side * twist * 0.8 + (d.legs ?? 0), Math.cos(p) * 0.045 * sway + dance * Math.sin(beat) * 0.16);
     const lean = n.lean * 0.65 * (this.v < 0 ? -0.4 : 1) + (s.lean ?? 0) + crouch * 0.6 + bow + breath * 0.012 * idle + (key?.lean ?? 0) * mix - hurt * 0.42 - (d.kick ?? 0) * 0.08;
-    rig.chest.rotation.set(lean, side * twist * 1.7 + (key?.yaw ?? 0) * mix * -hand + hurt * 0.3 + (hold === 'long' ? -0.3 : 0) + dance * Math.sin(beat * 0.5) * 0.3, -Math.cos(p) * 0.06 * sway + Math.sin(this.time * 0.6) * 0.012 * idle - dance * Math.sin(beat) * 0.22);
+    rig.chest.rotation.set(lean, side * twist * 1.7 - (d.legs ?? 0) + (key?.yaw ?? 0) * mix * -hand + hurt * 0.3 + (hold === 'long' ? -0.3 : 0) + dance * Math.sin(beat * 0.5) * 0.3, -Math.cos(p) * 0.06 * sway + Math.sin(this.time * 0.6) * 0.012 * idle - dance * Math.sin(beat) * 0.22);
     const glance = Math.sin(this.time * 0.5) * Math.sin(this.time * 0.83) * 0.42 * (s.look ?? 1) * (idle * 0.8 + 0.2) * (1 - mix) * (aims || d.emote || d.plain ? 0 : 1);
     rig.head.rotation.set(-lean * 0.75 - n.lean * 0.3 + bow * 1.3 - hurt * 0.2 + Math.cos(p * 2) * 0.02 * moving, glance - side * twist * 0.9 - (key?.yaw ?? 0) * mix * -hand * 0.8 + (hold === 'long' ? 0.3 : 0), Math.cos(p) * 0.02 * sway - hurt * 0.12);
 

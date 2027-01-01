@@ -14,20 +14,23 @@ import { AREAS, areaStart, isArea } from '../world/areas';
 import { NetSync } from './sync';
 import { SharedWorld } from './sharedWorld';
 import { interpDelayMs } from './interp';
+import { LeftVehicles } from './leftVehicles';
+import { ComeBack } from './comeBack';
 import type { Member } from './owners';
 import { LOBBY_CARS } from '../vehicles/parked';
 import { VEHICLES } from '../vehicles/params';
 import { setDamageLook } from '../vehicles/models';
 import { mayHit } from '../combat/rules';
 import { FIX_MS } from '../map/collision';
-import { RoundController } from '../modes/round';
+import { RoundController, parseRound } from '../modes/round';
 import { GameUi } from '../modes/ui';
 import { gamesPage } from '../ui/gamesPage';
 import { Beacon, flashLightBars, setPoliceLook } from '../modes/visuals';
 import { huntMode } from '../modes/hunt';
 import { chorPoliceMode } from '../modes/chorPolice';
 import { sound } from '../audio/sound';
-import { finishTime, isRace, raceMode, wonRace } from '../modes/streetRace';
+import { finishTime, isRace, raceId, raceMode, wonRace } from '../modes/streetRace';
+import { MAIN_GAME } from './config';
 import type { ModeCtx, RoundState } from '../modes/types';
 import { goToBlocked } from '../modes/goTo';
 import { fightMode } from '../modes/fight';
@@ -54,7 +57,7 @@ export function startRoomSession(
   map: MapData,
   scene: THREE.Scene,
   camera: THREE.Camera,
-  exits: { onLeave: () => void; onKicked: () => void; menu: Menu; event: () => { value: string; sub: string } | null },
+  exits: { onLeave: () => void; onKicked: () => void; onReplaced: () => void; menu: Menu; event: () => { value: string; sub: string } | null },
 ): RoomSession {
   // Rooms gather on Jagannatha Gattu (G.1): plaza and sign, the shared cars parked
   // around it, and everyone spread over the plaza. Rounds start down in the city.
@@ -77,10 +80,13 @@ export function startRoomSession(
     }
     return out;
   };
+  /** How far in the past a friend's things are drawn: as their own vehicle is. */
+  const drawDelay = (from?: string): number => (from ? remotes.delayOf(from) : null) ?? interpDelayMs(r.players.length);
+  r.drawDelay = drawDelay;
   const world = new SharedWorld(scene, game, r.myId, {
     members,
     senderTime: (id, now) => remotes.senderTime(id, now),
-    delayMs: () => interpDelayMs(r.players.length),
+    delayMs: drawDelay,
     joinedAt: (id) => r.players.find((p) => p.id === id)?.joinedAt ?? null,
   });
   game.combat.ghosts = () => world.carBumpers;
@@ -97,7 +103,19 @@ export function startRoomSession(
   game.takeGhost = (g) => world.take(g);
   world.onLostTake = (nid) => game.lostTake(nid);
   game.combat.scareFriends = (x, z, rad) => world.scare(x, z, rad);
-  const sync = new NetSync(r, game, world);
+  // Vehicles somebody drove and left: the same on every screen, for late joiners too.
+  const left = new LeftVehicles(scene, game, r.myId, {
+    players: () => r.players,
+    posOf: (id) => remotes.posOf(id),
+    shownTime: (id, now) => remotes.shownTime(id, now),
+    drivenHere: (i) => remotes.drivenHere(i),
+    isHost: () => r.isHost,
+    held: (id) => r.held.get(id),
+    poseOf: (id) => remotes.poseOf(id),
+    inRound: (id) => (rounds.state.phase === 'countdown' || rounds.state.phase === 'playing') && rounds.state.players.includes(id),
+    forRound: (v) => game.isRoundCar(v),
+  });
+  const sync = new NetSync(r, game, world, left);
   const byId = (id: string): PlayerInfo | undefined => r.players.find((p) => p.id === id);
   const colourOf = (p: PlayerInfo): string => cssColour(playerColour(p.slot));
 
@@ -207,6 +225,8 @@ export function startRoomSession(
   // A player who drops out briefly (phone lock, reconnect) still counts as present for
   // a while, so a round does not end the moment the only police reconnects.
   const PRESENT_GRACE_MS = 15000;
+  /** Longer if the room keeps their place (Cloudflare): a reload takes a while. */
+  const HELD_GRACE_MS = 45000;
   const lastSeen = new Map<string, number>();
   /** Names of everyone seen in this room, so results still name players who left. */
   const nicks = new Map<string, string>();
@@ -227,7 +247,7 @@ export function startRoomSession(
       const st = game.netState();
       return { x: st.x, z: st.z };
     },
-    present: (id) => r.players.some((p) => p.id === id) || performance.now() - (lastSeen.get(id) ?? -Infinity) < PRESENT_GRACE_MS,
+    present: (id) => r.players.some((p) => p.id === id) || performance.now() - (lastSeen.get(id) ?? -Infinity) < (r.held.has(id) ? HELD_GRACE_MS : PRESENT_GRACE_MS),
     slotOf: (id) => byId(id)?.slot ?? 0,
     nickOf: (id) => byId(id)?.nick ?? nicks.get(id) ?? 'Someone',
     chaos: () => game.chaos.round,
@@ -257,7 +277,7 @@ export function startRoomSession(
     friends: () => remotes.bodies(),
     posOf: (id) => remotes.posOf(id),
     senderTime: (id, now) => remotes.senderTime(id, now),
-    delayMs: () => interpDelayMs(r.players.length),
+    delayMs: () => drawDelay(r.hostId),
   });
   sync.onSent = () => fight.sent();
   // F.10: games are proposed and joined from the Aatalu app; whoever does not join keeps free roaming.
@@ -291,7 +311,8 @@ export function startRoomSession(
       if (ms !== undefined) {
         savedRound = s.round;
         if (game.cheats.god.used || game.cheats.god.on) game.toast('This time is not saved online');
-        else void r.saveRace(`${String(s.data.from)}-${String(s.data.to)}`, game.car?.type ?? game.ride?.type ?? 'foot', ms)
+        else if (!MAIN_GAME) game.toast('Test link: this time is not saved online');
+        else void r.saveRace(raceId(s.data), game.car?.type ?? game.ride?.type ?? 'foot', ms)
           .catch(() => chat.notice('Your finish time could not be saved online.'));
       }
     }
@@ -371,6 +392,7 @@ export function startRoomSession(
   let known = new Map(r.players.map((p) => [p.id, p.nick] as const));
   let lastHost = r.hostId;
   const removed = new Set<string>();
+  const dropped = new Set<string>();
   const onPlayers = (players: PlayerInfo[]): void => {
     // Everyone in the previous list was here until just now.
     const t = performance.now();
@@ -381,10 +403,14 @@ export function startRoomSession(
     const now = new Map(players.map((p) => [p.id, p.nick] as const));
     for (const [id, nick] of now) {
       const before = known.get(id);
-      if (before === undefined) chat.notice(`${nick} joined`);
+      if (before === undefined) chat.notice(`${nick} ${dropped.delete(id) ? 'is back' : 'joined'}`);
       else if (before !== nick) chat.notice(`${before} is now ${nick}`);
     }
-    for (const [id, nick] of known) if (!now.has(id) && !removed.has(id)) chat.notice(`${nick} left`);
+    for (const [id, nick] of known) {
+      if (now.has(id) || removed.has(id)) continue;
+      if (r.held.has(id)) dropped.add(id);
+      chat.notice(r.held.has(id) ? `${nick} dropped out. Their place is kept for 2 minutes` : `${nick} left`);
+    }
     for (const id of known.keys()) if (!now.has(id)) {
       world.forget(id);
       game.econ.forget(id);
@@ -402,18 +428,27 @@ export function startRoomSession(
     hud.setBadges(badges(rounds.state));
     if (r.hostId !== lastHost) {
       lastHost = r.hostId;
+      if (r.cloud) {
+        rounds.resync();
+        r.onNeedState(); // the new host's clocks go out at once
+      }
       chat.notice(lastHost === r.myId ? 'You are now the host' : `${byId(lastHost)?.nick ?? 'Someone'} is now the host`);
     }
   };
   hud.setPlayers(r.players);
   remotes.setPlayers(r.players);
   r.onPlayers = onPlayers;
-  r.onStatus = (st) => hud.setStatus(st);
+  r.onStatus = (st) => {
+    hud.setStatus(st);
+    if (st === 'online' && r.cloud) rounds.resync();
+  };
   // Fighting (tasks M.6 to M.12): hits ride on state messages; each is applied once.
   const lastHitT = new Map<string, number>();
   r.onState = (st, recv) => {
     world.receive(st.id, st.t, st.world, recv);
-    const { world: _w, econ, fround, events, bots, ...pose } = st;
+    left.receive(st.id, st.t, st.lv);
+    const { world: _w, econ, fround, events, bots, lv: _lv, ...pose } = st;
+    void _lv;
     void _w;
     if (fround) game.freeRound.receive(st.id, fround);
     if (events) game.events.receive(st.id, events);
@@ -461,7 +496,21 @@ export function startRoomSession(
     chat.notice(`${p.nick} was removed by the host`);
   };
   r.onKicked = exits.onKicked;
-  chat.notice(r.players.length <= 1 ? `Room ${r.code} is ready on Jagannatha Gattu: tap Share to invite friends. You are the host.` : `You joined room ${r.code} on Jagannatha Gattu`);
+  r.onReplaced = exits.onReplaced;
+  // Rooms on Cloudflare: back after a drop or a reload, we carry on where we were.
+  const comeBack = r.cloud ? new ComeBack(r, game, rounds, left) : null;
+  if (comeBack) {
+    const from = Math.floor(Date.now() / 1000) % 500_000_000;
+    fr.countFrom(from);
+    evd.countFrom(from);
+    game.econ.deliveries.nextId = from;
+    const kept = parseRound((r.memory?.room?.v as { round?: unknown } | undefined)?.round, rounds.modes);
+    if (kept && isRace(kept.mode) && finishTime(kept, r.myId) !== undefined) savedRound = kept.round; // that time is online already
+  }
+  if (comeBack?.restore()) {
+    chat.notice(`Welcome back to room ${r.code}`);
+    game.toast('Welcome back! You carry on where you were');
+  } else chat.notice(r.players.length <= 1 ? `Room ${r.code} is ready on Jagannatha Gattu: tap Share to invite friends. You are the host.` : `You joined room ${r.code} on Jagannatha Gattu`);
 
   if (import.meta.env.DEV) Object.assign(window, { __remotes: remotes, __sync: sync, __world: world, __chat: chat, __hud: hud, __rounds: rounds, __gameUi: gameUi, __fight: fight });
 
@@ -503,6 +552,7 @@ export function startRoomSession(
       gameUi.update();
       document.body.classList.toggle('inround', rounds.inRound);
       remotes.update(dt, now, r.players.length);
+      left.update(now);
       fight.update(dt, now);
       sync.extra = fight.wire;
       world.update(dt, now);
@@ -510,6 +560,10 @@ export function startRoomSession(
       game.extraCars = [...remotes.carColliders, ...world.carBumpers];
       remotes.setBigHeads(game.cheats.headsT > 0);
     },
-    after: () => sync.update(performance.now()),
+    after: () => {
+      const now = performance.now();
+      sync.update(now);
+      comeBack?.save(now);
+    },
   };
 }

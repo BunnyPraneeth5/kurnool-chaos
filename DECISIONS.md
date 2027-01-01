@@ -2,6 +2,16 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | The real game's live rooms run on Cloudflare; Supabase keeps only records. Race times are saved by the real game's rooms only, and room codes cannot be read | Bunny tested on phone and laptop and said merge. A readable code would let strangers into a room |
+| 2027-01-02 | The room on Cloudflare names the host (an awake phone) and keeps dropped players' places and saves for 2 minutes; the phones still run the game | Bunny's step 3. The host does not go back to the first player when they return: fewer changes in the middle of a round |
+| 2027-01-02 | Traffic and people are sent about 3 times a second near a friend and less farther off; players, police and fights stay at 10 | Bunny's step 2: less mobile data. Changes (a hit, a turn) still go at once |
+| 2027-01-02 | A vehicle you leave stays for everyone and friends can take it; a bought one only its owner can take | Bunny's phone test: stolen vehicles changed colour and vanished. Bought ones cost Kasulu, so they stay yours (my choice, easy to change) |
+| 2027-01-02 | Each friend's delay follows their own network instead of a fixed 200 ms | Bunny wants less delay; a weak network still needs more |
+| 2027-01-02 | On Cloudflare the room decides who joined first | A phone with a wrong clock could become host and freeze a round |
+| 2027-01-01 | Test live rooms on Cloudflare Durable Objects (free plan, address `kurnool-rooms.kurnoolchaos.workers.dev`), messenger only, 10 messages a second; Supabase keeps the data and the real game's rooms. Wrangler added as a development tool | Bunny approved all four points. Cloudflare counts only incoming messages, so friends can be drawn 200 ms late instead of 300 to 550. Merge only after Bunny's phone test |
+| 2027-01-01 | Aiming on foot works like PUBG: camera over the shoulder, shots and throws to the crosshair, Shoot and Aim as separate buttons, sliding on Shoot aims. No recoil patterns, bullet drop or scopes | Bunny: aiming and throwing were terrible, copy games that do it well |
+| 2027-01-01 | Help with aiming only close to the crosshair, enemies before street people; medium to start with | The old help shot random people up to 30 degrees away |
+| 2027-01-01 | Grenade goes off 1 second after landing, not 2 | Everybody had run away by then |
 | 2027-01-01 | Ten hospitals instead of 84; an auto or a bike always waits where you get up | Bunny: 84 are too many; the ride makes up for the longer way back |
 | 2027-01-01 | Each public building gets its own plot and design; one that did not fit its old spot stands a little away from it | Bunny asked for designs by work; real outlines were too tight |
 | 2027-01-01 | In a room every player has their own villa; its cupboard empties when you leave | Six villas for six players; your saved things stay in your own game |

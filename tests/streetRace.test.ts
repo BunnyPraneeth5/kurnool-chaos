@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RoadGraph } from '../src/ai/graph';
-import { canRace, finishTime, raceClock, raceMinutes, raceMode, raceSpots, streetCourse } from '../src/modes/streetRace';
+import { canRace, finishTime, raceClock, raceMinutes, raceMode, raceSpots, streetCourse, raceId } from '../src/modes/streetRace';
 import { ctx, state } from './helpers';
 import { loadRealMap } from './realMap';
 
@@ -121,3 +121,8 @@ function segDist(x: number, z: number, a: readonly number[], b: readonly number[
   const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
 }
+
+it('times of the long way are kept apart from the main road', () => {
+  expect(raceId({ from: 'raj-vihar', to: 'fort', way: 'main' })).toBe('raj-vihar-fort');
+  expect(raceId({ from: 'raj-vihar', to: 'fort', way: 'long' })).toBe('raj-vihar-fort-long');
+});

@@ -180,10 +180,11 @@ export function policeMix(m: number): { slow: number; fast: number } {
   return { slow: Math.cos((k * Math.PI) / 2), fast: Math.sin((k * Math.PI) / 2) };
 }
 
-export type Cue = 'getIn' | 'getOut' | 'star' | 'boost' | 'busted';
+export type Cue = 'hit' | 'getIn' | 'getOut' | 'star' | 'boost' | 'busted';
 
 /** Short beeps: some events share a recording at another speed. */
 export const CUES: Record<Cue, { clip: ClipName; rate: number; gain: number }> = {
+  hit: { clip: 'beep-star', rate: 2.2, gain: 0.16 },
   getIn: { clip: 'beep-get-in', rate: 1, gain: 0.3 },
   getOut: { clip: 'beep-get-in', rate: 0.75, gain: 0.3 },
   star: { clip: 'beep-star', rate: 1, gain: 0.25 },

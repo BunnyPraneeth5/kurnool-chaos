@@ -8,6 +8,10 @@ Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S,
 
 Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
 
+## Gameplay, January 2027 (plan: `docs/design/game-plan-2027.md`, 10 to 13)
+- [ ] **11 Aiming on foot, guns and throwing.** Built on `bunny/gameplay`, not live.
+  - **Bunny check:** on a phone: shoot, throw, Cancel, Aim button; is the help too strong or too weak, the view too fast or too slow?
+
 ## After the friends playtest of 2026-12-29 (plan: `docs/design/areas-and-missions.md`)
 - [ ] **A.1 Race on the real way.** Main road or long way, blue line on both maps, one question at a time. Branch `bunny/race-phone-marker`, merged into `main` 2026-12-29.
   - **Bunny check:** race with friends; are the checkpoints where they should be?
@@ -430,7 +434,7 @@ The city feels like the real Kurnool: "this is where I travel, where's my home".
 - [ ] **6.1 Pick race routes.** Propose 2 or 3 preset routes from the built map.
   - Proposed and playable: Fort Run (Raj Vihar to Konda Reddy Fort) and Station Sprint (bus stand to railway station).
   - **Bunny check:** Bunny picks the routes.
-- [ ] **6.2 Results table.** Run `supabase/schema.sql`.
+- [x] **6.2 Results table.** (2027-01-02) Run `supabase/schema.sql`.
   - Accept: insert and select on `race_results` work with the publishable key. Update and delete are refused.
 - [ ] **6.3 Races.** Presets, countdown that starts when the start message arrives, checkpoints, finish, DNF for players who leave, late joiners get race state, results table.
   - Accept: 2-player race on a preset route finishes and saves both times.

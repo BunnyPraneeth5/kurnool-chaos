@@ -3,7 +3,7 @@ import { OnFootPlayer } from '../player/onFoot';
 import { playerLook } from '../people/figure';
 import { buildVehicleMesh, isOpen, setCopBody, setCopLamps, seatedFigure, dentMask, setDamageLook, setDentMask, setRider } from '../vehicles/models';
 import { decodeActs } from './acts';
-import { VEHICLES, vehicleColour, type VehicleType } from '../vehicles/params';
+import { VEHICLES, type VehicleType } from '../vehicles/params';
 import type { Bumper } from '../vehicles/hull';
 import type { Vehicle } from '../vehicles/vehicle';
 import type { BodyId } from '../vehicles/models';
@@ -51,12 +51,6 @@ export function placeNameTag(tag: HTMLElement, nick: HTMLElement, camera: THREE.
   nick.style.opacity = alpha.toFixed(2);
 }
 
-/** The colour parked vehicle `index` was built with (see spawnParkedVehicles). */
-function sharedColour(parked: readonly Vehicle[], index: number): number {
-  const type = parked[index].type;
-  return vehicleColour(type, type === 'car' ? index : parked.slice(0, index).filter((p) => p.type === type).length);
-}
-
 /** Stand our copy of a vehicle where a friend left it: on the ground, or on the bridge they were on. */
 export function standAt(c: Vehicle, at: { x: number; y: number; z: number; h: number }, world: CollisionWorld): void {
   c.x = at.x;
@@ -84,6 +78,8 @@ interface View {
   /** -1 on foot, k = driving our parked vehicle k, -2 = another vehicle */
   carIndex: number;
   carType: VehicleType | null;
+  /** the colour it is drawn in */
+  carColour: number;
   tag: HTMLDivElement;
   nick: HTMLSpanElement;
   bubble: HTMLSpanElement;
@@ -246,6 +242,23 @@ export class RemotePlayers {
     return this.views.get(id)?.buf.senderNow(nowMs) ?? this.early.get(id)?.senderNow(nowMs) ?? null;
   }
 
+  /** How far in the past this friend is drawn, ms; null if not drawn yet. */
+  delayOf(id: string): number | null {
+    return this.views.get(id)?.buf.delayMs || null;
+  }
+
+  /** The moment of a friend's clock that is on the screen, or null. */
+  shownTime(id: string, nowMs: number): number | null {
+    const t = this.senderTime(id, nowMs), d = this.delayOf(id);
+    return t === null || d === null ? null : t - d;
+  }
+
+  /** Is a friend drawn driving parked vehicle `index`? */
+  drivenHere(index: number): boolean {
+    for (const v of this.views.values()) if (v.carIndex === index && v.car) return true;
+    return false;
+  }
+
   /** Where a friend is drawn right now, or null if we cannot see them. */
   poseOf(id: string): Pose | null {
     const v = this.views.get(id);
@@ -257,7 +270,7 @@ export class RemotePlayers {
   private mySeat: Seated | null = null;
 
   update(dt: number, nowMs: number, playerCount: number): void {
-    const delay = interpDelayMs(playerCount);
+    const start = interpDelayMs(playerCount);
     this.carColliders.length = 0;
     this.sirens.length = 0;
     const w = window.innerWidth;
@@ -267,7 +280,7 @@ export class RemotePlayers {
       if (v.blocked) continue;
       v.bubble.hidden = nowMs > v.bubbleUntil;
       const stale = nowMs - v.buf.lastRecv > STALE_MS;
-      const pose = stale ? null : v.buf.sample(nowMs, delay);
+      const pose = stale ? null : v.buf.sample(nowMs, v.buf.drawDelay(nowMs, start));
       if (!pose) {
         this.hide(v);
         continue;
@@ -410,14 +423,17 @@ export class RemotePlayers {
     document.body.append(tag);
     const buf = this.early.get(p.id) ?? new SnapshotBuffer();
     this.early.delete(p.id);
-    return { info: p, buf, figure, car: null, carIndex: -1, carType: null, tag, nick, bubble, stars, bubbleUntil: 0, blocked: false, police: false, last: null, seated: null, firing: false, down: false, bodyHidden: false, lampMesh: null, lampOn: false };
+    return { info: p, buf, figure, car: null, carIndex: -1, carType: null, carColour: -1, tag, nick, bubble, stars, bubbleUntil: 0, blocked: false, police: false, last: null, seated: null, firing: false, down: false, bodyHidden: false, lampMesh: null, lampOn: false };
   }
 
   /** Switch which parked car (if any) this friend is driving. */
   private setCar(v: View, index: number, pose: Pose | null): void {
     const type = index === -1 || !pose || pose.mode === 'foot' || pose.mode === 'ride' ? null : pose.mode;
     const black = type === 'suv' && pose?.sn === 1; // a stolen black SUV of the police (A.15b)
-    if (index === v.carIndex && type === v.carType && black === (v.car?.userData.model === 'blackSuv')) return;
+    // A parked vehicle has its own colour; any other one's colour comes with the message.
+    const shared = this.parked[index];
+    const colour = type ? (shared ? shared.colour : (pose?.c ?? playerColour(v.info.slot))) : -1;
+    if (index === v.carIndex && type === v.carType && colour === v.carColour && black === (v.car?.userData.model === 'blackSuv')) return;
     // Leaving car k: our copy of it now stands where they left it.
     const old = this.parked[v.carIndex];
     if (old) {
@@ -438,10 +454,8 @@ export class RemotePlayers {
     }
     v.carIndex = index;
     v.carType = type;
+    v.carColour = colour;
     if (!type) return;
-    // A shared vehicle keeps its own colour; any other car is drawn in the friend's colour.
-    const shared = this.parked[index];
-    const colour = shared ? sharedColour(this.parked, index) : playerColour(v.info.slot);
     v.car = buildVehicleMesh(type, colour);
     setRider(v.car, playerColour(v.info.slot));
     setPoliceLook(v.car, v.police);

@@ -4,7 +4,7 @@ import type { SteerMode } from './settings';
 // show. Pure data and functions (tests/controls.test.ts); src/ui/touch.ts draws them.
 
 /** Every on-screen control. Most are actions; 'stick' is the joystick. */
-export const CONTROL_IDS = ['stick', 'left', 'right', 'gas', 'brake', 'hand', 'attack', 'jump', 'crouch', 'weapon', 'emote', 'act', 'horn', 'boost', 'more', 'unstuck', 'map'] as const;
+export const CONTROL_IDS = ['stick', 'left', 'right', 'gas', 'brake', 'hand', 'attack', 'aim', 'jump', 'crouch', 'weapon', 'emote', 'act', 'horn', 'boost', 'more', 'unstuck', 'map'] as const;
 export type ControlId = (typeof CONTROL_IDS)[number];
 
 /** Which screen corner a control is measured from. */
@@ -18,6 +18,7 @@ export const ANCHOR: Record<ControlId, Anchor> = {
   brake: 'rightBottom',
   hand: 'rightBottom',
   attack: 'rightBottom',
+  aim: 'rightBottom',
   jump: 'rightBottom',
   crouch: 'rightBottom',
   weapon: 'rightBottom',
@@ -67,16 +68,16 @@ const DEFAULTS: Record<LayoutKey, Layout> = {
   'landscape-foot': {
     stick: s(100, 96, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, horn: UNUSED, boost: UNUSED,
     attack: s(76, 78, 88), jump: s(176, 60, 62), hand: s(164, 140, 56), act: s(70, 166, 56),
-    crouch: s(258, 54, 50), weapon: s(242, 126, 50),
+    crouch: s(258, 54, 50), weapon: s(242, 126, 50), aim: s(226, 190, 52),
     ...TOP,
   },
   'landscape-stick': {
-    stick: s(100, 96, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: UNUSED,
+    stick: s(100, 96, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: UNUSED, aim: UNUSED,
     hand: s(76, 78, 88), boost: s(176, 60, 62), horn: s(164, 140, 54), attack: s(258, 78, 58), act: s(70, 166, 56),
     ...TOP,
   },
   'landscape-pedals': {
-    stick: UNUSED, left: s(66, 76, 84), right: s(166, 76, 84), jump: UNUSED, crouch: UNUSED, weapon: UNUSED,
+    stick: UNUSED, left: s(66, 76, 84), right: s(166, 76, 84), jump: UNUSED, crouch: UNUSED, weapon: UNUSED, aim: UNUSED,
     gas: s(76, 78, 88), brake: s(176, 60, 66), hand: s(166, 144, 56), act: s(70, 166, 56),
     horn: s(258, 54, 50), boost: s(246, 128, 52), attack: s(334, 78, 54),
     ...TOP,
@@ -123,8 +124,10 @@ export interface ControlState {
   /** boosts left in this round */
   boosts: number;
   steer: SteerMode;
-  /** holding a gun (driving and riding: a Shoot button, task M.9) */
+  /** holding a gun (driving and riding: a Shoot button, task M.9; on foot: an Aim button) */
   gun?: boolean;
+  /** on foot with a gun or something to throw: sliding on the Attack button aims */
+  aims?: boolean;
   /** knocked down (health ran out): nothing to press until you get up */
   down?: boolean;
   /** the More button is unfolded: Emote, Unstuck and Map view show */
@@ -151,6 +154,7 @@ export function visibleControls(st: ControlState): Set<ControlId> {
   on.add('hand');
   if (mode === 'foot') {
     for (const id of ['stick', 'attack', 'jump', 'crouch', 'weapon'] as const) on.add(id);
+    if (st.gun) on.add('aim');
     if (st.near) on.add('act');
     return on;
   }

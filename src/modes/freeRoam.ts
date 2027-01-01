@@ -220,11 +220,37 @@ export class FreeRoam {
 
   // --- rooms ---------------------------------------------------------------------------------
 
+  /** The round and its clock, for friends and for the room to remember. */
+  clock(now = Date.now()): FreeRoamFields['frh'] {
+    return this.endsAt ? [this.roundId, Math.round(this.left(now)), this.minutes, this.cheatsOn ? 1 : 0] : undefined;
+  }
+
+  /** Carry on with the round the room remembered `agoMs` ago. */
+  carryOn(frh: NonNullable<FreeRoamFields['frh']>, agoMs: number, now = Date.now()): void {
+    const [id, left, minutes, cheats] = frh;
+    this.roundId = id;
+    this.endsAt = now + left - agoMs;
+    if ((ROUND_MINUTES as readonly number[]).includes(minutes)) this.minutes = minutes as RoundMinutes;
+    this.cheatsOn = cheats === 1;
+  }
+
+  /** Our own numbers in it. */
+  carryOnMine([score, kos, deaths, streak, crash, chase]: NonNullable<FreeRoamFields['fr']>): void {
+    this.me = { score, kos, deaths, streak, crash, chase };
+    if (streak >= RAMPAGE_KOS) this.rampaging.add('');
+  }
+
+  /** After a reload we are the same player: our reports must not reuse numbers friends have seen. */
+  countFrom(n: number): void {
+    this.koSeq = n;
+  }
+
   pack(): FreeRoamFields {
     const out: FreeRoamFields = { fr: packStats(this.me) };
     if (this.koOut) out.ko = [this.koOut.by, this.koOut.n, this.koOut.money];
     if (this.cheatOut) out.cx = [this.cheatOut.id, this.cheatOut.n];
-    if (this.isHost() && this.endsAt) out.frh = [this.roundId, Math.round(this.left()), this.minutes, this.cheatsOn ? 1 : 0];
+    const frh = this.isHost() ? this.clock() : undefined;
+    if (frh) out.frh = frh;
     return out;
   }
 

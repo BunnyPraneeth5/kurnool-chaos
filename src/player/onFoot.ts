@@ -19,6 +19,9 @@ import { Tumble } from '../combat/tumble';
 const WALK = 5; // m/s
 const RUN = 9; // m/s
 const CROUCH = 2; // m/s
+const AIM_WALK = 3; // m/s, with the closer aiming camera
+/** Backwards while aiming: this part of the walking speed. */
+const BACKWARDS = 0.7;
 const TURN = 2.8; // rad/s
 export const PLAYER_RADIUS = 0.5;
 export const DEFAULT_PLAYER_SHIRT = 0x357e84;
@@ -32,6 +35,14 @@ const EMOTE_S = 3;
 const HIP = 0.9;
 /** F.2: after a knock that did not knock you out, lie this long before getting up. */
 const GET_UP_S = 0.9;
+
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Legs for somebody who looks one way and moves another: how far they turn, and whether they step backwards. */
+export function legsFor(off: number): { turn: number; back: boolean } {
+  const back = Math.abs(off) > 1.9;
+  return { turn: Math.max(-1.3, Math.min(1.3, back ? wrap(off - Math.PI) : off)), back };
+}
 const UP = new THREE.Vector3(0, 1, 0);
 const axis = new THREE.Vector3();
 const qa = new THREE.Quaternion();
@@ -70,6 +81,13 @@ export class OnFootPlayer {
   air = false;
   crouched = false;
   private rollT = 0;
+  /** the way a dodge roll goes */
+  private rollA = 0;
+  /** how far the legs are turned from where the body looks (stepping sideways while aiming) */
+  private legs = 0;
+  private legsWant = 0;
+  /** friends' figures: where they were a picture ago */
+  private was: { x: number; z: number } | null = null;
   private emote: EmoteId | null = null;
   private emoteT = 0;
   /** lying down (health ran out, task M.7) */
@@ -169,10 +187,15 @@ export class OnFootPlayer {
       inp = { thr: 0, steer: 0, hand: false };
       ex = { ...ex, jump: false, crouch: false };
     }
+    const face = inp.face;
+    // Aiming: thr and steer are steps, not gas and turning.
+    const push = face === undefined ? Math.abs(inp.thr) : Math.min(1, Math.hypot(inp.thr, inp.steer));
+    const off = face === undefined || push < 0.05 ? 0 : Math.atan2(-inp.steer, inp.thr);
     // Crouch toggles; pressed while running forward it is a dodge roll instead.
     if (ex.crouch && !this.air && this.rollT <= 0) {
-      if (inp.hand && inp.thr > 0.3) {
+      if (inp.hand && (face === undefined ? inp.thr : push) > 0.3) {
         this.rollT = ROLL_S;
+        this.rollA = face === undefined ? this.a : face + off;
         this.crouched = false;
       } else this.crouched = !this.crouched;
       this.emote = null;
@@ -184,21 +207,37 @@ export class OnFootPlayer {
       this.emote = null;
     }
     let sp: number;
+    let way: number;
+    this.legsWant = 0;
     if (this.rollT > 0) {
       this.rollT = Math.max(0, this.rollT - dt);
       sp = ROLL_SPEED;
+      this.a = way = this.rollA;
+    } else if (face !== undefined) {
+      const l = legsFor(off);
+      const pace = this.crouched ? CROUCH : inp.slow ? AIM_WALK : inp.hand && !l.back ? RUN : WALK;
+      sp = pace * push * this.speedMul * (l.back ? BACKWARDS : 1);
+      this.a = wrap(this.a + wrap(face - this.a) * Math.min(1, dt * 20));
+      way = face + off;
+      if (push > 0.05) this.legsWant = l.turn;
+      if (l.back) {
+        // Below 0 is backwards: the legs, the camera and friends' screens read it that way.
+        sp = -sp;
+        way += Math.PI;
+      }
     } else {
       sp = (this.crouched ? CROUCH : inp.hand ? RUN : WALK) * inp.thr * this.speedMul;
       if (sp < 0) sp *= 0.5;
       this.a -= inp.steer * TURN * dt;
+      way = this.a;
     }
-    if (Math.abs(inp.thr) > 0.1 && this.emote) this.emote = null;
+    if (push > 0.1 && this.emote) this.emote = null;
     if (this.emote && this.emote !== 'dance') {
       this.emoteT -= dt;
       if (this.emoteT <= 0) this.emote = null;
     }
-    this.x += Math.sin(this.a) * sp * dt;
-    this.z += Math.cos(this.a) * sp * dt;
+    this.x += Math.sin(way) * sp * dt;
+    this.z += Math.cos(way) * sp * dt;
     // Feet this far above the ground clear low walls, dividers and railings.
     const groundHere = world.heightAt(this.x, this.z, this.y, true);
     const r = world.collide(this.x, this.z, PLAYER_RADIUS, this.y + 0.3, undefined, this.y - groundHere);
@@ -323,6 +362,17 @@ export class OnFootPlayer {
   /** Friends' figures (no update()): advance the timers, then pose for `speed` m/s. */
   animate(dt: number, speed: number): void {
     if (dt > 0) this.tick(dt);
+    // Somebody with a gun or a thing to throw may step sideways: their legs follow the way they go.
+    const was = this.was, hold = holdOf(this.weapon);
+    this.legsWant = 0;
+    if (was && dt > 0 && Math.abs(speed) > 1 && (hold === 'throw' || WEAPONS[this.weapon].kind === 'gun')) {
+      const dx = this.x - was.x, dz = this.z - was.z;
+      if (Math.hypot(dx, dz) > 0.5 * dt) this.legsWant = legsFor(wrap(Math.atan2(dx, dz) - this.a)).turn;
+    }
+    if (was) {
+      was.x = this.x;
+      was.z = this.z;
+    } else this.was = { x: this.x, z: this.z };
     this.pose(dt, speed);
   }
 
@@ -337,6 +387,8 @@ export class OnFootPlayer {
     d.hold = holdOf(this.weapon);
     d.kick = this.fireT / 0.25;
     d.limp = null;
+    this.legs += (this.legsWant - this.legs) * Math.min(1, dt * 10);
+    d.legs = this.legs;
     if (!this.tumble.active) this.downAnim = this.down ? Math.min(1, this.downAnim + dt * 3) : Math.max(0, this.downAnim - dt * 2);
     if (this.tumble.active) {
       // F.2: thrown by a hit: spin round the axis across the throw, limbs flailing in the air.

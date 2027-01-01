@@ -157,9 +157,9 @@ describe('drawing a friend\'s thing (task S.3)', () => {
     t.push({ t: 1200, x: 0, z: 2, y: 0, h: 0, v: 10 });
     expect(t.sample(1100)?.z).toBeCloseTo(1, 5);
     expect(t.sample(900)?.z).toBe(0);
-    // 100 ms past the newest: moved on at its speed; never more than 300 ms.
+    // 100 ms past the newest: moved on at its speed, but not for ever.
     expect(t.sample(1300)?.z).toBeCloseTo(3, 5);
-    expect(t.sample(5000)?.z).toBeCloseTo(5, 5);
+    expect(t.sample(5000)?.z).toBeCloseTo(7, 5); // 300 ms plus the 200 ms its points lie apart
   });
 
   it('a fresh copy runs back along its heading, not standing still (task S.7 hand-over)', () => {

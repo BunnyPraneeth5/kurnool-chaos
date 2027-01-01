@@ -32,20 +32,20 @@ import { Pickups, PICKUP_COLOUR } from './pickups';
 import { Hazards } from './hazards';
 import { initPickups, startPickup, stopPickup, updatePickups } from './pickup';
 import { Food, type FoodId } from './food';
-import { clampReach, marchRay, pickLock, solveThrow, type P3 } from './aim';
+import { clampReach, firstSolid, leadPoint, marchRay, offRay, pickHelp, rayBody, solveThrow, type Body, type P3 } from './aim';
 import { knockForce } from './tumble';
 import {
   WEAPONS, armed, loseCurrent, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
   type Inventory, type Weapon, type WeaponId,
 } from './weapons';
 
-// Fighting (tasks M.7 to M.12): your weapons and health, attacks with aim assist, thrown
+// Fighting (tasks M.7 to M.12): your weapons and health, attacks with a little aim help, thrown
 // things, blasts, vehicle damage, cops on foot and hits on friends. Pedestrians are knocked
 // over but never hurt. Friends' hits are decided on the attacker's screen and ride on the
 // state message (no extra messages, see ARCHITECTURE).
 
 const GRAVITY = 20;
-/** Aim assist: targets within this angle of where you aim are picked (phones get more help). */
+/** From a vehicle: targets within this angle of where you aim are picked (phones get more help). */
 const ASSIST = 0.35;
 const ASSIST_TOUCH = 0.55;
 const CARJACK_SPEED = 4;
@@ -84,9 +84,25 @@ const VEHICLE_SHARE = 0.35;
 const WRECK_BURN_S = 8, WRECK_ESCAPE_S = 4;
 /** Hold a throw this long before the arc and landing circle show (a tap just throws). */
 const PREVIEW_AFTER_S = 0.15;
-/** Lock-on: targets this close to the crosshair on screen (fraction of the screen height). */
-const LOCK_TOUCH = 0.16;
-const LOCK_MOUSE = 0.1;
+/**
+ * Help for guns and throws on foot (plan 11): a target this close to the crosshair (radians) is hit
+ * as if you were on it. Enemies first; people in the street and empty vehicles get much less.
+ * Medium to start with; Bunny tunes it by playing.
+ */
+const HELP = {
+  gun: { touch: [0.07, 0.025], mouse: [0.02, 0.006] },
+  throw: { touch: [0.11, 0.05], mouse: [0.05, 0.025] },
+} as const;
+/** A marked target stays marked while you hold a throw, up to this much wider. */
+const KEEP = 1.8;
+/** Phones: the view turns this much slower with an enemy near the crosshair (radians). */
+const SLOW_NEAR = 0.1, SLOW_LOOK = 0.55;
+/** Seconds between two looks at what the crosshair is on. */
+const AIM_EVERY_S = 0.05;
+/** Pellets spread this much less with the closer view. */
+const STEADY = 0.6;
+const ENEMIES: readonly string[] = ['officer', 'ghostOfficer', 'guard', 'thug', 'friend', 'cop', 'extra'];
+const PEOPLE: readonly string[] = ['ped', 'ghostPed', 'officer', 'ghostOfficer', 'guard', 'thug', 'extra'];
 const THROW_RAY_M = 90;
 /** F.2: a hit on you throws you when it is at least this hard (m/s); a knock-out always does. */
 const PLAYER_KNOCK_MIN = 5;
@@ -187,6 +203,30 @@ interface Thrown {
   age?: number;
 }
 
+const isEnemy = (t: Target): boolean => ENEMIES.includes(t.kind) || !!t.ghost?.info.cop || !!t.suv;
+/** What makes a target the same one a moment later (the list is new every time). */
+const keyOf = (t: Target): unknown => t.friend?.id ?? t.ped ?? t.ghostPed ?? t.officer ?? t.ghostOfficer ?? t.guard ?? t.thug ?? t.extra ?? t.agent ?? t.vehicle ?? t.ghost;
+
+/** The body a shot has to meet. */
+function bodyOf(t: Target): Body {
+  const v = t.agent ?? t.vehicle ?? t.ghost ?? (t.friend && t.friend.type !== 'foot' ? { a: t.friend.a, type: t.friend.type } : null);
+  if (v) {
+    const k = VEHICLES[v.type];
+    return { x: t.x, y: t.y - 1, z: t.z, r: k.w / 2, h: k.roof, box: { a: v.a, w: k.w, len: k.len } };
+  }
+  const low = t.friend?.crouched || t.friend?.rolling;
+  return { x: t.x, y: t.y - 1.1, z: t.z, r: t.r, h: low ? 1.3 : 1.8 };
+}
+
+/** The number on screen for a hit: what it took off (people in the street have no health: none). */
+function hurtOf(t: Target, damage: number, w: Weapon): number {
+  if (t.kind === 'ped' || t.kind === 'ghostPed' || t.kind === 'extra') return 0;
+  if (t.kind === 'friend' || PEOPLE.includes(t.kind)) return damage;
+  if (t.suv) return w.carDamage * SUV_ARMOUR;
+  const v = t.agent ?? t.ghost;
+  return w.carDamage * (v ? copArmour(v.type, t.kind === 'cop' || !!t.ghost?.info.cop) : 1);
+}
+
 export class Combat {
   readonly inv = startInventory();
   /** The rules of the fight we are in, or null. */
@@ -280,7 +320,7 @@ export class Combat {
   readonly pendingThrows: WireThrow[] = [];
   /** HUD hooks. */
   onHurt: (fromAngle: number | null, splash: WeaponId | null) => void = () => {};
-  onHitMark: () => void = () => {};
+  onHitMark: (damage?: number) => void = () => {};
   private cd = 0;
   private holdT = -1;
   private readonly thrown: Thrown[] = [];
@@ -288,8 +328,15 @@ export class Combat {
   private smokeT = 0;
   private dotsT = 0;
   private readonly touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  /** P.1: where a throw would land now, and the target locked on (null when no throwable is out) */
-  aim: { at: P3; lock: Target | null } | null = null;
+  /** On foot: where a shot or throw goes now, the target it will hit, and a wall before our gun. */
+  aim: { at: P3; lock: Target | null; blocked: boolean } | null = null;
+  /** an enemy near the crosshair: the view turns slower on phones (1 = as always) */
+  lookSlow = 1;
+  private aimT = 0;
+  /** no attack until the button was let go (a cancelled throw, another weapon) */
+  private letGo = false;
+  /** the marked target of a throw and how it moves */
+  private mark: { key: unknown; x: number; z: number; vx: number; vz: number; fresh: boolean } | null = null;
   private trailT = 0;
   /** F.2: where the last hit on us came from (a knock-out throws us away from it). */
   private lastFrom: { x: number; z: number } | null = null;
@@ -341,6 +388,22 @@ export class Combat {
     this.inv.current = id;
     this.game.player.setWeapon(id);
     this.holdT = -1;
+    this.letGo = true;
+    this.aim = null;
+    this.effects.showArc(null);
+    this.effects.showLanding(null);
+  }
+
+  /** A throw is held: arc and landing circle show. */
+  get holding(): boolean {
+    return this.holdT >= 0;
+  }
+
+  /** Not throwing after all. */
+  cancelThrow(): void {
+    if (this.holdT < 0) return;
+    this.holdT = -1;
+    this.letGo = true;
     this.effects.showArc(null);
     this.effects.showLanding(null);
   }
@@ -385,10 +448,25 @@ export class Combat {
     // Attacks.
     const w = this.weapon;
     const canUse = !still && !this.down && !g.player.tumbling && (onFoot || w.kind === 'gun');
+    if (!held) this.letGo = false;
+    if (attack) this.letGo = false; // a new press
+    const press = attack || (held && !this.letGo);
+    this.aimT -= dt;
+    if (canUse && onFoot && w.kind !== 'melee') {
+      if (w.kind === 'throw') this.aim = this.throwAim(w, dt);
+      else if (!this.aim || this.aimT <= 0) {
+        this.aim = this.gunAim(w);
+        this.aimT = AIM_EVERY_S;
+      }
+      const t = this.aim.lock;
+      this.effects.showLock(t ? { x: t.x, y: bodyOf(t).y, z: t.z } : null, t ? t.r + 0.5 : 1);
+    } else if (this.aim) {
+      this.aim = null;
+      this.effects.showLock(null);
+    }
+    if (!this.aim) this.lookSlow = 1;
     if (canUse && w.kind === 'throw' && onFoot) {
-      this.aim = this.throwAim(w);
-      this.effects.showLock(this.aim.lock ? { x: this.aim.at.x, y: this.aim.at.y, z: this.aim.at.z } : null, this.aim.lock ? this.aim.lock.r + 0.5 : 1);
-      if ((attack || held) && this.holdT < 0 && this.cd <= 0) this.holdT = 0;
+      if (press && this.holdT < 0 && this.cd <= 0) this.holdT = 0;
       if (this.holdT >= 0) {
         if (held) {
           this.holdT += dt;
@@ -401,16 +479,12 @@ export class Combat {
         }
       }
     } else {
-      if (this.aim) {
-        this.aim = null;
-        this.effects.showLock(null);
-      }
       if (this.holdT >= 0) {
         this.effects.showArc(null);
         this.effects.showLanding(null);
       }
       this.holdT = -1;
-      if (canUse && (attack || (held && w.kind === 'gun')) && this.cd <= 0) {
+      if (canUse && (attack || (press && w.kind === 'gun')) && this.cd <= 0) {
         if (w.kind === 'melee') this.melee(w);
         else if (w.kind === 'gun') this.shoot(w);
       }
@@ -697,6 +771,7 @@ export class Combat {
     }
     this.health.endSafe();
     this.cd = w.cooldown;
+    if (!g.car && !g.ride) return this.shootOnFoot(w);
     const from = this.aimFrom();
     const list = this.targets(from.x, from.z, w.reach, from.y, 9);
     const help = this.assist(list, from.x, from.z, from.aim, w.reach, from.side ? 0.6 : this.touch ? ASSIST_TOUCH : ASSIST, from);
@@ -728,7 +803,6 @@ export class Combat {
     g.life.peds.scare(from.x, from.z, 25);
     this.scareFriends(from.x, from.z, 25);
     this.gang?.noise(from.x, from.y, from.z, GUN_HEARD_M);
-    let hits = 0;
     const pellets = w.pellets ?? 1;
     for (let i = 0; i < pellets; i++) {
       const a = aim + (pellets > 1 ? (Math.random() - 0.5) * (w.spread ?? 0) * 2 : 0);
@@ -737,10 +811,138 @@ export class Combat {
       if (hit.target) {
         this.effects.flash(hit.x, hit.y, hit.z, 0.12, 0xffffff);
         this.hit(hit.target, w.damage, w, { x: from.x, z: from.z });
-        hits++;
       }
     }
-    if (hits) this.onHitMark();
+  }
+
+  /** Where shots on foot start: our own chest, so never on the far side of a wall. */
+  private gunFrom(): P3 {
+    const p = this.game.player;
+    return { x: p.x, y: p.y + 1.35, z: p.z };
+  }
+
+  private readonly ground = (x: number, z: number, y: number): number => this.game.world.heightAt(x, z, y);
+  private readonly wall = (x: number, z: number, y: number): boolean => this.game.world.collide(x, z, 0.26, y).hit;
+
+  /** The crosshair's ray from beside the player on: what is between the camera and us does not count. */
+  private sight(from: P3): { o: P3; d: P3 } {
+    const { o, d } = this.game.aimRay();
+    const s = Math.max(0, (from.x - o.x) * d.x + (from.y - o.y) * d.y + (from.z - o.z) * d.z);
+    return { o: { x: o.x + d.x * s, y: o.y + d.y * s, z: o.z + d.z * s }, d };
+  }
+
+  /** Everything we may hit near us. */
+  private aimable(x: number, z: number, range: number, y: number): Target[] {
+    return this.targets(x, z, range, y, 9).filter((t) => t.kind !== 'friend' || this.canHitFriend(t.friend!.id));
+  }
+
+  /** The first body along a ray. */
+  private firstBody(list: readonly Target[], o: P3, d: P3, max: number): { t: Target | null; s: number } {
+    let t: Target | null = null, s = max;
+    for (const q of list) {
+      const k = rayBody(o, d, bodyOf(q), s);
+      if (k < s) {
+        s = k;
+        t = q;
+      }
+    }
+    return { t, s };
+  }
+
+  /** The crosshair's help: the target near it that nothing hides from `from`, and where to aim on it. */
+  private help(list: readonly Target[], o: P3, d: P3, from: P3, reach: number, cones: readonly [number, number] | readonly number[]): { t: Target; at: P3 } | null {
+    const c = [];
+    for (const t of list) {
+      if (Math.hypot(t.x - from.x, t.z - from.z) > reach + 1) continue;
+      const { off, at } = offRay(o, d, bodyOf(t));
+      if (off <= Math.max(cones[0], SLOW_NEAR)) c.push({ off, at, t, enemy: isEnemy(t) });
+    }
+    if (this.touch && c.some((q) => q.enemy && q.off < SLOW_NEAR)) this.lookSlow = SLOW_LOOK;
+    for (;;) {
+      const i = pickHelp(c, cones[0], cones[1]);
+      if (i < 0) return null;
+      const { t, at } = c[i];
+      if (this.open(from, at, t)) return { t, at };
+      c.splice(i, 1);
+    }
+  }
+
+  /** Nothing solid on the way from a to b (a target's own walls and wheels do not count). */
+  private open(a: P3, b: P3, t: Target | null = null): boolean {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);
+    if (l < 0.5) return true;
+    return firstSolid(a, { x: dx / l, y: dy / l, z: dz / l }, l - (t?.r ?? 0) - 0.3, this.ground, this.wall) === Infinity;
+  }
+
+  /** Where a shot goes: what the crosshair is on, or a target right beside it. */
+  private gunAim(w: Weapon): { at: P3; lock: Target | null; blocked: boolean } {
+    const from = this.gunFrom();
+    const { o, d } = this.sight(from);
+    const list = this.aimable(from.x, from.z, w.reach, from.y);
+    this.lookSlow = 1;
+    const on = this.firstBody(list, o, d, w.reach);
+    const solid = firstSolid(o, d, on.s, this.ground, this.wall);
+    const near = this.help(list, o, d, from, w.reach, HELP.gun[this.touch ? 'touch' : 'mouse']);
+    const s = Math.min(on.s, solid);
+    const at = { x: o.x + d.x * s, y: o.y + d.y * s, z: o.z + d.z * s };
+    // Right on somebody: exactly there. Only an enemy beside the crosshair goes before a passer-by on it.
+    if (on.t && solid === Infinity && (isEnemy(on.t) || !near || !isEnemy(near.t))) {
+      const blocked = !this.open(from, at);
+      return { at, lock: blocked ? null : on.t, blocked };
+    }
+    if (near) return { at: near.at, lock: near.t, blocked: false };
+    return { at, lock: null, blocked: !this.open(from, at) };
+  }
+
+  /** On foot: from our chest to where the crosshair points, up and down too. */
+  private shootOnFoot(w: Weapon): void {
+    const g = this.game;
+    const from = this.gunFrom();
+    const at = (this.aim = this.gunAim(w)).at;
+    let dx = at.x - from.x, dy = at.y - from.y, dz = at.z - from.z;
+    let l = Math.hypot(dx, dy, dz);
+    if (l < 0.7) {
+      // Something right at our nose: simply the way we look.
+      const d = g.aimRay().d;
+      dx = d.x;
+      dy = d.y;
+      dz = d.z;
+      l = 1;
+    }
+    const d = { x: dx / l, y: dy / l, z: dz / l };
+    g.player.a = Math.atan2(d.x, d.z);
+    g.player.fired();
+    const muzzle = { x: from.x + d.x * 0.6, y: from.y + d.y * 0.6, z: from.z + d.z * 0.6 };
+    this.effects.flash(muzzle.x, muzzle.y, muzzle.z, 0.16);
+    if (w.rocket) {
+      // F.6: a rocket flies (on friends' screens too) and blows up where it hits.
+      this.launchThing(w, { ...muzzle, vx: d.x * ROCKET_SPEED, vy: d.y * ROCKET_SPEED, vz: d.z * ROCKET_SPEED });
+      sound.thud(0.6);
+      buzz(40);
+      g.shake(0.25);
+      return;
+    }
+    sound.thud(0.25);
+    buzz(15);
+    // Gunfire scares people around.
+    g.life.peds.scare(from.x, from.z, 25);
+    this.scareFriends(from.x, from.z, 25);
+    this.gang?.noise(from.x, from.y, from.z, GUN_HEARD_M);
+    const list = this.aimable(from.x, from.z, w.reach, from.y);
+    const pellets = w.pellets ?? 1;
+    const wide = pellets > 1 ? (w.spread ?? 0) * (g.aimingClosely ? STEADY : 1) : 0;
+    for (let i = 0; i < pellets; i++) {
+      const yaw = Math.atan2(d.x, d.z) + (Math.random() - 0.5) * wide * 2;
+      const el = Math.asin(d.y) + (Math.random() - 0.5) * wide;
+      const p = pellets > 1 ? { x: Math.sin(yaw) * Math.cos(el), y: Math.sin(el), z: Math.cos(yaw) * Math.cos(el) } : d;
+      const body = this.firstBody(list, from, p, w.reach);
+      const s = Math.min(body.s, firstSolid(from, p, body.s, this.ground, this.wall));
+      const to = { x: from.x + p.x * s, y: from.y + p.y * s, z: from.z + p.z * s };
+      this.effects.tracer(muzzle.x, muzzle.y, muzzle.z, to.x, to.y, to.z, pellets > 1 ? 0xffc27a : 0xfff1a0);
+      if (!body.t || s < body.s) continue;
+      this.effects.flash(to.x, to.y, to.z, 0.12, 0xffffff);
+      this.hit(body.t, w.damage, w, { x: from.x, z: from.z });
+    }
   }
 
   /** The first target or wall along a shot. */
@@ -778,31 +980,51 @@ export class Combat {
   }
 
   /**
-   * P.1: where the crosshair points. A ray from the camera through the crosshair stops at the
-   * ground or a wall; a friend, person or vehicle near the crosshair on screen is locked on
-   * and aimed at instead (moving vehicles a little ahead). Kept within the item's reach.
+   * Where a throw goes: the ground or wall the crosshair is on, or the target marked near it, a
+   * little ahead of it when it moves. A marked target stays marked while you hold the throw.
    */
-  private throwAim(w: Weapon): { at: P3; lock: Target | null } {
-    const g = this.game;
-    const p = g.player;
-    const ray = g.aimRay();
-    const hitAt = marchRay(ray.o, ray.d, THROW_RAY_M, (x, z, y) => g.world.heightAt(x, z, y), (x, z, y) => g.world.collide(x, z, 0.1, y).hit);
-    const list = this.targets(p.x, p.z, w.reach + 2, p.y + 1.5, 9).filter((t) => t.kind !== 'friend' || this.canHitFriend(t.friend!.id));
-    const cands = list.map((t) => {
-      const s2 = g.toScreen(t.x, t.y, t.z);
-      return { sx: s2.x, sy: s2.y, behind: s2.behind, d: Math.hypot(t.x - p.x, t.z - p.z) };
-    });
-    // Screen units: fractions of the screen height (x is stretched by the aspect).
-    const i = pickLock(cands, ray.nx, ray.ny, (this.touch ? LOCK_TOUCH : LOCK_MOUSE) * 2, g.aspect(), w.reach);
-    if (i >= 0) {
-      const t = list[i];
-      const body = t.agent;
-      const lead = body ? Math.min(1.2, Math.hypot(t.x - p.x, t.z - p.z) * 0.035 + 0.4) : 0;
-      const x = t.x + (body ? Math.sin(body.a) * body.speed * lead : 0);
-      const z = t.z + (body ? Math.cos(body.a) * body.speed * lead : 0);
-      return { at: { x, y: g.world.heightAt(x, z, t.y), z }, lock: t };
+  private throwAim(w: Weapon, dt: number): { at: P3; lock: Target | null; blocked: boolean } {
+    const g = this.game, p = g.player;
+    const from = { x: p.x, y: p.y + 1.7, z: p.z };
+    const { o, d } = this.sight(from);
+    const list = this.aimable(p.x, p.z, w.reach + 2, p.y + 1.5);
+    this.lookSlow = 1;
+    const cones = HELP.throw[this.touch ? 'touch' : 'mouse'];
+    let to: { t: Target; at: P3 } | null = null;
+    const kept = this.holdT >= 0 && this.mark ? list.find((t) => keyOf(t) === this.mark!.key) : undefined;
+    if (kept && Math.hypot(kept.x - p.x, kept.z - p.z) <= w.reach + 1) {
+      const { off, at } = offRay(o, d, bodyOf(kept));
+      if (off <= cones[isEnemy(kept) ? 0 : 1] * KEEP) to = { t: kept, at };
+      if (this.touch && isEnemy(kept) && off < SLOW_NEAR) this.lookSlow = SLOW_LOOK;
     }
-    return { at: clampReach(p.x, p.z, hitAt, w.reach), lock: null };
+    to ??= this.help(list, o, d, from, w.reach, cones);
+    if (!to) {
+      this.mark = null;
+      const hitAt = marchRay(o, d, THROW_RAY_M, this.ground, (x, z, y) => g.world.collide(x, z, 0.1, y).hit);
+      const at = clampReach(p.x, p.z, hitAt, w.reach);
+      // Pulled in from far away: on the ground there, not as high as over there.
+      return { at: at === hitAt ? at : { ...at, y: g.world.heightAt(at.x, at.z, p.y + 1) }, lock: null, blocked: false };
+    }
+    const t = to.t, key = keyOf(t);
+    let m = this.mark;
+    if (m?.key !== key || !m) {
+      const a = t.agent;
+      m = this.mark = { key, x: t.x, z: t.z, vx: a ? Math.sin(a.a) * a.speed : 0, vz: a ? Math.cos(a.a) * a.speed : 0, fresh: !a };
+    } else if (dt > 0) {
+      // The first step tells the speed at once; after that it is only smoothed.
+      const k = m.fresh ? 1 : Math.min(1, dt * 12);
+      m.fresh = false;
+      m.vx += ((t.x - m.x) / dt - m.vx) * k;
+      m.vz += ((t.z - m.z) / dt - m.vz) * k;
+      m.x = t.x;
+      m.z = t.z;
+    }
+    const ahead = leadPoint(from, t, m.vx, m.vz);
+    const at = clampReach(p.x, p.z, ahead, w.reach);
+    const ground = g.world.heightAt(at.x, at.z, bodyOf(t).y + 0.5);
+    // Things that hit go for the body; puddles, clouds and bangs for the ground at the feet.
+    const body = !w.lands || w.lands === 'splash' || w.lands === 'impact';
+    return { at: { x: at.x, y: body ? ground + 1 : ground, z: at.z }, lock: t, blocked: false };
   }
 
   private launch(): P3 & { vx: number; vy: number; vz: number } {
@@ -814,10 +1036,9 @@ export class Combat {
 
   private previewThrow(): void {
     const l = this.launch();
-    this.game.player.a = this.game.aimYaw();
     const at = this.aim?.at;
     this.effects.showArc({ x: l.x, y: l.y, z: l.z }, l.vx, l.vy, l.vz, GRAVITY, at ? at.y : this.game.player.y);
-    this.effects.showLanding(at ?? null, this.weapon.radius ?? 2);
+    this.effects.showLanding(at ? { ...at, y: this.game.world.heightAt(at.x, at.z, at.y) } : null, this.weapon.radius ?? 2);
   }
 
   private throwIt(): void {
@@ -825,9 +1046,6 @@ export class Combat {
     if (!spend(this.inv, w.id)) return;
     this.health.endSafe();
     this.cd = w.cooldown;
-    // Face the throw.
-    const at = this.aim?.at;
-    if (at) this.game.player.a = Math.atan2(at.x - this.game.player.x, at.z - this.game.player.z);
     this.game.player.swing();
     this.launchThing(w, this.launch());
   }
@@ -887,9 +1105,11 @@ export class Combat {
       this.effects.thing(t.slot, t, t.w.id as ArmId, THING_SIZE[t.w.id] ?? 0.2);
       // A trail of small dots behind it, so the throw is easy to follow.
       if (trail) this.effects.flash(t.x, t.y, t.z, 0.09, t.w.id === 'cracker' ? 0xffe08a : colour, 0.35);
-      if (ny > ground && !wall) continue;
-      t.y = Math.max(ny, ground);
       const lands = t.w.lands ?? 'splash';
+      // Balloons, tomatoes, slippers and coconuts burst on the first body in their way.
+      const body = (lands === 'splash' || lands === 'impact') && this.touches(t);
+      if (ny > ground && !wall && !body) continue;
+      t.y = body ? ground : Math.max(ny, ground);
       if (lands === 'fuse') {
         t.fuse = t.w.fuse ?? 0.8;
         t.vx = t.vz = t.vy = 0;
@@ -904,6 +1124,18 @@ export class Combat {
       } else this.splash(t);
       this.drop(t);
     }
+  }
+
+  /** Somebody or a vehicle is right where this flies (on every screen, so friends see it burst there too). */
+  private touches(t: Thrown): boolean {
+    const g = this.game, p = g.player;
+    if (t.remote && !g.car && Math.hypot(p.x - t.x, p.z - t.z) < 0.6 && t.y > p.y && t.y < p.y + 1.8) return true;
+    for (const q of this.aimable(t.x, t.z, 1, t.y)) {
+      if (t.remote && q.friend?.id === t.by) continue; // it starts in their hand
+      const b = bodyOf(q);
+      if (t.y > b.y && t.y < b.y + b.h && this.reach(q, t.x, t.z) < 0.2) return true;
+    }
+    return false;
   }
 
   private drop(t: Thrown): void {
@@ -958,7 +1190,6 @@ export class Combat {
     const from = { x: t.x - t.vx * 0.2, z: t.z - t.vz * 0.2 };
     if (best) {
       this.hit(best, t.w.damage * this.food.damageMul, t.w, from);
-      this.onHitMark();
     }
     if (t.w.id === 'slipper' && Math.hypot(g.player.x - t.x, g.player.z - t.z) < 30) g.toast('Slipper thrown! The shop gives it back free');
   }
@@ -1126,6 +1357,7 @@ export class Combat {
 
   private hit(t: Target, damage: number, w: Weapon, from: { x: number; z: number }, kind: WeaponId | 'blast' = w.id): void {
     const g = this.game;
+    this.onHitMark(hurtOf(t, damage, w));
     // F.2: how hard this throws a person (blasts: the fake weapon carries the reduced damage).
     const full = WEAPONS[w.id].damage;
     const force = knockForce(w.knock, damage, full);
@@ -1172,12 +1404,8 @@ export class Combat {
         break;
       case 'friend': {
         const f = t.friend!;
-        if (this.hitBot(f.id, damage, kind, from, force)) {
-          if (damage > 0) this.onHitMark();
-          break;
-        }
+        if (this.hitBot(f.id, damage, kind, from, force)) break;
         this.pendingHits.push({ to: f.id, d: Math.round(damage), k: kind });
-        this.onHitMark();
         this.onStun(f.id);
         break;
       }

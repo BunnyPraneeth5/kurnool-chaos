@@ -63,6 +63,8 @@ export class Vehicle implements Bumper {
   siren = true;
   /** The black team's SUV, stolen (A.15b): the police never lose you in it. */
   blackTeam = false;
+  /** In a room: a friend's own (bought) vehicle, by their name; you cannot take it. */
+  lentBy: string | null = null;
   /** roof lights as last shown by the game */
   lit = false;
   /** Biggest speed lost in a crash during the last drive() call (m/s), for damage. */

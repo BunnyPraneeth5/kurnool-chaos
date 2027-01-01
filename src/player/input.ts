@@ -10,6 +10,10 @@ export interface MoveInput {
   steer: number;
   /** Shift or Space: run on foot, handbrake/drift in a vehicle */
   hand: boolean;
+  /** aiming on foot: look this way, and thr and steer step forwards, backwards and sideways */
+  face?: number;
+  /** aiming closely: walk slowly */
+  slow?: boolean;
 }
 
 export class Keyboard {

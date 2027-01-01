@@ -13,7 +13,10 @@
     "osm:report": "node scripts/osm/report.mjs",
     "osm:details": "node scripts/osm/fetch-details.mjs",
     "map:build": "node scripts/osm/build.mjs",
-    "landing:build": "node scripts/landing/build.mjs"
+    "landing:build": "node scripts/landing/build.mjs",
+    "rooms:dev": "wrangler dev -c cloudflare/rooms/wrangler.jsonc --port 8787",
+    "rooms:typecheck": "wrangler types -c cloudflare/rooms/wrangler.jsonc cloudflare/rooms/worker-configuration.d.ts && tsc -p cloudflare/rooms",
+    "rooms:check": "node scripts/rooms/check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -23,6 +26,7 @@
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.7",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.177.0"
   }
 }

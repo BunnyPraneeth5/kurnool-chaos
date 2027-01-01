@@ -272,7 +272,7 @@ Parked by Bunny on 2026-12-28 and taken out of the map, with the empty strip eas
 
 ## Look
 - Dusk lighting, fog and sky from the reference demo.
-- On-screen credit: "© OpenStreetMap contributors, Overture Maps Foundation, Google Open Buildings, Dynamic World, Copernicus DEM" (bottom corner, always visible).
+- On-screen credit: "© OpenStreetMap contributors, Overture Maps Foundation, Google Open Buildings, Dynamic World, Copernicus DEM" on the start screen; also on the full map, in About and on saved photos. Not while playing (Bunny, 2027-01-02).
 
 ## Exterior photo references
 

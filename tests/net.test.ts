@@ -39,6 +39,22 @@ describe('network state', () => {
     b.push({ ...base, mode: 'car', t: 200, x: 10 }, 1200);
     expect(b.sample(1200, 100)?.x).toBeCloseTo(5);
   });
+
+  it('a late message: somebody stepping sideways or back goes on that way, a car the way it points', () => {
+    // Looking along +z (h 0), stepping to +x at 5 m/s, then backwards (v below 0).
+    const next = (mode: 'foot' | 'car', v: number, x: number, z: number): { x: number; z: number } => {
+      const b = new SnapshotBuffer();
+      b.push({ ...base, mode, t: 0, x: 0, z: 0, h: 0, v }, 1000);
+      b.push({ ...base, mode, t: 100, x, z, h: 0, v }, 1100);
+      const p = b.sample(1200, 0)!;
+      return { x: p.x, z: p.z };
+    };
+    const side = next('foot', 5, 0.5, 0), back = next('foot', -3, 0, -0.3), car = next('car', 5, 0.5, 0);
+    expect(side.x).toBeCloseTo(1);
+    expect(side.z).toBeCloseTo(0);
+    expect(back.z).toBeCloseTo(-0.6);
+    expect([car.x, car.z]).toEqual([0.5, 0.5]);
+  });
 });
 
 describe('shuffle', () => {

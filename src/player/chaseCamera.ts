@@ -22,6 +22,22 @@ const STEP = 0.6;
 const CAR_DIST = 9.5;
 const CAR_HEIGHT = 4.4;
 
+// Aiming on foot (plan 11, January 2027): over the right shoulder, turned only by the player. The
+// middle of the picture is where a shot goes.
+/** off, a gun or something to throw in hand, or the Aim button's closer view */
+export type AimView = 0 | 1 | 2;
+const AIM_DIST: readonly number[] = [0, 3.9, 2.3];
+/** degrees narrower with the closer view */
+const AIM_ZOOM = -14;
+const SHOULDER = 0.6;
+const EYES = 1.66, EYES_CROUCHED = 1.15;
+/** how far up and down you can aim (radians) */
+const AIM_UP = 0.9, AIM_DOWN = -1.1;
+/** seconds to glide between the two kinds of camera */
+const GLIDE_S = 0.22;
+/** room kept to walls, ground and ceilings */
+const AIM_ROOM = 0.25;
+
 export interface Followable {
   x: number;
   y: number;
@@ -33,6 +49,7 @@ export interface Followable {
   camHeight?: number;
   /** seconds of nitro left */
   boostT?: number;
+  crouched?: boolean;
 }
 
 function angDiff(a: number, b: number): number {
@@ -84,12 +101,26 @@ export class ChaseCamera {
   private readonly target = new THREE.Vector3();
   private readonly lookPt = new THREE.Vector3();
 
+  // Aiming: how high the view points, and the camera's distance, side and height as they ease.
+  private aim: AimView = 0;
+  private el = 0;
+  private aimDist = AIM_DIST[1];
+  private aimReach = AIM_DIST[1];
+  private side = SHOULDER;
+  private eyes = EYES;
+  private glideT = 0;
+  private readonly glidePos = new THREE.Vector3();
+  private readonly glideQuat = new THREE.Quaternion();
+  private readonly dir = new THREE.Vector3();
+
   constructor(private readonly camera: THREE.PerspectiveCamera) {}
 
   /** Jump straight behind the target (on start or after leaving the map view). */
   snap(t: Followable, world: CollisionWorld, inCar = false): void {
     this.camA = t.a;
     this.yaw = this.pitch = 0;
+    this.aim = 0;
+    this.glideT = 0;
     this.place(t, world, inCar);
     this.pos.copy(this.target);
     this.reach = Infinity;
@@ -97,6 +128,36 @@ export class ChaseCamera {
     this.stayInSight(t, world, 1);
     this.widen(1e3, 0);
     this.apply(t);
+  }
+
+  /** Aim over the shoulder, closer with the Aim button, or go back to trailing behind the player. */
+  setAim(v: AimView, t: Followable): void {
+    if (v === this.aim) return;
+    if (!v || !this.aim) {
+      // Glide over from where the picture is now (kept relative to the player).
+      this.glideT = GLIDE_S;
+      this.glidePos.copy(this.camera.position).sub(this.lookPt.set(t.x, t.y, t.z));
+      this.glideQuat.copy(this.camera.quaternion);
+      if (v) {
+        // Keep looking the same way.
+        this.camera.getWorldDirection(this.dir);
+        this.camA = Math.atan2(this.dir.x, this.dir.z);
+        this.el = Math.max(AIM_DOWN, Math.min(AIM_UP, Math.asin(Math.max(-1, Math.min(1, this.dir.y)))));
+        this.aimDist = this.aimReach = AIM_DIST[v];
+        this.eyes = t.crouched ? EYES_CROUCHED : EYES;
+        this.side = SHOULDER;
+      } else {
+        this.pos.copy(this.camera.position);
+        this.reach = Infinity;
+      }
+      this.yaw = this.pitch = 0;
+    }
+    this.aim = v;
+  }
+
+  /** The way the view points (forward = (sin, cos)). */
+  get heading(): number {
+    return this.camA + this.yaw;
   }
 
   /** Short camera shake after a crash (demo values 0.5 to 0.55). */
@@ -109,6 +170,11 @@ export class ChaseCamera {
    * look further down). `dragging` keeps the view where the finger left it.
    */
   look(yaw: number, pitch: number, dragging: boolean): void {
+    if (this.aim) {
+      this.camA = angDiff(this.camA - yaw, 0);
+      this.el = Math.max(AIM_DOWN, Math.min(AIM_UP, this.el - pitch));
+      return;
+    }
     // Heading grows to the left, so turning the view right lowers the angle.
     this.yaw = angDiff(this.yaw - yaw, 0);
     this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + pitch));
@@ -116,6 +182,14 @@ export class ChaseCamera {
   }
 
   update(dt: number, t: Followable, world: CollisionWorld, inCar = false): void {
+    if (this.aim) {
+      this.updateAim(dt, t, world);
+      this.glide(dt, t);
+      this.shiver(dt);
+      // Shots this frame go by this picture, not the last one.
+      this.camera.updateMatrixWorld();
+      return;
+    }
     this.camA += angDiff(t.a, this.camA) * Math.min(1, dt * (inCar ? 3.4 : 4.5));
     // Swing back behind you after letting go: always when driving, on foot once you walk.
     this.idle += dt;
@@ -130,17 +204,69 @@ export class ChaseCamera {
     this.stayInSight(t, world, dt);
     this.widen(dt, inCar && !this.calm ? speedFov(t.speed, (t.boostT ?? 0) > 0) : 0);
     this.apply(t);
-    if (this.shakeAmt > 0) {
-      this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.6);
-      this.camera.position.x += (Math.random() - 0.5) * this.shakeAmt;
-      this.camera.position.y += (Math.random() - 0.5) * this.shakeAmt;
+    this.glide(dt, t);
+    this.shiver(dt);
+  }
+
+  private shiver(dt: number): void {
+    if (this.shakeAmt <= 0) return;
+    this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.6);
+    this.camera.position.x += (Math.random() - 0.5) * this.shakeAmt;
+    this.camera.position.y += (Math.random() - 0.5) * this.shakeAmt;
+  }
+
+  /** On the way from one kind of camera to the other. */
+  private glide(dt: number, t: Followable): void {
+    if (this.glideT <= 0) return;
+    this.glideT = Math.max(0, this.glideT - dt);
+    const u = this.glideT / GLIDE_S, k = u * u * (3 - 2 * u); // 1 at the start, 0 when there
+    this.lookPt.set(t.x, t.y, t.z).add(this.glidePos);
+    this.camera.position.lerp(this.lookPt, k);
+    this.camera.quaternion.slerp(this.glideQuat, k);
+  }
+
+  /** Over the right shoulder, in front of any wall, never under the ground or through a ceiling. */
+  private updateAim(dt: number, t: Followable, world: CollisionWorld): void {
+    this.feet += (t.y - this.feet) * Math.min(1, dt * (Math.abs(t.y - this.feet) > 1.2 ? 30 : 10));
+    this.eyes += ((t.crouched ? EYES_CROUCHED : EYES) - this.eyes) * Math.min(1, dt * 10);
+    const scale = CAMERA_SCALE[settings().camera] * (this.camera.aspect < 1 ? 1.12 : 1);
+    this.aimDist += (AIM_DIST[this.aim] * scale - this.aimDist) * Math.min(1, dt * 12);
+    const a = this.camA, ce = Math.cos(this.el), f = this.dir.set(Math.sin(a) * ce, Math.sin(this.el), Math.cos(a) * ce);
+    const y = this.feet + this.eyes;
+    const rx = -Math.cos(a), rz = Math.sin(a);
+    // A wall beside the shoulder: back behind the head.
+    let side = SHOULDER;
+    for (let s = 0.2; s <= SHOULDER + 0.01; s += 0.2) {
+      if (!world.collide(t.x + rx * s, t.z + rz * s, AIM_ROOM, y).hit) continue;
+      side = Math.max(0, s - 0.2);
+      break;
     }
+    this.side = side < this.side ? side : this.side + (side - this.side) * Math.min(1, dt * 6);
+    const px = t.x + rx * this.side, pz = t.z + rz * this.side;
+    const top = world.ceilingAt(t.x, t.z, t.y);
+    let free = this.aimDist;
+    for (let m = 0.3; ; m += 0.3) {
+      const d = Math.min(m, this.aimDist);
+      const x = px - f.x * d, z = pz - f.z * d, cy = y - f.y * d;
+      if (world.collide(x, z, AIM_ROOM, cy).hit || cy < world.heightAt(x, z, cy + 0.5) + AIM_ROOM || (top !== null && cy > top - AIM_ROOM)) {
+        free = Math.max(0.15, d - 0.3);
+        break;
+      }
+      if (d >= this.aimDist) break;
+    }
+    // In at once (never behind a wall), back out gently.
+    this.aimReach = free < this.aimReach ? free : this.aimReach + (free - this.aimReach) * Math.min(1, dt * 5);
+    this.hidden = this.aimReach < (this.hidden ? 1 : 0.8);
+    this.widen(dt, this.aim === 2 ? AIM_ZOOM : 0);
+    this.camera.position.set(px - f.x * this.aimReach, y - f.y * this.aimReach, pz - f.z * this.aimReach);
+    this.lookPt.copy(this.camera.position).add(f);
+    this.camera.lookAt(this.lookPt);
   }
 
   /** Open the picture up as you go faster, so speed is felt; it closes again gently. */
   private widen(dt: number, want: number): void {
-    this.wide += (want - this.wide) * Math.min(1, dt * 2.6);
-    if (want === 0 && this.wide < 0.05) this.wide = 0;
+    this.wide += (want - this.wide) * Math.min(1, dt * (this.aim || this.wide < 0 ? 12 : 2.6));
+    if (want === 0 && Math.abs(this.wide) < 0.05) this.wide = 0;
     const fov = baseFov(this.camera.aspect) + this.wide;
     if (Math.abs(fov - this.camera.fov) < 0.01) return;
     this.camera.fov = fov;

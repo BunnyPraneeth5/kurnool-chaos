@@ -78,7 +78,8 @@ const SECTIONS: Section[] = [
         [k('hand'), 'Run (on foot), handbrake and drift (in a vehicle)'],
         [k('jump'), 'Jump (on foot; jump at a vehicle to climb onto its roof), handbrake in a vehicle'],
         [k('crouch'), 'Crouch or stand up; while running: a dodge roll'],
-        [k('attack'), 'Punch, swing, shoot or throw (throws go to the crosshair; laptops can also click)'],
+        [k('attack'), 'Punch, swing, shoot or throw. With a gun or something to throw, click once to aim with the mouse, then click'],
+        [k('aim'), 'Gun: closer view, slower walk (or hold the right mouse button)'],
         [k('weapon'), 'Next weapon (1 to 9 pick from the weapon wheel when it is open)'],
         [k('emote'), 'Emote wheel: wave, dance, point, namaste (1 to 4)'],
         [k('horn'), 'Horn (in a vehicle)'],
@@ -107,7 +108,7 @@ const SECTIONS: Section[] = [
         h('h3', '', 'Phone'),
         LIST([
           'Left thumb: the joystick. Up and down walk or drive, left and right turn.',
-          'Right thumb: round buttons that change with what you are doing. On foot: Attack (it says Punch, Swing, Shoot or Throw), Jump, Crouch, Run, the weapon button (tap: next weapon, hold: weapon wheel) and Get in (gold, only when a vehicle or a friend is close). Driving: Drift, Horn, Get out, Shoot when you hold a gun, and Boost in Chor–Police rounds.',
+          'Right thumb: round buttons that change with what you are doing. On foot: Attack (it says Punch, Swing, Shoot or Throw), Jump, Crouch, Run, Aim (only with a gun: a closer, calmer view), the weapon button (tap: next weapon, hold: weapon wheel) and Get in (gold, only when a vehicle or a friend is close). Driving: Drift, Horn, Get out, Shoot when you hold a gun, and Boost in Chor–Police rounds.',
           'Mobiles play sideways. On Android, Play goes full screen and turns the screen by itself; on an iPhone turn it yourself.',
           'On foot and driving have their own button layouts.',
           'Drag anywhere on the right side of the screen to look around. While driving the view swings back behind you a moment after you let go.',
@@ -148,7 +149,8 @@ const SECTIONS: Section[] = [
         food,
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
-          'Aim: where the camera looks. On phones aim assist picks the person or vehicle in front of you; drag on the right of the screen to look and aim.', 'Throwing: with a balloon, tomato or firecracker out you get a crosshair, and the Throw button says what and how many (🎈 Water balloon ×5). Phones: the crosshair is in the middle; drag on the right of the screen to aim, tap Throw. Laptops: the mouse is the crosshair, click (or F) to throw, right-drag to turn the view. A friend, person or vehicle near the crosshair gets a gold ring: the throw goes to them. Hold to see the arc and the landing circle, let go to throw.',
+          'Aim: shots and throws go to the crosshair in the middle, up and down too. With a gun or something to throw in hand you step sideways and backwards, and the view stays where you put it. Phones: hold Shoot or Throw and slide the same thumb to aim, or drag on the right of the screen. Laptops: click once and the mouse aims; the left button attacks, the right one brings the view closer, Esc frees the mouse. The crosshair turns gold on somebody it will hit, and red when a wall is in the way of your gun. Close to an enemy it helps a little.',
+          'Throwing: hold to see the arc and the landing circle, let go to throw. The gold ring is who it goes to, a little ahead if they run. Changed your mind? Phones: slide to Cancel. Laptops: right click.',
           'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a hospital bill and get up at the nearest hospital (white HOSPITAL signs) with full health. There are ten hospitals, and an auto or a bike always waits where you get up. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',
           'Police stars (up to 5): 1 star is one bike cop, at 2 a jeep joins and officers get out with lathis, at 3 they have pistols and block the road ahead, at 4 the black team comes, at 5 their armoured van too. To escape, break their line of sight and hide: the stars blink while they cool, one at a time. Losing them all pays an escape bonus for the highest star you reached. In a room, friends can ram and wreck the cops chasing you.',

@@ -11,12 +11,13 @@ import { setCopLook } from '../police/look';
 import {
   PEOPLE_BUBBLE_M, PEOPLE_DESPAWN_M, SEND_RANGE_M, VEHICLE_BUBBLE_M, VEHICLE_DESPAWN_M, anyFriendNear, keeper, ownerFor, planOwned, shouldAdopt, type Member,
 } from './owners';
-import { MAX_HANDOVERS, type Report, type WireCar, type WireOfficer, type WirePed, type WireThrow, type WorldFields } from './worldWire';
+import { MAX_CARS, MAX_HANDOVERS, MAX_OFF, MAX_PEDS, type Report, type WireCar, type WireOfficer, type WirePed, type WireThrow, type WorldFields } from './worldWire';
 import { GANG_LOOK, OFFICER_KINDS, officerLook, riderLook } from '../people/cast';
 import { OnFootPlayer } from '../player/onFoot';
 import { NO_ACTS } from './acts';
 import type { DrawnPed, Ped } from '../ai/pedestrians';
 import { Track } from './track';
+import { SendPlan, walkSpeed, type Moving } from './sendPlan';
 
 // The shared world in a room (Phase S, ARCHITECTURE: Shared world). Each phone runs the
 // life around its own player; this packs what we run into our state message, draws
@@ -135,7 +136,7 @@ export class GhostCar implements Bumper {
 
   /** Put it where its owner had it, `delayMs` ago, plus our fading knock. */
   place(dt: number, senderNow: number | null, delayMs: number): void {
-    const s = senderNow === null ? null : this.track.sample(senderNow - delayMs);
+    const s = senderNow === null ? null : this.track.draw(senderNow - delayMs);
     if (!s) return;
     // Our knock holds until the owner's echo shows it, then fades (no slide back and forth).
     if (this.holdLeft > 0) this.holdLeft -= dt;
@@ -194,7 +195,7 @@ export class GhostPed implements DrawnPed {
   ) {}
 
   place(dt: number, senderNow: number | null, delayMs: number): void {
-    const s = senderNow === null ? null : this.track.sample(senderNow - delayMs);
+    const s = senderNow === null ? null : this.track.draw(senderNow - delayMs);
     if (!s) return;
     if (this.seed) {
       [this.bx, this.bz] = blendFrom(this.seed, s);
@@ -256,7 +257,7 @@ export interface WorldHooks {
   /** A friend's clock at our local time, or null. */
   senderTime: (id: string, nowMs: number) => number | null;
   /** How far in the past friends are drawn (ms). */
-  delayMs: () => number;
+  delayMs: (from?: string) => number;
   /** When a player joined the room (the earlier joiner keeps a thing two phones run), null if gone. */
   joinedAt: (id: string) => number | null;
 }
@@ -286,6 +287,10 @@ export class SharedWorld {
   private planT = 0;
   /** Things on our last message: kept on until a bit past the send range. */
   private sentIds = new Set<number>();
+  /** Which of them go on which message. */
+  private readonly plans = new SendPlan();
+  /** Ids friends should drop, said on a few messages in a row (one may be lost). */
+  private dropped: { id: number; left: number }[] = [];
   /** Traffic a player took (borrowed or carjacked): ignored if a phone still sends it a moment longer. */
   private readonly gone = new Map<number, number>();
   /** Friends' vehicles we took just now (local ms): a friend taking one at the same moment may win it. */
@@ -330,6 +335,12 @@ export class SharedWorld {
     if (f.th) throws.unshift(...f.th.slice(0, Math.max(0, 4 - throws.length)));
     if (f.rep) this.reports.unshift(...f.rep);
     this.reports.length = Math.min(this.reports.length, 32);
+    this.resend();
+  }
+
+  /** Someone needs to hear of everything we run: it all goes on the next message. */
+  resend(): void {
+    this.plans.reset();
   }
 
   private build(consume: boolean): WorldFields {
@@ -388,13 +399,35 @@ export class SharedWorld {
       if (ok) sent.add(id);
       return ok;
     };
+    // Traffic and people take turns (sendPlan.ts), what is near a friend first. Anything that
+    // changes phones goes on every message: both sides need its row.
+    const plans = this.plans;
+    plans.begin(now);
+    const moving = new Set(ho.map((h) => h[0]));
+    const due = <T extends { id: number; x: number; z: number }>(all: T[], as: (w: T) => Moving, max: number): T[] => {
+      const list: { w: T; m: Moving; n: number }[] = [];
+      for (const w of all) {
+        const m = as(w);
+        const n = moving.has(w.id) ? 4 : plans.need(w.id, m, Math.min(...friends.map((f) => Math.hypot(f.x - w.x, f.z - w.z))), now);
+        if (n > 0) list.push({ w, m, n });
+      }
+      if (list.length > max) list.sort((a, b) => b.n - a.n);
+      return list.slice(0, max).map(({ w, m }) => {
+        if (consume) plans.sent(w.id, m, now);
+        return w;
+      });
+    };
+    const traffic: WireCar[] = [];
+    for (const c of this.game.life.traffic.cars) if (seen(c.nid, c.x, c.z)) traffic.push(wireCar(c, false, false));
     const cars: WireCar[] = [];
-    for (const c of this.game.life.traffic.cars) if (seen(c.nid, c.x, c.z)) cars.push(wireCar(c, false, false));
     // Our cops, roadblocks and officers (task S.5): friends near the chase see it.
     for (const c of this.game.life.cops.cops) if (c.nid >= 0 && seen(c.nid, c.x, c.z)) cars.push(wireCar(c, true, c.block));
     // The boss's SUV travels like any vehicle (task A.7a).
     const suv = this.game.combat.bossCar;
     if (suv && suv.nid >= 0 && !document.hidden && seen(suv.nid, suv.x, suv.z)) cars.push(wireCar(suv, false, false));
+    // Cops and the boss's SUV are on every message.
+    for (const c of cars) moving.add(c.id);
+    cars.push(...due(traffic, (c) => ({ x: c.x, z: c.z, h: c.h, v: c.v, look: Math.round(c.hp) | (c.wreck ? 128 : 0) | (c.blown ? 256 : 0) | (c.people << 9) | (c.dents << 11) }), Math.max(0, MAX_CARS - cars.length)));
     if (cars.length) out.cars = cars;
     const offs: WireOfficer[] = [];
     for (const o of this.game.combat.officers.list) {
@@ -410,11 +443,23 @@ export class SharedWorld {
     const gang = this.game.combat.gang;
     if (gang && document.hidden) gang.hide();
     else if (gang?.mode === 'run' && friends.some((f) => gang.away(f.x, f.z) < SEND_RANGE_M)) out.gang = gang.wire() ?? undefined;
-    const peds: WirePed[] = [];
+    const people: WirePed[] = [];
     const inRoad = new Set(this.game.life.peds.inRoadPeds);
-    for (const p of this.game.life.peds.peds) if (seen(p.nid, p.x, p.z)) peds.push(wirePed(p, inRoad.has(p)));
+    for (const p of this.game.life.peds.peds) if (seen(p.nid, p.x, p.z)) people.push(wirePed(p, inRoad.has(p)));
+    const peds = due(people, (p) => {
+      // Friends work out how fast they walk from the last two places.
+      const l = plans.lastOf(p.id);
+      return { x: p.x, z: p.z, h: p.a, v: l && !p.down ? walkSpeed(l, p, now - l.at) : 0, look: (p.down ? 1 : 0) | (p.run ? 2 : 0) | (p.road ? 4 : 0) };
+    }, MAX_PEDS);
     if (peds.length) out.peds = peds;
-    if (consume) this.sentIds = sent;
+    if (sent.size) out.part = true; // else: nothing of ours is there any more
+    if (consume) {
+      for (const id of this.sentIds) if (!sent.has(id)) this.dropped.push({ id, left: 3 });
+      this.dropped = this.dropped.filter((d) => d.left > 0 && !sent.has(d.id)).slice(-MAX_OFF);
+      if (this.dropped.length) out.off = this.dropped.map((d) => (d.left--, d.id));
+      plans.keep(sent);
+      this.sentIds = sent;
+    }
     return out;
   }
 
@@ -476,6 +521,9 @@ export class SharedWorld {
     const switchTo = (id: number, seen: number): boolean => claims.has(id) || recvMs - seen > ORPHAN_MS;
     const cars = world?.cars ?? [];
     const here = new Set<number>();
+    /** Copies of this friend's things to let go: not on a full message, or named as gone, or out of our view. */
+    const off = new Set(world?.off), far = new Set<number>();
+    const over = (id: number, named: ReadonlySet<number>): boolean => (world?.part ? off.has(id) || far.has(id) : !named.has(id));
     for (const c of cars) {
       if (this.gone.has(c.id)) continue; // someone took it: its phone lets go in a moment
       const mine = this.game.life.traffic.cars.find((q) => q.nid === c.id);
@@ -500,7 +548,10 @@ export class SharedWorld {
       }
       let g = this.cars.get(c.id);
       if (g && g.from !== from && !switchTo(c.id, g.seen)) continue;
-      if (!inView(c.x, c.z, VIEW_CARS_M, !!g)) continue;
+      if (!inView(c.x, c.z, VIEW_CARS_M, !!g)) {
+        far.add(c.id);
+        continue;
+      }
       here.add(c.id);
       const seed = letGo.get(c.id);
       if (!g) {
@@ -523,7 +574,7 @@ export class SharedWorld {
       g.seen = recvMs;
     }
     // Whatever this friend ran and no longer sends is gone (driven off, handed on).
-    for (const [id, g] of this.cars) if (g.from === from && !here.has(id)) this.dropCar(id);
+    for (const [id, g] of this.cars) if (g.from === from && over(id, here)) this.dropCar(id);
     const peds = world?.peds ?? [];
     const herePeds = new Set<number>();
     for (const p of peds) {
@@ -540,7 +591,10 @@ export class SharedWorld {
       }
       let g = this.peds.get(p.id);
       if (g && g.from !== from && !switchTo(p.id, g.seen)) continue;
-      if (!inView(p.x, p.z, VIEW_PEDS_M, !!g)) continue;
+      if (!inView(p.x, p.z, VIEW_PEDS_M, !!g)) {
+        far.add(p.id);
+        continue;
+      }
       herePeds.add(p.id);
       const seed = letGo.get(p.id);
       if (!g) {
@@ -555,10 +609,11 @@ export class SharedWorld {
         g.seed = { x: g.x, z: g.z };
       }
       g.info = p;
-      g.track.push({ t, x: p.x, z: p.z, y: p.y, h: p.a, v: 0 });
+      const l = g.track.last;
+      g.track.push({ t, x: p.x, z: p.z, y: p.y, h: p.a, v: l && !p.down ? walkSpeed(l, p, t - l.t) : 0 });
       g.seen = recvMs;
     }
-    for (const [id, g] of this.peds) if (g.from === from && !herePeds.has(id)) this.peds.delete(id);
+    for (const [id, g] of this.peds) if (g.from === from && over(id, herePeds)) this.peds.delete(id);
     const hereOffs = new Set<number>();
     for (const o of world?.offs ?? []) {
       if (this.game.combat.officers.list.some((q) => q.nid === o.id)) continue;
@@ -584,7 +639,7 @@ export class SharedWorld {
       this.onHeat(from, stars);
     }
     if (world?.rep) for (const r of world.rep) this.apply(r, from, recvMs);
-    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs() * 0.8, th, from });
+    if (world?.th) for (const th of world.th) this.throwQueue.push({ at: recvMs + this.hooks.delayMs(from) * 0.8, th, from });
   }
 
   /** A friend left the room: their copies go (task S.7 lets the nearest player carry on). */
@@ -642,7 +697,7 @@ export class SharedWorld {
         this.dropCar(id);
         continue;
       }
-      g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
+      g.place(dt, this.hooks.senderTime(g.from, nowMs), this.hooks.delayMs(g.from));
       this.carBumpers.push(g); // burnt-out shells are still in the way
     }
     this.pedList.length = 0;
@@ -653,14 +708,14 @@ export class SharedWorld {
         this.peds.delete(id);
         continue;
       }
-      g.place(dt, this.hooks.senderTime(g.from, nowMs), delay);
+      g.place(dt, this.hooks.senderTime(g.from, nowMs), this.hooks.delayMs(g.from));
       this.pedList.push(g);
       // Our traffic stops for friends' people in the road, as for ours.
       if (g.info.road) inRoad.push({ body: { x: g.x, z: g.z, a: g.a, type: 'bike' }, down: g.down });
     }
     this.game.life.peds.extra = this.pedList;
     const gang = this.game.combat.gang;
-    if (gang?.mode === 'watch') gang.watch(dt, this.hooks.senderTime(gang.from, nowMs), delay);
+    if (gang?.mode === 'watch') gang.watch(dt, this.hooks.senderTime(gang.from, nowMs), this.hooks.delayMs(gang.from));
     this.officerList.length = 0;
     for (const [id, g] of this.offs) {
       if (nowMs - g.seen > GHOST_STALE_MS) {
@@ -668,7 +723,7 @@ export class SharedWorld {
         continue;
       }
       const f = g.fig;
-      if (g.place(dt, this.hooks.senderTime(g.from, nowMs), delay)) this.onOfficerShot(f.x, f.y, f.z, f.a);
+      if (g.place(dt, this.hooks.senderTime(g.from, nowMs), this.hooks.delayMs(g.from))) this.onOfficerShot(f.x, f.y, f.z, f.a);
       this.officerList.push(g);
     }
   }

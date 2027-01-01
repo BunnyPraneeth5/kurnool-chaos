@@ -1252,6 +1252,7 @@ body.touch #fps {
 #ctl .b-attack {
   background: rgb(232 69 44 / 0.72);
 }
+#ctl .b-aim.on,
 #ctl .b-crouch.on {
   background: rgb(var(--cream-rgb) / 0.4);
   border-color: var(--cream);
@@ -1449,17 +1450,26 @@ body.mapview #bossbar {
   background: radial-gradient(circle at 50% 50%, transparent 30%, rgb(216 52 28 / 0.35) 65%, rgb(160 20 10 / 0.6));
 }
 
-/* Throw crosshair (task P.1): a ring, gold when locked on, with the item under it. */
+/* The crosshair: a cross for guns, a ring for throws; gold on somebody, red behind a wall. */
 #crosshair {
+  --c: #fff;
   position: fixed;
-  left: 0;
-  top: 0;
+  left: 50%;
+  top: 50%;
   z-index: 6;
   pointer-events: none;
-  will-change: transform;
 }
-#crosshair[hidden] {
+#crosshair[hidden],
+#crosshair span[hidden],
+#hitnum[hidden],
+#throwcancel[hidden] {
   display: none;
+}
+#crosshair.locked {
+  --c: var(--yellow);
+}
+#crosshair.blocked {
+  --c: var(--red-2);
 }
 #crosshair i {
   position: absolute;
@@ -1467,29 +1477,39 @@ body.mapview #bossbar {
   top: -17px;
   width: 34px;
   height: 34px;
-  border: 3px solid #fff;
+  border: 3px solid var(--c);
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(0, 0, 0, 0.35);
-  transition: transform 0.12s, border-color 0.12s;
+  transition: transform 0.12s;
 }
 #crosshair i::after {
   content: '';
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--c);
   box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.5);
 }
-#crosshair.locked i {
-  border-color: var(--yellow);
-  transform: scale(1.25);
+#crosshair.gun i {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+  background:
+    linear-gradient(var(--c), var(--c)) 50% 0 / 2.5px 10px no-repeat,
+    linear-gradient(var(--c), var(--c)) 50% 100% / 2.5px 10px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 50% / 10px 2.5px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 50% / 10px 2.5px no-repeat;
 }
-#crosshair.locked i::after {
-  background: var(--yellow);
+#crosshair.locked i {
+  transform: scale(1.2);
+}
+#crosshair.blocked i {
+  transform: rotate(45deg) scale(0.8);
 }
 #crosshair span {
   position: absolute;
@@ -1503,8 +1523,46 @@ body.mapview #bossbar {
   border-radius: 10px;
   background: rgb(var(--ink-rgb) / 0.6);
 }
-body.aiming #gl {
-  cursor: none;
+/* While aiming the hit cross sits on the crosshair. */
+body.aiming #hitmark {
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+}
+#hitnum {
+  position: fixed;
+  left: calc(50% + 24px);
+  top: calc(50% - 30px);
+  pointer-events: none;
+  font: 800 16px/1 var(--font-ui);
+  color: var(--yellow);
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+}
+/* Slide the thumb here to not throw after all (above Run, under the minimap's edge). */
+#throwcancel {
+  position: fixed;
+  right: calc(env(safe-area-inset-right) + 118px);
+  bottom: calc(env(safe-area-inset-bottom) + 176px);
+  z-index: 7;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  pointer-events: none;
+  font: 700 9px/1 var(--font-ui);
+  color: var(--cream);
+  border: 2px solid var(--red-2);
+  background: rgb(var(--ink-rgb) / 0.7);
+}
+#throwcancel.over {
+  background: var(--red);
+  transform: scale(1.15);
+}
+body:not(.touch) #throwcancel {
+  display: none;
 }
 
 /* ---- Start screen (U.2, redesigned 2026-12-05). Phones: a one-screen game menu; the page
@@ -3272,14 +3330,10 @@ body.touch.menuopen #mapbox > :not(#money) {
   visibility: hidden;
 }
 
-/* The map credit stays readable beside the phone. */
-@media (max-height: 559px) {
-  body.menuopen #credit {
-    right: auto;
-    left: max(12px, env(safe-area-inset-left));
-    max-width: calc(100vw - 250px);
-    text-align: left;
-  }
+/* While playing, the map credit is not on the screen (Bunny, 2027-01-02): it is on the start
+   screen, the full map, in About and on saved photos. */
+body:has(#status[hidden]) #credit {
+  display: none;
 }
 
 /* An upright mobile during the game (src/ui/landscape.ts). */
@@ -4407,7 +4461,7 @@ body.mapview #bill {
   color: var(--yellow);
 }
 
-/* ---- Camera and gallery (F.12). Photo mode hides the HUD; the map credit stays. ---- */
+/* ---- Camera and gallery (F.12). Photo mode hides the HUD; photos carry the map credit. ---- */
 body.photomode > :not(#gl, #photobar, #photoflash, #credit) {
   visibility: hidden !important;
 }
@@ -5455,4 +5509,18 @@ body.touch #missionbar b {
 }
 #menu button.gpmode:disabled {
   opacity: 0.45;
+}
+
+/* Delay display of the Cloudflare rooms test */
+#netstat {
+  position: fixed;
+  bottom: max(2px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  font: 11px ui-monospace, monospace;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  z-index: 5;
 }

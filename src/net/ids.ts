@@ -29,6 +29,63 @@ export function newPlayerId(): string {
   return randomChars(10, 'abcdefghijklmnopqrstuvwxyz0123456789');
 }
 
+// Rooms on Cloudflare: whoever reloads, or opens the room again soon after the browser closed it,
+// is the same player. The id belongs to this tab (sessionStorage); for a tab that was closed, this
+// phone remembers it for 2 minutes more. Two tabs open at once stay two players.
+const ID_STORE = 'kc.player';
+const ID_KEEP_MS = 2 * 60 * 1000;
+/** A tab that is open says so at least this often (background tabs are slow). */
+const ID_OPEN_MS = 5000;
+
+interface KeptId {
+  code: string;
+  id: string;
+  /** last sign of life; `open`: the page was still there then */
+  at: number;
+  open: boolean;
+}
+
+function readKept(store: Storage): KeptId | null {
+  const v = JSON.parse(store.getItem(ID_STORE) ?? 'null') as KeptId | null;
+  return v && typeof v.code === 'string' && /^[a-z0-9]{10}$/.test(v.id) && typeof v.at === 'number' ? v : null;
+}
+
+/** Our id for this room: the one we had there a moment ago, or a new one. */
+export function playerIdFor(code: string, now = Date.now()): string {
+  let id = '';
+  try {
+    const mine = readKept(sessionStorage), last = readKept(localStorage);
+    if (mine?.code === code && now - mine.at < ID_KEEP_MS) id = mine.id;
+    else if (last?.code === code && now - last.at < ID_KEEP_MS && (!last.open || now - last.at > ID_OPEN_MS)) id = last.id;
+  } catch {
+    // private mode: a reload is a new player
+  }
+  id ||= newPlayerId();
+  keepPlayerId(code, id, true, now);
+  return id;
+}
+
+/** We are still here (every few seconds), or our page goes away now (`open` false). */
+export function keepPlayerId(code: string, id: string, open = true, now = Date.now()): void {
+  try {
+    const text = JSON.stringify({ code, id, at: now, open } satisfies KeptId);
+    sessionStorage.setItem(ID_STORE, text);
+    localStorage.setItem(ID_STORE, text);
+  } catch {
+    // private mode: a reload is a new player
+  }
+}
+
+/** We left on purpose, or were removed: next time we are somebody new. */
+export function dropPlayerId(): void {
+  try {
+    sessionStorage.removeItem(ID_STORE);
+    localStorage.removeItem(ID_STORE);
+  } catch {
+    // private mode: nothing was kept
+  }
+}
+
 /** Trims, drops control characters and caps the length. Shown with textContent only. */
 export function cleanNick(raw: unknown): string {
   if (typeof raw !== 'string') return '';
