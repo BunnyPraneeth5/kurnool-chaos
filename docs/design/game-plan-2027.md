@@ -9,7 +9,19 @@ Written down one by one while Bunny and Claude talk, so nothing gets lost. **Dis
 
 This file is the hand-over. It was written on 2 January 2027 from a long talk with Bunny. Read `CLAUDE.md` and the top of `PROGRESS.md` too.
 
-**First step:** do not build yet. Ask Bunny which number to settle, talk it through, write the answer here, then go to the next. Use they/them for Bunny, and short, simple words.
+**Who does what** (Bunny, 2 January 2027)
+
+| Session | Numbers | Keeps to |
+|---|---|---|
+| **Cloud: gameplay** | 10 police vehicle, 11 and 12 aiming, 13 game modes | `src/combat/`, `src/ai/`, `src/modes/`, and what they need in `src/game.ts` and `src/ui/` |
+| **Laptop: designs** | 1 to 8 buildings and areas, 14 colours, 15 landing page | `src/civic/`, `src/map/`, `src/world/`, `src/ui/landing.ts`, `index.html` |
+| **Cloudflare** | rooms | `src/net/`, `src/main.ts`, `package.json`, `vite.config.ts` |
+
+Number 9, suggested: the laptop makes how each territory looks, the cloud makes how its gang and boss play, one area at a time after the looks are agreed.
+
+If you are the cloud session: work only on 10 to 13. Start with aiming (suggested). Your own branch: `bunny/gameplay`, made from this one. Commit and push to it often, never to `main` (it goes live by itself) unless Bunny says so. Change nothing in `src/net/`; anything that needs a new room message waits until the Cloudflare branch is joined. Write decisions only under 10 to 13 here, so the two copies of this file join easily.
+
+**First step:** do not build yet. Ask Bunny which of your numbers to settle, talk it through, write the answer here, then go to the next. Use they/them for Bunny, and short, simple words.
 
 **State**
 - Live on `main` (https://kurnool-chaos.vercel.app/): six villas, 10 hospitals, 8 government buildings, 9 government schools and colleges, the phone shop, Brawl and Team Deathmatch.
