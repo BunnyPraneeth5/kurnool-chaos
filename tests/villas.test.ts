@@ -4,6 +4,7 @@ import { CollisionWorld } from '../src/map/collision';
 import { RoadIndex } from '../src/map/roadIndex';
 import { DEPTH, HALF, LOTS, VILLA_COUNT, inVillas, lotPoint, villaAt, villaDoor, villaDrives, villaPlan, villaWalls } from '../src/map/villas';
 import { spawnParkedVehicles } from '../src/vehicles/parked';
+import { MAX_SHARED } from '../src/net/interp';
 import { areaStart } from '../src/world/areas';
 import { Health, HOME_OFF_S } from '../src/combat/health';
 import { pointInRing } from '../src/util/rng';
@@ -53,8 +54,8 @@ describe('the villas', () => {
 
   it('its vehicle stands free on the drive and can leave by the gate, and a bus fits through', () => {
     const list = spawnParkedVehicles(map, roads, world);
-    expect(list.length).toBeLessThan(64); // numbers travel in 6 bits
-    const own = list.slice(-VILLA_COUNT - 10, -10); // then two at the boss's palace and eight in the parking lots
+    expect(list.length).toBeLessThan(MAX_SHARED);
+    const own = list.slice(-VILLA_COUNT - 18, -18); // then two at the boss's palace, eight in the parking lots and eight at the Collectorate
     villaDrives(map).forEach((d, i) => {
       expect(Math.hypot(own[i].x - d.x, own[i].z - d.z)).toBeLessThan(0.01);
       const l = LOTS[i];

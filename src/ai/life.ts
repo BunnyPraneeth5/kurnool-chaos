@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { civicGuards } from '../civic/vehicles';
 import type { CollisionWorld } from '../map/collision';
 import type { MapData } from '../map/types';
 import type { Bumper } from '../vehicles/hull';
@@ -60,8 +61,12 @@ export class Life {
   /** Network ids for everything this screen spawns (Phase S); a room sets our slot. */
   private ids = new IdSource(0);
 
+  /** Constables who stand guard at public buildings. */
+  private readonly guards: readonly { x: number; z: number }[];
+
   constructor(map: MapData, scene: THREE.Scene, private readonly world: CollisionWorld, trafficCount: number, pedCount: number) {
     this.graph = new RoadGraph(map);
+    this.guards = civicGuards(map);
     setRoadsUnderfoot((x, z, margin) => {
       const road = this.graph.roadAt(x, z, margin);
       return road && roadY(road.kind, false);
@@ -206,11 +211,12 @@ export class Life {
   /**
    * A crime at `at`. No star yet: the police see it themselves and react, or a person who saw
    * it rings them, or nobody saw it and nothing happens. `victim` is too busy to ring.
+   * `known`: the police hear of it whoever saw it (the Collector's own car).
    */
-  crime(kind: Crime, at: { x: number; z: number }, victim: Person | null = null): void {
+  crime(kind: Crime, at: { x: number; z: number }, victim: Person | null = null, known = false): void {
     if (this.calm) return;
     const heat = this.cops.heat;
-    if (againstPolice(kind) || (starsAfter(kind, heat) > heat && this.policeSee(at))) {
+    if (againstPolice(kind) || (starsAfter(kind, heat) > heat && (known || this.policeSee(at)))) {
       if (this.law.spotted(kind, heat)) this.news.push('shout');
       return;
     }
@@ -232,6 +238,7 @@ export class Life {
   /** Do the police have a clear view of this place? */
   private policeSee(at: { x: number; z: number }): boolean {
     if (this.cops.cops.some((c) => c.wreck <= 0 && this.sees(c.x, c.z, at, POLICE_SEE_M))) return true;
+    if (this.guards.some((g) => this.sees(g.x, g.z, at, POLICE_SEE_M))) return true;
     if (this.moreEyes().some((o) => this.sees(o.x, o.z, at, POLICE_SEE_M))) return true;
     // The traffic policeman looks over his own (solid) stand.
     return this.junctions.near(at.x, at.z, POLICE_SEE_M).some((j) => {

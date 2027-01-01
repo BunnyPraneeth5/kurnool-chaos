@@ -12,7 +12,7 @@ import { Person, setPeopleDetail, type Look } from '../../../../src/people/figur
 import { buildVehicleMesh, seatedFigure, setRider, type BodyId } from '../../../../src/vehicles/models';
 import type { VehicleType } from '../../../../src/vehicles/params';
 import { surface, usePbr } from '../../../../src/world/surfaces';
-import { dice, fade, Wear } from './wear';
+import { dice, fade, Wear } from '../../../../src/civic/wear';
 
 const Q = new URLSearchParams(location.search), MIX = (Q.get('wear') ?? 'mix') === 'mix', L = (MIX ? 2 : Number(Q.get('wear'))) as 1 | 2 | 3, VIEW = Q.get('view') ?? 'street';
 /** One of three, by the amount of wear. */
@@ -32,7 +32,7 @@ setTerrain(new Terrain({ file: 'flat', x0: -600, z0: -600, cell: 600, w: 3, h: 3
 const CREAM = 0xf0e3bf, PALE = 0xf7efda, SHADE = 0xc3b48f, PINK = 0xd8928c, ROSE = 0xe7b0a8, HOLE = 0x7c4446, BAND = 0x8a2f33, BLUE = 0x1f3f9a, SALMON = 0xcd8a6e, TEAL = 0x3f7f78, CAP = 0xcfc09a, RUST = 0x8a4a26;
 const F = 3.9, N = 4, TOP = F * N, GATE_B = -58, GATE_C = 45;
 const sheet = new Sheet(2048, 1024), kit = (): Kit => new Kit(sheet, true, 64, true);
-const p: CivicPlan = { house: kit(), yard: kit(), solids: [], floors: [], jeeps: [], bikes: [], foot: [0, -20], rise: 0, deep: -0.6 };
+const p: CivicPlan = { house: kit(), yard: kit(), solids: [], floors: [], jeeps: [], bikes: [], marks: [], people: [], foot: [0, -20], rise: 0, deep: -0.6 };
 const h = p.house, y = p.yard, wear = new Wear(), r = dice(42), scene = new THREE.Scene();
 const between = (a: number, b: number): number => a + (b - a) * r();
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { solid, surface } from '../world/surfaces';
 import { hdrUniform } from '../world/hdr';
-import { VEHICLES, type VehicleType } from './params';
+import { COLLECTOR_WHITE, OFFICER_WHITE, VEHICLES, type VehicleType } from './params';
 import { playerLook, seated, type Look, type SeatPose } from '../people/figure';
 import { softBox } from '../world/soft';
 import { policeShape, policeWriting, isPoliceBody, POLICE_BODIES, POLICE_SEATS, type PoliceBody } from '../police/fleet';
@@ -35,7 +35,7 @@ const BODY: Record<VehicleType, LookId> = {
 };
 /** Half of the car colours are the small car, the green bus is the express, and only the boss drives a white SUV. Same on every screen. */
 const BY_COLOUR: Partial<Record<VehicleType, Record<number, LookId>>> = {
-  car: { 0xe4573d: 'smallCar', 0xf2b33d: 'smallCar', 0x49b08c: 'smallCar', 0xf08a5d: 'smallCar' },
+  car: { 0xe4573d: 'smallCar', 0xf2b33d: 'smallCar', 0x49b08c: 'smallCar', 0xf08a5d: 'smallCar', [OFFICER_WHITE]: 'officerCar', [COLLECTOR_WHITE]: 'collectorCar' },
   bus: { 0x2f7d5a: 'expressBus' },
   suv: { 0xffffff: 'bossSuv' },
 };

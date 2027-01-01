@@ -30,7 +30,7 @@ export const PLACES = [
   { id: 'highway', group: 'hospital', name: 'Merupu Chavadi Hospital', at: [-1835.1, -5506.1, -2.236], plot: [38, 28] },
   { id: 'bones', group: 'hospital', name: 'Vennela Veedhi Orthopaedic Hospital', at: [1767.8, -2064, -2.649], plot: [24, 18] },
 
-  { id: 'collectorate', group: 'office', name: 'Kurnool District Collectorate', at: [2322.3, -982.4, -1.684], plot: [120, 80] },
+  { id: 'collectorate', group: 'office', name: 'Kurnool District Collectorate', at: [2312.1, -981.5, -1.684], plot: [198, 104] },
   { id: 'municipal', group: 'office', name: 'Kurnool Municipal Corporation', at: [2218.1, -3096.6, 2.954], plot: [78, 52] },
   { id: 'court', group: 'office', name: 'Kurnool District Court', at: [2998.2, -3085.5, 3.029], plot: [62, 50] },
   { id: 'post', group: 'office', name: 'Kurnool Post Office', at: [2971, -2652.5, -2.583], plot: [38, 32] },

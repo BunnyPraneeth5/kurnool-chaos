@@ -44,7 +44,7 @@ import { setCopBody, setCopLamps, setRider } from './vehicles/models';
 import { Cop } from './ai/cops';
 import type { Moving } from './world/speedBlur';
 import { hullDistance, type Bumper } from './vehicles/hull';
-import { VEHICLES, vehicleColour, type VehicleType } from './vehicles/params';
+import { COLLECTOR_WHITE, OFFICER_WHITE, VEHICLES, vehicleColour, type VehicleType } from './vehicles/params';
 import { GhostCar } from './net/sharedWorld';
 import type { Pose } from './net/interp';
 import { Life, type LawNews } from './ai/life';
@@ -1153,6 +1153,7 @@ export class Game {
         }
         near.va = near.a;
         this.sit(near);
+        this.tookOfficial(near);
       } else if (near instanceof Cop) this.stealSuv(near);
       else if (isGhostCar(near)) this.borrowGhost(near, 'borrowed');
       else this.borrow(near, 'borrowed');
@@ -1377,6 +1378,14 @@ export class Game {
       this.toldType.add(c.type);
       this.hud.toast(c.type === 'sports' ? 'Sports car! Hand button tho drift cheyyi' : 'Ambulance! Horn button: siren on / off');
     }
+  }
+
+  /** An officer's car taken from its own place: a crime if somebody sees it; the Collector's is missed at once. */
+  private tookOfficial(c: Vehicle): void {
+    const own = c.colour === COLLECTOR_WHITE;
+    if (c.type !== 'car' || (!own && c.colour !== OFFICER_WHITE) || !c.home || Math.hypot(c.x - c.home.x, c.z - c.home.z) > 3) return;
+    this.hud.toast(own ? 'Collector car teesukunnav! Police vastunnaru' : 'Officer car teesukunnav!');
+    this.life.crime('steal', c, null, own);
   }
 
   /** Leave a vehicle parked where it is. */

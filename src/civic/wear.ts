@@ -1,5 +1,6 @@
 // Old age for a building: thin see-through patches (stains, cracks, bare plaster, posters) laid on
-// its walls. All of them come from one picture and are one shape, so they cost one extra draw.
+// its walls. All of them, on every building, come from one picture; the marks of one building are one
+// shape, drawn only when you are near (civic/meshes.ts).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -69,7 +70,8 @@ const DRAW: Record<Mark, (g: CanvasRenderingContext2D, r: () => number) => void>
   notice: (g) => { g.fillStyle = 'rgba(255,255,255,.0)'; g.fillRect(0, 0, C, C); g.fillStyle = 'rgba(176,32,34,.88)'; g.textAlign = 'center'; for (const [s, y, p] of [['IKKADA', 74, 60], ['POSTERS', 134, 52], ['VADDU', 196, 64]] as const) { g.font = `900 ${p}px "Arial Black", Arial`; g.fillText(s, 128, y, 236); } },
 };
 
-function sheet(): THREE.Texture {
+function sheet(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null; // the unit tests
   const cv = document.createElement('canvas'); cv.width = cv.height = C * 4;
   const g = cv.getContext('2d')!;
   KINDS.forEach((k, i) => { const one = document.createElement('canvas'); one.width = one.height = C; DRAW[k](one.getContext('2d')!, dice(i * 77 + 5)); g.drawImage(one, (i % 4) * C, Math.floor(i / 4) * C); });
@@ -78,7 +80,14 @@ function sheet(): THREE.Texture {
   return t;
 }
 
+let shared: THREE.MeshLambertMaterial | undefined;
+/** One picture and one material for the marks of every building. */
+export const wearMaterial = (): THREE.MeshLambertMaterial => (shared ??= new THREE.MeshLambertMaterial({ map: sheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+
 export type Face = 'front' | 'left' | 'right' | 'up';
+/** One patch: `x`, `y`, `z` its middle; on the ground `h` goes along z. */
+export interface Patch { kind: Mark; x: number; y: number; z: number; w: number; h: number; face?: Face; flip?: boolean; turn?: number; /** it lies on the ground or the yard wall, so it follows the ground */ yard?: boolean }
+
 export class Wear {
   private readonly list: THREE.BufferGeometry[] = [];
   count = 0;
@@ -93,9 +102,13 @@ export class Wear {
     this.list.push(g.translate(x, y, z)); this.count++;
     return this;
   }
+  shape(): THREE.BufferGeometry | null {
+    return this.list.length ? mergeGeometries(this.list)! : null;
+  }
   mesh(): THREE.Mesh | null {
-    if (!this.list.length) return null;
-    const m = new THREE.Mesh(mergeGeometries(this.list)!, new THREE.MeshLambertMaterial({ map: sheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const g = this.shape();
+    if (!g) return null;
+    const m = new THREE.Mesh(g, wearMaterial());
     m.receiveShadow = true; m.renderOrder = 2;
     return m;
   }

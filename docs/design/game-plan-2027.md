@@ -93,9 +93,11 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 
 **Layout agreed** (Bunny, 2 January 2027): see number 3. Same building on about twice the land, two car parks, a meeting hall and a record office.
 
-**Front agreed** (Bunny, 2 January 2027: "Good", keep it as drawn; pictures only): `collectorate-*.jpg` in `places/hospital-side/pictures/`, made by `collectorate.ts` next to that folder. Today's building with the hospital's wear. Suggested in them: a new round white officer's car (`officer-car.ts`, about 4,400 triangles; the Collector's has a flag and a blue lamp), SUVs with "On Govt Duty", a police jeep, office bikes, a petition queue, and a petition writer with a typewriter at the gate.
+**Front agreed** (Bunny, 2 January 2027: "Good", keep it as drawn; pictures only): `collectorate-*.jpg` in `places/hospital-side/pictures/`. Today's building with the hospital's wear. Suggested in them: a new round white officer's car (the Collector's has a flag and a blue lamp), SUVs with "On Govt Duty", a police jeep, office bikes, a petition queue, and a petition writer with a typewriter at the gate.
 
-**Open:** does taking an official vehicle bring the police if someone sees it?
+**Built** (2 January 2027) on branch `bunny/hospital-side`, not live: `src/civic/collectorate.ts`, pictures `game-collectorate-*.jpg`. Waits for Bunny's phone test.
+
+**Open:** does taking an official vehicle bring the police? Built for now: an officer's car if someone sees it, the Collector's always.
 
 ## 3. Government Hospital
 

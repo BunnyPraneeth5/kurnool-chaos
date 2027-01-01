@@ -8,6 +8,8 @@ import { cityBoards } from '../src/map/cityBoards';
 import { outline } from '../src/map/villaKit';
 import { LOTS, REAL_PLACES, SIGNS, lotVehicles, placePlans, placeWalls } from '../src/map/realPlaces';
 import { spawnParkedVehicles } from '../src/vehicles/parked';
+import { civicVehicles } from '../src/civic/vehicles';
+import { MAX_SHARED } from '../src/net/interp';
 import { buildPlaces } from '../src/ui/places';
 import { groundY } from '../src/map/terrain';
 import { pointInRing } from '../src/util/rng';
@@ -92,16 +94,16 @@ describe('Real places round the fort (A.7e)', () => {
 
   it('the same vehicles wait in the lots for everybody, in their bays', () => {
     const list = spawnParkedVehicles(map, roads, world), spots = lotVehicles(map);
-    expect(list.length).toBeLessThan(64); // numbers travel in 6 bits
+    expect(list.length).toBeLessThan(MAX_SHARED);
     expect(spots).toHaveLength(LOTS.reduce((n, l) => n + l.vehicles.length, 0));
-    list.slice(-spots.length).forEach((v, i) => {
+    list.slice(-spots.length - civicVehicles(map).length, -civicVehicles(map).length).forEach((v, i) => {
       expect(v.type).toBe(spots[i].type);
       expect(Math.hypot(v.x - spots[i].x, v.z - spots[i].z), `${v.type} ${i}`).toBeLessThan(0.01);
     });
   });
 
   it('they drive out of the lots by the way in, on to the road', () => {
-    const list = spawnParkedVehicles(map, roads, world).slice(-8);
+    const list = spawnParkedVehicles(map, roads, world).slice(-8 - civicVehicles(map).length, -civicVehicles(map).length);
     const ways: Pt[][] = [[[2612, -2470], [2621, -2473], [2633.2, -2467.6], [2642, -2464]], [[2797, -3314], [2778, -3314], [2765, -3314]]];
     list.forEach((v, i) => {
       const way = ways[i < 5 ? 0 : 1], others = list.slice(i + 1); // the ones before it have left

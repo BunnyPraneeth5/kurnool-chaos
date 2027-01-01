@@ -13,7 +13,7 @@ import { Person, setPeopleDetail, type Look } from '../../../../src/people/figur
 import { buildVehicleMesh, setRider, type BodyId } from '../../../../src/vehicles/models';
 import type { VehicleType } from '../../../../src/vehicles/params';
 import { surface, usePbr } from '../../../../src/world/surfaces';
-import { dice, fade, Wear, type Mark } from './wear';
+import { dice, fade, Wear, type Mark } from '../../../../src/civic/wear';
 const VIEW = new URLSearchParams(location.search).get('view') ?? 'street', W = 1920, H = 1080;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
@@ -33,7 +33,7 @@ const drip = (): Mark => some('drip', 'drip2'), flip = (): { flip: boolean } => 
 
 const lib = civicShapes({ id: 'library', group: 'office', name: 'Kurnool Medical College Library', x: 0, z: 0, a: 0, plot: [42, 30] });
 const sheet = new Sheet(2048, 1024), kit = (): Kit => new Kit(sheet, true, 64, true);
-const p: CivicPlan = { house: kit(), yard: kit(), solids: [], floors: [], jeeps: [], bikes: [], foot: [0, -10], rise: 0, deep: -0.6 }, k = p.house, y = p.yard;
+const p: CivicPlan = { house: kit(), yard: kit(), solids: [], floors: [], jeeps: [], bikes: [], marks: [], people: [], foot: [0, -10], rise: 0, deep: -0.6 }, k = p.house, y = p.yard;
 const c: Paint = { wall: 0xf4efe2, trim: 0xffffff, band: 0x9c3f3a, post: 0xffffff, rail: 0x9c3f3a, door: 0x6d2b2a };
 
 // ---- the building: the front people know, and three more wings round a square ----
