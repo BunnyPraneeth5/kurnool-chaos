@@ -3272,14 +3272,10 @@ body.touch.menuopen #mapbox > :not(#money) {
   visibility: hidden;
 }
 
-/* The map credit stays readable beside the phone. */
-@media (max-height: 559px) {
-  body.menuopen #credit {
-    right: auto;
-    left: max(12px, env(safe-area-inset-left));
-    max-width: calc(100vw - 250px);
-    text-align: left;
-  }
+/* While playing, the map credit is not on the screen (Bunny, 2027-01-02): it is on the start
+   screen, the full map, in About and on saved photos. */
+body:has(#status[hidden]) #credit {
+  display: none;
 }
 
 /* An upright mobile during the game (src/ui/landscape.ts). */
