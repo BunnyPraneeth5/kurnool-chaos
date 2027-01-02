@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | The picture gets a little less sharp by itself under 48 fps (never under 0.7) and sharp again when smooth, also on High; only the glow pictures use the lighter format | Bunny wants speed without losing shadows or glow. The main picture keeps distances in its alpha, so it cannot use the lighter format |
 | 2027-01-02 | Arrow buttons are the default for everybody once, also for players whose phone had saved the joystick | Bunny wants arrows as the default; old saves cannot tell who chose the joystick |
 | 2027-01-02 | Two in five parked vehicles at the public buildings are real; real ones too far away to make out are not drawn | Bunny's word on the number; each real one costs a draw call |
 | 2027-01-02 | People at the public buildings work on each phone by itself and are not sent to friends; children there cannot be hurt | No more mobile data. Children: still waits for Bunny's word, so the safe way |

@@ -180,7 +180,9 @@ export class GlowPainter {
     // Three.js then uses the same shaders as for the screen, colour grade included.
     (this.scene as { isXRRenderTarget?: boolean }).isXRRenderTarget = true;
     this.beams = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-    for (let i = 0; i < LEVELS; i++) this.levels.push(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
+    // The glows need no alpha: half the memory where the device can draw into it. (The picture and the beams keep distances there.)
+    const small = renderer.extensions.has('EXT_color_buffer_float') ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType };
+    for (let i = 0; i < LEVELS; i++) this.levels.push(new THREE.WebGLRenderTarget(4, 4, { ...small, depthBuffer: false }));
     const tri = new THREE.BufferGeometry(); // one triangle over the whole screen
     tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     this.quad = new THREE.Mesh(tri, this.final);
