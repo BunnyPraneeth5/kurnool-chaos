@@ -18,7 +18,7 @@ const F = 3.9;
 
 const person = (p: CivicPlan) => (look: Person, x: number, z: number, turn: number): void => { p.people.push({ look, x, z, turn }); };
 /** Rain along the top of a wall, damp at its foot and a few cracks. */
-function rain(p: CivicPlan, r: () => number, x0: number, x1: number, z: number, top: number): void {
+export function rain(p: CivicPlan, r: () => number, x0: number, x1: number, z: number, top: number): void {
   const n = Math.round((x1 - x0) / 7), w = (x1 - x0) / n;
   for (let i = 0; i < n; i++) {
     const x = x0 + w * (i + 0.5);

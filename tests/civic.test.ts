@@ -30,6 +30,9 @@ beforeAll(async () => {
 
 const triangles = (k: Kit): number => [k.body(), k.boards(), k.panes()].reduce((m, g) => m + (g ? (g.index?.count ?? g.attributes.position.count) / 3 : 0), 0);
 
+/** These stand on open ground inside the campus, up to 90 m from a road. */
+const INSIDE = new Set<string>(['sportsCentre', 'collegeParking']);
+
 describe.each(PLACES.map((p, i) => [p.name, i] as const))('%s', (_, i) => {
   it('stands clear of houses, trees, poles, places of worship and roads', () => {
     const s = map.civic![i], [w, d] = s.plot, faults: string[] = [], R = 200;
@@ -49,9 +52,9 @@ describe.each(PLACES.map((p, i) => [p.name, i] as const))('%s', (_, i) => {
 
   it('can be driven into from the road', () => {
     // Flood from the road over whatever is free for a car, until it is inside the plot.
-    const s = map.civic![i], [w] = s.plot, half = w / 2 + 12, seen = new Set<string>(), queue: [number, number][] = [];
+    const s = map.civic![i], [w] = s.plot, reach = INSIDE.has(s.id) ? 90 : 30, half = w / 2 + (reach > 30 ? 50 : 12), seen = new Set<string>(), queue: [number, number][] = [];
     const free = (x: number, z: number): boolean => { const [X, Z] = fromPlot(s, x, z), y = groundY(X, Z); return !world.collide(X, Z, 1.2, y).hit; };
-    for (let x = -Math.floor(half); x <= half; x++) for (let z = 0; z <= 30; z++) {
+    for (let x = -Math.floor(half); x <= half; x++) for (let z = 0; z <= reach; z++) {
       const r = roads.nearest(...fromPlot(s, x, z), 0, 40);
       if (r && r.dist < r.hw && free(x, z)) { seen.add(`${x},${z}`); queue.push([x, z]); }
     }
@@ -63,7 +66,7 @@ describe.each(PLACES.map((p, i) => [p.name, i] as const))('%s', (_, i) => {
       inside = Math.abs(q[0]) < w / 2 - 1 && q[1] <= -3;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const x = q[0] + dx, z = q[1] + dz, id = `${x},${z}`;
-        if (seen.has(id) || Math.abs(x) > half || z > 30 || z < -6) continue;
+        if (seen.has(id) || Math.abs(x) > half || z > reach || z < -6) continue;
         seen.add(id);
         if (free(x, z)) queue.push([x, z]);
       }
@@ -84,7 +87,7 @@ describe.each(PLACES.map((p, i) => [p.name, i] as const))('%s', (_, i) => {
     expect(world.collide(X, Z, 0.6, groundY(X, Z)).hit).toBe(true);
     const { plan } = civicShapes(site), far = farShape(plan), light = [far.house, far.panes, far.yard].reduce((m, g) => m + (g ? g.attributes.position.count / 3 : 0), 0);
     expect(light, 'triangles from afar').toBeLessThanOrEqual(FAR_MOST);
-    expect(light).toBeGreaterThan(100);
+    expect(light).toBeGreaterThan(site.id === 'collegeParking' ? 40 : 100); // a car park is flat
     const n = triangles(plan.house) + triangles(plan.yard);
     expect(n, 'triangles').toBeLessThan(({ general: 36000, collectorate: 20000 } as Record<string, number>)[site.id] ?? 16000); // the Collectorate is three buildings and two car parks
     for (const k of [plan.house, plan.yard]) for (const g of [k.body(), k.boards(), k.panes()]) {
