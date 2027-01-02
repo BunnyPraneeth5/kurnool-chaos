@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | Driver's shots go straight ahead only, with a crosshair where they land; the passenger aims all round like on foot | Bunny's agreed design for plan 12 |
+| 2027-01-02 | A passenger with a gun can tilt the riding view up past the road; the driver's camera is unchanged | The riding camera could not look up (my choice) |
 | 2027-01-02 | An officer's car taken from its place is a crime if someone sees it; the Collector's car always brings police | My choice for Hospital Side step 1, waits for Bunny's word |
 | 2027-01-02 | Every public building shows a light shape (at most 300 triangles) from about 130 m, 85 m on low graphics; wear and still people only from near | Room for the 40 buildings of Hospital Side on phones |
 | 2027-01-02 | The real game's live rooms run on Cloudflare; Supabase keeps only records. Race times are saved by the real game's rooms only, and room codes cannot be read | Bunny tested on phone and laptop and said merge. A readable code would let strangers into a room |

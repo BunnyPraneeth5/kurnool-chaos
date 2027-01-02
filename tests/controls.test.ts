@@ -82,10 +82,10 @@ describe('which buttons show', () => {
   });
 
   it('driving with the joystick: no pedals; Boost only with boosts left; Shoot only with a gun', () => {
-    expect(ids({ mode: 'drive' })).toEqual(['act', 'hand', 'horn', 'more', 'stick']);
+    expect(ids({ mode: 'drive' })).toEqual(['act', 'hand', 'horn', 'more', 'stick', 'weapon']);
     expect(ids({ mode: 'drive', boosts: 2 })).toContain('boost');
     expect(ids({ mode: 'drive', gun: true })).toContain('attack');
-    expect(ids({ mode: 'ride', gun: true })).toEqual(['act', 'attack']);
+    expect(ids({ mode: 'ride', gun: true })).toEqual(['act', 'attack', 'weapon']);
   });
 
   it('knocked down: nothing', () => {
@@ -93,19 +93,19 @@ describe('which buttons show', () => {
   });
 
   it('arrow steering: arrows and pedals, no joystick; tilt: pedals only', () => {
-    expect(ids({ mode: 'drive', steer: 'arrows' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'left', 'more', 'right']);
-    expect(ids({ mode: 'drive', steer: 'tilt' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'more']);
+    expect(ids({ mode: 'drive', steer: 'arrows' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'left', 'more', 'right', 'weapon']);
+    expect(ids({ mode: 'drive', steer: 'tilt' })).toEqual(['act', 'brake', 'gas', 'hand', 'horn', 'more', 'weapon']);
     // On foot you always walk with the joystick.
     expect(ids({ steer: 'arrows' })).toContain('stick');
   });
 
-  it('riding: only Get out; map view: only Back', () => {
-    expect(ids({ mode: 'ride' })).toEqual(['act']);
+  it('riding: Get out and the weapon button; map view: only Back', () => {
+    expect(ids({ mode: 'ride' })).toEqual(['act', 'weapon']);
     expect(ids({ mode: 'map', near: true })).toEqual(['map']);
   });
 
   it('the editor shows every button that can appear, on foot or driving', () => {
-    expect([...editableControls('arrows', 'drive')].sort()).toEqual(['act', 'attack', 'boost', 'brake', 'gas', 'hand', 'horn', 'left', 'map', 'more', 'right', 'unstuck']);
+    expect([...editableControls('arrows', 'drive')].sort()).toEqual(['act', 'attack', 'boost', 'brake', 'gas', 'hand', 'horn', 'left', 'map', 'more', 'right', 'unstuck', 'weapon']);
     expect([...editableControls('arrows', 'foot')].sort()).toEqual(['act', 'aim', 'attack', 'crouch', 'emote', 'hand', 'jump', 'map', 'more', 'stick', 'unstuck', 'weapon']);
     expect(editableControls('stick', 'drive').has('gas')).toBe(false);
   });

@@ -2,6 +2,14 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Aiming from vehicles (plan 12), branch `bunny/vehicle-aim`, not live
+
+Driver: shots go straight ahead, with a crosshair where they land. Passenger: aims all round like on foot. Gas stays on from Gas to Shoot on pedal buttons. Weapon button in vehicles. Checked automatically: types, build, all tests. Played once in headless Chromium at 800x360 (driver, pedals, rocket; passenger with a stand-in for the friend's car). Not checked: real phones, two real players in one room (passenger, and how a friend sees your rockets), slopes and flyovers in the game, laptop keys.
+
+The passenger's view can now tilt up past the road while holding a gun; without that there was no aiming up. A phone with its own saved button layout gets the weapon button at the default spot, which a moved button could cover.
+
+**Next:** Bunny's phone test.
+
 ## 2027-01-02 — Hospital Side step 1: the Collectorate, live
 
 Built: the bigger yard with gate F, two car parks, meeting hall, record office, tea stall, petition writer, still people, eight vehicles to take (the Collector's car and three officers' cars have their own look on every phone), police when one is taken. Groundwork: wear in the game (`src/civic/wear.ts`), a light far shape for every public building (`src/civic/far.ts`). Checked automatically and looked at in the game in daylight. Not checked: real phones, two real players.

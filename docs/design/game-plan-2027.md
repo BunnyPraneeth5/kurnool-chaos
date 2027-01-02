@@ -68,7 +68,7 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 | 9 | Territories | Bosses open |
 | 10 | Police vehicle that just stands there | Suggestion waits for yes |
 | 11 | Aiming on foot | Cause found, suggestion waits for yes |
-| 12 | Aiming from vehicles | Cause found, suggestion waits for yes |
+| 12 | Aiming from vehicles | Built, not live |
 | 13 | Polished game modes | What confused people is open |
 | 14 | Colours of the whole game | Suggestion waits for yes |
 | 15 | Landing page and entering the game | Suggestion waits for yes |
@@ -243,9 +243,17 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 
 **Checked in the code:** without a picked target, shots go straight out of the side window, not where you look.
 
-**Suggested:** shoot where you look, in a wide arc on your side; stronger help than on foot, because you are steering too.
+**Decided and built** (2 January 2027, branch `bunny/vehicle-aim`, not live)
+- Driver: shots always go straight ahead of the vehicle, whatever the camera looks at. Never out of the side window, never turned to a target. They follow the road's slope and never hit our own vehicle.
+- The first thing straight ahead is hit. Bodies count 0.5 m wider on each side; only the height moves by itself. Walls stop the shot. Numbers: `DRIVER_SHOT` in `src/combat/aim.ts`.
+- A small crosshair sits where the shot will land, gold when it will hit. It only shows. The camera is as it was.
+- Pedal buttons: Gas held up to 0.3 s before Shoot keeps the gas on while Shoot is held. Brake always wins.
+- All guns work. Rockets fly straight ahead, no homing.
+- Passenger: aims all round with the crosshair in the middle, up and down too, same small help as on foot. The view stays while Shoot is held.
+- Phones: the weapon button shows for driver and passenger. Laptops: F shoots.
+- Not part of this: throwing from vehicles.
 
-**Open:** may the driver shoot forward? Should a friend riding along aim all round?
+**Open:** Bunny's phone test.
 
 ## 13. Polished game modes
 

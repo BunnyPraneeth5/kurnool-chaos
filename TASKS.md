@@ -9,6 +9,8 @@ Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S,
 Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
 
 ## Gameplay, January 2027 (plan: `docs/design/game-plan-2027.md`, 10 to 13)
+- [ ] **12 Aiming from vehicles.** Built on `bunny/vehicle-aim`, not live.
+  - **Bunny check:** on a phone: shoot straight ahead while driving, Gas then Shoot on pedal buttons, aim as a friend riding along; does the weapon button sit well?
 - [ ] **11 Aiming on foot, guns and throwing.** Built on `bunny/gameplay`, not live.
   - **Bunny check:** on a phone: shoot, throw, Cancel, Aim button; is the help too strong or too weak, the view too fast or too slow?
 
