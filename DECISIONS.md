@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | Hospital Side steps 3 and 4 built without more pictures first, then steps 2 to 4 merged | Bunny's word. The looks of Emergency, Mother and child and the wards are my choice and can change |
+| 2027-01-02 | The Medical College's name, pin and way are at gate D; the old college building is the exam hall, the old blue gate has no name | Agreed in the plan for step 4 |
 | 2027-01-02 | The hospital's front road is one way, in at gate B and out at gate C; the operation theatres have a helicopter place on the roof; you get up by the main road near gate B | My choices for Hospital Side step 2, wait for Bunny's word |
 | 2027-01-02 | The map tool can add our own roads (numbers -101 and lower), and taking a road out no longer moves trees in the rest of the city | The campus needed roads that are not in OpenStreetMap |
 | 2027-01-02 | An officer's car taken from its place is a crime if someone sees it; the Collector's car always brings police | My choice for Hospital Side step 1, waits for Bunny's word |

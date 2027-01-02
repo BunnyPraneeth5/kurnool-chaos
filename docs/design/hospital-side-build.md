@@ -1,6 +1,6 @@
 # Hospital Side: the order for building it
 
-Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Step 1 is built and live (2 January 2027). Step 2 is built on `bunny/hospital-front`, not live. The other steps are a plan; none starts without Bunny's clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
+Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Steps 1 to 4 are built and live (2 January 2027). Steps 5 to 8 are a plan; none starts without Bunny's clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
 
 ## The idea
 
@@ -46,24 +46,35 @@ Why first: it stands alone across the road, only 6 plain boxes are in the way, a
 - The place where you get up after losing all health moves to the new front, with an auto or a bike waiting.
 - The wall along the main road, with gates A, B and C. Stalls and autos at A and B; C stays clear.
 
-**Built on 2 January 2027, not live.** The turned main block, the operation theatres, the wall with gates A, B and C, the front road, two gardens, visitors' parking, two stalls, and eight vehicles to take (an ambulance, two autos, two bikes, three cars). Pictures: `pictures/game-hospital-*.jpg`. What differs from the drawing or was my own choice:
+**Built on 2 January 2027, live.** The turned main block, the operation theatres, the wall with gates A, B and C, the front road, two gardens, visitors' parking, two stalls, and eight vehicles to take (an ambulance, two autos, two bikes, three cars). Pictures: `pictures/game-hospital-*.jpg`. What differs from the drawing or was my own choice:
 
 - The look of the operation theatres (two floors, a taller middle, a round helicopter place on the roof) was never drawn up close. Easy to change.
 - You get up by the main road near gate B, not at the building, so the ride is on a real road.
 - The auto stand of the hospital stood in the mouth of gate B: it moved to between gates A and B. The old arch at the road went, gate B has its own.
 - The front road is one way, in at B and out at C. A car and a bus drive it in a test.
 - The campus roads are in the map tool now (`addRoads` in `scripts/osm/corrections.json`); 12 plain boxes went for them.
-- The Emergency, the other blocks and gate D are not there yet: the back of the main block looks plain until step 3.
 
 ### Step 3. Emergency side
 
 - Emergency with its red roof, mother and child, three old wards with a covered way, ambulances in a row.
+
+**Built on 2 January 2027, live.** Bunny agreed to build it without pictures first, so the looks are my choice and easy to change. Pictures: `pictures/game-emergency.jpg`, `game-mother-child.jpg`, `game-wards.jpg`.
+
+- Emergency: red frame and cross, a red roof wide enough for two ambulances, six ambulances in a row. Two of the six can be taken, the others are scenery.
+- Mother and child: a rose tower with a big mother and child, a slide and two swings.
+- Wards 1 to 3: old, one corridor per floor, a tin-roofed way between them.
 
 ### Step 4. Medical College front
 
 - The new college with its square, the office, the library (today's, stays), gate D, the garden with the stone doctor, Doctor Chai.
 - Today's college stays where it is and becomes the exam hall (new name board).
 - The "Medical College" place on the map and the way to it must lead to gate D. Today's gate stands about 135 m north of it, where a road goes in; it stays as a small side gate without the big name.
+
+**Built on 2 January 2027, live.** As in the agreed pictures, with the square behind closed by two more wings and a hall. Pictures: `pictures/game-college-*.jpg`. Four vehicles to take: an auto and a bike beside gate D, the college bus and a car inside. What was my own choice:
+
+- The college office stands with its narrow end to the road, as the land is wider that way.
+- Between gate D and the library the land is open ground for now; the sports ground and the rest come in step 5.
+- Steps 2 to 4 together, on low graphics at eight places on the campus: at most 50 more draw calls and 72,000 more triangles than before them (limit: 60 and 120,000).
 
 ### Steps 5 to 7. The rest
 
