@@ -133,3 +133,7 @@ Why first: it stands alone across the road, only 6 plain boxes are in the way, a
 | Keep the drying clothes at the hospital? | Yes |
 | Main block one floor taller? | No, as in the pictures |
 | Is anything famous missing? | Build as drawn; it can be added later |
+
+## After step 8: real campus
+
+**Built on 2 January 2027, live.** The wall round everything (missed in steps 2 to 8), 63 more real vehicles, people who work instead of standing still, a cricket game on the sports ground. Pictures: `pictures/game-campus-wall.jpg`, `game-people-chai.jpg`, `game-people-cricket.jpg`.

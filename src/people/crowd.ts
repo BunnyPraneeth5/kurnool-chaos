@@ -4,16 +4,23 @@
 import * as THREE from 'three';
 import { solid } from '../world/surfaces';
 import { nearPeople, shapesOf, type Look } from './figure';
-import { Motion, type Doing } from './motion';
+import { Motion, TASK_S, type Doing } from './motion';
 import { makeRig } from './rig';
 
-export type Clip = 'stand' | 'walk' | 'run' | 'fly' | 'lie';
-const CLIPS: Record<Clip, { frames: number; doing: Doing }> = {
+export type Clip = 'stand' | 'walk' | 'run' | 'fly' | 'lie' | 'talk' | 'serve' | 'phone' | 'bowl' | 'bat';
+/** `seconds`: how long it takes, for what is not walking or running. */
+const CLIPS: Record<Clip, { frames: number; doing: Doing; seconds?: number }> = {
   stand: { frames: 1, doing: { speed: 0, plain: true } },
   walk: { frames: 24, doing: { speed: 1.35, plain: true } },
   run: { frames: 24, doing: { speed: 4.6, plain: true } },
   fly: { frames: 12, doing: { speed: 0, limp: 'fly' } },
   lie: { frames: 1, doing: { speed: 0, limp: 'lie' } },
+  // At work (civic/jobs.ts).
+  talk: { frames: 40, seconds: TASK_S, doing: { speed: 0, plain: true, task: 'talk' } },
+  serve: { frames: 40, seconds: TASK_S, doing: { speed: 0, plain: true, task: 'serve' } },
+  phone: { frames: 1, doing: { speed: 0, plain: true, task: 'phone' } },
+  bowl: { frames: 16, seconds: 0.6, doing: { speed: 0, plain: true, task: 'bowl' } },
+  bat: { frames: 20, seconds: 0.95, doing: { speed: 0, plain: true } },
 };
 const ROWS = Object.values(CLIPS).reduce((n, c) => n + c.frames, 0), FIRST = {} as Record<Clip, number>;
 Object.entries(CLIPS).reduce((at, [name, c]) => ((FIRST[name as Clip] = at), at + c.frames), 0);
@@ -92,10 +99,12 @@ export class Crowd {
 /** Write one look's clips into the picture, a row per moment; returns how far one cycle of steps goes. */
 function record(look: Look, spec: Parameters<typeof makeRig>[0], data: Float32Array, width: number, row0: number): Record<'walk' | 'run', number> {
   const tall = shapesOf(look).design.tall, stride = { walk: 1, run: 1 }, m = new THREE.Matrix4();
-  for (const [name, { frames, doing }] of Object.entries(CLIPS)) {
+  for (const [name, { frames, doing, seconds }] of Object.entries(CLIPS)) {
     const rig = makeRig(spec), motion = new Motion(rig, look.who, tall), moves = name === 'walk' || name === 'run';
     for (let i = 0; i < 60; i++) motion.update(DT, doing); // into full stride
-    const cycle = moves ? motion.cycle : 0.8; // seconds
+    motion.startTask();
+    const cycle = moves ? motion.cycle : seconds ?? 0.8; // seconds
+    if (name === 'bat') motion.hit('cricket', -1, false);
     if (name === 'walk' || name === 'run') stride[name] = cycle * doing.speed;
     for (let f = 0; f < frames; f++) {
       if (f) motion.update(cycle / frames, doing);

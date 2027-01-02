@@ -1,7 +1,7 @@
 import type { Object3D } from 'three';
 import { sound } from '../audio/sound';
 import { AREA_NAME, onCampus } from '../civic/campusLand';
-import { civicOf } from '../civic/plans';
+import type { Ped } from '../ai/pedestrians';
 import { BENCH, Bones, HOME_M, HOME_PAY, skeletonModel, TAKE_M } from '../civic/skeleton';
 import type { Game } from '../game';
 import { groundY } from '../map/terrain';
@@ -33,7 +33,6 @@ export class CampusFun {
   private readonly model: Object3D | null;
   private readonly bench: { x: number; z: number; a: number } | null;
   private readonly home;
-  private readonly drivers: { x: number; z: number }[];
   private shown = '';
   private outside = AGAIN_S;
   private shout = 0;
@@ -46,7 +45,6 @@ export class CampusFun {
     this.home = sites.find((s) => s.id === 'anatomy') ?? null;
     this.bench = wall ? (([x, z]) => ({ x, z, a: wall.a }))(fromPlot(wall, BENCH.x, BENCH.z)) : null;
     this.model = this.bench && skeletonModel(policeFine());
-    this.drivers = civicOf(game.map).flatMap(({ site, people }) => people.filter((p) => p.look.who === 'driver').map((p) => { const [x, z] = fromPlot(site, p.x, p.z); return { x, z }; }));
     this.card.id = 'bonescard';
     this.card.hidden = this.bubble.hidden = true;
     dock().append(this.card);
@@ -80,9 +78,11 @@ export class CampusFun {
   /** You got into this vehicle. */
   took(c: Vehicle): void {
     if (c.type !== 'auto' || !c.home || Math.hypot(c.x - c.home.x, c.z - c.home.z) > 3) return;
-    let best: { x: number; z: number } | null = null, bd = DRIVER_M;
-    for (const q of this.drivers) { const d = Math.hypot(q.x - c.x, q.z - c.z); if (d < bd) { bd = d; best = q; } }
-    if (best) this.say(SHOUTS[this.said++ % SHOUTS.length], { x: best.x, y: groundY(best.x, best.z) + 2.1, z: best.z });
+    // The driver who waits by it, wherever he walks while he shouts.
+    let best: Ped | null = null, bd = DRIVER_M;
+    for (const q of this.game.life.peds.staff?.list ?? []) { const d = Math.hypot(q.x - c.x, q.z - c.z); if (q.job?.spot.who === 'driver' && q.down <= 0 && d < bd) { bd = d; best = q; } }
+    const he = best;
+    if (he) this.say(SHOUTS[this.said++ % SHOUTS.length], { get x() { return he.x; }, get y() { return he.y + 2.1; }, get z() { return he.z; } });
   }
 
   private say(words: string, from: { x: number; y: number; z: number } | null): void {

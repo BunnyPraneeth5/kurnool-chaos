@@ -12,7 +12,7 @@ import type { TrafficCar } from '../ai/traffic';
 import type { GhostCar, GhostOfficer, GhostPed } from '../net/sharedWorld';
 import { THROWN_IDS, type Report, type ThrownId, type WireThrow } from '../net/worldWire';
 import type { Agent } from '../ai/agent';
-import type { Ped } from '../ai/pedestrians';
+import { isKid, type Ped } from '../ai/pedestrians';
 import { nearestComeback } from '../map/hospitals';
 import { nearestStation } from '../map/police';
 import { sound } from '../audio/sound';
@@ -653,7 +653,7 @@ export class Combat {
     const g = this.game;
     const out: Target[] = [];
     const near = (tx: number, tz: number): boolean => Math.abs(tx - x) < range + 6 && Math.abs(tz - z) < range + 6;
-    for (const p of g.life.peds.peds) if (near(p.x, p.z) && p.down <= 0) out.push({ kind: 'ped', x: p.x, y: p.y + 1.1, z: p.z, r: 0.45, ped: p });
+    for (const p of g.life.peds.everyone()) if (near(p.x, p.z) && p.down <= 0 && !isKid(p)) out.push({ kind: 'ped', x: p.x, y: p.y + 1.1, z: p.z, r: 0.45, ped: p });
     for (const p of this.ghostPeds()) if (near(p.x, p.z) && !p.down) out.push({ kind: 'ghostPed', x: p.x, y: p.y + 1.1, z: p.z, r: 0.45, ghostPed: p });
     for (const o of this.officers.list) if (near(o.fig.x, o.fig.z) && !o.hp.isDown) out.push({ kind: 'officer', x: o.fig.x, y: o.fig.y + 1.1, z: o.fig.z, r: 0.5, officer: o });
     for (const o of this.ghostOfficers()) if (near(o.fig.x, o.fig.z) && !o.info.down) out.push({ kind: 'ghostOfficer', x: o.fig.x, y: o.fig.y + 1.1, z: o.fig.z, r: 0.5, ghostOfficer: o });
@@ -1250,7 +1250,7 @@ export class Combat {
     for (const h of this.hazards.list) {
       if (h.kind === 'karam' && Math.random() < dt * 2) g.life.peds.scare(h.x, h.z, h.r + 2);
       if (h.kind !== 'grease') continue;
-      for (const q of g.life.peds.peds) {
+      for (const q of g.life.peds.everyone()) {
         if (q.down <= 0 && Math.hypot(q.x - h.x, q.z - h.z) < h.r && Math.random() < dt * 1.5) g.life.peds.knock(q, q.x - 0.5, q.z - 0.5, 4);
       }
     }

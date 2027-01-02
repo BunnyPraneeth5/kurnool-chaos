@@ -5,6 +5,7 @@ import { groundY, densify } from './terrain';
 import { roadY, roadProfile } from './roads';
 import { boxRing, clipRuns, offsetLine, junctions, PointGrid, kerbLines, builtUp } from './props';
 import { pointInRing, makeRng } from '../util/rng';
+import { campusWalls } from '../civic/campusLand';
 import { junctionsOf, onZebra } from '../ai/junctions';
 import { STATION_BRIDGE_WIDTH, stationWalkway } from './stationWalkway';
 
@@ -602,13 +603,14 @@ function build(map: MapData): Borders {
   // Mapped compound boundaries share the static collision and geometry chunks.
   // Leave mapped entrances and mapped carriageways clear, and the public buildings, which have
   // their own wall and gate: an old wall closed off the museum's whole front.
+  // Hospital Side's old wall goes round the whole campus (civic/campusLand.ts).
   const campusPaths = new Grid<{ a: Pt; b: Pt; r: number }>(32);
   for (const path of map.pedestrianWays ?? []) for (let i = 1; i < path.pts.length; i++) {
     const a = path.pts[i - 1], b = path.pts[i], r = path.width / 2 + 0.5;
     campusPaths.add({ a, b, r }, Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r,
       Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r);
   }
-  for (const wall of map.props.boundaryWays ?? []) {
+  for (const wall of [...(map.props.boundaryWays ?? []), ...campusWalls(map)]) {
     const gates = (map.props.boundaryGates ?? []).filter(({ at }) =>
       wall.pts.some((p, i) => i > 0 && segDist(...at, ...wall.pts[i - 1], ...p) <= 0.65));
     const clearPoint = (x: number, z: number): boolean => !ctx.nearRoad(x, z, 0.4) &&

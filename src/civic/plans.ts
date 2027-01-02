@@ -7,6 +7,7 @@ import type { StationPlan } from '../police/stations';
 import type { CivicId, CivicSite } from './sites';
 import type { Look } from '../people/figure';
 import type { Patch } from './wear';
+import type { VehicleType } from '../vehicles/params';
 import { level } from './level';
 import { HOSPITALS } from './hospitals';
 import { theatres } from './theatres';
@@ -34,6 +35,8 @@ export interface CivicPlan extends Pick<StationPlan, 'house' | 'yard' | 'solids'
   marks: Patch[];
   /** people who always stand there, and the way they look */
   people: { look: Look; x: number; z: number; turn: number }[];
+  /** vehicles you can take, and the way they stand (civic/vehicles.ts) */
+  take?: { type: VehicleType; x: number; z: number; turn: number }[];
   /** old paint: how far its colours have gone towards dust (0 to 1) */
   dust?: number;
 }
@@ -71,6 +74,7 @@ export interface PlacedCivic {
   y: number;
   solids: CivicPlan['solids'];
   people: CivicPlan['people'];
+  take: NonNullable<CivicPlan['take']>;
 }
 
 const made = new WeakMap<MapData, PlacedCivic[]>();
@@ -80,7 +84,7 @@ export function civicOf(map: MapData): PlacedCivic[] {
     const none = new Sheet(32, 32);
     made.set(map, (hit = (map.civic ?? []).map((site) => {
       const { plan, y } = draw(site, () => new BlankKit(none, false, 1, true));
-      return { site, y, solids: plan.solids, people: plan.people };
+      return { site, y, solids: plan.solids, people: plan.people, take: plan.take ?? [] };
     })));
   }
   return hit;

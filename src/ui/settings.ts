@@ -31,7 +31,12 @@ export interface Settings {
 export type SteerMode = 'stick' | 'arrows' | 'tilt';
 
 const KEY = 'kc.settings';
-const DEFAULTS: Settings = { quality: null, camera: 'normal', steering: 'normal', minimap: true, sound: true, volume: 'normal', music: 'normal', radio: true, blur: true, vibration: true, look: 'normal', steerMode: 'stick', ctlOpacity: 0.85 };
+const DEFAULTS: Settings = { quality: null, camera: 'normal', steering: 'normal', minimap: true, sound: true, volume: 'normal', music: 'normal', radio: true, blur: true, vibration: true, look: 'normal', steerMode: 'arrows', ctlOpacity: 0.85 };
+/**
+ * Arrow buttons are the default since 2027-01-02. Older saves say 'stick' also for people who never chose it,
+ * so a joystick counts only when it was saved after that day.
+ */
+const CHOSEN = 'steerChosen';
 
 let current: Settings = load();
 const listeners: ((s: Settings) => void)[] = [];
@@ -51,7 +56,7 @@ function load(): Settings {
       blur: raw.blur !== false,
       vibration: raw.vibration !== false,
       look: raw.look === 'low' || raw.look === 'high' ? raw.look : 'normal',
-      steerMode: raw.steerMode === 'arrows' || raw.steerMode === 'tilt' ? raw.steerMode : 'stick',
+      steerMode: raw.steerMode === 'tilt' || (raw.steerMode === 'stick' && CHOSEN in raw) ? raw.steerMode : DEFAULTS.steerMode,
       ctlOpacity: typeof raw.ctlOpacity === 'number' && raw.ctlOpacity >= 0.3 && raw.ctlOpacity <= 1 ? raw.ctlOpacity : DEFAULTS.ctlOpacity,
     };
   } catch {
@@ -66,7 +71,7 @@ export function settings(): Readonly<Settings> {
 export function saveSettings(change: Partial<Settings>): void {
   current = { ...current, ...change };
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    localStorage.setItem(KEY, JSON.stringify({ ...current, [CHOSEN]: true }));
   } catch {
     // private browsing: the setting lasts until the page closes
   }

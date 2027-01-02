@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Real campus: wall, vehicles, people, arrow buttons, live
+
+Bunny's word: build the four things and put them live. Arrow buttons are the default way to steer (who chose the joystick after this update keeps it; tilt stays). The old compound wall goes round Hospital Side (more than 85% closed, open at gates, roads and shop fronts); the high school, junior college and degree college have a wall and gate too. 63 more real vehicles: about two in five bikes of every row, cars in the three car parks, an ambulance at each hospital (`park()` in `src/civic/level.ts`). The still people are alive now (`src/civic/jobs.ts`, `staff.ts`, `cricket.ts`): sellers serve, drivers and visitors talk, constables walk a beat, children run, people walk to each other, students play cricket. They run away and fall like street people; children cannot be hurt; each phone sees its own. Standing vehicles far away are not drawn any more. Checked automatically and looked at in the game in daylight: new vehicles add at most 6 draw calls on low graphics, the people none. Not checked: a real phone, two real players.
+
+**Next:** talk about the frame drops in solo play; no fix before Bunny's word.
+
 ## 2027-01-02 — Hospital Side step 8 and aiming from vehicles, live
 
 Bunny's word: steps 5 to 7 live, then step 8 and the vehicle aiming bundle, live too. Step 8: food at eleven campus stalls, the skeleton you can take along, auto drivers who shout, the name "Hospital Side" (`src/ui/campusFun.ts`, `src/civic/skeleton.ts`, `src/civic/campusFood.ts`). Checked automatically and played in the game in daylight: food, skeleton on foot, bike, auto and ambulance, giving him back, a driver shouting, shooting while driving. Not checked: a real phone, two players, night. Friends do not see your skeleton.

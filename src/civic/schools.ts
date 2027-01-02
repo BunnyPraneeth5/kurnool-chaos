@@ -126,6 +126,7 @@ export function pulse(k: Kit, s: Side, u0: number, u1: number, y: number, v: num
 // ---- 1. Kurnool High School: yellow and blue, an L beside the playground ----
 
 const highSchool: Builder = (p, s) => {
+  campus(p, s.plot, [-8.3, 6], { wall: 0xf4d67c, trim: 0xfbf6e6, band: 0x2f62a8 });
   const k = p.house, c: Look = { wall: 0xf4d67c, trim: 0xfbf6e6, band: 0x2f62a8, post: 0xfbf6e6, rail: 0x2f62a8, door: 0x24507f };
   const row: Side = { x: -22.3, z: -12.7, t: 0 }, V = 2.3, edge = row.z + V, mid = 14;
   // Four classrooms on each floor, the stairs in the corner, and one more room on the short leg.
@@ -184,6 +185,7 @@ function atom(k: Kit, x: number, y: number, z: number, r: number, tint: number, 
 }
 
 const juniorCollege: Builder = (p, s) => {
+  campus(p, s.plot, [1.09, 6], { wall: 0xf5f4ee, trim: 0xffffff, band: 0x1f7f7a });
   const k = p.house, c: Look = { wall: 0xf5f4ee, trim: 0xffffff, band: 0x1f7f7a, post: 0xffffff, rail: 0x1f7f7a, door: 0x1a5f5c };
   const V = 2.3, row: Side = { x: -8.6, z: -13.7, t: 0 }, mid = 9.69;
   const H = wing(p, c, row, 31, { floors: 2, deep: 6.9, rooms: 4, open: [[mid - 1.76, mid + 1.76]], ends: [false, true], rail: 'bars' });
@@ -221,6 +223,7 @@ const juniorCollege: Builder = (p, s) => {
 // ---- 3. Kurnool Degree College: old stone, arches and red tiles ----
 
 const degreeCollege: Builder = (p, s) => {
+  campus(p, s.plot, [0, 7], { wall: 0xdcc59a, trim: 0xf1e4c6, band: 0xb08d5e });
   const k = p.house, c: Look = { wall: 0xdcc59a, trim: 0xf1e4c6, band: 0xb08d5e, post: 0xdcc59a, rail: 0x8a4a34, door: 0x5d3524 }, V = 2.8;
   const z0 = -25, front = -16.4, H = F + 2 * ST, MID = 5;
   for (const x of [-19.6, MID]) {
@@ -651,7 +654,7 @@ const mensCollege: Builder = (p, s) => {
   }
   lay(p, 9.4, 40, -9.4, -2, 0xa8a296);
   shed(p, 10, 39.4, -8.4, -5, 2.6, 0x9fa9b3);
-  motorbikes(p, 11.4, 38, -6.8, y.fine ? 11 : 8);
+  motorbikes(p, 11.4, 38, -6.8, 10);
   y.sign(4, 0.5, [15, 2.78, -4.7], [0, 0, 0], 0x86402f, board('Two wheelers', '#f8ecd0', '#86402f')).box(4.2, 0.62, 0.08, c.band, [15, 2.78, -4.76], undefined, 0);
   // The assembly court between the legs of the E.
   stage(p, -18, -38.4, 7, 3.4, c.trim);

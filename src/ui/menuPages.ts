@@ -95,7 +95,7 @@ function steeringRows(controls: ControlHooks): HTMLElement[] {
   const mode = choice(
     'Phone steering',
     'steerMode',
-    [['stick', 'Joystick'], ['arrows', 'Arrow buttons'], ['tilt', 'Tilt the phone']],
+    [['arrows', 'Arrow buttons'], ['stick', 'Joystick'], ['tilt', 'Tilt the phone']],
     'Joystick: one stick walks and drives. Arrow buttons: left and right on the left, Gas and Brake on the right. Tilt: turn the phone like a steering wheel, Gas and Brake on the right.',
     () => {
       showCentre();

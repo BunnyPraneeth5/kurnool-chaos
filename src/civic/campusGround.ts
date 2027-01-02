@@ -3,7 +3,7 @@ import type { V } from '../police/kit';
 import { post } from '../police/stations';
 import { auto, garden, put, signPost, stall, TAR, weed } from './campusParts';
 import { bench, fence, many, type Box } from './hospitalParts';
-import { moved } from './level';
+import { moved, park } from './level';
 import { oldTree, officeCar, windows } from './officeParts';
 import { board, hull, SIDES, slab, WHITE } from './parts';
 import type { Builder, CivicPlan } from './plans';
@@ -119,7 +119,8 @@ export const hospitalGarden: Builder = (p) => {
     lines.push([x - 0.06, x + 0.06, 0, 0.14, a, a + 2.6], [x - 0.06, x + 0.06, 0, 0.14, a + 2.6, a + 5.2]);
   }
   many(y, 0xd9d4c6, lines, 't');
-  for (const [row, i, tint] of [[1, 2, 0xc9563f], [1, 5, 0xe8e4da], [1, 14, 0x3d6fa8], [-1, 1, 0x8d949c], [-1, 6, 0xe8e4da], [-1, 11, 0x5f7247]] as const) { const b = lotBay(row, i); officeCar(p, b.x, b.z, row > 0 ? 2 : 0, { tint }); }
+  for (const [row, i, tint] of [[1, 2, 0xc9563f], [1, 14, 0x3d6fa8], [-1, 1, 0x8d949c], [-1, 6, 0xe8e4da], [-1, 11, 0x5f7247]] as const) { const b = lotBay(row, i); officeCar(p, b.x, b.z, row > 0 ? 2 : 0, { tint }); }
+  { const b = lotBay(1, 5); park(p, 'car', b.x, b.z, b.turn); }
   motorbikes(p, x0 + BAY * 15.3, x0 + BAY * 17.7, z0 + 1.6, 7);
   signPost(p, LOT_GATE - half - 3, -7.4, 5, 'Visitors parking');
   for (let i = 0; i < 22; i++) put(p, 'oil', x0 + 2 + r() * (x1 - x0 - 4), 0.14, z0 + 2 + r() * (z1 - z0 - 4), 0.9 + r() * 1.2, 0.8 + r() * 0.8, { face: 'up', turn: r() * 6, yard: true });

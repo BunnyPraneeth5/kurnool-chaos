@@ -110,7 +110,7 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 
 **Layout agreed** (Bunny, 2 January 2027: "looks really good"). Pictures only, nothing built.
 - Pictures: `pictures/hospital-side-draft.png` and `pictures/hospital-side-closeup-draft.png`. Exact places and sizes: `places/hospital-side/plan.cjs` (run `base.cjs`, then `draw.cjs`, with a work folder as the first argument and the project folder as the second).
-- Hospital in the south, college in the north, one shared road between them, no wall between, one wall round everything.
+- Hospital in the south, college in the north, one shared road between them, no wall between, one wall round everything. (Wall built 2 January 2027, live.)
 - **Bunny's change:** the main block is turned 90 degrees, slightly tilted with the road. Its front looks at the main road, and a front road runs before it from gate B to gate C.
 - About 295 plain boxes on this land go, about 40 designed buildings come, in parts.
 

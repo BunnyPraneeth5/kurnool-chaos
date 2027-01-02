@@ -123,12 +123,17 @@ export interface Doing {
   kick?: number;
   /** stepping sideways: the legs are turned this far from where the body looks (radians) */
   legs?: number;
+  /** busy with something, one round in TASK_S seconds (a ball bowled: 0.6 s) */
+  task?: 'talk' | 'serve' | 'phone' | 'bowl';
   /** no looking round or blinking: for steps that repeat */
   plain?: boolean;
 }
 
 /** A weapon points this way (0 up, a quarter turn forward) while nothing happens. */
 const REST: Record<Hold, number> = { none: 0, stick: 0.32, bat: 2.35, pistol: Math.PI / 2, long: Math.PI / 2, rocket: Math.PI / 2, throw: Math.PI / 2 };
+
+/** One round of talking or serving takes this long (s), so it can go round and round. */
+export const TASK_S = 2.4;
 
 export class Motion {
   private readonly style: Style;
@@ -168,6 +173,9 @@ export class Motion {
   }
   private quick = true;
   hurt(): void { this.hurtT = 0; }
+  private taskT = 0;
+  /** What they are busy with starts from its beginning. */
+  startTask(): void { this.taskT = 0; }
 
   private soften(from = 0): void {
     this.rig.all.forEach((b, i) => this.before[i].copy(b.quaternion));
@@ -180,6 +188,7 @@ export class Motion {
     const mode = `${d.air ? 1 : 0}${d.crouched ? 1 : 0}${d.limp ?? ''}${d.emote ?? ''}${hold}`;
     if (mode !== this.mode) { if (this.mode) this.soften(); this.mode = mode; }
     this.time += dt;
+    this.taskT += dt;
     this.still = !!d.plain;
     this.change = Math.min(1, this.change + dt / 0.16);
     this.v += (d.speed / this.scale - this.v) * (1 - Math.exp(-dt * 12));
@@ -192,7 +201,7 @@ export class Motion {
     this.phase += Math.sign(this.v) * often * dt * Math.PI * 2;
     if (d.limp) { this.limp(d.limp); this.finish(dt, d.limp !== 'roll', 0); return; }
 
-    const p = this.phase, moving = d.air ? 0 : Math.min(1, n.swing / 0.44), breath = Math.sin(this.time * 1.7), idle = 1 - moving, crouch = (s.crouch ?? 0) + (d.crouched ? 0.55 : 0);
+    const p = this.phase, moving = d.air ? 0 : Math.min(1, n.swing / 0.44), breath = d.task ? 0 : Math.sin(this.time * 1.7), idle = 1 - moving, crouch = (s.crouch ?? 0) + (d.crouched ? 0.55 : 0);
     let key: Key | null = null, mix = 0;
     const hand = this.hitHand;
     if (this.hitT >= 0) {
@@ -300,6 +309,7 @@ export class Motion {
     if (d.emote === 'point' && right) { this.aim(l, q1, vd.set(-0.05, 0.02, 1).applyQuaternion(qb), 1); this.aimFore(l, q2, vd.set(0, 0.05, 1).applyQuaternion(qb), 1); }
     if (d.emote === 'namaste') this.reach(l, vd.set(l.s * 0.028, 1.23, 0.25), 0.5);
     if (d.emote === 'dance') { const k = Math.sin(t * 6 + (right ? 1 : 0)); this.aim(l, q1, vd.set(l.s * 0.9, 0.45 + k * 0.4, 0.2), 1); this.aimFore(l, q2, vd.set(l.s * -0.1, 1, 0.25 + k * 0.4), 1); }
+    if (d.task) this.busy(l, d.task, right);
     let turn: number | undefined;
     if (key && mix > 0) {
       const main = l.s === hand, m = (v: V3): THREE.Vector3 => vd.set(v[0] * -hand, v[1], v[2]).normalize(), kUp = main ? key.up : key.up2, kOut = main ? key.out : key.out2;
@@ -321,6 +331,28 @@ export class Motion {
       if (turn !== undefined) q3.slerp(qa.setFromAxisAngle(X, turn), mix);
     }
     l.item.quaternion.copy(q2).invert().multiply(q3);
+  }
+
+  /** Hands that talk, pour tea, hold a phone or bowl a ball. */
+  private busy(l: Side, task: NonNullable<Doing['task']>, right: boolean): void {
+    const w = (this.taskT / TASK_S) * Math.PI * 2, s = l.s;
+    if (task === 'talk') {
+      const k = right ? 1 : 0.45, a = right ? w : w + 1.3;
+      this.aim(l, q1, vd.set(s * 0.3, -0.9, 0.3 + Math.sin(a) * 0.08), k);
+      this.aimFore(l, q2, vd.set(s * (0.12 + Math.sin(a) * 0.4), 0.25 + Math.sin(a * 2) * 0.28, 0.85), k);
+    } else if (task === 'serve') {
+      this.aim(l, q1, vd.set(s * 0.22, -0.82, 0.5 + (right ? Math.sin(w) * 0.2 : 0)), 1);
+      this.aimFore(l, q2, vd.set(-s * 0.25, (right ? 0.3 + Math.sin(w) * 0.45 : 0.02), 0.95), 1);
+    } else if (task === 'phone') {
+      if (!right) return;
+      this.aim(l, q1, vd.set(-0.42, -0.82, 0.38), 1);
+      this.aimFore(l, q2, vd.set(0.35, 0.95, 0.02), 1);
+    } else {
+      // Over the arm: from behind, over the head and down in front.
+      const u = Math.min(1, this.taskT / 0.55), h = -2.2 + u * 5.2;
+      if (right) { vd.set(-0.12, Math.cos(h - 0.4), Math.sin(h - 0.4)); this.aim(l, q1, vd, 1); this.aimFore(l, q2, vd.set(-0.1, Math.cos(h - 0.3), Math.sin(h - 0.3)), 1); }
+      else { this.aim(l, q1, vd.set(0.2, 0.9 - u * 1.8, 0.5), 1); this.aimFore(l, q2, vd.set(0.1, 0.9 - u * 1.8, 0.5), 1); }
+    }
   }
 
   private aim(l: Side, q: THREE.Quaternion, dir: THREE.Vector3, w: number): void { q.slerp(qa.setFromUnitVectors(l.up, vc.copy(dir).normalize()), w); }
