@@ -33,7 +33,7 @@ beforeAll(async () => {
 const triangles = (k: Kit): number => [k.body(), k.boards(), k.panes()].reduce((m, g) => m + (g ? (g.index?.count ?? g.attributes.position.count) / 3 : 0), 0);
 
 /** These stand on open ground inside the campus, up to 90 m from a road. */
-const INSIDE = new Set<string>(['sportsCentre', 'collegeParking', 'mortuary', 'kitchen', 'isolation']);
+const INSIDE = new Set<string>(['sportsCentre', 'collegeParking', 'mortuary', 'kitchen', 'isolation', 'staffQuartersA', 'staffQuartersB', 'doctorsHouses']);
 
 describe.each(PLACES.map((p, i) => [p.name, i] as const))('%s', (_, i) => {
   it('stands clear of houses, trees, poles, places of worship and roads', () => {

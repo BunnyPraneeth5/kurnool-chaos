@@ -1,4 +1,5 @@
 import type { MapData } from '../map/types';
+import { plantCampus } from './campusLand';
 import { clearPlots, fromPlot, onPlot, type Plot } from '../police/sites';
 
 // Where the hospitals, the government buildings and the government schools and colleges stand
@@ -40,6 +41,15 @@ export const PLACES = [
   { id: 'restHouse', group: 'campus', name: 'Kurnool Government Hospital: family rest house', at: [2030.2, -807.0, -0.0524], plot: [62, 30] },
   { id: 'medicineShops', group: 'campus', name: 'Kurnool Government Hospital: medicine shops', at: [2195.0, -735.0, 1.5708], plot: [58, 22] },
   { id: 'southWall', group: 'campus', name: 'Kurnool Government Hospital: gate E', at: [2183.6, -887.6, 1.897], plot: [46, 13] },
+  { id: 'staffQuartersA', group: 'campus', name: 'Kurnool Government Hospital: staff quarters 1', at: [1902.1, -875.8, 2.9322], plot: [44, 20] },
+  { id: 'staffQuartersB', group: 'campus', name: 'Kurnool Government Hospital: staff quarters 2', at: [1918.1, -835.8, 2.9322], plot: [92, 20] },
+  { id: 'staffQuartersC', group: 'campus', name: 'Kurnool Government Hospital: staff quarters 3', at: [2034.9, -758.0, 3.0543], plot: [42, 20] },
+  { id: 'girlsHostel1', group: 'campus', name: 'Kurnool Medical College: girls hostel 1', at: [1821.0, -1589.4, 1.6057], plot: [60, 22] },
+  { id: 'girlsHostel2', group: 'campus', name: 'Kurnool Medical College: girls hostel 2', at: [1831.0, -1588.6, -1.5359], plot: [60, 22] },
+  { id: 'boysHostels', group: 'campus', name: 'Kurnool Medical College: boys hostels', at: [1695.5, -1391.9, 3.0718], plot: [54, 72] },
+  { id: 'boysHostel3', group: 'campus', name: 'Kurnool Medical College: boys hostel 3', at: [1691.0, -1236.7, 1.5010], plot: [44, 38] },
+  { id: 'boysHostel4', group: 'campus', name: 'Kurnool Medical College: boys hostel 4', at: [1723.7, -1143.6, 1.4137], plot: [52, 44] },
+  { id: 'doctorsHouses', group: 'campus', name: 'Kurnool Medical College: doctors colony', at: [1702.3, -1577.0, 3.4383], plot: [66, 46] },
   { id: 'policeHospital', group: 'hospital', name: 'Kurnool Police Hospital', at: [2660.9, -2888.2, 2.961], plot: [32, 26] },
   { id: 'southTown', group: 'hospital', name: 'Tolakari Veedhi Hospital', at: [2892.7, 881.9, 2.757], plot: [28, 24] },
   { id: 'glass', group: 'hospital', name: 'Chukkala Veedhi Hospital', at: [-587.1, -1739.9, 1.553], plot: [44, 40] },
@@ -124,4 +134,5 @@ export function placeCivic(map: MapData): void {
     stands.splice(i, 3, Math.round(x * 10), Math.round(z * 10), 180);
   }
   clearPlots(map, sites);
+  plantCampus(map, sites);
 }
