@@ -45,10 +45,10 @@ describe('names on the map', () => {
     expect(names.filter((n) => /Rayala|Vaidya/.test(n))).toEqual([]);
   }, 30000);
 
-  it('pins every public building once', async () => {
+  it('pins every public building once, and not the parts of a campus', async () => {
     const map = await loadRealMapWithTerrain();
     const places = buildPlaces(map);
     expect(map.civic?.length).toBeGreaterThan(0);
-    for (const s of map.civic!) expect(places.filter((p) => p.en === s.name), s.name).toHaveLength(1);
+    for (const s of map.civic!) expect(places.filter((p) => p.en === s.name), s.name).toHaveLength(s.group === 'campus' ? 0 : 1);
   }, 30000);
 });
