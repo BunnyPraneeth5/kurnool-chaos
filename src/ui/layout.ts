@@ -72,12 +72,12 @@ const DEFAULTS: Record<LayoutKey, Layout> = {
     ...TOP,
   },
   'landscape-stick': {
-    stick: s(100, 96, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: UNUSED, aim: UNUSED,
+    stick: s(100, 96, 136), left: UNUSED, right: UNUSED, gas: UNUSED, brake: UNUSED, jump: UNUSED, crouch: UNUSED, weapon: s(246, 158, 50), aim: UNUSED,
     hand: s(76, 78, 88), boost: s(176, 60, 62), horn: s(164, 140, 54), attack: s(258, 78, 58), act: s(70, 166, 56),
     ...TOP,
   },
   'landscape-pedals': {
-    stick: UNUSED, left: s(66, 76, 84), right: s(166, 76, 84), jump: UNUSED, crouch: UNUSED, weapon: UNUSED, aim: UNUSED,
+    stick: UNUSED, left: s(66, 76, 84), right: s(166, 76, 84), jump: UNUSED, crouch: UNUSED, weapon: s(240, 196, 50), aim: UNUSED,
     gas: s(76, 78, 88), brake: s(176, 60, 66), hand: s(166, 144, 56), act: s(70, 166, 56),
     horn: s(258, 54, 50), boost: s(246, 128, 52), attack: s(334, 78, 54),
     ...TOP,
@@ -110,6 +110,8 @@ export function mergeLayout(key: LayoutKey, saved: unknown): Layout {
     const v = (saved as Record<string, unknown>)[id];
     if (!v || typeof v !== 'object') continue;
     const { x, y, d } = v as Record<string, unknown>;
+    // A layout saved before this control was ever shown here holds the spare spot: keep the default.
+    if (x === UNUSED.x && y === UNUSED.y) continue;
     if ([x, y, d].every((n) => typeof n === 'number' && Number.isFinite(n))) out[id] = { x: x as number, y: y as number, d: d as number };
   }
   return out;
@@ -143,6 +145,7 @@ export function visibleControls(st: ControlState): Set<ControlId> {
   if (mode === 'ride') {
     on.add('act');
     if (st.gun) on.add('attack');
+    on.add('weapon');
     return on;
   }
   on.add('more');
@@ -161,6 +164,7 @@ export function visibleControls(st: ControlState): Set<ControlId> {
   // Driving.
   on.add('act');
   on.add('horn');
+  on.add('weapon');
   if (st.gun) on.add('attack');
   if (st.boosts > 0) on.add('boost');
   if (st.steer === 'stick') on.add('stick');

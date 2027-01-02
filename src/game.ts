@@ -18,6 +18,7 @@ import { WEAPONS } from './combat/weapons';
 import type { P3 } from './combat/aim';
 import { MouseAim } from './player/mouseAim';
 import { Crosshair } from './ui/crosshair';
+import { GasHold } from './player/gasHold';
 import { Wheel } from './ui/wheel';
 import { EMOTE_WHEEL, encodeActs } from './net/acts';
 import { DriveFx } from './vehicles/driveFx';
@@ -193,6 +194,8 @@ export class Game {
   private readonly look: LookControl;
   /** Plan 11: the crosshair in the middle, the mouse held by the game on laptops, the Aim button. */
   private readonly crosshair = new Crosshair();
+  private readonly gasHold = new GasHold();
+  private riderGun = false;
   private readonly mouse: MouseAim;
   /** on foot with a gun or something to throw in hand */
   private armed = false;
@@ -419,6 +422,9 @@ export class Game {
     const still = stop || this.phoneOut;
     const down = this.combat.down;
     const inp: MoveInput = stop ? { thr: 0, steer: 0, hand: true } : raw;
+    // Pedal buttons: one thumb goes from Gas to Shoot, so the gas stays on (plan 12).
+    const pedals = !!this.car && !stop && settings().steerMode !== 'stick';
+    if (this.gasHold.update(dt, pedals && this.touch.held('gas'), pedals && this.touch.held('attack')) && !this.held('brake')) inp.thr = 1;
     // Space is the handbrake in a vehicle and Jump on foot.
     if (this.car && !still && this.held('jump')) inp.hand = true;
     if (this.car && this.car.wreck > 0) {
@@ -438,11 +444,13 @@ export class Game {
     const kind = this.combat.weapon.kind;
     this.armed = !this.car && !this.ride && !down && kind !== 'melee';
     const gun = this.armed && kind === 'gun';
+    // Riding along with a gun: the view aims, but the camera stays the riding one.
+    this.riderGun = !!this.ride && !down && kind === 'gun';
     this.mouse.update(this.armed, !still && !this.wheel.isOpen);
     if (this.pressed('aim') && gun && !still) this.aimOn = !this.aimOn;
     if (!gun) this.aimOn = false;
     const close = this.aimingClosely = gun && !still && (this.aimOn || this.mouse.aiming);
-    document.body.classList.toggle('aiming', this.armed);
+    document.body.classList.toggle('aiming', this.armed || this.riderGun);
     const attack = this.pressed('attack') || this.mouse.pressed();
     const attackHeld = this.held('attack') || this.mouse.held;
     if (this.touch.takeCancel() || (this.mouse.takeRight() && this.combat.holding)) this.combat.cancelThrow();
@@ -456,6 +464,10 @@ export class Game {
     this.look.add(slide.dx, slide.dy);
     const lk = this.look.take();
     this.chase.setAim(this.armed ? (close ? 2 : 1) : 0, this.player);
+    if (this.riderGun) {
+      lk.yaw *= this.combat.lookSlow;
+      lk.pitch *= this.combat.lookSlow;
+    }
     if (this.armed) {
       // Calmer than looking round, and calmer still near an enemy (phones).
       const k = (this.coarse ? (close ? 0.4 : 0.65) : close ? 0.6 : 1) * this.combat.lookSlow;
@@ -565,7 +577,10 @@ export class Game {
     this.homeCard.update();
     this.missions.update(dt);
     const aim = this.combat.aim;
-    if (aim && this.armed && !still) this.crosshair.show(gun, !!aim.lock, aim.blocked, gun ? '' : this.combat.throwLabel());
+    // The driver's crosshair sits where the shot will land; the others in the middle.
+    const ahead = this.car && aim && !still ? this.onScreen(aim.at) : null;
+    if (ahead) this.crosshair.show(true, !!aim!.lock, aim!.blocked, '', ahead);
+    else if (aim && (this.armed || this.riderGun) && !still) this.crosshair.show(gun || this.riderGun, !!aim.lock, aim.blocked, gun || this.riderGun ? '' : this.combat.throwLabel());
     else this.crosshair.hide();
     this.touch.showCancel(this.combat.holding);
     this.updateDriveFx(dt);
@@ -600,6 +615,15 @@ export class Game {
       this.driveFx.track(f.id, f.type, f.x, this.world.heightAt(f.x, f.z, me.y) + 0.12, f.z, f.a, f.speed ?? 0, false, dt);
     }
     this.driveFx.update(dt, this.canvas.height, this.camera.fov);
+  }
+
+  /** Where a point shows on the screen (CSS px), or null when it is out of the picture. */
+  private onScreen(p: P3): { x: number; y: number } | null {
+    this.camera.updateMatrixWorld();
+    const v = this.v3.set(p.x, p.y, p.z).project(this.camera);
+    if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
   /** The ray from the camera through the crosshair, the middle of the screen. */
@@ -1271,7 +1295,7 @@ export class Game {
     p.y = pose.y;
     p.a = pose.h;
     const t = VEHICLES[r.type];
-    this.chase.update(dt, { x: pose.x, y: pose.y, z: pose.z, a: pose.h, speed: pose.v, camDist: t.camDist, camHeight: t.camHeight }, this.world, true);
+    this.chase.update(dt, { x: pose.x, y: pose.y, z: pose.z, a: pose.h, speed: pose.v, camDist: t.camDist, camHeight: t.camHeight, gunner: this.riderGun, holdView: this.riderGun && this.held('attack') }, this.world, true);
   }
 
   /** Get out of a friend's vehicle, on foot beside it. */
@@ -1599,7 +1623,7 @@ export class Game {
     const nitro = this.hasNitro();
     const boost = !nitro ? `Boost ${this.boostsLeft}` : this.nitro >= 1 ? 'Nitro' : `${Math.floor(this.nitro * 10) * 10}%`;
     this.touch.setState(
-      { mode, near, boosts: nitro ? 1 : this.boostsLeft, steer: settings().steerMode, gun: w.kind === 'gun', aims: this.armed, down: c?.down },
+      { mode, near, boosts: nitro ? 1 : this.boostsLeft, steer: settings().steerMode, gun: w.kind === 'gun', aims: this.armed || (!!this.ride && w.kind === 'gun'), down: c?.down },
       { act, boost, boostReady: !nitro || this.nitro >= 1, attack: { icon: w.icon, text: w.kind === 'throw' && c ? c.throwLabel() : w.verb }, weapon: c ? c.label() : 'Fists', crouched: this.player.crouched, aimed: this.aimOn },
     );
     document.body.classList.toggle('boosts', (nitro || this.boostsLeft > 0) && !!this.car);
@@ -1608,7 +1632,7 @@ export class Game {
     if (this.mapView) {
       setKeyHint(this.hint, 'Map view: drag to move · right-drag to turn · scroll to zoom · C to go back');
     } else if (this.ride) {
-      setKeyHint(this.hint, 'Riding with a friend · E get out · P phone · G guide');
+      setKeyHint(this.hint, `Riding with a friend · ${w.kind === 'gun' ? 'F shoot · ' : ''}Q weapon · E get out · P phone · G guide`);
     } else if (inCar) {
       // Laptop hints (U.3, Bunny 2026-12-05): only what matters now; G opens the guide with every key.
       setKeyHint(this.hint, `W/S gas, brake · A/D steer · Space drift · ${nitro ? `B nitro${this.nitro < 1 ? ` (${boost})` : ''} · ` : this.boostsLeft > 0 ? `B boost (${this.boostsLeft}) · ` : ''}${w.kind === 'gun' ? 'F shoot · ' : ''}E get out · P phone · G guide`);
