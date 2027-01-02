@@ -67,6 +67,7 @@ import { Hud } from './ui/hud';
 import { Economy } from './economy/economy';
 import { Missions } from './missions/missions';
 import { StallCard } from './ui/stallCard';
+import { CampusFun } from './ui/campusFun';
 import { Home } from './economy/home';
 import { HomeCard } from './ui/homeCard';
 import { FreeRoam } from './modes/freeRoam';
@@ -171,6 +172,8 @@ export class Game {
   readonly econ: Economy;
   /** Roadside food stalls: the card when you stand at one. */
   private readonly stallCard: StallCard;
+  /** Hospital Side: the skeleton, drivers who shout, the area's name. */
+  private readonly campus: CampusFun;
   /** Your home in the villas: bed, weapon cupboard, garage and what it saves (A.7b). */
   readonly home: Home;
   private readonly homeCard: HomeCard;
@@ -330,6 +333,7 @@ export class Game {
     this.chaos.onChange = (d, label, money) => this.hud.chaosPop(d, label, money);
     this.econ = new Economy(this);
     this.stallCard = new StallCard(this);
+    this.campus = new CampusFun(this);
     this.home = new Home(this);
     this.homeCard = new HomeCard(this);
     this.missions = new Missions(this);
@@ -593,6 +597,7 @@ export class Game {
     this.hud.weapon(this.combat.weapon, this.combat.inv.ammo[this.combat.weapon.id]);
     const here = this.places.update((this.car ?? this.player).x, (this.car ?? this.player).z);
     if (here) this.hud.place(here.en);
+    this.campus.update(dt);
     this.hud.update(dt);
     updateVehicleShade(this.scene, this.camera); // one draw call for every vehicle
     for (const v of this.vehicles) setLightsOn(v.mesh, v === this.car); // parked: lights off
@@ -618,7 +623,7 @@ export class Game {
   }
 
   /** Where a point shows on the screen (CSS px), or null when it is out of the picture. */
-  private onScreen(p: P3): { x: number; y: number } | null {
+  onScreen(p: P3): { x: number; y: number } | null {
     this.camera.updateMatrixWorld();
     const v = this.v3.set(p.x, p.y, p.z).project(this.camera);
     if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
@@ -1030,6 +1035,11 @@ export class Game {
     return true;
   }
 
+  /** The name of an area you came into. */
+  showPlace(name: string): void {
+    this.hud.place(name);
+  }
+
   toast(msg: string, kind?: 'bad'): void {
     this.hud.toast(msg, kind);
   }
@@ -1178,6 +1188,7 @@ export class Game {
         near.va = near.a;
         this.sit(near);
         this.tookOfficial(near);
+        this.campus.took(near);
       } else if (near instanceof Cop) this.stealSuv(near);
       else if (isGhostCar(near)) this.borrowGhost(near, 'borrowed');
       else this.borrow(near, 'borrowed');

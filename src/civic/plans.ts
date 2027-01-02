@@ -70,6 +70,7 @@ export interface PlacedCivic {
   site: CivicSite;
   y: number;
   solids: CivicPlan['solids'];
+  people: CivicPlan['people'];
 }
 
 const made = new WeakMap<MapData, PlacedCivic[]>();
@@ -79,7 +80,7 @@ export function civicOf(map: MapData): PlacedCivic[] {
     const none = new Sheet(32, 32);
     made.set(map, (hit = (map.civic ?? []).map((site) => {
       const { plan, y } = draw(site, () => new BlankKit(none, false, 1, true));
-      return { site, y, solids: plan.solids };
+      return { site, y, solids: plan.solids, people: plan.people };
     })));
   }
   return hit;

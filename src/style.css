@@ -5078,7 +5078,7 @@ body.ctledit #radiowords {
 #dock > [hidden] {
   display: none !important;
 }
-#dock > :is(#toast, #place, #countdown, #evbanner, #missionbanner, #rampage, #gamecard, #eventbar, #missionbar, #gamebar, #missioncard, #stallcard, #homecard) {
+#dock > :is(#toast, #place, #countdown, #evbanner, #missionbanner, #rampage, #gamecard, #eventbar, #missionbar, #gamebar, #missioncard, #stallcard, #homecard, #bonescard) {
   position: static;
   box-sizing: border-box;
   max-width: min(100%, 400px);
@@ -5128,7 +5128,7 @@ body.ctledit #radiowords {
   font-size: 17px;
   text-shadow: 0 2px 0 #000, 0 0 10px rgb(0 0 0 / 0.7);
 }
-#dock > :is(#gamecard, #missioncard, #stallcard, #homecard) {
+#dock > :is(#gamecard, #missioncard, #stallcard, #homecard, #bonescard) {
   order: 5;
   pointer-events: auto;
 }
@@ -5307,7 +5307,7 @@ body.touch #dock > #gamecard {
   max-height: 52vh;
   padding: 7px 10px;
 }
-body.touch #dock > :is(#missioncard, #stallcard) {
+body.touch #dock > :is(#missioncard, #stallcard, #bonescard) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 5px;
@@ -5321,10 +5321,10 @@ body.touch #dock > #missioncard .cardnote {
   font-size: 11px;
   line-height: 1.2;
 }
-body.touch #dock > :is(#missioncard, #stallcard) .stallname {
+body.touch #dock > :is(#missioncard, #stallcard, #bonescard) .stallname {
   font-size: 12px;
 }
-body.touch #dock > :is(#missioncard, #stallcard) .stallbuy {
+body.touch #dock > :is(#missioncard, #stallcard, #bonescard) .stallbuy {
   min-height: 34px;
   padding: 4px 12px;
 }
@@ -5523,4 +5523,23 @@ body.touch #missionbar b {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   pointer-events: none;
   z-index: 5;
+}
+
+/* Words over somebody in the city: an auto driver, the skeleton (ui/campusFun.ts). */
+.shout {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9;
+  max-width: 220px;
+  padding: 5px 11px;
+  border-radius: 12px;
+  background: var(--cream);
+  color: var(--on-yellow);
+  font: 700 13px var(--font-ui);
+  text-align: center;
+  pointer-events: none;
+}
+.shout[hidden] {
+  display: none;
 }

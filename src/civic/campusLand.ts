@@ -6,6 +6,8 @@ import { dice } from './wear';
 // The land of the hospital and the medical college (Hospital Side, step 7): the plain boxes that
 // stood for its buildings go, and trees come, with the old neem and banyan trees in the middle.
 
+/** What people call it. No gang owns it: a hospital is for everybody. */
+export const AREA_NAME = 'Hospital Side';
 /** The edge of the campus (© OpenStreetMap contributors, way 265165619), in metres on our map. */
 const EDGE: Pt[] = [[1666, -1526], [1656, -1575], [1646, -1575], [1642, -1577], [1641, -1591], [1741, -1625], [1810, -1625], [1855, -1630], [1871, -1638], [1947, -1680], [1986, -1683], [2114, -1694], [2124, -1631], [2138, -1543], [2079, -1541], [2083, -1488], [2156, -1486], [2166, -1468], [2164, -1346], [2151, -1155], [2146, -1054], [2144, -1030], [2144, -959], [2172, -892], [2183, -862], [2151, -853], [2155, -811], [2161, -771], [2216, -771], [2220, -683], [2076, -694], [2016, -716], [1943, -742], [1872, -762], [1795, -840], [1754, -890], [1729, -957], [1643, -1154], [1613, -1245], [1613, -1304], [1607, -1346], [1604, -1408], [1588, -1514]];
 /** Where the old trees stand: the middle and the half widths. */

@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import type { Look as Person } from '../people/figure';
 import { text } from '../police/kit';
 import { post } from '../police/stations';
@@ -32,20 +31,6 @@ const WALL = -6.5;
 export const COLLEGE_RANK = { z: -3.2, turn: 0.3, spots: [[-11, 'auto'], [-1.5, 'bike']] } as const;
 export const COLLEGE_BUS = { x: -47, z: -10.2, turn: Math.PI / 2 } as const;
 export const COLLEGE_CAR = { x: 17, z: -13.8, turn: -Math.PI / 2 } as const;
-
-/** Old bones on a bench, with a glass of tea and a student card: borrowed from the anatomy block. */
-function bones(p: CivicPlan, x: number, z: number): void {
-  const y = p.yard, b = 0xece5cf, d = 0x24201c, s0 = 0.5;
-  y.ball([0.23, 0.25, 0.26], b, [x, s0 + 0.93, z + 0.03], undefined, 12).box(0.14, 0.08, 0.13, b, [x, s0 + 0.79, z + 0.08]);
-  for (const s of SIDES) y.ball([0.07, 0.075, 0.05], d, [x + s * 0.052, s0 + 0.93, z + 0.145], undefined, 7);
-  y.box(0.1, 0.014, 0.012, d, [x, s0 + 0.8, z + 0.147], undefined, 0);
-  y.bar([x, s0 + 0.05, z - 0.03], [x, s0 + 0.8, z], 0.026, b, 6).bar([x - 0.19, s0 + 0.67, z], [x + 0.19, s0 + 0.67, z], 0.02, b, 5).ball([0.3, 0.13, 0.16], b, [x, s0 + 0.08, z], undefined, 8);
-  for (let i = 0; i < 4; i++) y.add(new THREE.TorusGeometry(0.135 - Math.abs(i - 1.4) * 0.012, 0.013, 4, 12).scale(1, 0.72, 1).rotateX(Math.PI / 2 + 0.16), b, [x, s0 + 0.35 + i * 0.08, z + 0.02]);
-  for (const s of SIDES) y.bar([x + s * 0.1, s0 + 0.06, z + 0.03], [x + s * 0.13, s0 + 0.05, z + 0.45], 0.024, b, 5).bar([x + s * 0.13, s0 + 0.03, z + 0.46], [x + s * 0.13, 0.06, z + 0.42], 0.02, b, 5).box(0.07, 0.04, 0.22, b, [x + s * 0.13, 0.03, z + 0.5]);
-  y.bar([x + 0.19, s0 + 0.66, z], [x + 0.27, s0 + 0.36, z + 0.05], 0.018, b, 5).bar([x + 0.27, s0 + 0.36, z + 0.05], [x + 0.17, s0 + 0.52, z + 0.28], 0.016, b, 5).drum(0.035, 0.1, 0xb5652a, [x + 0.16, s0 + 0.57, z + 0.3], 'y', 0.042, 8);
-  y.bar([x - 0.19, s0 + 0.66, z], [x - 0.27, s0 + 0.36, z + 0.04], 0.018, b, 5).bar([x - 0.27, s0 + 0.36, z + 0.04], [x - 0.14, s0 + 0.12, z + 0.3], 0.016, b, 5);
-  y.box(0.1, 0.13, 0.01, 0xffffff, [x, s0 + 0.38, z + 0.175], undefined, 0);
-}
 
 export const collegeWall: Builder = (p, s) => {
   const [w, d] = s.plot, y = p.yard, r = dice(44), between = (a: number, b: number): number => a + (b - a) * r(), G = GATE_D;
@@ -87,7 +72,7 @@ export const collegeWall: Builder = (p, s) => {
   });
   stall(p, -19.6, -2.9, 'Doctor Chai', 0xb3202a, [{ who: 'teaSeller' }, { who: 'student' }, { who: 'doctor' }]);
   bench(p, -15.2, -2.6, 0, 0x8a5a36, 2.1);
-  bones(p, -15.7, -2.6);
+  // The skeleton on it can be taken along: civic/skeleton.ts.
   y.box(1.5, 0.74, 0.06, 0x8a5a36, [-14.7, 0.4, -2.16], [-0.18, 0, 0], 0).sign(1.42, 0.66, [-14.7, 0.4, -2.12], [-0.18, 0, 0], 0x2b3a33, text('BEST STUDENT 1987', '#f4efe2', { back: '#2b3a33', fill: 0.6, round: 0 }));
   // A fruit cart on the other side of the gate.
   const cx = -41.5, cz = -2.7;

@@ -138,7 +138,7 @@ const SECTIONS: Section[] = [
       for (const id of Object.keys(FOODS) as FoodId[]) {
         const f = FOODS[id];
         const card = h('div', 'place');
-        card.append(h('b', '', `${id === 'ragi' ? '🍚' : '🍲'} ${f.name}`), h('small', '', `SeemaFonu shop · ${f.about}`));
+        card.append(h('b', '', `${{ ragi: '🍚', pulusu: '🍲', chai: '☕', idli: '🍽️', fruit: '🍊' }[id]} ${f.name}`), h('small', '', `${id === 'ragi' || id === 'pulusu' ? 'SeemaFonu shop · ' : ''}${f.about}`));
         food.append(card);
       }
       return [
