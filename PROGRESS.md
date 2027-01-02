@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Hospital Side steps 5, 6 and 7, branch `bunny/hospital-side-rest`, not live
+
+Bunny asked for the three steps in one go. Built: the college behind the front (`src/civic/collegeBlocks.ts`), the rest of the hospital with gate E and the shops (`src/civic/hospitalBlocks.ts`), homes (`src/civic/campusHomes.ts`), trees, the grove, and the plain boxes gone (`src/civic/campusLand.ts`). Park grass now lies close to the ground at the cricket ground and in the grove. Checked automatically and looked at in the game in daylight. Not checked: a real phone, two players, night. Speed is exactly at the limit at gate B (60 more draw calls than before Hospital Side).
+
+**Next:** Bunny says merge or change. Step 8 (fun) only on Bunny's yes, talk first.
+
 ## 2027-01-02 — Hospital Side steps 2, 3 and 4, live
 
 Bunny said build 3 and 4, then merge and push everything. Step 3: Emergency with a row of ambulances, Mother and child, three old wards (`src/civic/emergency.ts`). Step 4: the Medical College at the main road with gate D, Doctor Chai, the skeleton, the college office; the old college is the exam hall; the map name and the way lead to gate D (`src/civic/medicalCollege.ts`). Checked automatically and looked at in the game in daylight. Not checked: a real phone, two players, night.

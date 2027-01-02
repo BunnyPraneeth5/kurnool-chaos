@@ -22,9 +22,9 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - **Bunny check:** do you like the look of Emergency, Mother and child, and the wards?
 - [x] **HS.4 Medical College front.** (2027-01-02, live)
   - **Bunny check:** set a way to the Medical College, does it end at gate D; take the college bus out.
-- [ ] **HS.5 College behind it.** Only on Bunny's yes.
-- [ ] **HS.6 Rest of the hospital.** Only on Bunny's yes.
-- [ ] **HS.7 Homes and trees.** Only on Bunny's yes.
+- [x] **HS.5 College behind it.** (2027-01-02, branch `bunny/hospital-side-rest`, not live: waits for Bunny)
+- [x] **HS.6 Rest of the hospital.** (2027-01-02, same branch, not live)
+- [x] **HS.7 Homes and trees.** (2027-01-02, same branch, not live)
 - [ ] **HS.8 Fun.** Only on Bunny's yes.
 
 ## After the friends playtest of 2026-12-29 (plan: `docs/design/areas-and-missions.md`)

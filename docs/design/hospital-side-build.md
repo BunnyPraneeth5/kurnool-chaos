@@ -1,6 +1,6 @@
 # Hospital Side: the order for building it
 
-Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Steps 1 to 4 are built and live (2 January 2027). Steps 5 to 8 are a plan; none starts without Bunny's clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
+Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Steps 1 to 4 are built and live (2 January 2027). Steps 5 to 7 are built on the branch `bunny/hospital-side-rest`, not live: they wait for Bunny's word. Step 8 is a plan and does not start without a clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
 
 ## The idea
 
@@ -80,6 +80,15 @@ Why first: it stands alone across the road, only 6 plain boxes are in the way, a
 
 - Mostly the same few parts in new mixes (rows of classrooms, wards, homes), so they go faster than the fronts.
 - Step 7 uses one home design in several sizes and colours. Good enough from the road, and light.
+
+**Built on 2 January 2027 on `bunny/hospital-side-rest`, not live.** Bunny asked for the three steps in one go, so without pictures first: every look here is my choice and easy to change. Pictures: `pictures/game-college-*.jpg`, `game-childrens-block.jpg`, `game-kitchen.jpg`, `game-gate-e.jpg`, `game-medicine-shops.jpg`, `game-girls-hostels.jpg`, `game-doctors-houses.jpg`, `game-old-grove.jpg`, `game-campus-above.jpg`.
+
+- Step 5: lecture halls, anatomy, labs, student centre with canteen, reading room, sports centre, cricket ground with a pavilion, college parking.
+- Step 6: children's block (rainbow, giraffe, letter blocks), mind care, isolation, mortuary, kitchen with laundry, oxygen tanks and staff parking, family rest house with a canteen, a row of eight shops with made-up names, gate E with South Gate Chai.
+- Step 7: four staff blocks, two girls' hostels, four boys' hostels, six doctors' houses, the old grove in the middle (simple trees, as in the rest of the city, not real neem and banyan shapes), more trees over the campus. All plain boxes inside the campus edge are gone.
+- Two more vehicles to take: a bike in the college parking and an auto at gate E. That makes 24 in all, as planned.
+- The ground between the buildings is still bare earth in many places.
+- Steps 2 to 7 together, on low graphics at eight places on the campus: at most 60 more draw calls (at gate B, exactly the limit) and 73,000 more triangles than before them (limit: 60 and 120,000). Anything more near gate B has to be paid for with something else.
 
 ### Step 8. Fun
 
