@@ -15,7 +15,7 @@ let map: MapData, world: CollisionWorld;
 beforeAll(async () => {
   map = await loadRealMapWithTerrain();
   world = new CollisionWorld(map);
-});
+}, 60_000); // the whole city: slow when every test runs at once
 
 /** A free spot for a player within `m` of here. */
 const canStand = (x: number, z: number, m: number): boolean => {

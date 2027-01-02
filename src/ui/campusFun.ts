@@ -72,9 +72,9 @@ export class CampusFun {
     }
     // The words stay over whoever says them.
     this.shout -= dt;
-    const p = this.shout > 0 ? this.from ?? (g.car && { x: g.car.x, y: g.car.y + g.car.t.roof + 1, z: g.car.z }) : null, at = p && g.onScreen(p);
+    const p = this.shout > 0 ? this.from ?? (g.car && { x: g.car.x, y: g.car.y + g.car.t.roof, z: g.car.z }) : null, at = p && g.onScreen(p);
     this.bubble.hidden = !at;
-    if (at) this.bubble.style.transform = `translate(${at.x.toFixed(0)}px, ${at.y.toFixed(0)}px) translate(-50%, -100%)`;
+    if (at) this.bubble.style.transform = `translate(${at.x.toFixed(0)}px, ${at.y.toFixed(0)}px) translate(${this.from ? '-50%, -100%' : 'calc(-100% - 70px), -50%'})`; // his own words: beside the vehicle, clear of the crosshair
   }
 
   /** You got into this vehicle. */

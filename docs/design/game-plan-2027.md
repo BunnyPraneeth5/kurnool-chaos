@@ -68,7 +68,7 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 | 9 | Territories | Bosses open |
 | 10 | Police vehicle that just stands there | Suggestion waits for yes |
 | 11 | Aiming on foot | Cause found, suggestion waits for yes |
-| 12 | Aiming from vehicles | Built, not live |
+| 12 | Aiming from vehicles | Live (2 January) |
 | 13 | Polished game modes | What confused people is open |
 | 14 | Colours of the whole game | Suggestion waits for yes |
 | 15 | Landing page and entering the game | Suggestion waits for yes |
@@ -114,11 +114,11 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 - **Bunny's change:** the main block is turned 90 degrees, slightly tilted with the road. Its front looks at the main road, and a front road runs before it from gate B to gate C.
 - About 295 plain boxes on this land go, about 40 designed buildings come, in parts.
 
-**Building order:** `hospital-side-build.md`, eight steps, for numbers 2, 3 and 4. Steps 1 to 4 are live (2 January 2027); the rest waits for Bunny's yes.
+**Building order:** `hospital-side-build.md`, eight steps, for numbers 2, 3 and 4. All are live (2 January 2027).
 
 **Agreed** (Bunny, 2 January 2027): tea stalls and waiting autos beside the gates, never in the way in. Gate C stays clear, it is the way out.
 
-**Suggested:** front road one way, in at B and out at C (built like this, live since 2 January). The rest of the campus (build steps 5 to 7) is built on `bunny/hospital-side-rest` and waits for Bunny's word. A new area "Hospital Side" without a gang.
+**Suggested:** front road one way, in at B and out at C (built like this, live since 2 January). The rest of the campus and the fun things (build steps 5 to 8) are live since 2 January too. The area "Hospital Side" has its name; it gets no gang when territories come (number 9).
 
 **Open:** gate A really at the circle? Is anything famous missing? Yes to the two suggestions?
 
@@ -243,7 +243,7 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 
 **Checked in the code:** without a picked target, shots go straight out of the side window, not where you look.
 
-**Decided and built** (2 January 2027, branch `bunny/vehicle-aim`, not live)
+**Decided and built** (live since 2 January 2027)
 - Driver: shots always go straight ahead of the vehicle, whatever the camera looks at. Never out of the side window, never turned to a target. They follow the road's slope and never hit our own vehicle.
 - The first thing straight ahead is hit. Bodies count 0.5 m wider on each side; only the height moves by itself. Walls stop the shot. Numbers: `DRIVER_SHOT` in `src/combat/aim.ts`.
 - A small crosshair sits where the shot will land, gold when it will hit. It only shows. The camera is as it was.

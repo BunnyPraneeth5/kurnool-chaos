@@ -2,11 +2,15 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
-## 2027-01-02 — Hospital Side steps 5, 6 and 7, branch `bunny/hospital-side-rest`, not live
+## 2027-01-02 — Hospital Side step 8 and aiming from vehicles, live
+
+Bunny's word: steps 5 to 7 live, then step 8 and the vehicle aiming bundle, live too. Step 8: food at eleven campus stalls, the skeleton you can take along, auto drivers who shout, the name "Hospital Side" (`src/ui/campusFun.ts`, `src/civic/skeleton.ts`, `src/civic/campusFood.ts`). Checked automatically and played in the game in daylight: food, skeleton on foot, bike, auto and ambulance, giving him back, a driver shouting, shooting while driving. Not checked: a real phone, two players, night. Friends do not see your skeleton.
+
+**Next:** Bunny tests on the phone.
+
+## 2027-01-02 — Hospital Side steps 5, 6 and 7, live
 
 Bunny asked for the three steps in one go. Built: the college behind the front (`src/civic/collegeBlocks.ts`), the rest of the hospital with gate E and the shops (`src/civic/hospitalBlocks.ts`), homes (`src/civic/campusHomes.ts`), trees, the grove, and the plain boxes gone (`src/civic/campusLand.ts`). Park grass now lies close to the ground at the cricket ground and in the grove. Checked automatically and looked at in the game in daylight. Not checked: a real phone, two players, night. Speed is exactly at the limit at gate B (60 more draw calls than before Hospital Side).
-
-**Next:** Bunny says merge or change. Step 8 (fun) only on Bunny's yes, talk first.
 
 ## 2027-01-02 — Hospital Side steps 2, 3 and 4, live
 
@@ -20,7 +24,7 @@ Built: turned main block, operation theatres, wall with gates A, B, C, one-way f
 
 **Next:** Bunny looks at it and says merge or change. Then step 3 (Emergency side), pictures first. Plan: `docs/design/hospital-side-build.md`.
 
-## 2027-01-02 — Aiming from vehicles (plan 12), branch `bunny/vehicle-aim`, not live
+## 2027-01-02 — Aiming from vehicles (plan 12), live
 
 Driver: shots go straight ahead, with a crosshair where they land. Passenger: aims all round like on foot. Gas stays on from Gas to Shoot on pedal buttons. Weapon button in vehicles. Checked automatically: types, build, all tests. Played once in headless Chromium at 800x360 (driver, pedals, rocket; passenger with a stand-in for the friend's car). Not checked: real phones, two real players in one room (passenger, and how a friend sees your rockets), slopes and flyovers in the game, laptop keys.
 
