@@ -11,6 +11,7 @@ import { civicOf, civicShapes } from '../src/civic/plans';
 import { FAR_MOST, farShape } from '../src/civic/far';
 import { APRON } from '../src/civic/collectorate';
 import { GATES, LOT_GATE, lotBay } from '../src/civic/campusGround';
+import { AMBULANCES } from '../src/civic/emergency';
 import { civicGuards, civicVehicles } from '../src/civic/vehicles';
 import { spawnParkedVehicles } from '../src/vehicles/parked';
 import { bodyId } from '../src/vehicles/models';
@@ -116,7 +117,7 @@ function drive(v: Vehicle, way: readonly Pt[], others: readonly Vehicle[], speed
 }
 
 describe('the hospital campus (Hospital Side, step 2)', () => {
-  const own = (): Vehicle[] => spawnParkedVehicles(map, roads, world).slice(-8);
+  const own = (): Vehicle[] => spawnParkedVehicles(map, roads, world).slice(-civicVehicles(map).length).slice(8);
   const site = (id: string) => map.civic!.find((c) => c.id === id)!;
 
   it('has the front road, one way from gate B to gate C, and none of the old stubs', () => {
@@ -137,11 +138,11 @@ describe('the hospital campus (Hospital Side, step 2)', () => {
     expect(drive(v, way, []), `stuck at ${toPlot(wall, v.x, v.z).map((q) => q.toFixed(1))}`).toBe(way.length);
   });
 
-  it('its eight vehicles wait in their places, the last numbers of all, and can be driven away', () => {
-    const want = civicVehicles(map).slice(-8), list = own();
-    expect(list.map((v) => v.type)).toEqual(['ambulance', 'auto', 'auto', 'bike', 'bike', 'car', 'car', 'suv']);
-    const front = site('general'), wall = site('hospitalWall'), lot = site('hospitalGarden'), out: Pt[] = [[LOT_GATE, -18], [LOT_GATE, -6], [LOT_GATE, 3]];
-    const ways: [typeof front, Pt[]][] = [[front, [[1, -7], [0, 3]]], ...[-20.6, -15, -47.2, -4].map((x): [typeof front, Pt[]] => [wall, [[x + 1.5, 7]]]), [lot, [[lotBay(1, 12).x, -24], ...out]], [lot, [[lotBay(-1, 4).x, -24], ...out]], [lot, [[lotBay(-1, 9).x, -24], ...out.slice(1)]]];
+  it('its vehicles wait in their places, the last numbers of all, and can be driven away', () => {
+    const want = civicVehicles(map).slice(8), list = own();
+    expect(list.map((v) => v.type)).toEqual(['ambulance', 'auto', 'auto', 'bike', 'bike', 'car', 'car', 'suv', 'ambulance', 'ambulance']);
+    const front = site('general'), wall = site('hospitalWall'), lot = site('hospitalGarden'), out: Pt[] = [[LOT_GATE, -18], [LOT_GATE, -6], [LOT_GATE, 3]], emergency = site('emergency');
+    const ways: [typeof front, Pt[]][] = [[front, [[1, -7], [0, 3]]], ...[-20.6, -15, -47.2, -4].map((x): [typeof front, Pt[]] => [wall, [[x + 1.5, 7]]]), [lot, [[lotBay(1, 12).x, -24], ...out]], [lot, [[lotBay(-1, 4).x, -24], ...out]], [lot, [[lotBay(-1, 9).x, -24], ...out.slice(1)]], ...AMBULANCES.take.map((i): [typeof front, Pt[]] => [emergency, [[36, AMBULANCES.z[i] + 2], [30, -4], [29, 3]]])];
     list.forEach((v, i) => {
       expect(Math.hypot(v.x - want[i].x, v.z - want[i].z), `${v.type} ${i}`).toBeLessThan(0.01);
       const from = { x: v.x, z: v.z, a: v.a }, [s, pts] = ways[i];
@@ -152,11 +153,11 @@ describe('the hospital campus (Hospital Side, step 2)', () => {
 });
 
 describe('the vehicles at the Collectorate (Hospital Side, step 1)', () => {
-  const own = (): ReturnType<typeof spawnParkedVehicles> => spawnParkedVehicles(map, roads, world).slice(-16, -8);
+  const own = (): ReturnType<typeof spawnParkedVehicles> => spawnParkedVehicles(map, roads, world).slice(-civicVehicles(map).length).slice(0, 8);
 
   it('wait in their places, the last numbers of all, and look the same on every screen', () => {
     const want = civicVehicles(map).slice(0, 8), list = own();
-    expect(civicVehicles(map)).toHaveLength(16);
+    expect(civicVehicles(map)).toHaveLength(18);
     list.forEach((v, i) => {
       expect([v.type, v.colour], `${i}`).toEqual([want[i].type, want[i].colour]);
       expect(Math.hypot(v.x - want[i].x, v.z - want[i].z), `${v.type} ${i}`).toBeLessThan(0.01);
