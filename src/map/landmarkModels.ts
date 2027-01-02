@@ -341,7 +341,6 @@ function stationModel(b: Building): THREE.Group | null {
   return group;
 }
 
-const HOSPITAL_GATE = { x: 2155, z: -1055, angle: Math.PI / 2, halfSpan: 6.1 };
 const RAJ_SHELTER = terminalSpan([2003,-2137], [2014,-2110]);
 const RAJ_BENCHES = [-RAJ_SHELTER.width / 3, RAJ_SHELTER.width / 3];
 const RAJ_ISLAND_CENTRE: Pt = [1969.3, -2176.8];
@@ -360,13 +359,8 @@ function outdoorStandRow(radius: number): Pt[] {
   });
 }
 
-function publicEntrance(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop') {
-  if (name === 'ggh-gate' && map.roads.some((r) => r.id === 620925958)) {
-    const { x, z, angle, halfSpan } = HOSPITAL_GATE;
-    return { x, z, angle, width: 2 * halfSpan + 1.35, depth: 1.05, height: 5.1,
-      posts: [-halfSpan, halfSpan], point: (across: number, out: number): Pt => [x + out, z - across] };
-  }
-  if (name === 'raj-vihar-stop' && map.cityPlaces?.some((p) => p.kind === 'transit' && Math.hypot(p.x - 2024.4, p.z + 2131.5) < 20)) {
+function rajShelter(map: MapData) {
+  if (map.cityPlaces?.some((p) => p.kind === 'transit' && Math.hypot(p.x - 2024.4, p.z + 2131.5) < 20)) {
     const { x, z, angle, width, point } = RAJ_SHELTER;
     return { x, z, angle, width, depth: 5.6, height: 3.15, posts: [-width / 2 + 1.1, 0, width / 2 - 1.1], point };
   }
@@ -387,14 +381,10 @@ export function civicFixtureWalls(map: MapData): Pt[][] {
     const [x, z] = RAJ_ISLAND_CENTRE;
     rings.push([...RAJ_ISLAND_RING, RAJ_ISLAND_RING[0]].map(([u, v]) => [x + u, z + v]));
   }
-  for (const name of ['ggh-gate', 'raj-vihar-stop'] as const) {
-    const entrance = publicEntrance(map, name);
-    if (!entrance) continue;
-    const gate = name === 'ggh-gate';
-    for (const x of entrance.posts) {
-      rings.push(fixtureOutline(entrance, x, 0, gate ? 0.72 : 0.34, gate ? 0.78 : 0.34));
-    }
-    if (!gate) for (const x of RAJ_BENCHES) rings.push(fixtureOutline(entrance, x, 0.5, 3, 0.5));
+  const shelter = rajShelter(map);
+  if (shelter) {
+    for (const x of shelter.posts) rings.push(fixtureOutline(shelter, x, 0, 0.34, 0.34));
+    for (const x of RAJ_BENCHES) rings.push(fixtureOutline(shelter, x, 0.5, 3, 0.5));
   }
   if (map.cityPlaces?.some((p) => p.name === 'Kurnool City Outdoor Stadium')) {
     const rear = outdoorStandRow(112);
@@ -474,46 +464,39 @@ function outdoorStadiumModel(map: MapData): THREE.Group | null {
   return group;
 }
 
-function entranceModel(map: MapData, name: 'ggh-gate' | 'raj-vihar-stop'): THREE.Group | null {
-  const entrance = publicEntrance(map, name);
+function rajShelterModel(map: MapData): THREE.Group | null {
+  const entrance = rajShelter(map);
   if (!entrance) return null;
   const { x, z, angle, width, depth, height, posts, point } = entrance;
-  const gate = name === 'ggh-gate';
   const group = new THREE.Group();
-  group.name = name;
+  group.name = 'raj-vihar-stop';
   group.rotation.y = angle;
   group.position.set(x, groundY(x, z), z);
   const mesh = new Masonry();
-  const pier = gate ? 0.7 : 0.32;
+  const pier = 0.32;
   for (const u of posts) {
     const bottom = groundY(...point(u, 0)) - group.position.y - 0.16;
-    mesh.box(u, (height + bottom) / 2, 0, pier, height - bottom, pier, gate ? 0xc6beae : 0xadb3aa);
+    mesh.box(u, (height + bottom) / 2, 0, pier, height - bottom, pier, 0xadb3aa);
   }
-  mesh.box(0, height, 0, width, gate ? 0.95 : 0.20, depth, gate ? 0x234c7b : 0xc8c4b7);
-  mesh.box(0, height + (gate ? 0.52 : 0.13), 0, gate ? width : width - 0.14, gate ? 0.12 : 0.08, depth + 0.1, gate ? 0xd1bfa3 : 0x5f6868);
-  if (gate) {
-    const hospital = map.landmarks.find(pin => pin.id === 'ggh');
-    board(group, hospital?.nameEn ?? 'Hospital', hospital?.nameTe ?? 'ఆసుపత్రి',
-      width - 0.6, 0.84, 0, height, depth / 2 + 0.025, '#1f4475', '#fff7e8');
-  } else {
-    mesh.box(0, height - 0.09, depth / 2 - 0.02, width, 0.26, 0.09, 0x758982);
-    for (const u of RAJ_BENCHES) {
-      const y = groundY(...point(u, 0.5)) - group.position.y;
-      mesh.box(u, y + 0.46, 0.5, 3, 0.14, 0.5, 0x747b73);
-      for (const dx of [-1.1, 1.1]) mesh.box(u + dx, y + 0.2, 0.5, 0.22, 0.48, 0.36, 0x918572);
-    }
-    const apron = new FlatMeshBuilder();
-    drapePolygon(() => apron, grounds.rajViharApron as Pt[], [], (px, pz) => groundY(px, pz) + 0.045, new THREE.Color(0x746861), 4);
-    const apronMesh = new THREE.Mesh(apron.build(), surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'));
-    apronMesh.position.set(-x, -group.position.y, -z);
-    const paving = new THREE.Group();
-    paving.rotation.y = -angle;
-    paving.add(apronMesh);
-    group.add(paving);
-    const label = placeSigns.civic['raj-vihar-stop'];
-    board(group, label.name, label.nameTe, 5.8, 0.58,
-      0, height - 0.20, depth / 2 + 0.04, '#e6e0cb', '#315451');
+  mesh.box(0, height, 0, width, 0.20, depth, 0xc8c4b7);
+  mesh.box(0, height + 0.13, 0, width - 0.14, 0.08, depth + 0.1, 0x5f6868);
+  mesh.box(0, height - 0.09, depth / 2 - 0.02, width, 0.26, 0.09, 0x758982);
+  for (const u of RAJ_BENCHES) {
+    const y = groundY(...point(u, 0.5)) - group.position.y;
+    mesh.box(u, y + 0.46, 0.5, 3, 0.14, 0.5, 0x747b73);
+    for (const dx of [-1.1, 1.1]) mesh.box(u + dx, y + 0.2, 0.5, 0.22, 0.48, 0.36, 0x918572);
   }
+  const apron = new FlatMeshBuilder();
+  drapePolygon(() => apron, grounds.rajViharApron as Pt[], [], (px, pz) => groundY(px, pz) + 0.045, new THREE.Color(0x746861), 4);
+  const apronMesh = new THREE.Mesh(apron.build(), surface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'));
+  apronMesh.position.set(-x, -group.position.y, -z);
+  const paving = new THREE.Group();
+  paving.rotation.y = -angle;
+  paving.add(apronMesh);
+  group.add(paving);
+  const label = placeSigns.civic['raj-vihar-stop'];
+  board(group, label.name, label.nameTe, 5.8, 0.58,
+    0, height - 0.20, depth / 2 + 0.04, '#e6e0cb', '#315451');
   mesh.attach(group);
   return group;
 }
@@ -837,10 +820,8 @@ export function buildLandmarkModels(map: MapData) {
   if (outdoorStadium) all.add(outdoorStadium);
   const rajVihar = rajViharIslandModel(map);
   if (rajVihar) all.add(rajVihar);
-  for (const name of ['ggh-gate', 'raj-vihar-stop'] as const) {
-    const entrance = entranceModel(map, name);
-    if (entrance) all.add(entrance);
-  }
+  const shelter = rajShelterModel(map);
+  if (shelter) all.add(shelter);
   for (const id of Object.keys(CIVIC_PINS) as CivicFacade[]) {
     const building = sites.get(id);
     const facade = building && civicFacadeModel(id, building);

@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Hospital Side step 2: the hospital front, branch `bunny/hospital-front`, not live
+
+Built: turned main block, operation theatres, wall with gates A, B, C, one-way front road, gardens, visitors' parking, two stalls, eight vehicles to take; the comeback spot is by the main road near gate B. Checked automatically and looked at in the game in daylight, high and low graphics: at most 22 more draw calls and 30,000 more triangles than before at six places. Not checked: a real phone, two players, night.
+
+**Next:** Bunny looks at it and says merge or change. Then step 3 (Emergency side), pictures first. Plan: `docs/design/hospital-side-build.md`.
+
 ## 2027-01-02 — Hospital Side step 1: the Collectorate, live
 
 Built: the bigger yard with gate F, two car parks, meeting hall, record office, tea stall, petition writer, still people, eight vehicles to take (the Collector's car and three officers' cars have their own look on every phone), police when one is taken. Groundwork: wear in the game (`src/civic/wear.ts`), a light far shape for every public building (`src/civic/far.ts`). Checked automatically and looked at in the game in daylight. Not checked: real phones, two real players.

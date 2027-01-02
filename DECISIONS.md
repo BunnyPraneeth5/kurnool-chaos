@@ -2,6 +2,8 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | The hospital's front road is one way, in at gate B and out at gate C; the operation theatres have a helicopter place on the roof; you get up by the main road near gate B | My choices for Hospital Side step 2, wait for Bunny's word |
+| 2027-01-02 | The map tool can add our own roads (numbers -101 and lower), and taking a road out no longer moves trees in the rest of the city | The campus needed roads that are not in OpenStreetMap |
 | 2027-01-02 | An officer's car taken from its place is a crime if someone sees it; the Collector's car always brings police | My choice for Hospital Side step 1, waits for Bunny's word |
 | 2027-01-02 | Every public building shows a light shape (at most 300 triangles) from about 130 m, 85 m on low graphics; wear and still people only from near | Room for the 40 buildings of Hospital Side on phones |
 | 2027-01-02 | The real game's live rooms run on Cloudflare; Supabase keeps only records. Race times are saved by the real game's rooms only, and room codes cannot be read | Bunny tested on phone and laptop and said merge. A readable code would let strangers into a room |

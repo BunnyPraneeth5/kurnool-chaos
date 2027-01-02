@@ -1,20 +1,26 @@
 import type { MapData } from '../map/types';
 import { fromPlot } from '../police/sites';
 import { COLLECTOR_WHITE, OFFICER_WHITE, vehicleColour, type VehicleType } from '../vehicles/params';
+import { lotBay, RANK } from './campusGround';
 import { bay, GUARDS, PORCH } from './collectorate';
+import type { CivicId } from './sites';
 
-// Vehicles you can take at the public buildings (Hospital Side, step 1: eight at the Collectorate).
+// Vehicles you can take at the public buildings (Hospital Side: eight at the Collectorate, eight at the hospital).
 // The same list in the same order on every phone.
 
 export interface CivicVehicle { type: VehicleType; colour: number; x: number; z: number; a: number }
 
 export function civicVehicles(map: MapData): CivicVehicle[] {
-  const s = map.civic?.find((c) => c.id === 'collectorate');
-  if (!s) return []; // a small test map
-  const at = (type: VehicleType, colour: number, { x, z, turn }: { x: number; z: number; turn: number }): CivicVehicle => {
-    const [X, Z] = fromPlot(s, x, z);
-    return { type, colour, x: X, z: Z, a: s.a + turn };
+  if (!map.civic?.length) return []; // a small test map
+  const on = (id: CivicId) => {
+    const s = map.civic!.find((c) => c.id === id);
+    if (!s) throw new Error(`${id} is not on the map`);
+    return (type: VehicleType, colour: number, { x, z, turn }: { x: number; z: number; turn: number }): CivicVehicle => {
+      const [X, Z] = fromPlot(s, x, z);
+      return { type, colour, x: X, z: Z, a: s.a + turn };
+    };
   };
+  const at = on('collectorate'), front = on('general'), gate = on('hospitalWall'), lot = on('hospitalGarden');
   return [
     at('car', COLLECTOR_WHITE, PORCH),
     at('car', OFFICER_WHITE, bay('official', 1, 7)),
@@ -24,6 +30,12 @@ export function civicVehicles(map: MapData): CivicVehicle[] {
     at('car', vehicleColour('car', 2), bay('visitors', 1, 9)),
     at('bike', vehicleColour('bike', 2), bay('visitors', -1, 10)),
     at('auto', vehicleColour('auto', 0), { x: -20, z: -2.4, turn: Math.PI / 2 }),
+    // The hospital: an ambulance under the porch, autos and a bike at gates A and B, and three in the visitors' parking.
+    front('ambulance', vehicleColour('ambulance', 0), { x: 2.2, z: -16.5, turn: 0 }),
+    ...RANK.spots.map(([x, type], i) => gate(type, vehicleColour(type, i), { x, z: RANK.z, turn: RANK.turn })),
+    lot('car', vehicleColour('car', 1), lotBay(1, 12)),
+    lot('car', vehicleColour('car', 3), lotBay(-1, 4)),
+    lot('suv', vehicleColour('suv', 1), lotBay(-1, 9)),
   ];
 }
 

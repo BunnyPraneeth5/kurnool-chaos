@@ -89,7 +89,7 @@ export function buildPlaces(map: MapData): Place[] {
   (map.cityPlaces ?? []).forEach((p, i) => out.push({ id: `city-${i}`, en: p.name, te: p.nameTe, kind: 'landmark', x: p.x, z: p.z, prio: 3, r: 0 }));
   // Public buildings that have no pin yet (src/civic): the way there ends at the front of the plot.
   for (const s of map.civic ?? []) {
-    if (out.some((p) => p.en === s.name)) continue;
+    if (s.group === 'campus' || out.some((p) => p.en === s.name)) continue;
     const [x, z] = fromPlot(s, 0, -s.plot[1] / 2);
     out.push({ id: `civic-${s.id}`, en: s.name, kind: 'landmark', x, z, prio: 3, r: Math.max(...s.plot), gate: { x: s.x, z: s.z } });
   }

@@ -199,8 +199,8 @@ const SECTIONS: Section[] = [
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
       for (const p of map.cityPlaces ?? []) place(p.name, placeNotes[p.kind], p.x, p.z);
       // Public buildings with no pin of their own: the way there ends in front of them.
-      const civicNotes = { hospital: 'Hospital', office: 'Government office', school: 'Government school or college' };
-      for (const s of map.civic ?? []) if (s.group !== 'hospital' && !listed.has(s.name)) place(s.name, civicNotes[s.group], s.x, s.z);
+      const civicNotes = { hospital: 'Hospital', office: 'Government office', school: 'Government school or college', campus: '' };
+      for (const s of map.civic ?? []) if (s.group !== 'hospital' && s.group !== 'campus' && !listed.has(s.name)) place(s.name, civicNotes[s.group], s.x, s.z);
       for (const s of map.busStops ?? []) place(s.name, 'Bus stop', s.x, s.z);
       // The government hospital is a landmark already.
       for (const s of map.hospitals ?? []) if (!listed.has(s.name)) place(s.name, 'Hospital: if you are knocked out near it you get up here, and an auto or a bike is always waiting.', s.x, s.z);

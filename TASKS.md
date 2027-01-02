@@ -16,7 +16,7 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 
 - [x] **HS.1 Collectorate and groundwork.** (2027-01-02, live)
   - **Bunny check:** drive in at gate F, take the Collector’s car, a friend sees the same car, smooth on the phone.
-- [ ] **HS.2 Hospital front.** Only on Bunny's yes.
+- [x] **HS.2 Hospital front.** (2027-01-02, branch `bunny/hospital-front`, not live: waits for Bunny)
 - [ ] **HS.3 Emergency side.** Only on Bunny's yes.
 - [ ] **HS.4 Medical College front.** Only on Bunny's yes.
 - [ ] **HS.5 College behind it.** Only on Bunny's yes.

@@ -1,12 +1,13 @@
 import type { MapData } from '../map/types';
-import { clearPlots, fromPlot, type Plot } from '../police/sites';
+import { clearPlots, fromPlot, onPlot, type Plot } from '../police/sites';
 
 // Where the hospitals, the government buildings and the government schools and colleges stand
 // (Bunny, 2027-01-01). Like the police stations (police/sites.ts) each has a plot: the middle of its
 // front edge and the way it looks at the road. The plots were measured on the map: no road, pole or
 // place of worship is on them. When the map is loaded the houses and trees there make room, once.
 
-export type CivicGroup = 'hospital' | 'office' | 'school';
+/** `campus`: a part of a bigger place, with no pin and no name on the map of its own. */
+export type CivicGroup = 'hospital' | 'office' | 'school' | 'campus';
 
 interface Place {
   id: string;
@@ -16,10 +17,15 @@ interface Place {
   at: readonly [x: number, z: number, a: number];
   /** along the road, and back from it (m) */
   plot: [number, number];
+  /** a hospital: where along its front you get up; in the middle if not given */
+  up?: number;
 }
 
 export const PLACES = [
-  { id: 'general', group: 'hospital', name: 'Kurnool Government Hospital', at: [2086.7, -1076.5, -0.159], plot: [124, 62] },
+  { id: 'general', group: 'hospital', name: 'Kurnool Government Hospital', at: [2133.3, -1114.9, 1.4883], plot: [90, 102], up: -44 },
+  { id: 'theatres', group: 'campus', name: 'Kurnool Government Hospital: theatres', at: [1984.5, -1084.9, -0.158], plot: [72, 86] },
+  { id: 'hospitalWall', group: 'campus', name: 'Kurnool Government Hospital: wall', at: [2159, -1087, 1.5708], plot: [164, 13] },
+  { id: 'hospitalGarden', group: 'campus', name: 'Kurnool Government Hospital: gardens', at: [2043.6, -1066.1, 2.984], plot: [204, 39] },
   { id: 'policeHospital', group: 'hospital', name: 'Kurnool Police Hospital', at: [2660.9, -2888.2, 2.961], plot: [32, 26] },
   { id: 'southTown', group: 'hospital', name: 'Tolakari Veedhi Hospital', at: [2892.7, 881.9, 2.757], plot: [28, 24] },
   { id: 'glass', group: 'hospital', name: 'Chukkala Veedhi Hospital', at: [-587.1, -1739.9, 1.553], plot: [44, 40] },
@@ -69,10 +75,16 @@ export function placeCivic(map: MapData): void {
     const hospital = map.hospitals!.find((h) => h.name === s.name);
     if (s.group === 'hospital' && !hospital) throw new Error(`${s.name} is not on the map`);
     // Where a player gets up is looked for from the hospital's front (map/hospitals.ts).
-    if (hospital) [[hospital.x, hospital.z], hospital.a] = [fromPlot(s, 0, 1), s.a];
+    if (hospital) [[hospital.x, hospital.z], hospital.a] = [fromPlot(s, PLACES.find((p): p is Extract<(typeof PLACES)[number], { up: number }> => p.id === s.id && 'up' in p)?.up ?? 0, 1), s.a];
     const pin = map.cityPlaces!.find((c) => c.name === s.name);
     if (pin) [pin.x, pin.z] = fromPlot(s, 0, -s.plot[1] / 2);
   }
   map.civic = sites;
+  // The auto stand of the hospital was in the mouth of gate B: it goes before the wall, between gates A and B.
+  const wall = sites.find((s) => s.id === 'hospitalWall')!, stands = map.props.autoStands;
+  for (let i = 0; i < stands.length; i += 4) if (onPlot(wall, stands[i] / 10, stands[i + 1] / 10, 4)) {
+    const [x, z] = fromPlot(wall, -57, 1.4);
+    stands.splice(i, 3, Math.round(x * 10), Math.round(z * 10), 180);
+  }
   clearPlots(map, sites);
 }

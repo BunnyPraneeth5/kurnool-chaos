@@ -1,6 +1,6 @@
 # Hospital Side: the order for building it
 
-Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Step 1 is built and live (2 January 2027). The other steps are a plan; none starts without Bunny's clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
+Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Step 1 is built and live (2 January 2027). Step 2 is built on `bunny/hospital-front`, not live. The other steps are a plan; none starts without Bunny's clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
 
 ## The idea
 
@@ -45,6 +45,15 @@ Why first: it stands alone across the road, only 6 plain boxes are in the way, a
 - The main block turns 90 degrees and moves to its new place; the old one goes in the same step.
 - The place where you get up after losing all health moves to the new front, with an auto or a bike waiting.
 - The wall along the main road, with gates A, B and C. Stalls and autos at A and B; C stays clear.
+
+**Built on 2 January 2027, not live.** The turned main block, the operation theatres, the wall with gates A, B and C, the front road, two gardens, visitors' parking, two stalls, and eight vehicles to take (an ambulance, two autos, two bikes, three cars). Pictures: `pictures/game-hospital-*.jpg`. What differs from the drawing or was my own choice:
+
+- The look of the operation theatres (two floors, a taller middle, a round helicopter place on the roof) was never drawn up close. Easy to change.
+- You get up by the main road near gate B, not at the building, so the ride is on a real road.
+- The auto stand of the hospital stood in the mouth of gate B: it moved to between gates A and B. The old arch at the road went, gate B has its own.
+- The front road is one way, in at B and out at C. A car and a bus drive it in a test.
+- The campus roads are in the map tool now (`addRoads` in `scripts/osm/corrections.json`); 12 plain boxes went for them.
+- The Emergency, the other blocks and gate D are not there yet: the back of the main block looks plain until step 3.
 
 ### Step 3. Emergency side
 
