@@ -3,6 +3,8 @@ import { fromPlot } from '../police/sites';
 import { COLLECTOR_WHITE, OFFICER_WHITE, vehicleColour, type VehicleType } from '../vehicles/params';
 import { lotBay, RANK } from './campusGround';
 import { bay, GUARDS, PORCH } from './collectorate';
+import { COLLEGE_BIKE } from './collegeBlocks';
+import { RANK_E } from './hospitalBlocks';
 import { AMBULANCES } from './emergency';
 import { COLLEGE_BUS, COLLEGE_CAR, COLLEGE_RANK } from './medicalCollege';
 import type { CivicId } from './sites';
@@ -44,6 +46,8 @@ export function civicVehicles(map: MapData): CivicVehicle[] {
     ...COLLEGE_RANK.spots.map(([x, type], i) => road(type, vehicleColour(type, i + 3), { x, z: COLLEGE_RANK.z, turn: COLLEGE_RANK.turn })),
     road('bus', vehicleColour('bus', 0), COLLEGE_BUS),
     college('car', vehicleColour('car', 4), COLLEGE_CAR),
+    on('collegeParking')('bike', vehicleColour('bike', 1), COLLEGE_BIKE),
+    on('southWall')('auto', vehicleColour('auto', 1), RANK_E),
   ];
 }
 
