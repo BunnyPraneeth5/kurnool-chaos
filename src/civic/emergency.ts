@@ -1,7 +1,8 @@
 import type { Look as Person } from '../people/figure';
 import { text } from '../police/kit';
 import { block, post } from '../police/stations';
-import { auto, lawn, put, SAND, signPost, TAR, weed, wire } from './campusParts';
+import { park } from './level';
+import { lawn, put, SAND, signPost, TAR, weed, wire } from './campusParts';
 import { ambulance, band, bay, bed, bench, many, parapet, solar, tanks, Wall, walls, type Box } from './hospitalParts';
 import { oldTree, palm } from './officeParts';
 import { board, cross, hull, SIDES, WHITE } from './parts';
@@ -80,7 +81,10 @@ export const emergency: Builder = (p) => {
   lay(p, 24, 50, -44, 0, TAR, 0.09);
   const A = AMBULANCES, lines: Box[] = [-7, -13, -19, -25, -31, -37, -43].map((z) => [A.x - 4, A.x + 3, 0, 0.14, z - 0.07, z + 0.07]);
   many(y, 0xf2b920, lines, 't');
-  A.z.forEach((z, i) => { if (!(A.take as readonly number[]).includes(i)) ambulance(p, A.x, z, A.turn); });
+  A.z.forEach((z, i) => {
+    if (i === 3) park(p, 'ambulance', A.x, z, A.turn); // a third real one, at the end of the city's list
+    else if (!(A.take as readonly number[]).includes(i)) ambulance(p, A.x, z, A.turn);
+  });
   signPost(p, 52.4, -3.5, 4, 'Ambulances only');
   for (let i = 0; i < 16; i++) put(p, 'oil', 27 + r() * 20, 0.14, -41 + r() * 38, 1 + r() * 1.4, 0.8 + r(), { face: 'up', turn: r() * 6, yard: true });
   oldTree(p, 21.4, -24, 9, 3.6, 8);
@@ -151,7 +155,7 @@ export const motherChild: Builder = (p) => {
   y.bar([22.4, 2.7, -5.2], [28.4, 2.7, -5.2], 0.055, 0x2f9e6b, 6);
   for (const x of [24, 26.8]) { for (const s of SIDES) y.bar([x + s * 0.28, 2.7, -5.2], [x + s * 0.28, 0.6, -5], 0.018, 0x3a3f46, 4); y.box(0.66, 0.06, 0.28, 0xd8433c, [x, 0.58, -5], undefined, 0); }
   for (const x of [22.4, 28.4]) post(p, x, -5.2, 0.5, 2.7);
-  auto(p, -7.4, -2.6, 0, 0x2f9e5b);
+  park(p, 'auto', -7.4, -2.6);
   const stand = person(p);
   stand({ who: 'aunty' }, 2.6, Z + 3, 0.2);
   stand({ who: 'doctor' }, 1.7, Z + 3.5, 2.2);

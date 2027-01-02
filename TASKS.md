@@ -16,6 +16,8 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
 
 ### Hospital Side (order and details: `docs/design/hospital-side-build.md`)
 
+- [x] **HS.9 Real campus: wall all round, real vehicles, people at work, arrow buttons.** (2027-01-02, live)
+  - **Bunny check:** steer with the arrows; take a bike from a row and a car from the car park; watch the cricket game, the tea seller and the constable; is anybody in the way or stuck?
 - [x] **HS.1 Collectorate and groundwork.** (2027-01-02, live)
   - **Bunny check:** drive in at gate F, take the Collector’s car, a friend sees the same car, smooth on the phone.
 - [x] **HS.2 Hospital front.** (2027-01-02, live)

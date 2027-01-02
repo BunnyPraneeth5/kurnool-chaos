@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { block, post, pot, tree } from '../police/stations';
-import { ambulance, arc, band, bay, bed, bench, fence, many, mark, nameBoard, parapet, plate, platform, prism, rail, ramp, round, solar, tanks, Wall, walls, type Box } from './hospitalParts';
+import { park } from './level';
+import { arc, band, bay, bed, bench, fence, many, mark, nameBoard, parapet, plate, platform, prism, rail, ramp, round, solar, tanks, Wall, walls, type Box } from './hospitalParts';
 import { cross, hull, SIDES, slab, WHITE } from './parts';
 import type { Builder } from './plans';
 
@@ -57,7 +58,7 @@ export const southTown: Builder = (p, s) => {
   // Emergency in the lane beside the house.
   bay(p, -13.4, X0, -17.6, -7.8, 3.3, { roof: WALL, legs: [[-13, -8.4], [-13, -17]] });
   w.right.door(-12.6, 2.6, 2.4, 0xc62f2c, 0.02);
-  ambulance(p, -10.8, -11.6);
+  park(p, 'ambulance', -10.8, -11.6);
   tanks(k, [[-5.6, -20], [-3.8, -20], [4.6, -20]], H);
   solar(k, -5.6, 3.6, -12.5, H, 2);
   many(k, 'orange', [[X0 - 0.06, X1, H + 1.13, H + 1.2, Z1 + 0.02, Z1 + 0.14]]);
@@ -98,7 +99,7 @@ export const urbanClinic: Builder = (p, s) => {
   many(k, C, [[-9.4, X0, p.deep, 3.2, -14.1, -13.6]]);
   block(p, -9.4, X0, -14.1, -13.6, 3.2);
   new Wall(k, 'front', -13.6).door(-6.5, 2.4, 2.4, 0xc62f2c, 0.02);
-  ambulance(p, -6.6, -9.6);
+  park(p, 'ambulance', -6.6, -9.6);
   tanks(k, [[7.6, -15.4], [5.8, -15.4]], H);
   solar(k, -2.4, 3.6, -13.2, H, 1);
   // The queue rail and the board with the vaccination day.
@@ -170,7 +171,7 @@ export const eye: Builder = (p, s) => {
   many(k, ICE, [[-13.5, X0, p.deep, 4.1, -15.2, -14.6]]);
   block(p, -13.5, X0, -15.2, -14.6, 4);
   new Wall(k, 'front', -14.6).door(-10.6, 2.6, 2.5, 0xc62f2c, 0.02);
-  ambulance(p, -10.6, -10);
+  park(p, 'ambulance', -10.6, -10);
   tanks(k, [[9.6, -21.4], [7.8, -21.4], [-6.4, -21.4]], 9.4);
   fence(p, s.plot, [[1, 6], [-10.6, 5]], { wall: WHITE, trim: SKY, pier: DEEP, rail: 0x8fa3b0, lamp: WHITE });
   tree(p, 11.4, -4.6, 6);
@@ -233,7 +234,7 @@ export const multi: Builder = (p, s) => {
   for (const x of [-3, 5.4]) { k.bar([x, p.deep, -4.6], [x, 3.4, -4.6], 0.13, WHITE, 8); post(p, x, -4.6, 0.3, 3.3); }
   bay(p, -11.6, -5.7, -15.4, -6.6, 3.05, { roof: 0xd9efe8, legs: [[-11.2, -7.2], [-11.2, -14.9]] });
   new Wall(k, 'right', -5.6).door(-11.4, 2.6, 2.4, 0xc62f2c, 0.02);
-  ambulance(p, -8.7, -10.2);
+  park(p, 'ambulance', -8.7, -10.2);
   tanks(k, [[-3.6, -16], [-1.8, -16]], H);
   solar(k, 0, 5.6, -11, H, 2);
   fence(p, s.plot, [[0.6, 6], [-8.8, 4.8]], { wall: 0xbfe3d8, trim: WHITE, pier: DARK, lamp: WHITE });
@@ -296,7 +297,7 @@ export const bones: Builder = (p, s) => {
   cross(p, -9.1, 6.4, -10, 2.4, 'red', WHITE);
   new Wall(k, 'right', -11.7).row(Z0, -10, 3, 4.6, 1.2, 1.5, MOON).row(Z0, -10, 3, 1.1, 1.2, 1.5, MOON);
   bay(p, -11.7, X0 + 0.1, -10, -3.2, 3.2, { roof: MOON });
-  ambulance(p, -9.1, -6.6);
+  park(p, 'ambulance', -9.1, -6.6);
   tanks(k, [[-10.4, -15.8], [-8.4, -15.8]], 8.2);
   mark(p, 0xf3f1e8, [[-1.6, -1.4, -3.4, -0.6], [0.6, 0.8, -3.4, -0.6]]);
   fence(p, s.plot, [[0, 6.4], [-9.1, 4.7]], { wall: MOON, trim: GREY, pier: NIGHT, rail: 0x8fa3b0, lamp: WHITE });

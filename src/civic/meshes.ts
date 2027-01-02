@@ -8,7 +8,6 @@ import type { Kit } from '../police/kit';
 import { fromPlot, toPlot } from '../police/sites';
 import { surface } from '../world/surfaces';
 import { policeFine } from '../police/fleet';
-import { personMaterial, standing } from '../people/figure';
 import { farShape, together } from './far';
 import { civicOf, civicShapes, type PlacedCivic } from './plans';
 import { fade, Wear, wearMaterial } from './wear';
@@ -17,7 +16,7 @@ import type { CivicGroup } from './sites';
 // Draws the hospitals, government buildings, schools and colleges (src/civic/plans.ts). A building is
 // put together when the camera first comes within sight of it, one a frame, and hidden when it is
 // farther than the fog. From afar it is a light shape (civic/far.ts); the full one shows only when
-// you are near, and its stains, cracks and still people only when you are nearer still.
+// you are near, its stains and cracks only when you are nearer still.
 
 const GLASS = 0x4a7488;
 /** The yard round each kind of building. */
@@ -26,7 +25,7 @@ const YARD: Record<CivicGroup, number> = { hospital: 0xb9b4aa, office: 0xb7ab95,
 const AHEAD_M = 60;
 /** The full building shows within this much (m) of its plot, on high and low graphics; going away it stays a little longer, so it never flickers. */
 const FULL_M = { high: 130, low: 85 }, STAYS_M = 10;
-/** The wear and the people within this much. */
+/** The wear within this much. The people are alive: civic/staff.ts. */
 const CLOSE_M = { high: 65, low: 40 };
 /** Old boards are not bright white any more. */
 const OLD_BOARD = 0xe6dfd2;
@@ -120,14 +119,6 @@ export class CivicMeshes extends THREE.Group {
       const mesh = new THREE.Mesh(place(g, yard ? undefined : y), wearMaterial());
       mesh.renderOrder = 2;
       close.add(mesh);
-    }
-    if (plan.people.length) {
-      const all = mergeGeometries(plan.people.map(({ look, x, z, turn }) => {
-        const [X, Z] = fromPlot(site, x, z);
-        return standing(look).rotateY(site.a + turn).translate(X, groundY(X, Z) + 0.1, Z);
-      }));
-      if (!all) throw new Error(`Could not put the people of ${site.name} together`);
-      close.add(new THREE.Mesh(all, personMaterial));
     }
     const flat = new FlatMeshBuilder(), ring: Pt[] = [fromPlot(site, -w / 2, 0), fromPlot(site, -w / 2, -d), fromPlot(site, w / 2, -d), fromPlot(site, w / 2, 0)];
     drapePolygon(() => flat, ring, [], (px, pz) => groundY(px, pz) + 0.03, new THREE.Color(YARD[site.group]), 6, 0.02, this.onRoad);

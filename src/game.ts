@@ -94,6 +94,10 @@ const PLAYER_GAP = 0.7; // m; on foot, you cannot walk into a vehicle
 const NITRO_S = 2.5; // F.13: how long a burst lasts
 const NITRO_FILL_S = 20; // an empty tank fills in this long; drifts and near misses help
 const ABANDON_M = 400; // vehicles taken from traffic and left this far behind are tidied away
+/** A standing vehicle is drawn within this many times its own width (on low graphics a bike about 90 m, a car 200 m, a bus 275 m). */
+const SEEN_WIDTHS = { high: 170, low: 110 }, UNSEEN_LAYER = 5;
+/** Parked vehicles further away than this matter to nobody: for traffic, and for what we bump into (m). */
+const PARKED_M = 300, SOLID_M = 120;
 const CLIMB_M = 3.4; // jump against a vehicle this much lower than its roof and you climb up (task M.6)
 /** F.2: big hits slow the game to this speed for this long, at most once every few seconds. */
 const SLOW_SCALE = 0.35;
@@ -881,10 +885,21 @@ export class Game {
     return !this.life.calm && inVillas(this.map, me.x, me.z);
   }
 
+  /** Standing vehicles too far off to make out are not drawn (each costs a draw call). Their layer changes, never `visible`: that means a friend has it. */
+  private dropFarVehicles(): void {
+    const c = this.camera.position, k = this.low ? SEEN_WIDTHS.low : SEEN_WIDTHS.high;
+    for (const v of this.vehicles) {
+      const layer = v === this.car || Math.hypot(v.x - c.x, v.z - c.z) < v.t.w * k ? 0 : UNSEEN_LAYER;
+      if (v.mesh.layers.isEnabled(layer)) continue;
+      v.mesh.traverse((o) => o.layers.set(layer));
+    }
+  }
+
   private updateLife(dt: number, last: boolean): void {
+    this.dropFarVehicles();
     const me = this.car ?? this.player;
     const focus = { x: me.x, z: me.z, a: me.a, speed: this.car ? this.car.speed : 0, driving: !!this.car, walk: this.player.speed, quiet: this.car?.type === 'bicycle', home: this.combat.home };
-    const parked: Bumper[] = [...this.vehicles.filter((v) => v !== this.car && v.mesh.visible)];
+    const parked: Bumper[] = this.vehicles.filter((v) => v !== this.car && v.mesh.visible && Math.abs(v.x - me.x) < PARKED_M && Math.abs(v.z - me.z) < PARKED_M);
     const moving: Bumper[] = [...this.extraCars, ...this.bossCars(), this.car ?? this.onFootBody];
     this.seen.setFromProjectionMatrix(this.seenM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     // Standing still on foot flags down a bus coming your way.
@@ -1483,8 +1498,8 @@ export class Game {
   }
 
   /** Visible parked cars (a friend may be driving our copy of one) and friends' cars. */
-  private solidCars(): Bumper[] {
-    const list: Bumper[] = this.vehicles.filter((v) => v !== this.car && v.mesh.visible);
+  private solidCars(me: { x: number; z: number } = this.car ?? this.player): Bumper[] {
+    const list: Bumper[] = this.vehicles.filter((v) => v !== this.car && v.mesh.visible && Math.abs(v.x - me.x) < SOLID_M && Math.abs(v.z - me.z) < SOLID_M);
     return list.concat(this.extraCars, this.life.solid(), this.bossCars());
   }
 
@@ -1496,7 +1511,7 @@ export class Game {
 
   /** What such a vehicle meets on the road: everything solid but itself, and our own vehicle. */
   inTheWay(than: Bumper): Bumper[] {
-    const list = this.solidCars().filter((c) => c !== than);
+    const list = this.solidCars(than).filter((c) => c !== than);
     if (this.car) list.push(this.car);
     return list;
   }
@@ -1533,7 +1548,7 @@ export class Game {
       p.z += push.z * share;
       return push;
     };
-    for (const o of this.life.peds.peds) {
+    for (const o of this.life.peds.everyone()) {
       if (o.down > 0) continue;
       const push = off(o, 0.5);
       if (!push) continue;

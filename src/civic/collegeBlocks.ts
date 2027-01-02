@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Look as Person } from '../people/figure';
 import { text } from '../police/kit';
 import { post } from '../police/stations';
+import { park } from './level';
 import { lawn, put, SAND, signPost, TAR, weed } from './campusParts';
 import { rain } from './emergency';
 import { bed, bench, many, solar, Wall, type Box } from './hospitalParts';
@@ -240,7 +241,10 @@ export const collegeParking: Builder = (p) => {
   const lines: Box[] = [];
   for (let i = 0; i <= PN; i++) { const x = P0 + i * PW; for (const a of [-28.4, -25.8, -6.4, -3.8]) lines.push([x - 0.06, x + 0.06, 0, 0.14, a, a + 2.5]); }
   many(y, 0xd9d4c6, lines, 't');
-  for (const [i, row, tint] of [[4, 1, 0xe8e4da], [6, 1, 0xc9563f], [11, 1, 0x8d949c], [2, -1, 0x3d6fa8], [7, -1, 0xe8e4da], [8, -1, 0x5f7247], [14, -1, 0xd9b13c]] as const) officeCar(p, P0 + (i + 0.5) * PW, row > 0 ? -3.8 : -25.8, row > 0 ? 2 : 0, { tint });
+  for (const [i, row, tint] of [[4, 1, 0xe8e4da], [11, 1, 0x8d949c], [7, -1, 0xe8e4da], [14, -1, 0xd9b13c]] as const) officeCar(p, P0 + (i + 0.5) * PW, row > 0 ? -3.8 : -25.8, row > 0 ? 2 : 0, { tint });
+  park(p, 'car', P0 + 6.5 * PW, -3.8, Math.PI);
+  park(p, 'suv', P0 + 2.5 * PW, -25.8);
+  park(p, 'car', P0 + 8.5 * PW, -25.8);
   motorbikes(p, P0 + 15 * PW, P0 + 19.4 * PW, -3, 13);
   signPost(p, 30, -30.6, 5, 'College parking');
   for (let i = 0; i < 16; i++) put(p, 'oil', P0 + 2 + r() * (PN * PW - 4), 0.14, -26 + r() * 23, 1 + r(), 0.8 + r() * 0.8, { face: 'up', turn: r() * 6, yard: true });

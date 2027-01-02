@@ -167,14 +167,14 @@ export class Life {
   caller(): Person | null {
     const id = this.law.call?.id;
     if (id === undefined) return null;
-    return this.peds.peds.find((p) => p.nid === id) ?? this.peds.extra.find((p) => p.nid === id) ?? null;
+    return this.peds.everyone().find((p) => p.nid === id) ?? this.peds.extra.find((p) => p.nid === id) ?? null;
   }
 
   /** Whoever was knocked down cannot ring any more. */
   private checkCaller(): void {
     const id = this.law.call?.id;
     if (id === undefined) return;
-    if (!this.peds.peds.some((p) => p.nid === id && p.down > 0) && !this.peds.extra.some((p) => p.nid === id && p.down)) return;
+    if (!this.peds.everyone().some((p) => p.nid === id && p.down > 0) && !this.peds.extra.some((p) => p.nid === id && p.down)) return;
     this.law.cut();
     this.hangUp();
     this.news.push('cut');
@@ -182,7 +182,7 @@ export class Life {
 
   /** Nobody rings (any more): people walk on. */
   private hangUp(): void {
-    for (const p of this.peds.peds) p.calling = p.nid === this.law.call?.id;
+    for (const p of this.peds.everyone()) p.calling = p.nid === this.law.call?.id;
   }
 
   /** No police, no stars, no case (knocked out, caught, a cheat, a game round). */
@@ -226,7 +226,7 @@ export class Life {
     if (!who) return;
     this.law.ring(who.nid, kind, at.x, at.z);
     this.hangUp();
-    const own = this.peds.peds.find((p) => p.nid === who.nid);
+    const own = this.peds.everyone().find((p) => p.nid === who.nid);
     if (own) this.peds.runFrom(own, at.x, at.z, CALLER_RUNS_S);
     this.news.push('ringing');
   }
@@ -254,7 +254,7 @@ export class Life {
       const d = Math.hypot(p.x - at.x, p.z - at.z);
       if (!down && p !== victim && d < WITNESS_M) near.push({ p, d });
     };
-    for (const p of this.peds.peds) look(p, p.down > 0);
+    for (const p of this.peds.everyone()) look(p, p.down > 0);
     for (const p of this.peds.extra) look(p, p.down);
     near.sort((a, b) => a.d - b.d);
     return near.find(({ p }) => this.sees(p.x, p.z, at, WITNESS_M))?.p ?? null;

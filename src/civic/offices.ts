@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { block, pot, post, tank } from '../police/stations';
 import { text, type Draw, type Kit } from '../police/kit';
+import { park } from './level';
 import type { Builder, CivicPlan } from './plans';
 import { CREAM, IRON, RED, SIDES, STONE, WHITE, cityFlag, hull, slab, steps } from './parts';
 import * as o from './officeParts';
@@ -173,7 +174,7 @@ const court: Builder = (p, s) => {
   }
   cityFlag(p, 10.4, -6.6, 10);
   o.palm(p, -10.4, -6.6, 6.6);
-  o.officeCar(p, -26.5, -21, 0);
+  park(p, 'car', -26.5, -21);
   o.fence(p, s.plot, gate, c);
   o.gateway(p, s, gate, c, { sign: 7.8 });
   p.foot = [0, -11];

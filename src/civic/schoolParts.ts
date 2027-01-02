@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Draw, Kit, Tint } from '../police/kit';
 import type { StationLook } from '../police/sites';
 import { block, post, tank } from '../police/stations';
+import { park } from './level';
 import { STONE, WHITE } from './parts';
 import type { CivicPlan } from './plans';
 
@@ -401,15 +402,19 @@ export function cycles(p: CivicPlan, x0: number, x1: number, z: number, n: numbe
   }
   block(p, x0 - 0.3, x1 + 0.3, z - 0.85, z + 0.85, 1);
 }
-/** Motorbikes in a row along x. */
+/** Of five parked vehicles two can be taken (Bunny, 2027-01-02). */
+export const REAL_SHARE = 0.4;
+/** Motorbikes in a row along x: the first ones are only drawn, the last ones are real. */
 export function motorbikes(p: CivicPlan, x0: number, x1: number, z: number, n: number): void {
   const k = p.yard, paint = [0x23262b, 0xb52a2a, 0x23478c, 0x5a6068];
-  for (let i = 0; i < n; i++) {
-    const x = x0 + ((x1 - x0) * i) / Math.max(1, n - 1), c = paint[i % paint.length];
+  const spot = (i: number): number => x0 + ((x1 - x0) * i) / Math.max(1, n - 1), still = n - Math.ceil(n * REAL_SHARE);
+  for (let i = still; i < n; i++) park(p, 'bike', spot(i), z);
+  for (let i = 0; i < still; i++) {
+    const x = spot(i), c = paint[i % paint.length];
     for (const q of [-0.65, 0.65]) k.drum(0.3, 0.12, 0x1c1d21, [x, 0.33, z + q], 'x', undefined, 12);
     k.box(0.26, 0.34, 0.6, 0x4a4f57, [x, 0.48, z], undefined, 0).box(0.3, 0.24, 0.5, c, [x, 0.8, z + 0.22], undefined, 0).box(0.28, 0.12, 0.75, 0x1c1d21, [x, 0.82, z - 0.36], undefined, 0).box(0.7, 0.05, 0.05, 0x8d949c, [x, 1.05, z + 0.5], undefined, 0).box(0.09, 0.75, 0.09, 0x8d949c, [x, 0.68, z + 0.56], [-0.25, 0, 0], 0);
   }
-  block(p, x0 - 0.4, x1 + 0.4, z - 1, z + 1, 1.1);
+  block(p, x0 - 0.4, spot(still - 1) + 0.4, z - 1, z + 1, 1.1);
 }
 /** An open roof on posts, along x. */
 export function shed(p: CivicPlan, x0: number, x1: number, z0: number, z1: number, h: number, tint: number, iron = 0x6c737c): void {

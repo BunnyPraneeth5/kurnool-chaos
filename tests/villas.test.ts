@@ -9,6 +9,7 @@ import { areaStart } from '../src/world/areas';
 import { Health, HOME_OFF_S } from '../src/combat/health';
 import { pointInRing } from '../src/util/rng';
 import { groundY } from '../src/map/terrain';
+import { civicVehicles } from '../src/civic/vehicles';
 import type { MapData, Pt } from '../src/map/types';
 
 // The villas (task N.2) on the real map: they stand on free land and you can get in and out.
@@ -55,7 +56,8 @@ describe('the villas', () => {
   it('its vehicle stands free on the drive and can leave by the gate, and a bus fits through', () => {
     const list = spawnParkedVehicles(map, roads, world);
     expect(list.length).toBeLessThan(MAX_SHARED);
-    const own = list.slice(-VILLA_COUNT - 34, -34); // then two at the boss's palace, eight in the parking lots, and 24 at the Collectorate, the hospital and the college
+    const after = 10 + civicVehicles(map).length; // two at the boss's palace, eight in the parking lots, and those of the public buildings
+    const own = list.slice(-VILLA_COUNT - after, -after);
     villaDrives(map).forEach((d, i) => {
       expect(Math.hypot(own[i].x - d.x, own[i].z - d.z)).toBeLessThan(0.01);
       const l = LOTS[i];

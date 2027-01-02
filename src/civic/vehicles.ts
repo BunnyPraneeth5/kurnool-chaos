@@ -1,5 +1,6 @@
 import type { MapData } from '../map/types';
 import { fromPlot } from '../police/sites';
+import { civicOf } from './plans';
 import { COLLECTOR_WHITE, OFFICER_WHITE, vehicleColour, type VehicleType } from '../vehicles/params';
 import { lotBay, RANK } from './campusGround';
 import { bay, GUARDS, PORCH } from './collectorate';
@@ -48,6 +49,8 @@ export function civicVehicles(map: MapData): CivicVehicle[] {
     college('car', vehicleColour('car', 4), COLLEGE_CAR),
     on('collegeParking')('bike', vehicleColour('bike', 1), COLLEGE_BIKE),
     on('southWall')('auto', vehicleColour('auto', 1), RANK_E),
+    // And those the buildings say themselves: bikes in the rows, cars in the car parks, ambulances.
+    ...civicOf(map).flatMap(({ site, take }) => take.map(({ type, ...at }, i) => on(site.id)(type, vehicleColour(type, i + site.id.length), at))),
   ];
 }
 

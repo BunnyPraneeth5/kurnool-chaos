@@ -6,7 +6,7 @@ import { gate } from './campusGround';
 import { front, person } from './collegeBlocks';
 import { rain } from './emergency';
 import { bed, bench, fence, many, nameBoard as boardAt, solar, tanks, Wall, type Box } from './hospitalParts';
-import { apart, moved } from './level';
+import { apart, moved, park } from './level';
 import { officeCar, oldTree, palm, roundBed, van } from './officeParts';
 import { board, hull, SIDES, slab, WHITE } from './parts';
 import type { Builder, CivicPlan } from './plans';
@@ -159,7 +159,9 @@ export const kitchen: Builder = (p, s) => {
   const lines: Box[] = [];
   for (let i = 0; i <= SN; i++) { const x = S0 + i * SW; for (const a of [-27.8, -25.2, -7.4, -4.8]) lines.push([x - 0.06, x + 0.06, 0, 0.14, a, a + 2.5]); }
   many(y, 0xd9d4c6, lines, 't');
-  for (const [i, row, tint] of [[1, 1, 0xe8e4da], [4, 1, 0x3d6fa8], [0, -1, 0xc9563f], [5, -1, 0xe8e4da], [9, -1, 0x8d949c]] as const) officeCar(p, S0 + (i + 0.5) * SW, row > 0 ? -4.8 : -25.2, row > 0 ? 2 : 0, { tint });
+  for (const [i, row, tint] of [[1, 1, 0xe8e4da], [0, -1, 0xc9563f], [9, -1, 0x8d949c]] as const) officeCar(p, S0 + (i + 0.5) * SW, row > 0 ? -4.8 : -25.2, row > 0 ? 2 : 0, { tint });
+  park(p, 'car', S0 + 4.5 * SW, -4.8, Math.PI);
+  park(p, 'suv', S0 + 5.5 * SW, -25.2);
   motorbikes(p, S0 + 7.3 * SW, S0 + 11.6 * SW, -4, 9);
   signPost(p, 10.6, -3, 4.2, 'Staff parking');
   for (let i = 0; i < 12; i++) put(p, 'oil', S0 + 2 + r() * (SN * SW - 4), 0.14, -26 + r() * 22, 1 + r(), 0.9, { face: 'up', turn: r() * 6, yard: true });
@@ -213,7 +215,7 @@ export const medicineShops: Builder = (p) => {
   put(p, 'drip', -10, 3.4, Z + 0.15, 6, 0.6);
   for (const x of [-16, 9]) { bench(p, x, -3.4); oldTree(p, x + 5, -2.6, 7.4, 2.3, 8); }
   motorbikes(p, -8, 6, -2.6, 8);
-  auto(p, 20, -2.8, 1, 0x2f9e5b);
+  park(p, 'auto', 20, -2.8, Math.PI / 2);
   const stand = person(p);
   [0, 1, 2, 3, 4].forEach((i) => stand('shopkeeper', -X + (i + 0.72) * w, Z + 0.5, 0));
   stand('uncle', -24, -4.4, 3); stand('aunty', -10, -4.5, 3.3); stand('student', 24, -4.6, 3.1); stand('uncle', -15, -2.6, 0.2);

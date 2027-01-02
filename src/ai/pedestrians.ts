@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createPedestrianShade } from '../world/pedestrianModels';
 import { STREET } from '../people/cast';
 import { Crowd, type Clip } from '../people/crowd';
+import type { Look } from '../people/figure';
+import { Staff, type Job } from '../civic/staff';
 import { shoeLift } from '../map/standing';
 import type { CollisionWorld } from '../map/collision';
 import { VEHICLES } from '../vehicles/params';
@@ -34,6 +36,8 @@ const KERB_WAIT_S = 12; // then they give up and walk on
 const CHECK_S = 0.4; // how often someone waiting looks again
 const STUCK_S = 2;
 const DODGE_SPEED = 6;
+/** With this many people or fewer we are on low graphics. Near people at work, at least this share of the street's people stays. */
+const FEW = 30, LEAST = 0.4;
 /** Faster than this (m/s) they are drawn running. */
 const RUN_FROM = 2.7;
 
@@ -75,7 +79,15 @@ export interface Ped {
   calling?: boolean;
   /** F.2: thrown by a hit or a vehicle (floppy body), made on the first knock */
   tum?: Tumble;
+  /** somebody at work at a public building (src/civic/staff.ts): on this phone only, never sent to friends */
+  job?: Job;
 }
+
+/** Children run about at the public buildings; nothing ever hurts them. */
+export const isKid = (p: Ped): boolean => p.job?.spot.who === 'kid';
+
+/** Everybody who can be drawn here: the street's people first (their number travels to friends), then those who only work at the public buildings. */
+const LOOKS: readonly Look[] = [...STREET, { who: 'constable' }, { who: 'kid' }];
 
 const FLEE_SPEED = 5;
 /** Friends' people drawn with ours in a room (Phase S): room for this many more. */
@@ -99,6 +111,8 @@ const RUN_OVER_SPEED = 5;
 
 export class Pedestrians {
   readonly peds: Ped[] = [];
+  /** The people at work at the public buildings near you. */
+  readonly staff: Staff | null;
   private readonly crowd: Crowd;
   private readonly shade: THREE.InstancedMesh;
   private readonly graph: RoadGraph;
@@ -154,7 +168,8 @@ export class Pedestrians {
       this.mains.push({ edge, len: e.len, x, z });
       this.mainEdges.add(edge);
     });
-    this.crowd = new Crowd(STREET, count + EXTRA_CAP);
+    this.staff = graph.map.civic?.length ? new Staff(graph.map, scene, world, this.paths.onRoad, count > FEW, (s, y) => this.make(this.nextId(), LOOKS.findIndex((l) => l.who === s.who), s.x, s.z, y, s.a)) : null;
+    this.crowd = new Crowd(LOOKS, count + EXTRA_CAP);
     this.shade = createPedestrianShade(count + EXTRA_CAP);
     scene.add(...this.crowd.meshes, this.shade);
   }
@@ -171,17 +186,36 @@ export class Pedestrians {
     if (this.peds.length > this.count) this.peds.length = this.count;
     this.lookT -= dt;
     if (this.lookT <= 0) this.lookAround(focus);
-    const want = Math.ceil((this.count - this.extraNear) * (this.near.length ? 1 : COLONY_SHARE));
+    this.staff?.update(dt, focus);
+    // People at work count too, so a phone never has more to draw than in a busy street.
+    const working = this.staff?.list.length ?? 0, most = Math.max(Math.ceil(this.count * LEAST), this.count - working);
+    if (this.peds.length > most) this.sendAway(focus);
+    const want = Math.min(most, Math.ceil((this.count - this.extraNear) * (this.near.length ? 1 : COLONY_SHARE)));
     for (let tries = 0; tries < 6 && this.peds.length < want; tries++) this.spawn(focus);
     this.inRoad.length = 0;
     this.inRoadPeds.length = 0;
     this.scared = false;
-    for (const p of this.peds) {
+    for (const p of this.everyone()) {
       this.walk(p, dt, vehicles);
       if (p.down <= 0) this.dodge(p, vehicles, player);
       if (player && Math.abs(player.speed) > 12 && hullDistance(player.b, p.x, p.z).d < 1.6 && !p.crossing) this.scared = true;
     }
     this.draw(dt, focus);
+  }
+
+  /** The street's people and those at work here: for what happens on this phone. */
+  everyone(): readonly Ped[] {
+    return this.staff?.list.length ? [...this.peds, ...this.staff.list] : this.peds;
+  }
+
+  /** One of the street's people too many: whoever is furthest, if too far to be missed. */
+  private sendAway(focus: { x: number; z: number }): void {
+    let far = -1, fd = SPAWN_MIN * 2;
+    this.peds.forEach((p, i) => {
+      const d = Math.min(Math.hypot(p.x - focus.x, p.z - focus.z), ...this.others.map((o) => Math.hypot(p.x - o.x, p.z - o.z)));
+      if (d > fd && p.down <= 0) [far, fd] = [i, d];
+    });
+    if (far >= 0) this.peds.splice(far, 1);
   }
 
   /** Stop running a person (a friend's phone runs it now, Phase S). */
@@ -226,7 +260,7 @@ export class Pedestrians {
 
   /** Everyone within r of (x, z) runs away from it (a blast, a splat, gunfire). */
   scare(x: number, z: number, r: number): void {
-    for (const p of this.peds) if (Math.hypot(p.x - x, p.z - z) < r) this.runFrom(p, x, z, 3 + Math.random() * 2);
+    for (const p of this.everyone()) if (Math.hypot(p.x - x, p.z - z) < r) this.runFrom(p, x, z, 3 + Math.random() * 2);
   }
 
   /** A driver pulled out of their vehicle (carjack, task M.8): a person at (x, z) running from (ax, az). */
@@ -274,6 +308,13 @@ export class Pedestrians {
       if (this.paths.onRoad(p.x, p.z)) this.markInRoad(p);
       return;
     }
+    // At work, and nothing bothers them.
+    if (p.job && p.flee <= 0 && !p.calling && Math.abs(p.vx) + Math.abs(p.vz) < 0.3) {
+      p.vx = p.vz = 0;
+      this.staff!.work(p, dt);
+      if (this.paths.onRoad(p.x, p.z)) this.markInRoad(p);
+      return;
+    }
     // On their strip people are clear of the road; look only when they may not be.
     if (Math.abs(p.vx) + Math.abs(p.vz) < 0.3) p.vx = p.vz = 0;
     const off = p.lost || p.crossing || p.flee > 0 || p.vx !== 0 || p.vz !== 0;
@@ -288,7 +329,7 @@ export class Pedestrians {
       mx = p.fx * FLEE_SPEED;
       mz = p.fz * FLEE_SPEED;
     } else if (!p.calling || inRoad) {
-      if (p.lost && p.check <= 0) this.findFoot(p);
+      if (p.lost && p.check <= 0 && !p.job) this.findFoot(p);
       if (p.wait) this.lookToCross(p, vehicles);
       const aim = p.foot && !p.wait ? p.foot.pts[p.i] : null;
       if (aim) {
@@ -420,7 +461,7 @@ export class Pedestrians {
       if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
       const near = hullDistance(b, p.x, p.z);
       const mine = player !== null && b === player.b;
-      if (mine && near.d < 0.45 && Math.abs(speed) >= RUN_OVER_SPEED) {
+      if (mine && near.d < 0.45 && Math.abs(speed) >= RUN_OVER_SPEED && !isKid(p)) {
         // F.2: run over by the player: thrown ahead and to the side of the vehicle.
         const fx = Math.sin(b.a) * Math.sign(speed), fz = Math.cos(b.a) * Math.sign(speed);
         const side = (dx * fz - dz * fx) >= 0 ? 1 : -1;
@@ -512,8 +553,8 @@ export class Pedestrians {
     crowd.begin();
     let k = 0;
     // Both local and room copies use the same appearance code.
-    const put = (who: Ped | DrawnPed, down: boolean, tum?: Tumble): void => {
-      const { x, y, z, a } = who, look = who.shirt % STREET.length, hip = PED_HIP * crowd.tall(look);
+    const put = (who: Ped | DrawnPed, down: boolean, tum?: Tumble, job?: Job): void => {
+      const { x, y, z, a } = who, look = job ? who.shirt : who.shirt % STREET.length, hip = PED_HIP * crowd.tall(look);
       let s = this.steps.get(who);
       if (!s) this.steps.set(who, (s = { x, z, v: 0, t: Math.random() }));
       const moved = Math.hypot(x - s.x, z - s.z);
@@ -538,15 +579,20 @@ export class Pedestrians {
         clip = 'lie';
       } else {
         this.p.set(x, y + lift, z);
-        if (moved < 3 && clip !== 'stand') s.t += moved / crowd.stride(look, clip);
+        if (clip === 'walk' || clip === 'run') { if (moved < 3) s.t += moved / crowd.stride(look, clip); }
+        else if (job) clip = job.act;
       }
-      crowd.put(look, this.m.compose(this.p, this.q, this.one), clip, s.t, Math.hypot(x - focus.x, z - focus.z));
+      crowd.put(look, this.m.compose(this.p, this.q, this.one), clip, job && clip === job.act ? job.t : s.t, Math.hypot(x - focus.x, z - focus.z));
       this.shade.setMatrixAt(k, this.m.makeTranslation(x, y + lift + 0.1, z));
       k++;
     };
     for (let i = 0; i < n && k < cap; i++) {
       const p = this.peds[i];
       put(p, p.down > 0, p.tum);
+    }
+    for (const p of this.staff?.list ?? []) {
+      if (k >= cap) break;
+      put(p, p.down > 0, p.tum, p.job);
     }
     for (const p of this.extra) {
       if (k >= cap) break;

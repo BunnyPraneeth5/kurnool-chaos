@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { block, mast, post, pot, tree } from '../police/stations';
-import { ambulance, band, bay, bed, bench, drop, fence, many, mark, nameBoard, parapet, plate, platform, prism, rail, round, solar, stairs, star, tanks, tiles, Wall, walls, type Box } from './hospitalParts';
+import { park } from './level';
+import { band, bay, bed, bench, drop, fence, many, mark, nameBoard, parapet, plate, platform, prism, rail, round, solar, stairs, star, tanks, tiles, Wall, walls, type Box } from './hospitalParts';
 import { cross, hull, SIDES, WHITE } from './parts';
 import type { Builder, CivicPlan } from './plans';
 
@@ -52,7 +53,7 @@ export const policeHospital: Builder = (p, s) => {
   e.door(-11, 2.8, 2.5, RED, 0.02).glass(-14.4, -13, 1.2, 2.6, 1, 1, WHITE).glass(-9, -7.6, 1.2, 2.6, 1, 1, WHITE);
   new Wall(k, 'right', -15).row(Z0, -14, 3, 1.35, 1.3, 1.5, WHITE, { shade: BLUE });
   bay(p, -14.8, -7.2, -14, -6.4, 3.3, { roof: C });
-  ambulance(p, -11, -10);
+  park(p, 'ambulance', -11, -10);
   mast(k, -13.6, 5.4, -22, 5.4);
   tanks(k, [[-8.6, -22], [-10.4, -22]], 5.4);
   fence(p, s.plot, [[1.2, 6], [-11, 5.4]], { wall: C, trim: WHITE, pier: BLUE, lamp: 'gold' });
@@ -120,7 +121,7 @@ export const glass: Builder = (p, s) => {
   const e = new Wall(k, 'front', Z1 + 0.3);
   e.door(-14.8, 3, 2.7, 0xc62f2c, 0.02).glass(-19, -17, 0.9, 2.8, 2, 1, WHITE).glass(-12.6, -10.6, 0.9, 2.8, 2, 1, WHITE);
   bay(p, -19.4, -10.2, Z1 + 0.3, -7.4, 4, { roof: PALE });
-  ambulance(p, -14.8, -12);
+  park(p, 'ambulance', -14.8, -12);
   tanks(k, [[-16.4, -35.6], [-14.6, -35.6]], H);
   solar(k, -17.6, -9.6, -25, H, 2);
   // The garden in front.
@@ -194,7 +195,7 @@ export const family: Builder = (p, s) => {
   // Emergency before the shorter wing.
   new Wall(k, 'front', -14).door(-16.3, 3, 2.6, 0xc62f2c, 0.02).glass(-20.8, -18.6, 1, 2.7, 2, 1, D).glass(-14, -11.8, 1, 2.7, 2, 1, D);
   bay(p, -21, -11.6, -14, -5.6, 3.4, { roof: C });
-  ambulance(p, -16.3, -9.6);
+  park(p, 'ambulance', -16.3, -9.6);
   // The gate: a green arch with the name and jasmine growing over it.
   const y = p.yard, GX = 4.6;
   fence(p, s.plot, [[0, 8], [-16.3, 6.4]], { wall: C, trim: WHITE, pier: G, rail: D, lamp: WHITE });
@@ -268,8 +269,8 @@ export const highway: Builder = (p, s) => {
   many(k, 'orange', [[x0 - 0.08, x1 + 0.08, y + 0.85, y + 0.95, z1 - 0.05, z1 + 0.14]]);
   mark(p, 0xf2f0e8, [[9.7, 9.86, -14, -5.4], [2.6, 2.76, -4, -0.8], [16.8, 16.96, -4, -0.8]]);
   mark(p, 0xd83a3f, [[4.6, 7, -4, -2.6], [12.6, 15, -4, -2.6]]);
-  ambulance(p, 5.8, -9.6);
-  ambulance(p, 13.8, -9.6);
+  park(p, 'ambulance', 5.8, -9.6);
+  park(p, 'ambulance', 13.8, -9.6);
   // The way in for everybody else: up the steps, because the ground falls away here.
   const dx = -10.6;
   r.front.door(dx, 3, 2.7, ORANGE, 0.02).glass(-17.2, -13, 0.8, 2.9, 4, 1, DARK).glass(-8.2, T0 - 0.8, 0.8, 2.9, 3, 1, DARK);

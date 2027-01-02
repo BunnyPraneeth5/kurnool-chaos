@@ -66,8 +66,8 @@ const LAPTOP_KEYS: [string, string][] = [
   ['P / Esc', 'SeemaFonu, your phone'],
 ];
 const PHONE_TIPS: [string, string][] = [
-  ['Left thumb', 'Joystick: walk, drive and steer'],
-  ['Right thumb', 'Round buttons that change with what you are doing'],
+  ['Left thumb', 'Walk with the joystick, steer with the arrow buttons'],
+  ['Right thumb', 'Gas and Brake, and round buttons that change with what you are doing'],
   ['Gold button', 'Get in, when a vehicle or a friend is close'],
   ['Map', 'Tap the minimap for the full city map'],
 ];

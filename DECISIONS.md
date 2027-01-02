@@ -2,6 +2,9 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | Arrow buttons are the default for everybody once, also for players whose phone had saved the joystick | Bunny wants arrows as the default; old saves cannot tell who chose the joystick |
+| 2027-01-02 | Two in five parked vehicles at the public buildings are real; real ones too far away to make out are not drawn | Bunny's word on the number; each real one costs a draw call |
+| 2027-01-02 | People at the public buildings work on each phone by itself and are not sent to friends; children there cannot be hurt | No more mobile data. Children: still waits for Bunny's word, so the safe way |
 | 2027-01-02 | Step 8: the skeleton is only on your own phone, pays 100 at the anatomy block and is back after 5 minutes; taking an auto brings shouting, not police; fruit costs 15 and gives 35 health | My choices for Hospital Side step 8; small, and no change to rooms |
 | 2027-01-02 | Hospital Side steps 5 to 7 built in one go without pictures first, then live. All looks, the eight shop names and the place of the trees are my choice | Bunny's word on the three steps; the looks can change |
 | 2027-01-02 | Hospital Side steps 3 and 4 built without more pictures first, then steps 2 to 4 merged | Bunny's word. The looks of Emergency, Mother and child and the wards are my choice and can change |
