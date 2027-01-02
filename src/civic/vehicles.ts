@@ -4,9 +4,10 @@ import { COLLECTOR_WHITE, OFFICER_WHITE, vehicleColour, type VehicleType } from 
 import { lotBay, RANK } from './campusGround';
 import { bay, GUARDS, PORCH } from './collectorate';
 import { AMBULANCES } from './emergency';
+import { COLLEGE_BUS, COLLEGE_CAR, COLLEGE_RANK } from './medicalCollege';
 import type { CivicId } from './sites';
 
-// Vehicles you can take at the public buildings (Hospital Side: eight at the Collectorate, eight at the hospital).
+// Vehicles you can take at the public buildings (Hospital Side: the Collectorate, the hospital and the Medical College).
 // The same list in the same order on every phone.
 
 export interface CivicVehicle { type: VehicleType; colour: number; x: number; z: number; a: number }
@@ -21,7 +22,7 @@ export function civicVehicles(map: MapData): CivicVehicle[] {
       return { type, colour, x: X, z: Z, a: s.a + turn };
     };
   };
-  const at = on('collectorate'), front = on('general'), gate = on('hospitalWall'), lot = on('hospitalGarden'), row = on('emergency');
+  const at = on('collectorate'), front = on('general'), gate = on('hospitalWall'), lot = on('hospitalGarden'), row = on('emergency'), road = on('collegeWall'), college = on('medicalCollege');
   return [
     at('car', COLLECTOR_WHITE, PORCH),
     at('car', OFFICER_WHITE, bay('official', 1, 7)),
@@ -39,6 +40,10 @@ export function civicVehicles(map: MapData): CivicVehicle[] {
     lot('suv', vehicleColour('suv', 1), lotBay(-1, 9)),
     // Two of the ambulances in the row beside Emergency.
     ...AMBULANCES.take.map((i) => row('ambulance', vehicleColour('ambulance', 0), { x: AMBULANCES.x, z: AMBULANCES.z[i], turn: AMBULANCES.turn })),
+    // The Medical College: an auto and a bike beside gate D, the college bus and a car inside.
+    ...COLLEGE_RANK.spots.map(([x, type], i) => road(type, vehicleColour(type, i + 3), { x, z: COLLEGE_RANK.z, turn: COLLEGE_RANK.turn })),
+    road('bus', vehicleColour('bus', 0), COLLEGE_BUS),
+    college('car', vehicleColour('car', 4), COLLEGE_CAR),
   ];
 }
 

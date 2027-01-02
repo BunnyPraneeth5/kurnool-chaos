@@ -11,6 +11,7 @@ import { level } from './level';
 import { HOSPITALS } from './hospitals';
 import { theatres } from './theatres';
 import { emergency, motherChild, wards } from './emergency';
+import { collegeOffice, collegeWall, medicalCollege } from './medicalCollege';
 import { hospitalGarden, hospitalWall } from './campusGround';
 import { OFFICES } from './offices';
 import { SCHOOLS } from './schools';
@@ -35,7 +36,7 @@ export interface CivicPlan extends Pick<StationPlan, 'house' | 'yard' | 'solids'
 }
 export type Builder = (p: CivicPlan, s: CivicSite) => void;
 
-const BUILDERS: Record<CivicId, Builder> = { ...HOSPITALS, theatres, hospitalWall, hospitalGarden, emergency, motherChild, wards, ...OFFICES, ...SCHOOLS };
+const BUILDERS: Record<CivicId, Builder> = { ...HOSPITALS, theatres, hospitalWall, hospitalGarden, emergency, motherChild, wards, medicalCollege, collegeWall, collegeOffice, ...OFFICES, ...SCHOOLS };
 
 /** Takes the same calls and draws nothing: for the walls only. */
 class BlankKit extends Kit {

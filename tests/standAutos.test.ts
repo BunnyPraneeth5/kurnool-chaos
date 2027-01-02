@@ -7,7 +7,7 @@ import { loadRealMapWithTerrain } from './realMap';
 
 /** The boss's palace has a bike and a car, last of all. */
 const PALACE_COUNT = 2;
-const LOT_COUNT = 8, CIVIC_COUNT = 18;
+const LOT_COUNT = 8, CIVIC_COUNT = 22;
 
 // Real, drivable autos at the auto stands (parked.ts, standAutos.ts).
 it('parks 2 or 3 real autos at each stand, after the old list, off the carriageway', async () => {

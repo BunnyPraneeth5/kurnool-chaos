@@ -271,7 +271,8 @@ export function landmarkPierWalls(map: MapData): Pt[][] {
   ];
 }
 
-function collegeModel(map: MapData, pin: Landmark): THREE.Group | null {
+/** The old gate of the college, 135 m north of gate D: a side gate without a name now. */
+function collegeModel(map: MapData): THREE.Group | null {
   const entrance = collegeApproach(map);
   if (!entrance) return null;
   const { halfSpan, pier, wingWidth, wingDepth } = COLLEGE_GATE;
@@ -292,7 +293,6 @@ function collegeModel(map: MapData, pin: Landmark): THREE.Group | null {
   }
   stone.box(0, head, 0, 2 * halfSpan + 1.1, 1.22, 0.92, blue);
   stone.attach(group);
-  board(group, pin.nameEn, pin.nameTe, 9.75, 1.12, 0, head, 0.47, '#214788', '#ffffff');
   return group;
 }
 
@@ -837,7 +837,7 @@ export function buildLandmarkModels(map: MapData) {
       const b = sites.get('station');
       if (b) model = stationModel(b);
     }
-    if (pin.id === 'kmc') model = collegeModel(map, pin);
+    if (pin.id === 'kmc') model = collegeModel(map);
     if (pin.id === 'busstand') model = busTerminalModel(map);
     if(model) { model.name=pin.id; all.add(model); }
   }

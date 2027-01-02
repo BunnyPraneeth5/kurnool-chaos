@@ -55,7 +55,7 @@ describe('the villas', () => {
   it('its vehicle stands free on the drive and can leave by the gate, and a bus fits through', () => {
     const list = spawnParkedVehicles(map, roads, world);
     expect(list.length).toBeLessThan(MAX_SHARED);
-    const own = list.slice(-VILLA_COUNT - 28, -28); // then two at the boss's palace, eight in the parking lots, and 18 at the Collectorate and the hospital
+    const own = list.slice(-VILLA_COUNT - 32, -32); // then two at the boss's palace, eight in the parking lots, and 22 at the Collectorate, the hospital and the college
     villaDrives(map).forEach((d, i) => {
       expect(Math.hypot(own[i].x - d.x, own[i].z - d.z)).toBeLessThan(0.01);
       const l = LOTS[i];
