@@ -2,7 +2,7 @@ import type { MapData } from '../map/types';
 import { DEPTH, VILLAS_NAME, villaAt } from '../map/villas';
 import { DRIVE_END, PALACE_NAME, palaceAt } from '../map/palace';
 import { REAL_PLACES, hasPlaces } from '../map/realPlaces';
-import { collegeApproach } from '../map/landmarkModels';
+import { collegeGate } from '../civic/sites';
 import { fromPlot } from '../police/sites';
 import { LOBBY_NAME_EN, LOBBY_NAME_TE, lobbyPin } from '../modes/lobby';
 
@@ -49,7 +49,7 @@ export function buildPlaces(map: MapData): Place[] {
   const out: Place[] = [];
   for (const l of map.landmarks) {
     if (l.type === 'river') continue;
-    const gate = l.id === 'kmc' ? collegeApproach(map) : null;
+    const gate = l.id === 'kmc' ? collegeGate(map) : null;
     out.push({ ...(gate && { gate: { x: gate.x, z: gate.z } }), id: l.id, en: l.nameEn, te: l.nameTe || undefined, kind: 'landmark', x: l.x, z: l.z, prio: 1, r: RADIUS[l.type] ?? 300 });
   }
   const [hx, hz] = lobbyPin(map);
@@ -89,7 +89,7 @@ export function buildPlaces(map: MapData): Place[] {
   (map.cityPlaces ?? []).forEach((p, i) => out.push({ id: `city-${i}`, en: p.name, te: p.nameTe, kind: 'landmark', x: p.x, z: p.z, prio: 3, r: 0 }));
   // Public buildings that have no pin yet (src/civic): the way there ends at the front of the plot.
   for (const s of map.civic ?? []) {
-    if (out.some((p) => p.en === s.name)) continue;
+    if (s.group === 'campus' || out.some((p) => p.en === s.name)) continue;
     const [x, z] = fromPlot(s, 0, -s.plot[1] / 2);
     out.push({ id: `civic-${s.id}`, en: s.name, kind: 'landmark', x, z, prio: 3, r: Math.max(...s.plot), gate: { x: s.x, z: s.z } });
   }

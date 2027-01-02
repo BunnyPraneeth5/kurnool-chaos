@@ -21,7 +21,7 @@ import type { CivicGroup } from './sites';
 
 const GLASS = 0x4a7488;
 /** The yard round each kind of building. */
-const YARD: Record<CivicGroup, number> = { hospital: 0xb9b4aa, office: 0xb7ab95, school: 0xb99a72 };
+const YARD: Record<CivicGroup, number> = { hospital: 0xb9b4aa, office: 0xb7ab95, school: 0xb99a72, campus: 0xb7a88c };
 /** Put together this much (m) before it comes out of the fog. */
 const AHEAD_M = 60;
 /** The full building shows within this much (m) of its plot, on high and low graphics; going away it stays a little longer, so it never flickers. */

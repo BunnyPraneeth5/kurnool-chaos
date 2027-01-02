@@ -9,6 +9,8 @@ import type { CivicPlan } from './plans';
 export const FAR_MOST = 300;
 /** Triangles for each kind of thing; what one does not use stays unused. */
 const BLOCKS = 150, STRIPS = 40, CROWNS = 60, WALLS = 28, GATE = 22;
+/** A plot with no building to speak of (the hospital's wall) spends what is left on its gates and trees. */
+const WIDE_GATES = 120;
 /** Blocks smaller than this (m² seen from a side or above) are left out. */
 const SMALL = 5;
 
@@ -156,7 +158,7 @@ function strips(panes: readonly THREE.BufferGeometry[], to: Shape, parts: readon
 }
 
 /** Treetops: the leaves that touch each other are one. */
-function crowns(pieces: readonly THREE.BufferGeometry[], to: Shape): void {
+function crowns(pieces: readonly THREE.BufferGeometry[], to: Shape, budget: number): void {
   const list: { x: number; z: number; r: number; y0: number; y1: number; colour: V3 }[] = [];
   for (const g of pieces) {
     if (g.attributes.position.count <= 36) continue;
@@ -168,7 +170,7 @@ function crowns(pieces: readonly THREE.BufferGeometry[], to: Shape): void {
     hit.y0 = Math.min(hit.y0, q.y0);
     hit.y1 = Math.max(hit.y1, q.y1);
   }
-  list.sort((a, b) => b.r - a.r).slice(0, CROWNS / 10).forEach((t) => to.crown(t.x, t.z, t.y0, t.y1, t.r, t.colour));
+  list.sort((a, b) => b.r - a.r).slice(0, budget / 10).forEach((t) => to.crown(t.x, t.z, t.y0, t.y1, t.r, t.colour));
 }
 
 /** The wall round the yard, in pieces short enough to follow the ground. */
@@ -188,10 +190,11 @@ export interface FarShape { /** stands level */ house: THREE.BufferGeometry; pan
 export function farShape(plan: CivicPlan): FarShape {
   const house = new Shape(), panes = new Shape(), yard = new Shape(), own = plan.house.pieces(), wall = blocks(own.body, house, BLOCKS);
   strips(own.panes, panes, house.parts);
-  crowns(plan.yard.pieces().body, yard);
+  const open = own.body.length < 12;
+  crowns(plan.yard.pieces().body, yard, open ? CROWNS * 2 : CROWNS);
   yardWall(plan.solids, wall, yard);
   // The beam over the gate with its piers, and the like: high things in the yard that are not trees.
-  blocks(plan.yard.pieces().body.filter((g) => { const b = (g.computeBoundingBox(), g.boundingBox!); return b.max.y > 3.5 && b.max.y < 9 && g.attributes.position.count <= 36 && b.max.x - b.min.x < 30; }), yard, GATE);
+  blocks(plan.yard.pieces().body.filter((g) => { const b = (g.computeBoundingBox(), g.boundingBox!); return b.max.y > 3.5 && b.max.y < 9 && g.attributes.position.count <= 36 && b.max.x - b.min.x < 30; }), yard, open ? WIDE_GATES : GATE);
   return { house: house.build()!, panes: panes.build(), yard: yard.build() };
 }
 

@@ -11,7 +11,7 @@ import { btn, h, type MenuPage } from './menu';
 import { VEHICLES, VEHICLE_TYPES, vehicleColour, type VehicleType } from '../vehicles/params';
 import { buildVehicleMesh, setRider } from '../vehicles/models';
 import type { MapData } from '../map/types';
-import { collegeApproach } from '../map/landmarkModels';
+import { collegeGate } from '../civic/sites';
 import { LOBBY_NAME_EN, lobbyPin } from '../modes/lobby';
 
 // The in-game guide (TASKS H.3): How to play, Vehicles, Controls, Places, People, Game
@@ -188,7 +188,7 @@ const SECTIONS: Section[] = [
         list.append(b);
       };
       for (const l of map.landmarks) {
-        const gate = l.id === 'kmc' ? collegeApproach(map) : null;
+        const gate = l.id === 'kmc' ? collegeGate(map) : null;
         place(l.nameEn, gate ? 'Campus entrance' : PLACE_NOTES[l.id] ?? '', gate?.x ?? l.x, gate?.z ?? l.z);
       }
       if (map.villas) place(VILLAS_NAME, 'Home: where you start when you play alone. All six villas are open, each in its own style. Yours is villa 1, Raja Bhavanam, and in a room each player has their own: the bed gives full health and takes you to morning or night, the cupboard keeps your weapons and the garage beside it three vehicles. Alone, your money, weapons and vehicles are saved on this phone; in a room the cupboard keeps weapons until you leave and the garage repairs. Nobody can hurt you inside the walls and the police lose you, but if you attack someone you are not safe for 10 seconds.', ...villaAt(map, 6, 0));
@@ -199,8 +199,8 @@ const SECTIONS: Section[] = [
       const placeNotes = { park: 'Park', sport: 'Sports ground', civic: 'Civic landmark', heritage: 'Historic site', transit: 'Bus station' };
       for (const p of map.cityPlaces ?? []) place(p.name, placeNotes[p.kind], p.x, p.z);
       // Public buildings with no pin of their own: the way there ends in front of them.
-      const civicNotes = { hospital: 'Hospital', office: 'Government office', school: 'Government school or college' };
-      for (const s of map.civic ?? []) if (s.group !== 'hospital' && !listed.has(s.name)) place(s.name, civicNotes[s.group], s.x, s.z);
+      const civicNotes = { hospital: 'Hospital', office: 'Government office', school: 'Government school or college', campus: '' };
+      for (const s of map.civic ?? []) if (s.group !== 'hospital' && s.group !== 'campus' && !listed.has(s.name)) place(s.name, civicNotes[s.group], s.x, s.z);
       for (const s of map.busStops ?? []) place(s.name, 'Bus stop', s.x, s.z);
       // The government hospital is a landmark already.
       for (const s of map.hospitals ?? []) if (!listed.has(s.name)) place(s.name, 'Hospital: if you are knocked out near it you get up here, and an auto or a bike is always waiting.', s.x, s.z);

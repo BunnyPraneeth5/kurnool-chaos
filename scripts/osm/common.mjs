@@ -67,7 +67,7 @@ export async function loadCorrections() {
   }
   const isLatLon = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
   const bad = [];
-  for (const k of ['removeBuildings', 'addBuildings', 'waterWidths', 'clearProps', 'roadOverrides', 'buildingFloors', 'boundaryGates', 'canopyWays', 'deferOverture']) if (!Array.isArray(c[k])) bad.push(`${k} must be a list`);
+  for (const k of ['removeBuildings', 'addBuildings', 'waterWidths', 'clearProps', 'roadOverrides', 'addRoads', 'buildingFloors', 'boundaryGates', 'canopyWays', 'deferOverture']) if (!Array.isArray(c[k])) bad.push(`${k} must be a list`);
   if (!c.landmarkPins || typeof c.landmarkPins !== 'object') bad.push('landmarkPins must be an object');
   if (!bad.length) {
     if (!Array.isArray(c.campusWalls) || c.campusWalls.some(w => !Number.isSafeInteger(w.id) || w.id >= 0 ||
@@ -76,6 +76,8 @@ export async function loadCorrections() {
       new Set(c.campusWalls.map(w => w.id)).size !== c.campusWalls.length) {
       bad.push('campusWalls: needs unique negative IDs, a wall or fence, height, outline and source note');
     }
+    c.addRoads.forEach((r, i) => (!Number.isSafeInteger(r.id) || r.id > -101 || c.addRoads.findIndex((q) => q.id === r.id) !== i || typeof r.kind !== 'string' || !(r.width >= 3 && r.width <= 12) ||
+      !Array.isArray(r.pts) || r.pts.length < 2 || !r.pts.every(isLatLon) || !r.note?.trim()) && bad.push(`addRoads[${i}]: needs a unique id of -101 or below, kind, width 3..12, 2+ pts [lat, lon] and a note`));
     const overtureIds = new Set();
     for (const entry of c.deferOverture) {
       if (!/^[a-z0-9-]+$/i.test(entry.id) || typeof entry.id !== 'string' || !entry.note?.trim() || overtureIds.has(entry.id)) {
@@ -99,7 +101,7 @@ export async function loadCorrections() {
             s.endNode > 0 && (s.bridge === undefined || typeof s.bridge === 'boolean')));
         const hasOverride = r.kind !== undefined || r.clipToPlayArea === true || r.width !== undefined ||
           r.tunnel !== undefined || r.segments !== undefined;
-        return widthOK && kindOK && tunnelOK && segmentsOK && (r.remove === true ? !hasOverride : hasOverride);
+        return widthOK && kindOK && tunnelOK && segmentsOK && (r.keepNumbers === undefined || (r.keepNumbers === true && r.remove === true)) && (r.remove === true ? !hasOverride : hasOverride);
       }],
       ['buildingFloors', (r) => Number.isInteger(r.floors) && r.floors > 0 && r.floors < 40],
       ['canopyWays', (r) => Number.isFinite(r.clearance) && r.clearance >= 3 && r.clearance <= 12],

@@ -116,7 +116,7 @@ function netOf(p: CivicPlan, x: number, z: number, half: number): void {
   strokes(p.yard, s, [[-half, 2.42, half, 2.42]], 0, 0.09, WHITE);
 }
 /** The line a heart draws, between two points on a side. */
-function pulse(k: Kit, s: Side, u0: number, u1: number, y: number, v: number, size: number, tint: 'red' | 'pink' | 'cyan', beats = 1): void {
+export function pulse(k: Kit, s: Side, u0: number, u1: number, y: number, v: number, size: number, tint: 'red' | 'pink' | 'cyan', beats = 1): void {
   const one = (u1 - u0) / beats, shape = [[0, 0], [0.32, 0], [0.38, 0.22], [0.44, 0], [0.48, -0.25], [0.54, 1], [0.61, -0.55], [0.66, 0], [0.74, 0.3], [0.82, 0], [1, 0]];
   const lines: [number, number, number, number][] = [];
   for (let b = 0; b < beats; b++) for (let i = 1; i < shape.length; i++) lines.push([u0 + (b + shape[i - 1][0]) * one, y + shape[i - 1][1] * size, u0 + (b + shape[i][0]) * one, y + shape[i][1] * size]);
@@ -302,7 +302,7 @@ const degreeCollege: Builder = (p, s) => {
 // ---- 4. Kurnool Medical College: the grandest, with a round lecture theatre ----
 
 /** A doctor in a long white coat, made of stone: nobody real. */
-function doctor(p: CivicPlan, x: number, z: number): void {
+export function doctor(p: CivicPlan, x: number, z: number): void {
   const k = p.yard, M = 0xf6f5f0, y = 1.75;
   k.box(2.6, 1, 2.6, STONE, [x, 0, z], undefined, 0).box(1.7, 1.3, 1.7, 0xe7e2d6, [x, 1.1, z]).box(1.95, 0.14, 1.95, M, [x, y, z], undefined, 0);
   for (const s of SIDES) k.box(0.24, 0.9, 0.28, M, [x + s * 0.17, y + 0.5, z]).box(0.24, 0.12, 0.42, M, [x + s * 0.17, y + 0.13, z + 0.08], undefined, 0);
@@ -320,7 +320,8 @@ function drumSolid(p: CivicPlan, x: number, z: number, r: number, h: number): vo
   p.solids.push({ pts, h: h + p.rise });
 }
 
-const medicalCollege: Builder = (p, s) => {
+/** The old college, now the exam hall: the college moved to the main road (medicalCollege.ts). */
+const examHall: Builder = (p, s) => {
   const k = p.house, c: Look = { wall: 0xf4efe2, trim: 0xffffff, band: 0x9c3f3a, post: 0xffffff, rail: 0x9c3f3a, door: 0x6d2b2a }, V = 2.4;
   const back = -38.6, front = -31.6, M = 8;
   // The middle first: four storeys, twice as deep as the wings.
@@ -345,7 +346,7 @@ const medicalCollege: Builder = (p, s) => {
   for (const u of [-5.2, 5.2]) win(k, face, u, F + 1, 2.2, 1.7, c, false);
   put(k, face, -7.7, 7.7, at.top, at.top + 1.7, 4.8, 5.26, c.band);
   put(k, face, -7.8, 7.8, at.top + 1.7, at.top + 1.86, 4.7, 5.36, c.trim);
-  sign(k, face, 0, at.top + 0.88, 5.26, 13.4, 1.3, 0x7d2f2c, board(s.name, '#ffffff', '#7d2f2c'));
+  sign(k, face, 0, at.top + 0.88, 5.26, 13.4, 1.3, 0x7d2f2c, board('Exam hall', '#ffffff', '#7d2f2c'));
   // The lecture theatre: round, with fins, joined to the wing by a glass passage.
   const x = 24.6, z = -19.2, R = 7.6, h = 7.4;
   k.drum(R, h - p.deep, c.wall, [x, (h + p.deep) / 2, z], 'y', undefined, 32).drum(R + 0.06, F + 1 - p.deep, c.band, [x, (F + 1 + p.deep) / 2, z], 'y', undefined, 32);
@@ -362,13 +363,13 @@ const medicalCollege: Builder = (p, s) => {
   // Its own door, looking at the drive.
   k.box(3.4, 3, 1.4, c.band, [x, F + 1.2, z + R], undefined, 0).box(2.4, 2.4, 0.1, 'pane', [x, F + 1.3, z + R + 0.7], undefined, 0).box(4.2, 0.2, 2.6, c.trim, [x, F + 2.8, z + R + 0.7], undefined, 0).sign(4, 0.55, [x, F + 3.25, z + R + 0.74], [0, 0, 0], 0x9c3f3a, board('Lecture theatre', '#ffffff', '#9c3f3a')).box(4.1, 0.66, 0.12, c.band, [x, F + 3.25, z + R + 0.67], undefined, 0);
   block(p, x - 1.7, x + 1.7, z + R - 0.4, z + R + 0.7, 3);
-  // The garden with the doctor, the drive and the gate.
+  // The garden, the drive and the gate.
   campus(p, s.plot, [0, 8], { wall: c.wall, trim: c.trim, band: c.band });
   lay(p, -4, 4, -17.4, 0, PATH);
   round(p, -20, -14, 9.4, PATH, 0.1);
   round(p, -20, -14, 7.8, GRASS, 0.15);
   round(p, -20, -14, 2.8, PATH, 0.2);
-  doctor(p, -20, -14);
+  plant(p, -20, -14, 7);
   for (let i = 0; i < 12; i++) p.yard.ball([0.9, 0.7, 0.9], i % 3 ? 0x4a8038 : 0xe0607a, [-20 + Math.sin((i / 12) * 6.283) * 6.6, 0.3, -14 + Math.cos((i / 12) * 6.283) * 6.6], undefined, 7);
   for (const q of [-31.6, -8.8]) bench(p, q, -14, 'z');
   for (const [a, b] of [[-31, -4.4], [-9, -4.4], [9, -5], [32, -5]] as const) plant(p, a, b, 6);
@@ -753,4 +754,4 @@ const womensCollege: Builder = (p, s) => {
   solar(k, mid, H + 0.28, B - 4.4, 18, 2);
 };
 
-export const SCHOOLS = { highSchool, juniorCollege, degreeCollege, medicalCollege, nursingCollege, girlsSchool, jubileeCollege, mensCollege, womensCollege } satisfies Record<string, Builder>;
+export const SCHOOLS = { highSchool, juniorCollege, degreeCollege, examHall, nursingCollege, girlsSchool, jubileeCollege, mensCollege, womensCollege } satisfies Record<string, Builder>;

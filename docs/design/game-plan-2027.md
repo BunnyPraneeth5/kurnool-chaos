@@ -114,11 +114,11 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 - **Bunny's change:** the main block is turned 90 degrees, slightly tilted with the road. Its front looks at the main road, and a front road runs before it from gate B to gate C.
 - About 295 plain boxes on this land go, about 40 designed buildings come, in parts.
 
-**Building order:** `hospital-side-build.md`, eight steps, for numbers 2, 3 and 4. Waiting for Bunny's yes; nothing is built.
+**Building order:** `hospital-side-build.md`, eight steps, for numbers 2, 3 and 4. Steps 1 to 4 are live (2 January 2027); the rest waits for Bunny's yes.
 
 **Agreed** (Bunny, 2 January 2027): tea stalls and waiting autos beside the gates, never in the way in. Gate C stays clear, it is the way out.
 
-**Suggested:** front road one way, in at B and out at C. A new area "Hospital Side" without a gang.
+**Suggested:** front road one way, in at B and out at C (built like this, live since 2 January). A new area "Hospital Side" without a gang.
 
 **Open:** gate A really at the circle? Is anything famous missing? Yes to the two suggestions?
 

@@ -1,4 +1,4 @@
-import { general } from './generalHospital';
+import { general } from './hospitalFront';
 import { family, glass, highway, policeHospital } from './hospitalLarge';
 import { bones, eye, multi, southTown, urbanClinic } from './hospitalTown';
 import type { Builder } from './plans';
