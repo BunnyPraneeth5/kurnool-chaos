@@ -2,6 +2,12 @@
 
 Newest entry on top. Each session ends with an entry: what got done, what is half done, what is next, any blockers or questions for Bunny.
 
+## 2027-01-02 — Automatic sharpness, live
+
+Found: on High the graphics chip is the slow part (37 to 49 ms a frame on Bunny's laptop, 14 to 16 on Low). Built: `Sharpness` in `src/world/autoQuality.ts` and lighter glow pictures in `src/world/glow.ts`. Automatic tests only, as Bunny asked; not looked at in the game. 
+
+**Next:** Bunny tests it. Still open: prepare effects while loading (short freezes), 2x instead of 4x edge smoothing, skip hidden buildings.
+
 ## 2027-01-02 — Real campus: wall, vehicles, people, arrow buttons, live
 
 Bunny's word: build the four things and put them live. Arrow buttons are the default way to steer (who chose the joystick after this update keeps it; tilt stays). The old compound wall goes round Hospital Side (more than 85% closed, open at gates, roads and shop fronts); the high school, junior college and degree college have a wall and gate too. 63 more real vehicles: about two in five bikes of every row, cars in the three car parks, an ambulance at each hospital (`park()` in `src/civic/level.ts`). The still people are alive now (`src/civic/jobs.ts`, `staff.ts`, `cricket.ts`): sellers serve, drivers and visitors talk, constables walk a beat, children run, people walk to each other, students play cricket. They run away and fall like street people; children cannot be hurt; each phone sees its own. Standing vehicles far away are not drawn any more. Checked automatically and looked at in the game in daylight: new vehicles add at most 6 draw calls on low graphics, the people none. Not checked: a real phone, two real players.

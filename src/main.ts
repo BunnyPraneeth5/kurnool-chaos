@@ -39,7 +39,7 @@ import { usePbr } from './world/surfaces';
 import { detectQuality } from './world/quality';
 import { FogCull } from './world/fogCull';
 import { frameSteps } from './world/frameSteps';
-import { SlowWatch, nextStep } from './world/autoQuality';
+import { Sharpness, SlowWatch, nextStep } from './world/autoQuality';
 import { saveSettings, settings as currentSettings } from './ui/settings';
 import { Game } from './game';
 import { sound } from './audio/sound';
@@ -505,24 +505,27 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   // Automatic slow-down (task M.13): under 25 fps for 10 s steps the graphics down, unless the
   // player picked High themselves or a ?quality= test link is in use.
   const slow = new SlowWatch();
+  // Automatic sharpness comes first, also on High: it goes back up by itself. Not with a ?quality= test link.
+  const sharp = new Sharpness(renderer.getPixelRatio()), fixed = new URLSearchParams(location.search).has('quality');
   const picked = new URLSearchParams(location.search).has('quality') || currentSettings().quality === 'high';
   let fewer = false;
   const startedAt = performance.now();
   const stepDown = (): void => {
-    const step = nextStep({ shadow: !!sky.shadow?.on, blur: blur.busy, pixelRatio: renderer.getPixelRatio(), glow: !!painter?.glow, fewer });
+    const step = nextStep({ shadow: !!sky.shadow?.on, blur: blur.busy, pixelRatio: sharp.limit, glow: !!painter?.glow, fewer });
     if (!step) return;
     if (step === 'noShadow') sky.dropShadow();
     else if (step === 'noBlur') blur.allowed = false;
-    else if (step === 'ratio1') renderer.setPixelRatio(1);
+    else if (step === 'ratio1') sharp.setLimit(1);
     else if (step === 'noGlow') {
       painter!.glow = false;
       setHdr(false);
-    } else if (step === 'ratio075') renderer.setPixelRatio(0.75);
+    } else if (step === 'ratio075') sharp.setLimit(0.75);
     else {
       fewer = true;
       game.life.traffic.count = Math.ceil(game.life.traffic.count / 2);
       game.life.peds.count = Math.ceil(game.life.peds.count / 2);
     }
+    renderer.setPixelRatio(sharp.ratio);
     resize();
     // Next time it loads on low (only if it was Auto, and going without shadows and blur was not enough).
     if (step !== 'noShadow' && step !== 'noBlur' && currentSettings().quality === null && quality.level === 'high') saveSettings({ quality: 'low' });
@@ -531,7 +534,9 @@ async function boot(gl: HTMLCanvasElement): Promise<void> {
   renderer.setAnimationLoop((ts) => {
     timer.update(ts);
     const raw = timer.getDelta();
-    if (!picked && slow.frame(raw, !document.hidden && !menu.isOpen && performance.now() - startedAt > 8000)) stepDown();
+    const playing = !document.hidden && !menu.isOpen && !photo.isOn && performance.now() - startedAt > 8000;
+    if (!fixed && sharp.frame(raw, playing)) renderer.setPixelRatio(sharp.ratio);
+    if (!picked && slow.frame(raw, playing)) stepDown();
     // A slow frame runs two or three short game steps, so the game keeps its real speed and
     // nothing teleports; vehicles also sub-step.
     const { steps, dt } = frameSteps(raw);
