@@ -131,13 +131,21 @@ class Grid {
 const roadOverrides = new Map(corrections.roadOverrides.map((entry) => [entry.id, entry]));
 const marks = await loadMarks();
 const marksUsed = new Set();
+// Trees, hoardings and speed breakers are drawn from a road's number. A road removed with
+// "keepNumbers" leaves a gap, so the ones after it, and the trees of the whole city, stay the same.
+let gaps = 0;
+const gapsBefore = new Map();
 const roadWays = main.flatMap((el) => {
   if (el.type !== 'way' || !el.tags?.highway || !el.geometry || !el.nodes) return [];
   const override = roadOverrides.get(el.id);
+  gapsBefore.set(el.id, gaps);
   if (override) {
     roadOverrides.delete(el.id);
     applied.push(`road ${el.id}: ${override.note}`);
-    if (override.remove) return [];
+    if (override.remove) {
+      if (override.keepNumbers) gaps++;
+      return [];
+    }
     const tags = { ...el.tags };
     if (override.kind) {
       tags.width ??= String(ROAD_WIDTH[tags.highway] ?? ROAD_WIDTH[override.kind]);
@@ -175,6 +183,23 @@ const roadWays = main.flatMap((el) => {
   return DRIVABLE.has(el.tags.highway) ? [el] : [];
 });
 if (roadOverrides.size) throw new Error(`Unmatched road overrides: ${[...roadOverrides.keys()].join(', ')}`);
+// Roads the game adds (Hospital Side). Both ends join a point of a road that is there.
+{
+  const joints = roadWays.flatMap((w) => w.nodes.flatMap((id, i) => (w.geometry[i] ? [[id, w.geometry[i]]] : [])));
+  let made = -1_000_000;
+  for (const r of corrections.addRoads) {
+    if (!DRIVABLE.has(r.kind)) throw new Error(`addRoads ${r.id}: "${r.kind}" is not a road kind`);
+    const nodes = [], geometry = [];
+    r.pts.forEach((p, i) => {
+      const [x, z] = P(p), hit = joints.map(([id, q]) => { const [a, b] = P([q.lat, q.lon]); return [id, q, Math.hypot(a - x, b - z)]; }).filter((j) => j[2] < 4).sort((a, b) => a[2] - b[2])[0];
+      if (!hit && (i === 0 || i === r.pts.length - 1)) throw new Error(`addRoads ${r.id}: no road at its ${i ? 'last' : 'first'} point`);
+      nodes.push(hit ? hit[0] : made--);
+      geometry.push(hit ? hit[1] : { lat: p[0], lon: p[1] });
+    });
+    roadWays.push({ type: 'way', id: r.id, nodes, geometry, tags: { highway: r.kind, width: String(r.width), ...(r.oneway ? { oneway: 'yes' } : {}) } });
+    applied.push(`road ${r.id} added: ${r.note}`);
+  }
+}
 // Bunny's word beats OpenStreetMap (bunny-marks.json, from /mark.html).
 for (let i = roadWays.length - 1; i >= 0; i--) {
   const w = roadWays[i], m = marks.get(w.id);
@@ -286,6 +311,7 @@ const minorCuts = new Map();
 function minorRoadSamples(w, ids, geo) {
   const plain = () => ids.map((id, i) => [id, geo[i] ? P([geo[i].lat, geo[i].lon]) : null]);
   const tags = w.tags;
+  if (w.id <= -101) return plain(); // a road the game adds: the old building goes
   if (tags.highway !== 'service' || tags.bridge || tags.tunnel || tags.covered || (tags.layer && Number(tags.layer) !== 0)) return plain();
   const original = plain();
   const crossed = new Set();
@@ -409,6 +435,7 @@ const nodeOf = (id, xz) => {
 const roads = [];
 const edges = [];
 const roadNames = []; // build-time only (Park Road lookup)
+const roadNumber = []; // build-time only: what its trees and speed breakers are drawn from
 const roadTunnel = []; // build-time only: OSM tunnel=yes (underpasses)
 for (const r of runs) {
   const roadIdx = roads.length;
@@ -427,6 +454,7 @@ for (const r of runs) {
     if (!(a === b && len < 0.5)) edges.push({ a, b, road: roadIdx, len, i0, i1 });
     start = i;
   }
+  roadNumber.push(roadIdx + (gapsBefore.get(r.id) ?? gaps));
   roads.push({ id: r.id, kind: r.kind, ...r.street, oneway: r.oneway, bridge: r.bridge, pts: out });
   if (r.tunnel) roads[roadIdx].tunnel = true;
   roadTunnel.push(r.tunnel);
@@ -1759,7 +1787,7 @@ const TREE_ROADS = new Set(['tertiary', 'tertiary_link', 'residential', 'unclass
 const trees = [];
 roads.forEach((road, ri) => {
   if (road.id === -1 || road.bridge || !TREE_ROADS.has(road.kind)) return;
-  const rng = makeRng(hash32('trees', ri));
+  const rng = makeRng(hash32('trees', roadNumber[ri]));
   let side = rng() < 0.5 ? 1 : -1;
   walkRoad(road.pts, 26, 6 + rng() * 14, (x, z, ux, uz) => {
     side = -side;
@@ -1777,7 +1805,7 @@ const HOARDING_ROADS = new Set(['trunk', 'primary', 'secondary']);
 const hoardings = [];
 roads.forEach((road, ri) => {
   if (road.id === -1 || road.bridge || !HOARDING_ROADS.has(road.kind)) return;
-  const rng = makeRng(hash32('hoarding', ri));
+  const rng = makeRng(hash32('hoarding', roadNumber[ri]));
   walkRoad(road.pts, 240, 60 + rng() * 120, (x, z, ux, uz) => {
     const side = rng() < 0.5 ? 1 : -1;
     const off = road.width / 2 + 3.5;
@@ -1935,7 +1963,7 @@ for (const el of [...detailEls, ...main].filter((e) => /^(school|college|hospita
 }
 roads.forEach((road, ri) => {
   if (road.kind !== 'residential' || road.bridge || road.lift || road.id === -1) return;
-  const rng = makeRng(hash32('bump', ri));
+  const rng = makeRng(hash32('bump', roadNumber[ri]));
   if (rng() > 0.06) return;
   const m = road.pts[Math.floor(road.pts.length / 2)];
   addBump(m[0], m[1]);

@@ -2,6 +2,7 @@
   "_help": [
     "Hand fixes applied by build.mjs (task K.4). Positions are [lat, lon]. Record the OSM, Overture, approved imagery or local survey evidence in the note.",
     "roadOverrides: [{ \"id\": 123, \"remove\": true, \"note\": \"\" }] removes an OSM way. Use \"kind\", \"width\", \"tunnel\", or \"clipToPlayArea\" for local corrections. Use \"segments\": [{ \"id\": 456, \"endNode\": 789, \"bridge\": true }, ...] to keep the original geometry and apply a current OSM way split.",
+    "addRoads: [{ \"id\": -101, \"kind\": \"service\", \"width\": 5, \"oneway\": true, \"pts\": [[lat, lon], ...], \"note\": \"\" }] adds a road the game needs. Ids are negative, -101 and below. The first and last point must lie on a point of a real road (within 4 m: some roads are smoothed after they are read), or the build stops. A removed road with \"keepNumbers\": true leaves the trees of every other road where they are.",
     "buildingFloors: [{ \"id\": 123, \"floors\": 3, \"note\": \"\" }] overrides the floor count for an OSM building way.",
     "canopyWays: [{ \"id\": 123, \"clearance\": 4.6, \"note\": \"\" }] draws a reviewed OSM raised roof without a solid building below it. Clearance is in metres.",
     "deferOverture: [{ \"id\": \"<Overture building id>\", \"note\": \"\" }] holds a footprint out of the map pending confirmation.",
@@ -27,6 +28,10 @@
     }
   ],
   "roadOverrides": [
+    { "id": 279949256, "remove": true, "keepNumbers": true, "note": "Hospital Side layout agreed by Bunny (2027-01-02): replaced by the road at the back (addRoads -103)." },
+    { "id": 279947021, "remove": true, "keepNumbers": true, "note": "Hospital Side layout agreed by Bunny (2027-01-02): a stub through the hospital garden." },
+    { "id": 742777843, "remove": true, "keepNumbers": true, "note": "Hospital Side layout agreed by Bunny (2027-01-02): a stub where a campus building comes." },
+    { "id": 629460101, "remove": true, "keepNumbers": true, "note": "Hospital Side layout agreed by Bunny (2027-01-02): a stub through the lecture halls." },
     { "id": 616321777, "remove": true, "note": "Raj Vihar: obsolete parking-aisle trace crosses the hotel shell (OSM building 616321776, Esri imagery and hotel facade photographs)." },
     { "id": 1417461897, "kind": "tertiary", "note": "Southeast NH150C approach: Service Road in OSM revision 2 and the 2026-11-18 Overture transportation release." },
     { "id": 1417461906, "kind": "tertiary", "note": "Southeast NH150C approach: Service Road in OSM revision 2 and the 2026-11-18 Overture transportation release." },
@@ -43,6 +48,12 @@
       { "id": 1545391726, "endNode": 2478131869 }
     ], "note": "NH44 Hyderabad carriageway at Industrial Estate Road. Current OSM splits the same ordered nodes at the bridge visible in Esri imagery." },
     { "id": 991868228, "width": 3, "note": "Western housing lane at 15.8270, 78.0113. Esri shows a single-car access lane between housing rows. The mapped centreline is retained and its previously inferred 5 m width is reduced." }
+  ],
+  "addRoads": [
+    {"id":-101,"kind":"service","width":7,"oneway":true,"pts":[[15.8185601,78.0398825],[15.8186406,78.0399189],[15.8190385,78.0399516],[15.8195115,78.0399973]],"note":"Hospital Side: front road of the hospital, in at gate B and out at gate C (Bunny, 2027-01-02)."},
+    {"id":-102,"kind":"service","width":5,"pts":[[15.8186307,78.0394792],[15.8185601,78.0398825]],"note":"Hospital Side: link from gate B to the campus roads."},
+    {"id":-103,"kind":"service","width":6,"pts":[[15.8198823,78.037582],[15.8199067,78.036992],[15.8199673,78.0363254]],"note":"Hospital Side: road at the back, in place of way 279949256 (step 4 to 6 buildings stand there)."},
+    {"id":-104,"kind":"service","width":5,"pts":[[15.8228089,78.0372301],[15.8229725,78.037048],[15.8236599,78.037048],[15.8237702,78.0368687]],"note":"Hospital Side: road to the hostels."}
   ],
   "buildingFloors": [
     { "id": 616321776, "floors": 3, "note": "Raj Vihar main hotel, ground floor and two window floors in the circle-facing facade photographs." }
