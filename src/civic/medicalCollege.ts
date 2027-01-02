@@ -18,7 +18,7 @@ import { dice } from './wear';
 // the students took out for tea, the college round its square with the stone doctor in front, and
 // the college office. Plots: x to the right (north) from the main road.
 
-const C: Paint = { wall: 0xf4efe2, trim: 0xffffff, band: 0x9c3f3a, post: 0xffffff, rail: 0x9c3f3a, door: 0x6d2b2a };
+export const C: Paint = { wall: 0xf4efe2, trim: 0xffffff, band: 0x9c3f3a, post: 0xffffff, rail: 0x9c3f3a, door: 0x6d2b2a };
 const PALE = 0xf7efda, BOARD = 0x7d2f2c, RED = '#7d2f2c';
 
 const person = (p: CivicPlan) => (look: Person, x: number, z: number, turn: number): void => { p.people.push({ look, x, z, turn }); };

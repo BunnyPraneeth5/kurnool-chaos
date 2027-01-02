@@ -11,6 +11,9 @@ import { level } from './level';
 import { HOSPITALS } from './hospitals';
 import { theatres } from './theatres';
 import { emergency, motherChild, wards } from './emergency';
+import { anatomy, collegeParking, labs, lectureHalls, readingRoom, sportsCentre, sportsGround, studentCentre } from './collegeBlocks';
+import { childrensBlock, isolation, kitchen, medicineShops, mindCare, mortuary, restHouse, southWall } from './hospitalBlocks';
+import { boysHostel3, boysHostel4, boysHostels, doctorsHouses, girlsHostel1, girlsHostel2, staffQuartersA, staffQuartersB, staffQuartersC } from './campusHomes';
 import { collegeOffice, collegeWall, medicalCollege } from './medicalCollege';
 import { hospitalGarden, hospitalWall } from './campusGround';
 import { OFFICES } from './offices';
@@ -36,7 +39,7 @@ export interface CivicPlan extends Pick<StationPlan, 'house' | 'yard' | 'solids'
 }
 export type Builder = (p: CivicPlan, s: CivicSite) => void;
 
-const BUILDERS: Record<CivicId, Builder> = { ...HOSPITALS, theatres, hospitalWall, hospitalGarden, emergency, motherChild, wards, medicalCollege, collegeWall, collegeOffice, ...OFFICES, ...SCHOOLS };
+const BUILDERS: Record<CivicId, Builder> = { ...HOSPITALS, theatres, hospitalWall, hospitalGarden, emergency, motherChild, wards, medicalCollege, collegeWall, collegeOffice, lectureHalls, anatomy, labs, studentCentre, readingRoom, sportsCentre, sportsGround, collegeParking, childrensBlock, mindCare, isolation, mortuary, kitchen, restHouse, medicineShops, southWall, staffQuartersA, staffQuartersB, staffQuartersC, girlsHostel1, girlsHostel2, boysHostels, boysHostel3, boysHostel4, doctorsHouses, ...OFFICES, ...SCHOOLS };
 
 /** Takes the same calls and draws nothing: for the walls only. */
 class BlankKit extends Kit {

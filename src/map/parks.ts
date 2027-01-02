@@ -7,6 +7,8 @@ import { groundY } from './terrain';
 import { makeRng, pointInRing } from '../util/rng';
 import { roadInBox, roadNear } from './waterways';
 import { keepsClear } from './realPlaces';
+import { onPlot } from '../police/sites';
+import { GROVE } from '../civic/campusLand';
 
 // Green park patches plus low-poly trees, instanced per 500 m chunk. The trees are the same on
 // every quality level: their trunks are solid (task N.4), so everyone must see all of them.
@@ -83,7 +85,7 @@ export function parkTrees(map: MapData): readonly ParkTree[] {
       if (!pointInRing(x, z, ring)) continue;
       const tree = { x, z, s: 0.8 + rng() * 0.6, r: rng() * Math.PI * 2, tint: rng() };
       placed++;
-      if (!onRoad(x, z) && !keepsClear(map, x, z)) trees.push(tree);
+      if (!onRoad(x, z) && !keepsClear(map, x, z) && !map.civic?.some((s) => onPlot(s, x, z, 2.5))) trees.push(tree);
     }
   });
   treeCache.set(map, trees);
@@ -98,6 +100,10 @@ export function buildParks(map: MapData): THREE.Group {
 
   const mb = new FlatMeshBuilder();
   const onRoad = roadInBox(map);
+  // At the cricket ground and in the old grove of the medical college the grass hugs the ground too.
+  const plots = (map.civic ?? []).filter((s) => s.id === 'sportsGround').map((s) => ({ x: s.x - (Math.sin(s.a) * s.plot[1]) / 2, z: s.z - (Math.cos(s.a) * s.plot[1]) / 2, w: (Math.abs(Math.cos(s.a)) * s.plot[0] + Math.abs(Math.sin(s.a)) * s.plot[1]) / 2, d: (Math.abs(Math.sin(s.a)) * s.plot[0] + Math.abs(Math.cos(s.a)) * s.plot[1]) / 2 }));
+  if (plots.length) plots.push(GROVE);
+  const hug = (x0: number, z0: number, x1: number, z1: number): boolean => onRoad(x0, z0, x1, z1) || plots.some((p) => x1 > p.x - p.w && x0 < p.x + p.w && z1 > p.z - p.d && z0 < p.z + p.d);
   const green = new THREE.Color();
 
   map.parks.forEach((park, i) => {
@@ -105,7 +111,7 @@ export function buildParks(map: MapData): THREE.Group {
     if (ring.length < 3) return;
     const rng = parkRng(i);
     green.setHSL(0.27 + rng() * 0.06, park.field ? 0.19 : 0.32, 0.3 + rng() * 0.06);
-    drapePolygon(() => mb, ring, [], (x, z) => groundY(x, z) + PARK_Y, green, 20, undefined, onRoad);
+    drapePolygon(() => mb, ring, [], (x, z) => groundY(x, z) + PARK_Y, green, 20, undefined, hug);
   });
 
   if (!mb.empty) {

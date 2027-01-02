@@ -26,7 +26,7 @@ const WALL = -6.5;
 /** Where the autos and bikes you can take stand at gate B; the still ones keep off these. */
 export const RANK = { z: -3.2, turn: 0.3, spots: [[-20.6, 'auto'], [-15, 'auto'], [-47.2, 'bike'], [-4, 'bike']] } as const;
 
-function gate(p: CivicPlan, g: (typeof GATES)[number], w: number): void {
+export function gate(p: CivicPlan, g: { id: string; x: number; wide: number; name: string; way: string }, w: number): void {
   const y = p.yard, z = -0.35, half = g.wide / 2 + 0.1, xs = [g.x - half, g.x + half], wide = half * 2 + 1.8, big = g.id === 'B', high = big ? 1.7 : 1.3;
   many(y, BLUE, xs.map((x): Box => [x - 0.5, x + 0.5, -0.6, 5, z - 0.5, z + 0.5]), 'fklr');
   many(y, WHITE, xs.map((x): Box => [x - 0.56, x + 0.56, -0.6, 0.7, z - 0.56, z + 0.56]), 'fklrt');

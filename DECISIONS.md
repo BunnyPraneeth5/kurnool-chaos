@@ -2,6 +2,7 @@
 
 | Date | Decision | Why |
 |---|---|---|
+| 2027-01-02 | Hospital Side steps 5 to 7 built in one go without pictures first, on a branch that waits for Bunny. All looks, the eight shop names and the place of the trees are my choice | Bunny's word on the three steps; the looks can change |
 | 2027-01-02 | Hospital Side steps 3 and 4 built without more pictures first, then steps 2 to 4 merged | Bunny's word. The looks of Emergency, Mother and child and the wards are my choice and can change |
 | 2027-01-02 | The Medical College's name, pin and way are at gate D; the old college building is the exam hall, the old blue gate has no name | Agreed in the plan for step 4 |
 | 2027-01-02 | The hospital's front road is one way, in at gate B and out at gate C; the operation theatres have a helicopter place on the roof; you get up by the main road near gate B | My choices for Hospital Side step 2, wait for Bunny's word |

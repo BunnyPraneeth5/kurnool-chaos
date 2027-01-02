@@ -118,7 +118,7 @@ If you are the cloud session: work only on 10 to 13. Start with aiming (suggeste
 
 **Agreed** (Bunny, 2 January 2027): tea stalls and waiting autos beside the gates, never in the way in. Gate C stays clear, it is the way out.
 
-**Suggested:** front road one way, in at B and out at C (built like this, live since 2 January). A new area "Hospital Side" without a gang.
+**Suggested:** front road one way, in at B and out at C (built like this, live since 2 January). The rest of the campus (build steps 5 to 7) is built on `bunny/hospital-side-rest` and waits for Bunny's word. A new area "Hospital Side" without a gang.
 
 **Open:** gate A really at the circle? Is anything famous missing? Yes to the two suggestions?
 
