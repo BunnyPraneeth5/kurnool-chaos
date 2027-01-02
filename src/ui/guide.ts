@@ -108,7 +108,7 @@ const SECTIONS: Section[] = [
         h('h3', '', 'Phone'),
         LIST([
           'Left thumb: the joystick. Up and down walk or drive, left and right turn.',
-          'Right thumb: round buttons that change with what you are doing. On foot: Attack (it says Punch, Swing, Shoot or Throw), Jump, Crouch, Run, Aim (only with a gun: a closer, calmer view), the weapon button (tap: next weapon, hold: weapon wheel) and Get in (gold, only when a vehicle or a friend is close). Driving: Drift, Horn, Get out, Shoot when you hold a gun, and Boost in Chor–Police rounds.',
+          'Right thumb: round buttons that change with what you are doing. On foot: Attack (it says Punch, Swing, Shoot or Throw), Jump, Crouch, Run, Aim (only with a gun: a closer, calmer view), the weapon button (tap: next weapon, hold: weapon wheel) and Get in (gold, only when a vehicle or a friend is close). Driving: Drift, Horn, Get out, the weapon button, Shoot when you hold a gun, and Boost in Chor–Police rounds. Riding with a friend: Get out, the weapon button and Shoot.',
           'Mobiles play sideways. On Android, Play goes full screen and turns the screen by itself; on an iPhone turn it yourself.',
           'On foot and driving have their own button layouts.',
           'Drag anywhere on the right side of the screen to look around. While driving the view swings back behind you a moment after you let go.',
@@ -138,7 +138,7 @@ const SECTIONS: Section[] = [
       for (const id of Object.keys(FOODS) as FoodId[]) {
         const f = FOODS[id];
         const card = h('div', 'place');
-        card.append(h('b', '', `${id === 'ragi' ? '🍚' : '🍲'} ${f.name}`), h('small', '', `SeemaFonu shop · ${f.about}`));
+        card.append(h('b', '', `${{ ragi: '🍚', pulusu: '🍲', chai: '☕', idli: '🍽️', fruit: '🍊' }[id]} ${f.name}`), h('small', '', `${id === 'ragi' || id === 'pulusu' ? 'SeemaFonu shop · ' : ''}${f.about}`));
         food.append(card);
       }
       return [
@@ -150,6 +150,7 @@ const SECTIONS: Section[] = [
         LIST([
           `Pickups: spinning crates round the city (diamonds on the minimap) give a lathi, shotgun, water balloons, tomatoes or firecrackers. Walk over one to take it; it is back after 90 s. ${'Ammo refills at the police stations (walk up to the sign) and when you get up after being knocked out.'}`,
           'Aim: shots and throws go to the crosshair in the middle, up and down too. With a gun or something to throw in hand you step sideways and backwards, and the view stays where you put it. Phones: hold Shoot or Throw and slide the same thumb to aim, or drag on the right of the screen. Laptops: click once and the mouse aims; the left button attacks, the right one brings the view closer, Esc frees the mouse. The crosshair turns gold on somebody it will hit, and red when a wall is in the way of your gun. Close to an enemy it helps a little.',
+          'Driving with a gun: shots go straight ahead of your vehicle, wherever you look. The crosshair sits where the shot will land and turns gold when it will hit. With pedal buttons, go from Gas to Shoot and the gas stays on; Brake still stops you. Riding with a friend: aim all round with the crosshair in the middle, like on foot. Laptops: F shoots.',
           'Throwing: hold to see the arc and the landing circle, let go to throw. The gold ring is who it goes to, a little ahead if they run. Changed your mind? Phones: slide to Cancel. Laptops: right click.',
           'Health: the bar under the stars. It comes back slowly after 8 s without a hit. At zero you are knocked out, lose the weapon in your hand, get a hospital bill and get up at the nearest hospital (white HOSPITAL signs) with full health. There are ten hospitals, and an auto or a bike always waits where you get up. After an arrest or a knock-out nobody can hurt you for 5 s, until you attack.',
           'People on the street are knocked over and run away; they are never hurt for good. Punch a traffic driver through their door (slow vehicle, fists) to pull them out and take the vehicle.',

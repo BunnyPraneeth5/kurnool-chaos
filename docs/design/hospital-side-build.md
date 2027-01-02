@@ -1,6 +1,6 @@
 # Hospital Side: the order for building it
 
-Written 2 January 2027, after Bunny agreed the layout and the three fronts. **Steps 1 to 4 are built and live (2 January 2027). Steps 5 to 7 are built on the branch `bunny/hospital-side-rest`, not live: they wait for Bunny's word. Step 8 is a plan and does not start without a clear yes.** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
+Written 2 January 2027, after Bunny agreed the layout and the three fronts. **All eight steps are built and live (2 January 2027).** The numbers in brackets are the ones on the drawing: `pictures/hospital-side-draft.png`.
 
 ## The idea
 
@@ -81,7 +81,7 @@ Why first: it stands alone across the road, only 6 plain boxes are in the way, a
 - Mostly the same few parts in new mixes (rows of classrooms, wards, homes), so they go faster than the fronts.
 - Step 7 uses one home design in several sizes and colours. Good enough from the road, and light.
 
-**Built on 2 January 2027 on `bunny/hospital-side-rest`, not live.** Bunny asked for the three steps in one go, so without pictures first: every look here is my choice and easy to change. Pictures: `pictures/game-college-*.jpg`, `game-childrens-block.jpg`, `game-kitchen.jpg`, `game-gate-e.jpg`, `game-medicine-shops.jpg`, `game-girls-hostels.jpg`, `game-doctors-houses.jpg`, `game-old-grove.jpg`, `game-campus-above.jpg`.
+**Built and live on 2 January 2027.** Bunny asked for the three steps in one go, so without pictures first: every look here is my choice and easy to change. Pictures: `pictures/game-college-*.jpg`, `game-childrens-block.jpg`, `game-kitchen.jpg`, `game-gate-e.jpg`, `game-medicine-shops.jpg`, `game-girls-hostels.jpg`, `game-doctors-houses.jpg`, `game-old-grove.jpg`, `game-campus-above.jpg`.
 
 - Step 5: lecture halls, anatomy, labs, student centre with canteen, reading room, sports centre, cricket ground with a pavilion, college parking.
 - Step 6: children's block (rainbow, giraffe, letter blocks), mind care, isolation, mortuary, kitchen with laundry, oxygen tanks and staff parking, family rest house with a canteen, a row of eight shops with made-up names, gate E with South Gate Chai.
@@ -92,7 +92,13 @@ Why first: it stands alone across the road, only 6 plain boxes are in the way, a
 
 ### Step 8. Fun
 
-Talk about these one by one. None is agreed yet: pick up the skeleton and take it for a ride, tea and fruit for health, drivers who shout when you take their auto, Hospital Side as an area without a gang.
+**Built and live on 2 January 2027**, on Bunny's word to start step 8. The details are my choice:
+
+- **Food:** eleven stalls and counters where you can eat (`src/civic/campusFood.ts`): tea, tiffin, meals at Amma Bhojanam, and fruit and juice (15, gives 35 health).
+- **The skeleton** (`src/civic/skeleton.ts`): take him at Doctor Chai, outside gate D. On foot he is on your back, on a bike or in an auto he sits behind you, on other vehicles he sits on the roof. He talks, and complains when you hit something. Give him back at the anatomy block for 100. Five minutes later the students have him on the bench again. If you are knocked out he goes back to the bench.
+- **Auto drivers shout** when you take an auto from its place near them. Words only, no police.
+- **The name "Hospital Side"** shows when you come in. Territories are not in the game yet: when they come (plan 9), this area gets no gang.
+- Each phone has its own skeleton: friends do not see yours.
 
 ## What I found in the game
 

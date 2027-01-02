@@ -1,19 +1,20 @@
 // Food from the SeemaFonu shop (task F.6), brought by the delivery rider, or eaten at a roadside
-// stall (chai and idli vada only there). Pure, tested in tests/food.test.ts and tests/stalls.test.ts.
+// stall (chai, idli vada and fruit only there). Pure, tested in tests/food.test.ts and tests/stalls.test.ts.
 // Ragi sangati: heals fully, slowly. Natukodi pulusu: a short spicy boost: faster on foot,
 // stronger hits, steam from the ears, the player turns red.
 
-export type FoodId = 'ragi' | 'pulusu' | 'chai' | 'idli';
+export type FoodId = 'ragi' | 'pulusu' | 'chai' | 'idli' | 'fruit';
 
 export const FOODS: Record<FoodId, { name: string; about: string }> = {
   ragi: { name: 'Ragi sangati', about: 'Heals you fully, slowly (about 8 s).' },
   pulusu: { name: 'Natukodi pulusu', about: '20 s of spice: faster, harder hits, steam from the ears. You turn red.' },
   chai: { name: 'Chai', about: 'A hot glass at a tea stall: 25 health back, slowly.' },
   idli: { name: 'Idli vada', about: 'A plate at a tiffin stall: 50 health back, slowly.' },
+  fruit: { name: 'Fruit and juice', about: 'At the hospital: 35 health back, slowly.' },
 };
 
 /** Health a small snack gives back (the rest heal fully or boost). */
-export const SNACK_HP: Partial<Record<FoodId, number>> = { chai: 25, idli: 50 };
+export const SNACK_HP: Partial<Record<FoodId, number>> = { chai: 25, idli: 50, fruit: 35 };
 
 export const HEAL_PER_S = 12.5;
 export const BOOST_S = 20;

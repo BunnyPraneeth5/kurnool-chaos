@@ -188,10 +188,11 @@ export const restHouse: Builder = (p) => {
   stand('grandmother', -2, -3.8, 0.3); stand('uncle', -0.9, -3.9, -0.6); stand('shopkeeper', 21, -24.4, 0); stand('aunty', 20, -21.8, 3); stand('uncle', 16.6, -12.6, 3.1);
 };
 
-/** Shops with their boards; the names are made up. */
-const SHOPS: readonly [string, number][] = [['Bujji Medicals', 0x2f9e6b], ['Chukka Tiffins', 0xe08a2a], ['Gavva Medical Stores', 0x2f6fb0], ['Kobbari Juice', 0x6fae3a], ['Nidra Medicals', 0xc62f2c], ['Xerox Babai', 0x8a4fb0], ['Malle Flowers', 0xe2558c], ['Irani Chai', 0xb5582f]];
+/** Half the length of the row, and the shops with their boards; the names are made up. */
+export const SHOP_X = 27;
+export const SHOPS: readonly [string, number][] = [['Bujji Medicals', 0x2f9e6b], ['Chukka Tiffins', 0xe08a2a], ['Gavva Medical Stores', 0x2f6fb0], ['Kobbari Juice', 0x6fae3a], ['Nidra Medicals', 0xc62f2c], ['Xerox Babai', 0x8a4fb0], ['Malle Flowers', 0xe2558c], ['Irani Chai', 0xb5582f]];
 export const medicineShops: Builder = (p) => {
-  const k = p.house, r = dice(107), X = 27, n = SHOPS.length, w = (X * 2) / n, Z = -7, T = 3.8;
+  const k = p.house, r = dice(107), X = SHOP_X, n = SHOPS.length, w = (X * 2) / n, Z = -7, T = 3.8;
   p.dust = 0.2;
   hull(p, -X, X, -19, Z, 0, T, 0xe9d9b6);
   many(k, 0xd9ccb0, [[-X, X, T, T + 0.3, -19, Z + 0.1]]);

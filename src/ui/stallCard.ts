@@ -3,6 +3,7 @@ import { FOODS } from '../combat/food';
 import { MAX_HP } from '../combat/health';
 import { STALL_MENU, cannotEat, stallAt, type Stall, type StallItem } from '../economy/stalls';
 import { price } from '../economy/wallet';
+import { campusStalls } from '../civic/campusFood';
 import { sound } from '../audio/sound';
 import { h } from './menu';
 import { dock } from './dock';
@@ -17,7 +18,10 @@ export class StallCard {
   private ask: HTMLButtonElement | null = null;
   private readonly buttons: { item: StallItem; b: HTMLButtonElement }[] = [];
 
+  private readonly stalls: readonly Stall[];
+
   constructor(private readonly game: Game) {
+    this.stalls = [...(game.map.foodStalls ?? []), ...campusStalls(game.map)];
     this.el.id = 'stallcard';
     this.el.hidden = true;
     dock().append(this.el);
@@ -27,7 +31,7 @@ export class StallCard {
   update(): void {
     const g = this.game;
     const onFoot = !g.car && !g.ride;
-    const here = onFoot ? stallAt(g.map.foodStalls ?? [], g.player.x, g.player.z) : null;
+    const here = onFoot ? stallAt(this.stalls, g.player.x, g.player.z) : null;
     if (here !== this.stall) {
       this.stall = here;
       this.build();

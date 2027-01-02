@@ -9,6 +9,8 @@ Now (2026-12-05): everything built so far is in `main`: Phases K, G, H, R, M, S,
 Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is next**, before Phase B. Claude builds the mechanics (F.x), Codex builds the world and models (FC.x) and keeps doing Phase V realism.
 
 ## Gameplay, January 2027 (plan: `docs/design/game-plan-2027.md`, 10 to 13)
+- [x] **12 Aiming from vehicles.** Live 2027-01-02.
+  - **Bunny check:** on a phone: shoot straight ahead while driving, Gas then Shoot on pedal buttons, aim as a friend riding along; does the weapon button sit well?
 - [ ] **11 Aiming on foot, guns and throwing.** Built on `bunny/gameplay`, not live.
   - **Bunny check:** on a phone: shoot, throw, Cancel, Aim button; is the help too strong or too weak, the view too fast or too slow?
 
@@ -22,10 +24,10 @@ Now (2026-12-06): after the friends playtest, **Phase F (free roam chaos) is nex
   - **Bunny check:** do you like the look of Emergency, Mother and child, and the wards?
 - [x] **HS.4 Medical College front.** (2027-01-02, live)
   - **Bunny check:** set a way to the Medical College, does it end at gate D; take the college bus out.
-- [x] **HS.5 College behind it.** (2027-01-02, branch `bunny/hospital-side-rest`, not live: waits for Bunny)
-- [x] **HS.6 Rest of the hospital.** (2027-01-02, same branch, not live)
-- [x] **HS.7 Homes and trees.** (2027-01-02, same branch, not live)
-- [ ] **HS.8 Fun.** Only on Bunny's yes.
+- [x] **HS.5 College behind it.** (live 2027-01-02)
+- [x] **HS.6 Rest of the hospital.** (live 2027-01-02)
+- [x] **HS.7 Homes and trees.** (live 2027-01-02)
+- [x] **HS.8 Fun.** Food, the skeleton, drivers who shout, the area's name. (live 2027-01-02)
 
 ## After the friends playtest of 2026-12-29 (plan: `docs/design/areas-and-missions.md`)
 - [ ] **A.1 Race on the real way.** Main road or long way, blue line on both maps, one question at a time. Branch `bunny/race-phone-marker`, merged into `main` 2026-12-29.

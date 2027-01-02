@@ -5,8 +5,8 @@ import { STALL_MENU, STALL_REACH_M, cannotEat, stallAt, type Stall } from '../sr
 // Roadside food stalls sell on the spot: the stall you stand at, what you may buy, what it does.
 
 const stalls: Stall[] = [
-  { x: 0, z: 0, heading: 0, kind: 'tea', name: 'Chukka Irani Chai', nameTe: '' },
-  { x: 100, z: 0, heading: 0, kind: 'meals', name: 'Muvva Meals', nameTe: '' },
+  { x: 0, z: 0, heading: 0, kind: 'tea', name: 'Chukka Irani Chai' },
+  { x: 100, z: 0, heading: 0, kind: 'meals', name: 'Muvva Meals' },
 ];
 
 it('finds the stall you stand at, only within reach', () => {

@@ -2,11 +2,14 @@
 
 | Date | Decision | Why |
 |---|---|---|
-| 2027-01-02 | Hospital Side steps 5 to 7 built in one go without pictures first, on a branch that waits for Bunny. All looks, the eight shop names and the place of the trees are my choice | Bunny's word on the three steps; the looks can change |
+| 2027-01-02 | Step 8: the skeleton is only on your own phone, pays 100 at the anatomy block and is back after 5 minutes; taking an auto brings shouting, not police; fruit costs 15 and gives 35 health | My choices for Hospital Side step 8; small, and no change to rooms |
+| 2027-01-02 | Hospital Side steps 5 to 7 built in one go without pictures first, then live. All looks, the eight shop names and the place of the trees are my choice | Bunny's word on the three steps; the looks can change |
 | 2027-01-02 | Hospital Side steps 3 and 4 built without more pictures first, then steps 2 to 4 merged | Bunny's word. The looks of Emergency, Mother and child and the wards are my choice and can change |
 | 2027-01-02 | The Medical College's name, pin and way are at gate D; the old college building is the exam hall, the old blue gate has no name | Agreed in the plan for step 4 |
 | 2027-01-02 | The hospital's front road is one way, in at gate B and out at gate C; the operation theatres have a helicopter place on the roof; you get up by the main road near gate B | My choices for Hospital Side step 2, wait for Bunny's word |
 | 2027-01-02 | The map tool can add our own roads (numbers -101 and lower), and taking a road out no longer moves trees in the rest of the city | The campus needed roads that are not in OpenStreetMap |
+| 2027-01-02 | Driver's shots go straight ahead only, with a crosshair where they land; the passenger aims all round like on foot | Bunny's agreed design for plan 12 |
+| 2027-01-02 | A passenger with a gun can tilt the riding view up past the road; the driver's camera is unchanged | The riding camera could not look up (my choice) |
 | 2027-01-02 | An officer's car taken from its place is a crime if someone sees it; the Collector's car always brings police | My choice for Hospital Side step 1, waits for Bunny's word |
 | 2027-01-02 | Every public building shows a light shape (at most 300 triangles) from about 130 m, 85 m on low graphics; wear and still people only from near | Room for the 40 buildings of Hospital Side on phones |
 | 2027-01-02 | The real game's live rooms run on Cloudflare; Supabase keeps only records. Race times are saved by the real game's rooms only, and room codes cannot be read | Bunny tested on phone and laptop and said merge. A readable code would let strangers into a room |

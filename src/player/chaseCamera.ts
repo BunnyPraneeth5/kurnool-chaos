@@ -49,6 +49,9 @@ export interface Followable {
   camHeight?: number;
   /** seconds of nitro left */
   boostT?: number;
+  /** riding along with a gun: you can look up; while shooting the view stays where it is */
+  gunner?: boolean;
+  holdView?: boolean;
   crouched?: boolean;
 }
 
@@ -62,6 +65,8 @@ function angDiff(a: number, b: number): number {
 /** How far up and down a swipe can tilt the view (task M.3). */
 const PITCH_MIN = -0.45;
 const PITCH_MAX = 1.1;
+/** Riding along with a gun (plan 12): the view also tilts up past the road, this much per radian. */
+const GUNNER_MIN = -1.2, GUNNER_LIFT = 8;
 /** Seconds after letting go before the view swings back behind you. */
 const RETURN_AFTER = 0.6;
 
@@ -86,6 +91,7 @@ export class ChaseCamera {
   private yaw = 0;
   private pitch = 0;
   private idle = 0;
+  private gunner = false;
   private shakeAmt = 0;
   /** walls all round (the palace), and inside a room */
   private walls = false;
@@ -119,6 +125,7 @@ export class ChaseCamera {
   snap(t: Followable, world: CollisionWorld, inCar = false): void {
     this.camA = t.a;
     this.yaw = this.pitch = 0;
+    this.gunner = false;
     this.aim = 0;
     this.glideT = 0;
     this.place(t, world, inCar);
@@ -177,7 +184,7 @@ export class ChaseCamera {
     }
     // Heading grows to the left, so turning the view right lowers the angle.
     this.yaw = angDiff(this.yaw - yaw, 0);
-    this.pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, this.pitch + pitch));
+    this.pitch = Math.max(this.gunner ? GUNNER_MIN : PITCH_MIN, Math.min(PITCH_MAX, this.pitch + pitch));
     if (dragging || yaw !== 0 || pitch !== 0) this.idle = 0;
   }
 
@@ -192,7 +199,8 @@ export class ChaseCamera {
     }
     this.camA += angDiff(t.a, this.camA) * Math.min(1, dt * (inCar ? 3.4 : 4.5));
     // Swing back behind you after letting go: always when driving, on foot once you walk.
-    this.idle += dt;
+    this.gunner = !!t.gunner;
+    this.idle = t.holdView ? 0 : this.idle + dt;
     if (this.idle > RETURN_AFTER && (inCar || Math.abs(t.speed) > 0.5)) {
       const k = Math.min(1, dt * 2.5);
       this.yaw -= this.yaw * k;
@@ -361,7 +369,7 @@ export class ChaseCamera {
   private apply(t: Followable): void {
     this.camera.position.copy(this.shown);
     const a = this.camA + this.yaw;
-    this.lookPt.set(t.x + Math.sin(a) * 3.5, this.feet + 1.7, t.z + Math.cos(a) * 3.5);
+    this.lookPt.set(t.x + Math.sin(a) * 3.5, this.feet + 1.7 + (this.gunner ? Math.max(0, -this.pitch) * GUNNER_LIFT : 0), t.z + Math.cos(a) * 3.5);
     this.camera.lookAt(this.lookPt);
   }
 }

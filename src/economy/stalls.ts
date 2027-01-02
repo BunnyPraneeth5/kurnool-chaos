@@ -6,7 +6,9 @@ import type { FoodId } from '../combat/food';
 // meals stalls the ragi sangati and natukodi pulusu from the shop. Pure, tested in
 // tests/stalls.test.ts; the card on screen is src/ui/stallCard.ts.
 
-export type Stall = NonNullable<MapData['foodStalls']>[number];
+type Roadside = NonNullable<MapData['foodStalls']>[number];
+/** One at the roadside (on the map), or one of a public building (civic/campusFood.ts), where fruit is sold too. */
+export type Stall = Pick<Roadside, 'x' | 'z' | 'heading' | 'name'> & { kind: Roadside['kind'] | 'fruit' };
 
 export interface StallItem {
   food: FoodId;
@@ -19,6 +21,7 @@ export const STALL_MENU: Record<Stall['kind'], readonly StallItem[]> = {
     { food: 'idli', price: 20 },
     { food: 'chai', price: 10 },
   ],
+  fruit: [{ food: 'fruit', price: 15 }],
   meals: [
     { food: 'ragi', price: 25 },
     { food: 'pulusu', price: 60 },

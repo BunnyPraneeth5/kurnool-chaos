@@ -32,7 +32,7 @@ import { Pickups, PICKUP_COLOUR } from './pickups';
 import { Hazards } from './hazards';
 import { initPickups, startPickup, stopPickup, updatePickups } from './pickup';
 import { Food, type FoodId } from './food';
-import { clampReach, firstSolid, leadPoint, marchRay, offRay, pickHelp, rayBody, solveThrow, type Body, type P3 } from './aim';
+import { clampReach, driverShot, firstSolid, leadPoint, marchRay, offRay, pickHelp, rayBody, solveThrow, type Body, type P3 } from './aim';
 import { knockForce } from './tumble';
 import {
   WEAPONS, armed, loseCurrent, nextWeapon, pickUp, refill, spend, startInventory, usable, weaponLabel,
@@ -45,9 +45,6 @@ import {
 // state message (no extra messages, see ARCHITECTURE).
 
 const GRAVITY = 20;
-/** From a vehicle: targets within this angle of where you aim are picked (phones get more help). */
-const ASSIST = 0.35;
-const ASSIST_TOUCH = 0.55;
 const CARJACK_SPEED = 4;
 const STATION_REFILL_M = 8;
 const WRECK_BLAST = { radius: 5, damage: 40 };
@@ -57,6 +54,8 @@ const PUDDLE_S: Partial<Record<WeaponId, number>> = { balloon: 20, tomato: 12 };
 const THING_SIZE: Partial<Record<WeaponId, number>> = { balloon: 0.34, tomato: 0.26, cracker: 0.32, slipper: 0.32, coconut: 0.34, grease: 0.36, karam: 0.34, grenade: 0.28, rocket: 0.55 };
 /** F.6: rocket speed (m/s) and the karam cloud's sting (health per second). */
 const ROCKET_SPEED = 45;
+/** A rocket starts this far clear of our own vehicle, so it does not blow up on it. */
+const ROCKET_CLEAR_M = 0.8;
 const KARAM_DPS = 4;
 const GREASE_SPIN = 2.6;
 /** How far the boss's guards hear a shot and a blast. */
@@ -328,11 +327,13 @@ export class Combat {
   private smokeT = 0;
   private dotsT = 0;
   private readonly touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  /** On foot: where a shot or throw goes now, the target it will hit, and a wall before our gun. */
+  /** Where a shot or throw goes now, the target it will hit, and a wall before our gun. */
   aim: { at: P3; lock: Target | null; blocked: boolean } | null = null;
   /** an enemy near the crosshair: the view turns slower on phones (1 = as always) */
   lookSlow = 1;
   private aimT = 0;
+  /** the vehicle or ride `aim` was made in */
+  private aimedFrom: unknown = null;
   /** no attack until the button was let go (a cancelled throw, another weapon) */
   private letGo = false;
   /** the marked target of a throw and how it moves */
@@ -422,6 +423,10 @@ export class Combat {
     if (this.inv.current !== 'fists' && !usable(this.inv, this.inv.current)) this.select(nextWeapon(this.inv));
 
     const onFoot = !g.car && !g.ride;
+    if (this.aimedFrom !== (g.car ?? g.ride)) {
+      this.aimedFrom = g.car ?? g.ride;
+      this.aim = null;
+    }
     const me = g.car ?? g.player;
     // Pickups and ammo at police stations.
     const took = this.pickups.update(dt, me.x, me.z, g.player.y, onFoot && !this.down && !this.fight);
@@ -452,7 +457,15 @@ export class Combat {
     if (attack) this.letGo = false; // a new press
     const press = attack || (held && !this.letGo);
     this.aimT -= dt;
-    if (canUse && onFoot && w.kind !== 'melee') {
+    if (canUse && g.car && w.kind === 'gun') {
+      // The driver's crosshair only shows where the shot goes (plan 12).
+      if (!this.aim || this.aimT <= 0) {
+        this.aim = this.driverAim(w);
+        this.aimT = AIM_EVERY_S;
+      }
+      this.lookSlow = 1;
+      this.effects.showLock(null);
+    } else if (canUse && !g.car && w.kind !== 'melee' && (onFoot || w.kind === 'gun')) {
       if (w.kind === 'throw') this.aim = this.throwAim(w, dt);
       else if (!this.aim || this.aimT <= 0) {
         this.aim = this.gunAim(w);
@@ -746,22 +759,6 @@ export class Combat {
 
   // --- guns (M.9) ---------------------------------------------------------------------------
 
-  /** Where you aim: the camera's way on foot and for riders; drivers shoot out of a side window. */
-  private aimFrom(): { x: number; y: number; z: number; aim: number; side: boolean } {
-    const g = this.game;
-    const cam = g.aimYaw();
-    if (g.car) {
-      const c = g.car;
-      // Out of the window on the side the camera looks to.
-      const rel = angDiff(cam, c.a);
-      const left = rel > 0;
-      const a = c.a + (left ? Math.PI / 2 : -Math.PI / 2);
-      return { x: c.x + Math.sin(a) * (c.t.w / 2), y: c.y + 1.3, z: c.z + Math.cos(a) * (c.t.w / 2), aim: a, side: true };
-    }
-    const p = g.player;
-    return { x: p.x, y: p.y + 1.35, z: p.z, aim: cam, side: false };
-  }
-
   private shoot(w: Weapon): void {
     const g = this.game;
     if (!spend(this.inv, w.id)) {
@@ -771,48 +768,67 @@ export class Combat {
     }
     this.health.endSafe();
     this.cd = w.cooldown;
-    if (!g.car && !g.ride) return this.shootOnFoot(w);
-    const from = this.aimFrom();
-    const list = this.targets(from.x, from.z, w.reach, from.y, 9);
-    const help = this.assist(list, from.x, from.z, from.aim, w.reach, from.side ? 0.6 : this.touch ? ASSIST_TOUCH : ASSIST, from);
-    let aim = from.aim;
-    let pitch = 0;
-    if (help) {
-      aim = Math.atan2(help.x - from.x, help.z - from.z);
-      pitch = Math.atan2(help.y - from.y, Math.max(1, Math.hypot(help.x - from.x, help.z - from.z)));
-    }
-    if (!g.car) {
-      g.player.a = aim;
-      g.player.fired();
-    }
-    const muzzle = { x: from.x + Math.sin(aim) * 0.6, y: from.y, z: from.z + Math.cos(aim) * 0.6 };
+    if (g.car) this.shootAhead(w);
+    else this.shootAimed(w);
+  }
+
+  /** Where the driver's shot goes: straight ahead, whatever the camera looks at (plan 12). */
+  private driverAim(w: Weapon, list = this.aimable(this.game.car!.x, this.game.car!.z, w.reach + this.game.car!.t.len / 2, this.game.car!.y + 1.35)): { at: P3; lock: Target | null; blocked: boolean } {
+    const c = this.game.car!;
+    const r = driverShot(c, c.a, c.t.len / 2, w.reach, list.map(bodyOf), this.ground, this.wall);
+    return { at: r.at, lock: list[r.hit] ?? null, blocked: r.blocked };
+  }
+
+  private shootAhead(w: Weapon): void {
+    const g = this.game, c = g.car!;
+    const from = { x: c.x, y: c.y + 1.35, z: c.z };
+    const list = this.aimable(c.x, c.z, w.reach + c.t.len / 2, from.y);
+    const on = this.aim = this.driverAim(w, list);
+    const nose = c.t.len / 2;
+    const muzzle = { x: c.x + Math.sin(c.a) * nose, y: from.y, z: c.z + Math.cos(c.a) * nose };
     this.effects.flash(muzzle.x, muzzle.y, muzzle.z, 0.16);
+    const flat = Math.max(1, Math.hypot(on.at.x - c.x, on.at.z - c.z));
+    // Up or down by what is ahead; with nothing there, by the slope under the wheels.
+    const pitch = on.lock || on.blocked ? Math.atan2(on.at.y - from.y, flat) : c.pitch;
     if (w.rocket) {
-      // F.6: a rocket flies (on friends' screens too) and blows up where it hits.
+      // F.6: a rocket flies straight (on friends' screens too) and blows up where it hits. It
+      // starts clear of our nose, or friends would see it burst on our own vehicle.
       const cp = Math.cos(pitch);
-      const l = { x: muzzle.x, y: muzzle.y, z: muzzle.z, vx: Math.sin(aim) * cp * ROCKET_SPEED, vy: Math.sin(pitch) * ROCKET_SPEED, vz: Math.cos(aim) * cp * ROCKET_SPEED };
-      this.launchThing(w, l);
-      sound.thud(0.6);
-      buzz(40);
-      g.shake(0.25);
+      const d = { x: Math.sin(c.a) * cp, y: Math.sin(pitch), z: Math.cos(c.a) * cp };
+      const clear = nose + ROCKET_CLEAR_M;
+      const out = Math.min(clear, firstSolid(from, d, clear, this.ground, this.wall));
+      this.launchThing(w, { x: from.x + d.x * out, y: from.y + d.y * out, z: from.z + d.z * out, vx: d.x * ROCKET_SPEED, vy: d.y * ROCKET_SPEED, vz: d.z * ROCKET_SPEED });
+      this.rocketSound();
       return;
     }
+    this.gunNoise(from);
+    const pellets = w.pellets ?? 1;
+    const bodies = list.map(bodyOf);
+    for (let i = 0; i < pellets; i++) {
+      // The shotgun still spreads, round straight ahead.
+      const a = c.a + (pellets > 1 ? (Math.random() - 0.5) * (w.spread ?? 0) * 2 : 0);
+      const r = driverShot(c, a, nose, w.reach, bodies, this.ground, this.wall);
+      const t = list[r.hit];
+      this.effects.tracer(muzzle.x, muzzle.y, muzzle.z, r.at.x, r.at.y, r.at.z, pellets > 1 ? 0xffc27a : 0xfff1a0);
+      if (!t) continue;
+      this.effects.flash(r.at.x, r.at.y, r.at.z, 0.12, 0xffffff);
+      this.hit(t, w.damage, w, { x: c.x, z: c.z });
+    }
+  }
+
+  private rocketSound(): void {
+    sound.thud(0.6);
+    buzz(40);
+    this.game.shake(0.25);
+  }
+
+  /** A gunshot: heard, and people round it are scared. */
+  private gunNoise(from: P3): void {
     sound.thud(0.25);
     buzz(15);
-    // Gunfire scares people around.
-    g.life.peds.scare(from.x, from.z, 25);
+    this.game.life.peds.scare(from.x, from.z, 25);
     this.scareFriends(from.x, from.z, 25);
     this.gang?.noise(from.x, from.y, from.z, GUN_HEARD_M);
-    const pellets = w.pellets ?? 1;
-    for (let i = 0; i < pellets; i++) {
-      const a = aim + (pellets > 1 ? (Math.random() - 0.5) * (w.spread ?? 0) * 2 : 0);
-      const hit = this.ray(list, muzzle, a, pitch, w.reach);
-      this.effects.tracer(muzzle.x, muzzle.y, muzzle.z, hit.x, hit.y, hit.z, pellets > 1 ? 0xffc27a : 0xfff1a0);
-      if (hit.target) {
-        this.effects.flash(hit.x, hit.y, hit.z, 0.12, 0xffffff);
-        this.hit(hit.target, w.damage, w, { x: from.x, z: from.z });
-      }
-    }
   }
 
   /** Where shots on foot start: our own chest, so never on the far side of a wall. */
@@ -831,9 +847,26 @@ export class Combat {
     return { o: { x: o.x + d.x * s, y: o.y + d.y * s, z: o.z + d.z * s }, d };
   }
 
+  /** The friend's vehicle we ride in. */
+  private rideHull(): Bumper | null {
+    const ride = this.game.ride;
+    const f = ride && this.friends().find((q) => q.id === ride.driver);
+    return f && f.type !== 'foot' ? { x: f.x, z: f.z, a: f.a, type: f.type } : null;
+  }
+
+  /** Our own vehicle, its driver and whoever sits in it: never shot by us. */
+  private ownVehicle(t: Target): boolean {
+    const g = this.game;
+    if (g.car && t.vehicle === g.car) return true;
+    if (!t.friend) return false;
+    if (g.ride && t.friend.id === g.ride.driver) return true;
+    const v = g.car ?? this.rideHull();
+    return !!v && hullDistance(v, t.x, t.z).d <= 0;
+  }
+
   /** Everything we may hit near us. */
   private aimable(x: number, z: number, range: number, y: number): Target[] {
-    return this.targets(x, z, range, y, 9).filter((t) => t.kind !== 'friend' || this.canHitFriend(t.friend!.id));
+    return this.targets(x, z, range, y, 9).filter((t) => (t.kind !== 'friend' || this.canHitFriend(t.friend!.id)) && !this.ownVehicle(t));
   }
 
   /** The first body along a ray. */
@@ -894,8 +927,8 @@ export class Combat {
     return { at, lock: null, blocked: !this.open(from, at) };
   }
 
-  /** On foot: from our chest to where the crosshair points, up and down too. */
-  private shootOnFoot(w: Weapon): void {
+  /** On foot and riding along: from our chest to where the crosshair points, up and down too. */
+  private shootAimed(w: Weapon): void {
     const g = this.game;
     const from = this.gunFrom();
     const at = (this.aim = this.gunAim(w)).at;
@@ -912,22 +945,19 @@ export class Combat {
     const d = { x: dx / l, y: dy / l, z: dz / l };
     g.player.a = Math.atan2(d.x, d.z);
     g.player.fired();
-    const muzzle = { x: from.x + d.x * 0.6, y: from.y + d.y * 0.6, z: from.z + d.z * 0.6 };
+    // Riding along, a rocket starts outside the vehicle we sit in.
+    let out = 0.6;
+    const ride = w.rocket ? this.rideHull() : null;
+    while (ride && out < 8 && hullDistance(ride, from.x + d.x * out, from.z + d.z * out).d < ROCKET_CLEAR_M) out += 0.4;
+    const muzzle = { x: from.x + d.x * out, y: from.y + d.y * out, z: from.z + d.z * out };
     this.effects.flash(muzzle.x, muzzle.y, muzzle.z, 0.16);
     if (w.rocket) {
       // F.6: a rocket flies (on friends' screens too) and blows up where it hits.
       this.launchThing(w, { ...muzzle, vx: d.x * ROCKET_SPEED, vy: d.y * ROCKET_SPEED, vz: d.z * ROCKET_SPEED });
-      sound.thud(0.6);
-      buzz(40);
-      g.shake(0.25);
+      this.rocketSound();
       return;
     }
-    sound.thud(0.25);
-    buzz(15);
-    // Gunfire scares people around.
-    g.life.peds.scare(from.x, from.z, 25);
-    this.scareFriends(from.x, from.z, 25);
-    this.gang?.noise(from.x, from.y, from.z, GUN_HEARD_M);
+    this.gunNoise(from);
     const list = this.aimable(from.x, from.z, w.reach, from.y);
     const pellets = w.pellets ?? 1;
     const wide = pellets > 1 ? (w.spread ?? 0) * (g.aimingClosely ? STEADY : 1) : 0;
@@ -943,31 +973,6 @@ export class Combat {
       this.effects.flash(to.x, to.y, to.z, 0.12, 0xffffff);
       this.hit(body.t, w.damage, w, { x: from.x, z: from.z });
     }
-  }
-
-  /** The first target or wall along a shot. */
-  private ray(list: Target[], from: { x: number; y: number; z: number }, a: number, pitch: number, range: number): { x: number; y: number; z: number; target: Target | null } {
-    const sx = Math.sin(a), sz = Math.cos(a);
-    let best: Target | null = null;
-    let bt = range;
-    for (const t of list) {
-      if (t.kind === 'friend' && !this.canHitFriend(t.friend!.id)) continue;
-      const dx = t.x - from.x, dz = t.z - from.z;
-      const along = dx * sx + dz * sz;
-      if (along < 0 || along > bt) continue;
-      const side = Math.abs(dx * sz - dz * sx);
-      if (side > t.r + 0.25) continue;
-      if (Math.abs(from.y + Math.tan(pitch) * along - t.y) > (t.kind === 'guard' ? 1.2 : 3)) continue; // over or under them
-      bt = along;
-      best = t;
-    }
-    // A wall before it? Short steps: the palace's walls are thin.
-    const step = 0.5;
-    for (let d = 0; d < bt; d += step) {
-      const x = from.x + sx * d, z = from.z + sz * d;
-      if (this.game.world.collide(x, z, 0.2, from.y + Math.tan(pitch) * d).hit) return { x, y: from.y + Math.tan(pitch) * d, z, target: null };
-    }
-    return { x: from.x + sx * bt, y: from.y + Math.tan(pitch) * bt, z: from.z + sz * bt, target: best };
   }
 
   // --- throwing (M.10) ----------------------------------------------------------------------
@@ -1154,7 +1159,7 @@ export class Combat {
     // A body in the way (only what we run blows it up on a friend's rocket, but all stop it).
     let body = false;
     for (const q of this.targets(nx, nz, 2, ny)) {
-      if (q.kind === 'friend' && !this.canHitFriend(q.friend!.id)) continue;
+      if ((q.kind === 'friend' && !this.canHitFriend(q.friend!.id)) || (!t.remote && this.ownVehicle(q))) continue;
       if (this.reach(q, nx, nz) < 0.6 && Math.abs(q.y - ny) < 2) {
         body = true;
         break;
